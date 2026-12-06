@@ -1,6 +1,6 @@
 """Showing the status: the device and its link (with what the airOS 8 web's main page shows
-of both ends, in its formats: its distance warnings and, with GPS, its GPS group), PPPoE and
-the power report."""
+of both ends, in its formats: its distance warnings and, with GPS, its GPS group; or, with its
+wireless interface off, that it is disabled), PPPoE and the power report."""
 from __future__ import annotations
 
 import math
@@ -345,9 +345,22 @@ def _device_rows(st: dict, flavor: str | None, full_version: str,
     return rows
 
 
+def wlan_disabled(st: dict) -> bool:
+    """Whether status.cgi says its wireless interface (ath0) is off: then each web's main page
+    shows the wireless as disabled (airOS 8: "Wireless Disabled"; airOS 6: its mode,
+    "Disabled", and the rest "-")."""
+    for i in st.get("interfaces") or []:
+        if isinstance(i, dict) and i.get("ifname") == "ath0":
+            return i.get("enabled") is False
+    return False
+
+
 def _wireless_rows(st: dict, flavor: str | None, remote: dict | None,
                    cfg=None) -> list[tuple]:
     """The wireless link, as each web's main page shows it."""
+    if wlan_disabled(st):
+        return [(N_("Mode"), tr("disabled: its wireless interface (WLAN0) is off")),
+                (N_("Connected links"), 0)]
     w = st.get("wireless") or {}
     rows = [(N_("Mode"), wireless_mode_label(w.get("mode"))), ("SSID", w.get("essid")),
             (N_("Frequency"), _freq(w)),
@@ -521,6 +534,8 @@ def _txpower_text(w: dict) -> str | None:
 
 
 def short_status(st: dict) -> str:
+    if wlan_disabled(st):
+        return tr("Wireless disabled: its wireless interface (WLAN0) is off.")
     w = st.get("wireless") or {}
     parts = [f"SSID: {w.get('essid', '?')}"]
     if _freq(w):

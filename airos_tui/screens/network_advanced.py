@@ -13,6 +13,7 @@ from ..device.advnet import (bridge_list, bridge_ports_problem, CFG_MODE_KEY, cf
                              free_ports, hw_interfaces, in_use, new_vlan, next_bridge_name,
                              plan_cfg_mode, plan_simple, plan_vlans_bridges, simple_blockers,
                              vlan_id_problem, vlan_list)
+from ..device.radio import radio_on
 from .ui import changed_mark
 
 
@@ -122,8 +123,11 @@ class AdvancedNetworkScreens:
             text += " " + tr("Its NAT, its management blocking, its DMZ, its cloned MAC and "
                              "its LAN (address and DHCP server) are kept too.")
         plan = plan_simple(cfg, self._board())
-        after = network_losses(_merge(cfg.copy(), plan))
+        rebuilt = _merge(cfg.copy(), plan)
+        after = network_losses(rebuilt)
         lost = [x for x in network_losses(cfg) if x not in after]
+        if not radio_on(cfg, "v8") and radio_on(rebuilt, "v8"):
+            lost.append(tr("the radio off (WLAN0 turns on again)"))
         if lost:
             text += "\n\n" + tr("Lost: {items}.", items=", ".join(lost))
         if cfg_mode_advanced(orig):

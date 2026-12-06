@@ -6,6 +6,7 @@ from ..core.i18n import tr
 from ..core.errors import AirOSError
 from ..core.config import Config, _freqs, _int, INT_RE, js_round, _merge, is_digits
 from ..device.limits import board_antennas, Channel, _sample
+from ..device.radio import plan_radio, radio_on, radio_problem
 from ..device.wireless import (CHANBW_AUTO, CHANBW_AUTO_AP, EU_LOCKED_CC, LIGHT_HALF,
                                NO_ACK_DISTANCE, plan_wireless, ssid_problem, STA_PRIORITIES,
                                TDD_DURATIONS, _v6_country, V6_FIXED_COUNTRIES, v6_max_distance,
@@ -358,12 +359,12 @@ class WirelessScreens:
                    "a": self._w_antenna, "e": self._w_obey, "p": self._w_power,
                    "d": self._w_distance, "t": self._w_tdd, "x": self.security_menu,
                    "y": self.acl_menu, "u": self.backup_menu, "r": self._w_airmax,
-                   "v": self.advanced_menu, "z": self.site_survey}
+                   "v": self.advanced_menu, "z": self.site_survey, "o": self._w_radio}
         self._country_list()                 # the names of the countries, once a session
         last = "m"
         while True:
             st, orig = self._wstate(), self._wstate(self.original)
-            items = []
+            items = [self._radio_row()]
             for tag, label, text in self._wireless_rows(st):
                 changed = self._row_changed(tag, st, orig)
                 if text is None:
@@ -383,6 +384,36 @@ class WirelessScreens:
                 actions[choice]()
 
     # -- the settings --
+
+    def _radio_row(self) -> tuple[str, str]:
+        """The radio: its wireless interface (WLAN0), on or off."""
+        on = radio_on(self.working, self.dev.flavor)
+        mark = "* " if on != radio_on(self.original, self.dev.flavor) else ""
+        return ("o", mark + tr("Radio (WLAN0): {state}", state=self._w_onoff(on)))
+
+    def _w_radio(self) -> None:
+        """The radio on or off, as each web does it: its wireless interface, WLAN0, down or
+        up (airOS 8: Network → Interfaces, in its advanced configuration mode; airOS 6:
+        Network → Disable Network). See device.radio."""
+        title, cfg, flavor = tr("Radio"), self.working, self.dev.flavor
+        problem = radio_problem(cfg, flavor, self._board())
+        if problem:
+            self.ui.msgbox(title, problem)
+            return
+        on = not radio_on(cfg, flavor)
+        if on:
+            question = tr("Turn the radio on?\n\nIts wireless interface (WLAN0) comes up again: "
+                          "the device transmits and its wireless link comes back.")
+        else:
+            question = tr("Turn the radio off?\n\nIts wireless interface (WLAN0) goes down: "
+                          "the device stops transmitting and its wireless link goes down, and "
+                          "with it the access through it. Apply it with test mode: if you "
+                          "reach the device through that link, it goes back by itself.")
+        question += "\n\n" + (tr("Its web does it in Network → Interfaces → WLAN0 → Enabled.")
+                               if flavor == "v8" else
+                               tr("Its web does it in Network → Disable Network."))
+        if self.ui.ask(title, question, default_no=not on):
+            self._accept(plan_radio(cfg, flavor, on))
 
     def _w_mode(self) -> None:
         st, board = self._wstate(), self._board()

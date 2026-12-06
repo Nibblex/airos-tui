@@ -19,6 +19,7 @@ from ..device.netmode import (advanced_network, board_netmodes, iface_side, lan_
                               switch_netmode)
 from ..device.services import discovery_settings, network_back
 from ..device.dhcp import DHCP_LEASE_RANGE, lan_dhcp
+from ..device.radio import radio_on
 from ..device.status import format_pppoe, pppoe_line
 from .ui import changed_mark
 
@@ -108,7 +109,9 @@ class NetworkScreens:
         out += ["", tr("── Interfaces ──")]
         for i in net_ifaces(cfg):
             ip = "" if i["ip"] == "0.0.0.0" else f"{i['ip']}/{prefix_len(i['netmask']) or '?'}"
-            state = "" if i["enabled"] else " " + tr("(disabled)")
+            state = ("" if i["enabled"] else " " + tr("(disabled)")) + (
+                " " + tr("(off: its interface is down)")
+                if cfg.get(f"netconf.{i['n']}.up") == "disabled" else "")
             out.append(f"{i['devname']:<10}{i['role']:<12}{ip}{state}")
         if _on(cfg, "iptables.sys.masq.status"):
             out.append("\n" + tr("NAT enabled on {ifaces}", ifaces=", ".join(
@@ -554,6 +557,8 @@ class NetworkScreens:
                                   "was.", mode=netmode_label(target)))
             return
         lost = network_losses(cfg, flavor)
+        if not radio_on(cfg, flavor):           # (its mode's template has it on)
+            lost.append(tr("the radio off (WLAN0 turns on again)"))
         text = tr("Switching from {old} to {new} rebuilds the antenna's whole network with the "
                   "new mode's defaults, just like the web.", old=netmode_label(cur),
                   new=netmode_label(target))

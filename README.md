@@ -49,7 +49,8 @@ airos-tui · Ubiquiti airMAX antennas over HTTP
 - **The web's validations,** with the data the web uses: the power against the hardware range
   and the legal limit of the country (from the device's own country tables), channels and
   widths, netmasks, ports and the type of every key.
-- **The web's sections:** wireless (mode, SSID, frequency, power, security, MAC ACL…),
+- **The web's sections:** wireless (mode, SSID, frequency, power, security, MAC ACL, the
+  radio on or off…),
   network (bridge, router or SOHO, management VLAN, VLANs and bridges, DHCP, PPPoE, port
   forwarding and the firewall), services, and system (accounts, date, location, device
   maintenance).

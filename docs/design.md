@@ -125,6 +125,21 @@ same way. On airOS 8 the country changes as in its web (POST /api/regdomain/coun
 away and saved, without test mode; then what the new country does not allow (frequency,
 power…) is prepared as the other changes. airOS 8 Gen3 boards (60 GHz) are left out.
 
+Its first row turns the radio on or off as each web does: neither has a switch for the radio
+itself (both refuse a configuration with radio.status or radio.1.status disabled), so both
+turn its wireless interface, WLAN0 (ath0), down with netconf.N.up. On airOS 8 it is
+Network → Interfaces → WLAN0 → Enabled, a section only its advanced configuration mode
+shows, so in the simple mode the row says so instead; and, as there, not while the
+management is on WLAN0. Without a netconf entry for ath0 it makes one as its web does
+(status, devname, up, MTU 1500, its automatic IP off), at the next free number where its web
+would take the count of entries plus one (which, past a gap, is one in use). On airOS 6 it is
+Network → "Disable Network" (none, one interface, LAN0 and LAN1, or in SOHO mode LAN1 and
+WLAN0): every netconf entry gets its up, and one enabled again in bridge mode gets its port of
+the first bridge back; with another interface already disabled, the row only offers what that
+select can choose. Applying warns that the wireless link goes down (with test mode it comes
+back); the status shows the wireless as disabled, as both main pages do, and changing the
+network mode says that it turns on again (its template has it on).
+
 ## Stations, graphs and the status screen
 
 "Stations" is the stations table of the web's main page (airOS 8): each one's data, with
@@ -298,6 +313,7 @@ device/                  the device: its HTTP client and each page of its web as
   netmode, dhcp,         the network mode change and the management VLAN; the LANs' DHCP;
   firewall, advnet       port forwarding and the firewall; VLANs and bridges (airOS 8)
   wireless, services     the Wireless and Services pages, as each web saves them
+  radio                  the radio on or off: its wireless interface, as each web does it
   system, firmware       the System page: its settings and maintenance; firmware
   status, graphs         showing the status; the graphs of the web's main page
   tools, stations,       the web's tools; the stations table; airView

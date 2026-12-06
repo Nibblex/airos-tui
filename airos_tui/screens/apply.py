@@ -11,6 +11,7 @@ from ..device.network import main_iface, net_mode, netmode_label
 from ..device.limits import new_problems
 from ..device.discovery import discover, norm_mac
 from ..device.netmode import mgmt_blocked
+from ..device.radio import radio_on
 from ..device.services import web_endpoint, web_settings
 from ..device.system import accounts
 from ..device.status import power_report, short_status
@@ -379,6 +380,12 @@ class ApplyFlow:
             lines += ["", tr("⚠ The network mode changes: {old} → {new}. The antenna's whole "
                              "network is rebuilt.", old=netmode_label(old_mode),
                              new=netmode_label(new_mode))]
+        if radio_on(self.original, self.dev.flavor) and not radio_on(self.working,
+                                                                     self.dev.flavor):
+            lines += ["", tr("⚠ The radio turns off (its wireless interface, WLAN0): the device "
+                             "stops\n  transmitting and its wireless link goes down. If you "
+                             "reach it through that\n  link, you lose it: with test mode it "
+                             "comes back by itself; without it, only\n  over the cable.")]
         wan = main_iface(self.working, self.dev.flavor) if new_mode != "bridge" else None
         owan = main_iface(self.original, self.dev.flavor) if old_mode != "bridge" else None
         if wan and mgmt_blocked(self.working, wan) and not (owan and mgmt_blocked(self.original,

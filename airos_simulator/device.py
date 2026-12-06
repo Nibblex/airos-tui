@@ -247,10 +247,19 @@ class Device:
             self.soft_restart(3)
             self.events.append("fw-flashed")
 
+    def radio_up(self) -> bool:
+        """Whether its wireless interface (ath0) is up: not while a netconf entry of it has
+        up disabled (each web's way to turn the radio off)."""
+        c = self.running
+        return not any(c.get(f"netconf.{m.group(1)}.up") == "disabled"
+                       for k, v in c.items() if v == "ath0"
+                       for m in [re.fullmatch(r"netconf\.(\d+)\.devname", k)] if m)
+
     def v8_stations(self) -> list[dict]:
         """wireless.sta of status.cgi: one station (or, on a station, its access point), as
-        a real one, with byte counters that grow 2 Mbit/s down and 4 up; none while kicked."""
-        if time.time() < self.kicked_until.get("68:D7:9A:11:22:33", 0):
+        a real one, with byte counters that grow 2 Mbit/s down and 4 up; none while kicked,
+        nor with its radio off."""
+        if time.time() < self.kicked_until.get("68:D7:9A:11:22:33", 0) or not self.radio_up():
             return []
         up = max(0.0, time.time() - self.boot)
         return [{"mac": "68:D7:9A:11:22:33", "signal": -58, "rssi": 38, "noisefloor": -96,
@@ -764,7 +773,8 @@ class Device:
                 if dev.startswith("ath"):    # (what its stations send and get, as they grow)
                     up = max(0.0, time.time() - self.boot)
                     status.update(rx_bytes=int(up * 250_000), tx_bytes=int(up * 500_000))
-            out.append({"ifname": dev, "hwaddr": "68:D7:9A:98:FB:FF", "enabled": True,
+            on = dev != "ath0" or self.radio_up()
+            out.append({"ifname": dev, "hwaddr": "68:D7:9A:98:FB:FF", "enabled": on,
                         "status": status})
         ppp = self.pppoe_state()
         if "error" not in ppp:
@@ -889,7 +899,8 @@ class Device:
                          "chainrssi": [33, 31, 0],
                          "txpower": self.effective_power(), "distance": 750,
                          "ccq": 987, "txrate": "130", "rxrate": "117", "security": "WPA2",
-                         "count": 1, "chanbw": int(c.get("radio.1.chanbw") or 20),
+                         "count": int(self.radio_up()),
+                         "chanbw": int(c.get("radio.1.chanbw") or 20),
                          "polling": {"quality": 86, "capacity": 62}},
             "interfaces": self.interfaces(),
         }
