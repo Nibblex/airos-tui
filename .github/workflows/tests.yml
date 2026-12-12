@@ -1,0 +1,37 @@
+# Runs the test suites (tests/run.py) on each push and pull request, against the simulator on
+# 127.0.0.x, on the oldest Python the package supports and on the latest. Not the e2e scenarios
+# (they need tmux and dialog: run.py --e2e, by hand), and the QEMU suites (test_emu*) skip
+# themselves without qemu-user and their firmware.
+#
+# The actions are pinned to their commits (their version, beside them).
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  suites:
+    name: Suites (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.x"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Allow unprivileged user namespaces (test_neighbors_netns runs in one)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Run the suites
+        env:
+          AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
+        run: python -u tests/run.py
