@@ -76,8 +76,22 @@ def cli_discover(args) -> int:
                      "(they are sent about once a minute; Ctrl+C to stop earlier)…",
                      ifaces=", ".join(ifaces) or "-", seconds=f"{listen:g}"), file=sys.stderr)
     # Both searches in threads, and this one waiting: Ctrl+C reaches it, stops them, and what
-    # they found until then is shown.
+    # they found until then is shown. It waits on events of its own, not on join(): on Python
+    # 3.10, a join() that Ctrl+C interrupts marks a thread still running as finished, and the
+    # next join() then returns at once, before its results.
     stop, heard, asked = threading.Event(), [], {}
+    done: list[threading.Event] = []
+
+    def worker(target) -> threading.Thread:
+        finished = threading.Event()
+        done.append(finished)
+
+        def run():
+            try:
+                target()
+            finally:
+                finished.set()
+        return threading.Thread(target=run, daemon=True)
 
     def ask():
         try:
@@ -89,22 +103,21 @@ def cli_discover(args) -> int:
             asked["active"] = active_scan(target, ports, stop=stop)
         except Exception as e:                 # (shown here, as before: not in its thread)
             asked["error"] = e
-    workers = [threading.Thread(target=ask, daemon=True)]
+    workers = [worker(ask)]
     if active:
-        workers.append(threading.Thread(target=scan, daemon=True))
+        workers.append(worker(scan))
     if socks:
-        workers.append(threading.Thread(
-            target=lambda: heard.extend(listen_neighbors(listen, socks, stop)), daemon=True))
+        workers.append(worker(lambda: heard.extend(listen_neighbors(listen, socks, stop))))
     for w in workers:
         w.start()
     try:
-        while any(w.is_alive() for w in workers):
-            for w in workers:
-                w.join(0.2)
+        for finished in done:
+            while not finished.wait(0.2):
+                pass
     except KeyboardInterrupt:
         stop.set()
-        for w in workers:
-            w.join(2)
+        for finished in done:
+            finished.wait(2)
         print(tr("Interrupted: showing what was found so far."), file=sys.stderr)
     if "error" in asked:
         raise asked["error"]
