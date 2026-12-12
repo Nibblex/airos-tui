@@ -44,6 +44,9 @@ def _ip_key(ip: str) -> tuple:
 
 BROADCAST = "255.255.255.255"
 DISCOVERY_QUERY = b"\x01\x00\x00\x00"      # v1 query, the one of the official tool
+# Linux's IP_PKTINFO (socket has it from Python 3.12 on): with it a broadcast leaves through
+# one interface only.
+IP_PKTINFO = getattr(socket, "IP_PKTINFO", 8)
 # A range that is not one of this computer's networks is asked address by address: at most
 # this many addresses (a /22).
 MAX_SWEEP = 1024
@@ -271,12 +274,15 @@ def discover(timeout: float = 3.0, target: str = BROADCAST, port: int | None = N
         for idx, _name, ip, _mask in per_iface:      # IP_PKTINFO: leave through that interface
             try:
                 info = struct.pack("=I4s4s", idx, socket.inet_aton(ip), b"\0" * 4)
-                sock.sendmsg([DISCOVERY_QUERY], [(socket.IPPROTO_IP, socket.IP_PKTINFO, info)],
+                sock.sendmsg([DISCOVERY_QUERY], [(socket.IPPROTO_IP, IP_PKTINFO, info)],
                                0, (dests[0], port))
                 sent = True
-            except (OSError, AttributeError):
+            except OSError:
                 pass
-        if not sent:
+        # Without interfaces to leave through, as it is; when they all failed, a plain
+        # broadcast only for the general search: one meant for some networks would leave
+        # through the default route, to another network.
+        if not sent and (not per_iface or target == BROADCAST):
             try:
                 sock.sendto(DISCOVERY_QUERY, (dests[0], port))
             except OSError:
