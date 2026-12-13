@@ -3,7 +3,7 @@ title: 'rust-anything is patched and the Rust workspace passes CI'
 type: feature
 ticket: '2'
 created: '2026-12-13'
-status: built
+status: done
 baseline_revision: 'b19b27dc0933987a93128224741669f73bef9b56'
 route: full
 route_source: auto
