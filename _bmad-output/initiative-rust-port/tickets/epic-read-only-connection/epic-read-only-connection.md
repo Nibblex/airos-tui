@@ -82,4 +82,5 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Open question: The `Prompt` trait, the widget set (menu, form, text and password input, confirmation, scrollable text) and the glyph fallback table, set with OQ-3. Owner: E03's `arch-epic`; before the first screen.
 - Open question: The contracts this epic defines (Contract index): the Session in `airos-tui-flows`, and `bench.py`'s steps through the live screens. Owner: E03's `arch-epic`.
 - Open question: OQ-6 — what the program says and offers for an airOS 6 that answers only over HTTPS. Owner: E03's `arch-epic`, then E04's; before this epic.
+- Open question: Whether `bench.py` grades Memory and Live CPU with the Python or the Rust simulator; its default stays the Python's until then (E01's AD-29). Owner: E03's `arch-epic`; at this epic's first `bench.py` run.
 - Open question: OQ-7 — whether `emu6` serves airOS 6.3.26's web over plain HTTP, to test the Rust version. Owner: this epic.

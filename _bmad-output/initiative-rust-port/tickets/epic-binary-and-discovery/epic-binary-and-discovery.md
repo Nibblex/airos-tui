@@ -82,4 +82,7 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Open question: Whether a unit that takes another unit's type in its signature (`Config`) records, diffs and gates (AD-3). Owner: E02's `arch-epic`; at the first such unit.
 - Open question: `core-config`'s `size` budget (AD-4), about 995 lines; IF a port with its helpers exceeds it, THEN the builder stops and the maintainer decides a `[[size]]` decision. Owner: the maintainer; at `core-config`'s first gate.
 - Open question: The contracts this epic defines (Contract index): the journal comparison script, and `airos-tui-io`'s `AirOS` client, error enum and `Clock`. Owner: E02's `arch-epic`.
-- Waits on epic-simulator-in-rust because: its choices on packet sockets and on local time bind this epic, and `record --sandbox` must work on the uConsole before `core-debuglog`, `device-client` and `device-discovery` record.
+- Open question: How many CPython-only error texts `--messages` brings on units that take `Config` (AD-5). Owner: E02's `arch-epic`; at `core-config`'s first recording.
+- Open question: How this epic receives CDP and LLDP with no `unsafe` in the project's code, with the maintainer's yes; `pnet_datalink`'s promiscuous capture is one choice, and the user sees it (E01's AD-30). Owner: E02's `arch-epic`; at discovery.
+- Open question: Whether the simulator serves HTTPS for this epic's TLS tests. Owner: E02's `arch-epic`; at the HTTPS client.
+- Waits on epic-simulator-in-rust because: this epic tests against `airos-tui-simulator` and its journal, and inherits E01's AD-21 (patched rust-anything), AD-23 (no `enable` committed), AD-30 (raw frames) and AD-31 (jiff for local time). `record --sandbox` works on the uConsole with bubblewrap.

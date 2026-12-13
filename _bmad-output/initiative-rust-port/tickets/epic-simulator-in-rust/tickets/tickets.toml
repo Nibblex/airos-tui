@@ -1,0 +1,170 @@
+# The stories of E01 — Simulator in Rust, in the build order of its arch-epic
+# (section "Component and state flows"). Table order is build order; `id` is permanent.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The airos-tui version lives in core"
+description = "`__version__` moves to `airos_tui/core/version.py` and the package re-exports it, so `device/` no longer imports the package root and `analyze` sees no false cycle (AD-7)."
+verify = "`python3 -c 'import airos_tui; print(airos_tui.__version__)'` prints the same version as before the move, `python3 -u tests/run.py --e2e` passes, and `analyze` with AGENTS.md's excludes shows no cycle through `airos_tui/`."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04"]
+invariants = ["INV-1"]
+context = ["AGENTS.md", "pyproject.toml", "airos_tui/__init__.py", "airos_tui/device/client.py", "airos_tui/device/firmware.py", ".github/workflows/publish.yml", "_bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md"]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "rust-anything is patched and the Rust workspace passes CI"
+description = "rust-anything 5.3.1 gets our two fixes as patches with their tests and an independent review, and the workspace (with an empty `airos-tui` package), `rust/RULES.md` and CI's `rust` job stand up green. The maintainer approves the upstream report before it is sent; story 3 proves the `_` fix on `N_`, stories 4 and 5 prove the size fix, and stories 3 to 12 extend the CI job."
+verify = "Each patch's test fails on stock v5.3.1 and passes patched; CI's `rust` job is green on x86_64 and aarch64 and fails on a planted `>>> rust-anything:` block; the drafted issue and pull request wait in `rust/patches/rust-anything-5.3.1/` for the maintainer's yes."
+covers = ["E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15", "E01-REQ-16", "E01-REQ-17", "E01-REQ-18"]
+invariants = ["INV-2", "INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md", ".github/workflows/tests.yml"]
+after = []
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "core-i18n passes gate and serves the catalog"
+description = "The first unit, `core-i18n`, passes gate with the embedded catalog and C6's API, and the catalog test guards every msgid of the Rust code. It gives `repr.rs` to story 4 and the catalog to stories 6 onward."
+verify = "`rust-anything gate` passes on `core-i18n`; `cargo clippy --manifest-path rust/units/core-i18n/Cargo.toml --all-targets -- -D warnings` passes; the catalog test passes, and fails when a test adds a msgid with no Spanish entry."
+covers = ["E01-REQ-07", "E01-REQ-19", "E01-REQ-20", "E01-REQ-21", "E01-REQ-22", "E01-REQ-23", "E01-REQ-24"]
+invariants = ["INV-2", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "airos_tui/core/i18n.py", "airos_tui/locales/es.json"]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "sim-data passes gate, airView proved by fingerprints"
+description = "`sim-data`, the first unit on top of a gated unit (`core-i18n`), passes gate with the simulator's helpers, CPython's `Random` and the tables, and `airview_payload` matches the Python's by sha256 fingerprints (AD-25, AD-26). Its helpers and JSON writer serve stories 5 onward."
+verify = "`rust-anything gate` passes on `sim-data` with `core-i18n` named gated in its `size` check, and its fingerprint test matches about 60 airView payloads against `python3 -I`."
+covers = ["E01-REQ-06", "E01-REQ-19", "E01-REQ-20", "E01-REQ-21", "E01-REQ-25", "E01-REQ-26"]
+invariants = ["INV-2", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "airos_simulator/data.py"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "sim-cfgfile and sim-frames pass gate on top of sim-data"
+description = "`sim-cfgfile` and `sim-frames` pass gate on top of `sim-data`, a second proof of story 2's size patch (AD-21, AD-25). `SIM_PASSWORDS` serves story 12's shared password file, and the frames serve story 10."
+verify = "`rust-anything gate` passes on `sim-cfgfile` and `sim-frames`, and their `size` check names `sim-data` as gated."
+covers = ["E01-REQ-06", "E01-REQ-19", "E01-REQ-20", "E01-REQ-21"]
+invariants = ["INV-2", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "airos_simulator/cfgfile.py", "airos_simulator/frames.py"]
+after = [4]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "airos-tui-simulator serves airOS 8 login, configuration and test mode"
+description = "`airos-tui-sim` and the `airos-tui-simulator` binary answer airOS 8's login, status, configuration reads and writes, test mode, restarts and moved addresses in the Python's order of checks, with every flag of C1 but `--seed`, C2's journal, jiff for local times (AD-31) and `sim-data`'s helpers (AD-25). With `AIROS_SIM=rust` the e2e scenarios start the binary through `SIM_CMD`, and stories 7 to 12 extend this server and its journal."
+verify = "With `AIROS_SIM=rust`, the e2e scenarios that use only this story's paths pass; bad command lines give the Python simulator's exit code and `error:` message, in argparse's layout, in English and Spanish; a PUT gets the 501 page, an unknown path with a session the 404, and a request while restarting is closed unanswered and journaled `answered: false`; the journal file has mode 600."
+covers = ["E01-REQ-27", "E01-REQ-28", "E01-REQ-29", "E01-REQ-30", "E01-REQ-31", "E01-REQ-37", "E01-REQ-38", "E01-REQ-49"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "airos_simulator/server.py", "airos_simulator/device.py", "airos_simulator/web8.py", "airos_simulator/cli.py", "airos_simulator/i18n.py", "airos_simulator/data.py", "airos_tui/core/i18n.py", "tests/_common.py", "tests/e2e/e2e.py"]
+after = [5]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "airos-tui-simulator serves airOS 8 maintenance"
+description = "The Rust simulator serves airOS 8's maintenance as the Python one does: the configuration backups, firmware upload, check, download and flash, first setup and the factory password, reset, provisioning mode, the password change, emergency mode and the support file."
+verify = "With `AIROS_SIM=rust`, the e2e scenarios of backups, firmware update and check, first setup, reset and emergency mode pass, as they do against the Python simulator."
+covers = ["E01-REQ-28", "E01-REQ-32"]
+invariants = ["INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "airos_simulator/device.py", "airos_simulator/web8.py", "airos_simulator/cli.py"]
+after = [6]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "airos-tui-simulator serves airOS 8 live and network pages"
+description = "The Rust simulator serves the rest of airOS 8 as the Python one does: the tools (ping, traceroute, speed test, IP scan, device discovery), airView, the site survey, the station kick, the firewall, port forwarding, DHCP and PPPoE listings, the country, UISP and the warnings."
+verify = "With `AIROS_SIM=rust`, the e2e scenarios of the tools, airView, graphs, PPPoE and the network pages pass, as they do against the Python simulator."
+covers = ["E01-REQ-28", "E01-REQ-32"]
+invariants = ["INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "airos_simulator/device.py", "airos_simulator/web8.py", "airos_simulator/data.py"]
+after = [7]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "airos-tui-simulator serves airOS 6"
+description = "The Rust simulator serves airOS 6 as the Python one does: its login and per-request sessions, its pages, apply and discard, and PPPoE. Story 11 seeds its session draws."
+verify = "With `AIROS_SIM=rust`, the airOS 6 e2e scenario passes, as it does against the Python simulator."
+covers = ["E01-REQ-28", "E01-REQ-33"]
+invariants = ["INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "airos_simulator/device.py", "airos_simulator/web6.py"]
+after = [8]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "airos-tui-simulator answers discovery and sends CDP and LLDP"
+description = "The Rust simulator answers Ubiquiti discovery on any address and port, journals its datagrams and sends CDP and LLDP through `pnet_datalink` (AD-30). Story 12's `serve_discovery` call starts the same responder."
+verify = "With `AIROS_SIM=rust`, every e2e scenario passes; inside a network namespace, the Python `airos-tui --discover` finds `airos-tui-simulator` by Ubiquiti discovery and LLDP, and by CDP once `discovery.cdp.status=enabled` is applied; without privilege `--announce` exits 2 with C1's message; the journal holds one `udp` line per datagram."
+covers = ["E01-REQ-28", "E01-REQ-34", "E01-REQ-35", "E01-REQ-36", "E01-REQ-37"]
+invariants = ["INV-3", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "airos_simulator/server.py", "airos_simulator/frames.py", "airos_simulator/cli.py", "airos_simulator/device.py", "tests/test_neighbors_netns.py"]
+after = [9]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "Seeded sessions make the airOS 8 recording replay at 100 %"
+description = "`--seed` makes both simulators' sessions repeatable, airOS 6's included, and the airOS 8 recording of the Python simulator, over the paths of stories 6 to 8, replays at 100 % against the Rust one, locally and in CI (AD-27, AD-28)."
+verify = "`app replay` of the airOS 8 recording passes at 100 % against the debug `airos-tui-simulator`, locally and in CI; `--seed 1 --airos 6` gives both simulators the same first session cookie; `python3 -u tests/run.py` and `rust-anything diff` on the three `sim-*` units still pass."
+covers = ["E01-REQ-28", "E01-REQ-39", "E01-REQ-40", "E01-REQ-41", "E01-REQ-42"]
+invariants = ["INV-1", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "airos_simulator/web8.py", "airos_simulator/web6.py", "airos_simulator/cli.py", "airos_simulator/device.py"]
+after = [10]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "The suites pass against the Rust simulator"
+description = "The control API and the shim let every in-process suite run against the Rust simulator with `AIROS_SIM=rust`, seven named cases excepted, with `SIM_PASSWORDS` shared through `--sim-passwords`; `bench.py` and `test_neighbors_netns.py` take the binary, and CI's `suites-rust-sim` job runs the suites and the e2e scenarios (AD-29)."
+verify = "`AIROS_SIM=rust python3 -u tests/run.py --e2e` passes with seven cases skipped, those seven pass without `AIROS_SIM`, and CI's `suites-rust-sim` job is green; the `--journal` file holds no `/__sim/` line; closing standard input ends the binary; `bench.py` with `AIROS_SIM=rust` starts the binary, and its default is unchanged."
+covers = ["E01-REQ-28", "E01-REQ-37", "E01-REQ-43", "E01-REQ-44", "E01-REQ-45", "E01-REQ-46", "E01-REQ-47", "E01-REQ-48"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "tests/_common.py", "tests/run.py", "tests/e2e/e2e.py", "tests/test_neighbors_netns.py", "tests/bench/bench.py", ".github/workflows/tests.yml"]
+after = [11]
+hitl = false
+risk = "high"
+refine = true
