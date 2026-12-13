@@ -16,7 +16,7 @@ import urllib.parse
 import uuid
 import warnings
 
-from .. import __version__
+from ..core.version import __version__
 from ..core.i18n import tr
 from ..core.errors import AirOSError, AuthError, SetupRefused
 from ..core.config import (Config, _fmt_countdown, _int, js_parse_float, js_parse_int,

@@ -37,7 +37,7 @@ airos-tui = "airos_tui.cli:main"
 airos-tui-simulator = "airos_simulator:main"
 
 [tool.hatch.version]
-path = "airos_tui/__init__.py"
+path = "airos_tui/core/version.py"
 
 [tool.hatch.build]
 exclude = ["**/__pycache__", "*.pyc"]

@@ -1,6 +1,6 @@
 # Publishes airos-tui to PyPI on each published GitHub release, through PyPI's trusted
 # publishing (OIDC: no token stored anywhere). The release's tag must be "v" and the version
-# in airos_tui/__init__.py (v2.0 for 2.0); otherwise nothing is published.
+# in airos_tui/core/version.py (v2.0 for 2.0); otherwise nothing is published.
 #
 # On PyPI, the trusted publisher: owner Nibblex, repository airos-tui, workflow publish.yml,
 # environment pypi. The actions are pinned to their commits (their version, beside them).
@@ -31,7 +31,7 @@ jobs:
         run: |
           version=$(python -c 'import airos_tui; print(airos_tui.__version__)')
           if [ "$TAG" != "v$version" ]; then
-            echo "::error::the release's tag ($TAG) is not v$version (airos_tui/__init__.py)"
+            echo "::error::the release's tag ($TAG) is not v$version (airos_tui/core/version.py)"
             exit 1
           fi
       - name: Build the sdist and the wheel, and check them

@@ -13,7 +13,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from .. import __version__
+from ..core.version import __version__
 from ..core.i18n import tr
 from ..core.errors import AirOSError
 from ..core.config import Config, DATA_DIR, _int

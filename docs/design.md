@@ -303,6 +303,7 @@ The modules, in three folders by layers (each one only uses the ones above it):
 ```text
 core/                    the base, which knows nothing of the device's pages
   i18n, errors           the translations; the client's errors
+  version                the program's version (the package's root re-exports it)
   config                 system.cfg and small helpers (a value, a key, a check, the IPs)
   validation             single values, as each web checks its fields; quick settings
   debuglog               --debug: the file of what is sent and answered, secrets hidden

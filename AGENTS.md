@@ -16,7 +16,7 @@ Terminal UI that configures Ubiquiti airMAX antennas (airOS 8 and airOS 6) over 
 ## Where things are
 
 - Layers: `airos_tui/core/` → `device/` (HTTP client and each web page as a model, no UI) → `screens/` (dialog and menus) → `cli.py`. Never import from a later layer.
-- Releases: bump `__version__` in `airos_tui/__init__.py`, then publish a GitHub release tagged `v<version>`; `.github/workflows/publish.yml` uploads it to PyPI and refuses a tag that does not match.
+- Releases: bump `__version__` in `airos_tui/core/version.py`, then publish a GitHub release tagged `v<version>`; `.github/workflows/publish.yml` uploads it to PyPI and refuses a tag that does not match.
 
 ## Running and verifying
 

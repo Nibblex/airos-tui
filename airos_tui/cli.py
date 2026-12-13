@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-from . import __version__
+from .core.version import __version__
 from .core.i18n import (current_language, detect_language, LANGUAGES, LOCALE_DIR, N_, set_language,
                         tr)
 from .core.errors import AirOSError, AuthError, SetupRefused
