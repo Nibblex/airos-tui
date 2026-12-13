@@ -1,5 +1,9 @@
 # Rust migration plan: airos-tui (Python)
 
+> **How this report was made** (note added by hand, 2026-12-13; the rest is the tool's output as printed): `rust-anything analyze --whole-app --exclude '_bmad/**' --exclude '.agents/**' --exclude 'tests/**' -o <this file>`, with rust-anything 5.3.1 as released (without AD-21's patches), on the tree of `rust-port`'s `57a57d3`, right after AD-7's move (E01, story 1). The tool's "Left out" line names only the `_bmad/` files, and it counts test files even under `tests/**` (the 38th is `tests/bench/bench.py`, added after the first report). The same command before the move gave the 3 units of [rust-anything-analyze.md](rust-anything-analyze.md), with `airos_tui/`, `device/` and `screens/` in one tangled piece.
+>
+> **What the spine overrides here:** units are the modules of `core/` and `device/`, one each, not folders; `screens/`, `cli.py`, `core/errors.py` and `core/version.py` are not units (AD-1), so "Start here" and the waves give the import order only. The shape is not a server: airos-tui is an interactive TUI and the simulator the one server, with no front door (AD-6), so D1's axum answer does not apply.
+
 1 package, 59 source files (19713 lines), 38 test files, 0 UI files, grouped into 5 units.
 
 > Planned: everything. Left out: files `--exclude` matches: 14 files (`_bmad/method/scripts/`, `_bmad/scripts/`). `--package`, `--include` and `--exclude` choose what is planned.
