@@ -5,7 +5,7 @@ version: 1.4.0
 status: final
 created: "2026-12-12"
 updated: "2026-12-12"
-sources: [README.md, docs/design.md, AGENTS.md, _bmad-output/research/rust-anything-analyze.md]
+sources: [README.md, docs/design.md, AGENTS.md, _bmad-output/initiative-rust-port/research/rust-anything-analyze.md]
 ---
 
 # airos-tui in Rust
