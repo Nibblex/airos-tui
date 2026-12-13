@@ -1,0 +1,90 @@
+# The epics of initiative-rust-port, adopted verbatim from the PRD's Epic map (E01 to E09).
+# Table order is build order. `id` is permanent, never reused.
+
+[[epic]]
+id = 1
+slug = "epic-simulator-in-rust"
+title = "Simulator in Rust"
+description = "airos-tui-simulator runs in Rust for airOS 8 and airOS 6, proved against the Python simulator, and every later epic tests against it."
+covers = ["E01", "CAP-1"]
+okrs = []
+
+[[epic]]
+id = 2
+slug = "epic-binary-and-discovery"
+title = "Binary and discovery"
+description = "The airos-tui binary answers --version, speaks English and Spanish, keeps the Data folder and lists antennas with --discover, shipped as the first 0.x on GitHub and crates.io."
+covers = ["E02", "CAP-2", "CAP-3"]
+okrs = ["OKR-1", "OKR-4"]
+after = [{ epic = 1, needs = "the Rust simulator with --journal and its line format, the workspace with rust/RULES.md, the gated core-i18n, and E01's choices on packet sockets and local time" }]
+
+[[epic]]
+id = 3
+slug = "epic-read-only-connection"
+title = "Read-only connection"
+description = "The maintainer connects to an antenna in the new interface and checks the link and aims it without changing anything (UJ-1)."
+covers = ["E03", "CAP-3", "CAP-4", "CAP-5"]
+okrs = ["OKR-2", "OKR-3"]
+after = [{ epic = 2, needs = "the gated core-* units and device-network, device-limits, device-client and device-discovery; airos-tui-io's AirOS client, error enum, Clock and Data folder; the journal comparison script" }]
+
+[[epic]]
+id = 4
+slug = "epic-writing-with-test-mode"
+title = "Writing with test mode"
+description = "The maintainer applies a quick setting or any configuration key with test mode, keeps or reverts it, and the program follows the antenna if it moves (UJ-2)."
+covers = ["E04", "CAP-6", "CAP-7"]
+okrs = []
+after = [{ epic = 3, needs = "the Session, the Prompt trait, the widgets, the panic recovery of the terminal, and the gated device-wireless, device-system, device-netmode, device-services and device-status units" }]
+
+[[epic]]
+id = 5
+slug = "epic-wireless"
+title = "Wireless"
+description = "The maintainer changes every setting of the Wireless section with test mode, on airOS 8 and on airOS 6 over HTTP."
+covers = ["E05", "CAP-7"]
+okrs = []
+after = [{ epic = 4, needs = "pending changes, safe write and Test mode in flows, and their screens" }]
+
+[[epic]]
+id = 6
+slug = "epic-network"
+title = "Network"
+description = "The maintainer changes the antenna's network, its management IP included, with test mode, and the program follows the antenna to its new address."
+covers = ["E06", "CAP-8"]
+okrs = []
+after = [
+  { epic = 4, needs = "pending changes, safe write, Test mode and following the antenna in flows, and their screens" },
+  { epic = 5, needs = "the gated device-dhcp, device-firewall, device-advnet and device-radio units" },
+]
+
+[[epic]]
+id = 7
+slug = "epic-services-and-system-settings"
+title = "Services and System settings"
+description = "The maintainer changes the Services page, UISP, the device, the date, the accounts and the location, each as its web saves it."
+covers = ["E07", "CAP-9"]
+okrs = []
+after = [{ epic = 4, needs = "pending changes, safe write and Test mode in flows, and their screens" }]
+
+[[epic]]
+id = 8
+slug = "epic-maintenance"
+title = "Maintenance"
+description = "The maintainer readies a freshly reset antenna: first setup, the antenna's backups, firmware downloaded on the uConsole and updated, reboot, reset and the support file (UJ-3)."
+covers = ["E08", "CAP-10", "CAP-11"]
+okrs = []
+after = [{ epic = 4, needs = "pending changes, safe write, Test mode and following the antenna (its backup plan included) in flows; this epic loads backups into pending changes" }]
+
+[[epic]]
+id = 9
+slug = "epic-3-0-0-and-the-python-retired"
+title = "3.0.0 and the Python retired"
+description = "airos-tui 3.0.0 ships on GitHub and crates.io without bindings, the last PyPI release points to it, and O1 is graded."
+covers = ["E09", "CAP-2", "CAP-12"]
+okrs = ["OKR-1", "OKR-2", "OKR-3", "OKR-4"]
+after = [
+  { epic = 5, needs = "every E05 unit gated and its journeys passing" },
+  { epic = 6, needs = "every E06 journey passing" },
+  { epic = 7, needs = "every E07 setting passing" },
+  { epic = 8, needs = "every E08 journey passing" },
+]
