@@ -3,7 +3,7 @@ title: 'The airos-tui version lives in core'
 type: refactor
 ticket: '1'
 created: '2026-12-13'
-status: built
+status: done
 baseline_revision: '9c1e1b2a4cc7e6188270a7b8caf8831540463ca0'
 route: oneshot
 route_source: auto
