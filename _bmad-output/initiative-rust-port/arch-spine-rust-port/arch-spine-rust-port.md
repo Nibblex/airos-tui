@@ -1,7 +1,7 @@
 ---
 title: "airos-tui in Rust: architecture spine"
 template: arch-spine
-version: 1.0.0
+version: 1.1.0
 status: final
 created: "2026-12-12"
 updated: "2026-12-13"
@@ -151,6 +151,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** A unit's Rust code lives in its crate's `src/port.rs` and `src/port/` modules. A unit takes the crates of the units it imports as path dependencies.
 - **Rule:** Code that is not a unit's port (I/O edges, flows, the interface, the simulator's server) lives in the product crates. Product crates depend on unit crates, never the reverse.
 - **Why:** gate counts every file of a plain path dependency and leaves a gated unit crate out (verified, see Context). The layout itself asks for no `[[size]]` decision; AD-4 names the units whose budget E01 and E02 measure.
+- **Note (1.1.0):** rust-anything 5.3.1 never recognizes a gated dependency, so `size` counts it whole. E01's AD-21 patches it until a release carries the fix ([E01's design](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md#ad-21--rust-anything-with-the-gated-dependency-fix)).
 
 ### AD-3 — PyO3 never reaches a binary
 - **Binds:** all
@@ -168,6 +169,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** The simulator keeps its own copy in `airos-tui-sim-data` (AD-19).
 - **Rule:** A helper uses a crate where one exists, for example serde_json's `Formatter` for Python's separators and `ensure_ascii`.
 - **Rule:** Gate's `size` allows 3 times the Python module's lines plus 50: about 995 for `core-config` and 1,427 for `sim-data`. IF a builder finds that a port with its helpers exceeds that, THEN the builder stops and the maintainer decides on a `[[size]]` decision.
+- **Rule:** Python's `repr()` of a text lives once, in `airos-tui-core-i18n`'s `src/port/repr.rs`, because `tr()` needs it for `{name!r}`. `core-config` and `sim-data` call it (amended in 1.1.0, from E01's design).
 - **Rule:** A builder who adds a helper runs `core-config`'s gate again.
 
 ### AD-5 — Errors and messages keep their text (D2)
@@ -329,6 +331,8 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 | Lints | Every product crate has `#![forbid(unsafe_code)]`; every unit's `src/port.rs` keeps the `#![forbid(unsafe_code)]` that rust-anything writes, which also covers `src/port/`. Workspace clippy denies `unwrap_used`, `expect_used`, `panic`, `todo` and `unimplemented` outside tests. CI runs `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo clippy --manifest-path rust/units/<unit>/Cargo.toml --all-targets -- -D warnings` on every unit (INV-7). |
 | Tests | `cargo test` for Rust, including flows against `airos-tui-sim` in-process on 127.0.0.160 to 127.0.0.199, which no Python suite uses. Whole-program scenarios are Python scripts that drive tmux, under `tests/e2e/`, with no third-party Python packages. |
 | Screen markers | A screen that `bench.py` or an e2e scenario drives keeps a stable title and key path. A change to either updates the script in the same commit. |
+| Unit crate code | `src/port.rs` holds only the recorded exports: `refresh` binds every `pub fn` there. Helpers, tables and native code of a unit crate live in modules under `src/port/` (E01's AD-24). |
+| Port parameters | A port keeps the bridge's parameter types: `serde_json::Value` for a `dict` or an unhinted parameter. It answers a value of the wrong shape as the original does, through the helpers; an own typed parameter would turn `AttributeError` into `TypeError` (E01's AD-24). |
 | Language | Code, comments, documents and plans in English. Spanish only in the catalog. |
 
 ## Stack
@@ -352,7 +356,8 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 | regex | 1.13.2 | Regexes (AD-9) |
 | fancy-regex | 0.21.0 | Only patterns with lookaround or backreferences |
 | md-5 | 0.11.0 | The firmware check (the MAC's md5) and the downloaded file's md5 |
-| nix | 0.32.0 | Socket options, `IP_PKTINFO`, `getifaddrs`, packet sockets for CDP and LLDP |
+| nix | 0.32.0 | Socket options, `IP_PKTINFO`, `getifaddrs` (not packet sockets: it has no safe `sockaddr_ll` and no `PACKET_ADD_MEMBERSHIP`) |
+| pnet_datalink | 0.35.0 | The simulator's CDP and LLDP frames; E02 chooses how to receive them without `unsafe` (E01's AD-30) |
 | Python | 3.10+ | The reference until E09; the test scripts and `bench.py` also after E09 |
 
 ## Structural seed and operations
@@ -432,9 +437,9 @@ erDiagram
 | Unit crates: layout, names, features (AD-1 to AD-3) | Settled here | E01 | `rust/units/` |
 | Message catalog and `tr()` (AD-17) | Settled here | E01 | `rust/units/core-i18n/` |
 | Port rules for agents (conventions) | Settled here; E01 copies them | E01 | `rust/RULES.md` |
-| Simulator command line, including `--journal` and a deterministic mode | To define | E01 | E01's `arch-epic` |
-| Request journal: line format (AD-12 lists the minimum fields) | To define | E01 | E01's `arch-epic` |
-| How the Python suites run against the Rust simulator | To define | E01 | E01's `arch-epic` |
+| Simulator command line, including `--journal` and a deterministic mode | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C1, C5) |
+| Request journal: line format (AD-12 lists the minimum fields) | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C2) |
+| How the Python suites run against the Rust simulator | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C3, C4) |
 | Journal comparison script | To define | E02 | E02's `arch-epic` |
 | Antenna HTTP client (`AirOS`), error enum, `Clock` in `airos-tui-io` | To define | E02 | E02's `arch-epic` |
 | Data folder: files and formats | Inherited (INV-5) | E02 | [docs/design.md](../../../docs/design.md#the-connection-screen-first-setup-and-the-interface) |
@@ -460,6 +465,8 @@ Units go in import order (AD-1). E01 to E03 and E05 port units; E04 and E06 to E
 | E09 | CAP-2 (3.0.0), CAP-12 | Bindings removed from every unit (AD-3) | Release of all crates | AD-3, AD-20 |
 
 ## Explicitly deferred decisions
+
+[E01's design](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md) settled every row that E01 owns (its AD-21 to AD-32), on 2026-12-13.
 
 | Decision | Owner | Revisit when |
 |---|---|---|

@@ -1,0 +1,177 @@
+# E01 — Simulator in Rust: the contracts later epics consume.
+# Companion of arch-epic-simulator-in-rust.md (C1 to C5). Owner: epic-simulator-in-rust.
+# Changing a field here is a contract change: the consumers listed under each section follow.
+schema: airos-tui/sim-contracts@1
+
+simulator_cli:                      # C1: `airos-tui-simulator` (Rust) and `python3 -m airos_simulator`
+  consumers: [tests/_common.py, tests/sim_rust.py, tests/e2e/, tests/bench/bench.py, "app record / app replay"]
+  reference: >-
+    airos_simulator/cli.py is the reference for validations, error texts, exit codes and the
+    help's layout. The Rust binary takes every flag below with the same name, type, default,
+    choices, checks and meaning; its help and error texts come from the catalog (lexopt, AD-16).
+  errors: >-
+    A bad command line exits with code 2 and writes argparse's layout to standard error: the
+    `usage: ...` line, then `<prog>: error: <message>`, both translated ("uso: " in Spanish).
+    `--help` exits 0 and starts with "usage: " ("uso: ").
+  flags:
+    - {name: --airos, type: int, choices: [6, 8], default: 8}
+    - {name: --port, type: int, default: 8080, metavar: PORT}
+    - {name: --user, type: str, default: ubnt}
+    - {name: --password, type: str, default: ubnt}
+    - {name: --restart, type: float, default: 8.0, meaning: seconds without answering after applying}
+    - {name: --test-time, type: int, default: 180, meaning: test mode length in seconds}
+    - {name: --mode, type: str, choices: [bridge, router], default: bridge}
+    - {name: --mgmt-ip, type: str, check: "must start with 127. (error: --mgmt-ip must be within 127.0.0.0/8)"}
+    - {name: --dhcp-ip, type: str, default: 127.0.0.77}
+    - {name: --advanced, type: flag}
+    - {name: --station, type: flag}
+    - {name: --web-follow, type: flag}
+    - {name: --discovery, type: int, meaning: answer Ubiquiti discovery on 127.0.0.1:PORT}
+    - {name: --announce, type: str, meaning: "send CDP and LLDP through IFACE (root or CAP_NET_RAW; pnet_datalink, AD-30); failure: '--announce needs root or CAP_NET_RAW ({error})', exit 2"}
+    - {name: --announce-every, type: float, default: 60.0}
+    - {name: --emergency, type: int, choices: [0, 1, 2, 3]}
+    - {name: --fw-update, type: str, check: "airOS 8 only; normalized as fw_update_arg (VERSION or offline); errors as cli.py"}
+    - {name: --no-setup-wizard, type: flag}
+    - {name: --first-setup, type: flag}
+    - {name: --factory-password, type: flag}
+    - {name: --airview-period, type: float, default: 1.0}
+    - {name: -v/--verbose, type: flag, meaning: log every request to stderr}
+    - {name: --lang, type: str, choices: [en, es]}
+    - {name: --seed, type: int, new: true, both: true, meaning: "deterministic sessions (deterministic_mode)"}
+    - {name: --journal, type: str, new: true, meaning: "write the request journal to FILE (journal)"}
+    - {name: --control, type: flag, new: true, meaning: "answer the control API (control_api)"}
+    - {name: --bind, type: str, new: true, test_only: true, meaning: "the first listener's address, as make_server(bind=); default 127.0.0.1"}
+    - {name: --sim-passwords, type: str, new: true, test_only: true, meaning: "a file shared by simulators of one test process: hash and password of each sim_hash, one tab-separated pair per line"}
+
+deterministic_mode:                 # C5 / AD-27
+  flag: --seed N
+  generator: "CPython random.Random(N); each draw is getrandbits(128) written as 32 lowercase hex digits"
+  getrandbits_128: "four 32-bit MT19937 outputs, the first one least significant (CPython's order)"
+  draws_in_order:
+    airos8_login: [session_id, csrf_token]          # web8.py:82, POST /api/auth
+    airos6_new_session: [session_id, form_token]    # web6.py:24-26, any request without a known session
+  unchanged: "the wall clock; values that depend on it are app record's [..] wildcards"
+  without_flag: "secrets.token_hex(16) in Python; 16 bytes of /dev/urandom in hex in Rust"
+
+journal:                            # C2 / AD-12 (spine)
+  consumers: ["E02 (--discover --active-scan)", "E03 to E09 (journeys)"]
+  started_by: "airos-tui-simulator --journal FILE"
+  file: "JSON Lines, UTF-8; FILE truncated at start, mode 0600; one line per entry, flushed after each"
+  order: >-
+    `seq` counts every kind together. The simulator assigns it under the journal's own mutex when
+    it writes the entry's line: after the answer, after the close without an answer, or after the
+    datagram is handled.
+  excludes: "requests answered by control_api"
+  secrets: >-
+    A journal holds what clients sent, passwords included. It is a test file: written only into the
+    test's own temporary folder, never committed, never attached to a report (INV-4).
+  entries:
+    http:
+      v: "integer 1"
+      seq: "integer, from 1"
+      kind: '"http"'
+      t: "float, UNIX seconds when the request head was read"
+      at: '"IP:PORT" that received the request'
+      peer: '"IP:PORT" of the client'
+      method: "string, as sent"
+      path: "string, without the query"
+      query: "[[name, value], ...] as parse_qsl(keep_blank_values=True) decodes it, in order"
+      headers: "[[name, value], ...] every header, in the order received, names as sent"
+      form: >-
+        [[name, value], ...]: the multipart parts without a filename; or, for any other non-empty
+        body, whatever its Content-Type, the body parsed as parse_qsl does (server.py:64-66)
+      files: "[{name, filename, content_type, size, sha256}] the multipart parts with a filename, in order"
+      body_size: "integer, bytes of the body read; for an unanswered request, the declared Content-Length, or null"
+      body_sha256: "hex sha256 of the body read; null when not read"
+      answered: "bool; false when restarting or not at this address (closed with no answer, body not read)"
+      status: "integer, or null when not answered"
+      unanswered_entry: "form and files are empty lists"
+    udp:
+      v: "integer 1"
+      seq: "integer"
+      kind: '"udp"'
+      t: "float"
+      at: '"IP:PORT" that received the datagram (--discovery)'
+      peer: '"IP:PORT"'
+      data: "hex of the datagram"
+      answered: "bool; false when discovery is off or the datagram is not a v1 query (01 00 ...)"
+  comparison:                       # what the comparison script (spine AD-12) normalizes; listed so both sides agree
+    ignored: [seq, t, peer]
+    normalized: ["User-Agent version", "multipart boundary in Content-Type and in the body", "query value of `_`", "session cookie and X-CSRF-ID values when no --seed", "files[].sha256 and body_sha256 of the program's own backups"]
+    header_names: "compared without case"
+    header_order: "compared"
+
+control_api:                        # C3 / AD-29
+  enabled_by: --control
+  without_flag: "a /__sim/ path is an ordinary path: the webs answer it as the Python's do, and the journal records it"
+  where: >-
+    under /__sim/ on every listener the simulator has opened; every listener stays open until the
+    process exits, and the shim uses the first one
+  lifetime: "with --control, the process exits when its standard input reaches end of file"
+  format: 'JSON bodies; bytes as {"$hex": "..."}; times as UNIX seconds (float)'
+  locking: "each control request runs under the device's lock, and never ticks test mode"
+  endpoints:
+    - method: GET
+      path: /__sim/state
+      answers: "every field below, and `now`"
+    - method: POST
+      path: /__sim/state
+      body:
+        replace: "{running|saved|system: {key: value}}: a whole configuration"
+        cfg: "{running|saved|system: {key: value or null}}: set or delete keys"
+        set: "{field: value}: any writable field"
+        sessions: "{clear: bool, delete: [session id]}"
+        events: "{clear: bool, append: [string]}"
+        sim_passwords: "{hash: password}: merged into the shared registry"
+      applied_in_order: [replace, cfg, set, sessions, events, sim_passwords]
+      answers: "the state after the change"
+    - method: POST
+      path: /__sim/call
+      body: '{"name": NAME, "args": [...]}'
+      names: [tick, airview_data, firewall_listing, portfw_listing, reachable_ips, discovery_reply, status,
+              effective_power, endpoints, leases, set_password, backup_file, serve_discovery]
+      serve_discovery: "args [bind, port]: also answer Ubiquiti discovery there, as S.serve_discovery does"
+      answers: '{"result": ...}'
+    - method: POST
+      path: /__sim/stop
+      answers: '{"ok": true}, then the process exits'
+  fields:
+    read_only: [version, at, now]
+    writable: [user, password, pw_hash, restart, test_secs, ip_follow, follow, web_follow, dhcp_ip,
+               running, saved, system, modified, sessions, down_until, wizard, setup_pending,
+               factory_password, setup_before_backup, survey_until, backup_loaded, fw_version,
+               fw_pending, fw_third_party, fw_available, fw_check_error, fw_download_seconds,
+               fw_download_started, flash_delay, emerg_reason, provmode_until, pings, speedtest,
+               speedtest_speedup, airview_period, airview_frame, airview_at, on_vlan, radio_caps,
+               unms_state, kicked_until, test_until, boot, events, ui_lang, ppp_up_at,
+               prev_running, running_cfg_at]
+
+suites_switch:                      # C4 / AD-29
+  env:
+    AIROS_SIM: '"rust" runs the suites against the Rust binary; unset or "python" keeps the Python simulator'
+    AIROS_SIM_BIN: "path of the binary; default rust/target/debug/airos-tui-simulator"
+  tests/_common.py:
+    S: "airos_simulator (Python), or tests/sim_rust.py (the shim)"
+    SIM_CMD: '[sys.executable, airos_simulator/__main__.py], or [AIROS_SIM_BIN]; e2e and test_neighbors_netns.py start it'
+    PYTHON_SIM_ONLY: "the names of the cases skipped with AIROS_SIM=rust, each with its reason"
+  tests/bench/bench.py: "reads AIROS_SIM and AIROS_SIM_BIN itself; its default is E03's decision"
+  shim: >-
+    tests/sim_rust.py. make_server(...) takes the Python's keyword arguments, starts the binary
+    with the matching flags, --control, one --sim-passwords file per test process and its
+    standard input on a pipe, waits until the binary answers, sets the fields that have no flag
+    (flash_delay), and returns an object with dev, serve_forever, shutdown, server_close,
+    server_address and cluster.shutdown(). dev reads and writes through control_api: running,
+    saved and system are mappings that write through per key; sessions and events are proxies
+    whose clear(), append() and deletion each send one request; `with dev.lock:` is a no-op;
+    method calls go to /__sim/call. main(args) runs the binary with args, copies its standard
+    output and error to sys.stdout and sys.stderr, and raises SystemExit with its exit code.
+    serve_discovery(dev, bind, port) is a call. Data that needs no server (BOARD, MAC, cfg_text,
+    Device used as test data, the frames) comes from the Python simulator.
+  python_sim_only:
+    - {case: "tests/test_app.py: HTTPS through srv.socket wrapped in TLS", reason: "the Rust simulator serves HTTP only"}
+    - {case: "tests/test_discovery.py: an HTTPS simulator through srv.socket", reason: "the Rust simulator serves HTTP only"}
+    - {case: "tests/test_limits.py: d.effective_power replaced", reason: "a Python method cannot be replaced in the binary"}
+    - {case: "tests/test_pppoe.py: the airOS 6 PPPoE page rendered by S.Handler", reason: "it renders the Python handler's page in-process"}
+    - {case: "tests/test_i18n.py: S.detect_language", reason: "a Python function; core-i18n's cargo test covers the Rust one"}
+    - {case: "tests/test_firmware.py: S.fw_update_arg", reason: "a Python function; the binary's --fw-update errors are checked through S.main"}
+    - {case: "tests/test_neighbors_netns.py: the library simulator at 10.77.0.5", reason: "the command line accepts 127.0.0.0/8 only"}
