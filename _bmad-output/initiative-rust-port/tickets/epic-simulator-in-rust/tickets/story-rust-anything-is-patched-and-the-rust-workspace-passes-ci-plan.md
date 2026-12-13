@@ -78,7 +78,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - [x] `rust/Cargo.toml`, `rust/rust-toolchain.toml`, `rust/clippy.toml`, `rust/airos-tui/{Cargo.toml,src/lib.rs}`, `.gitignore` -- workspace (members `airos-tui`, `crates/*`; exclude `units/*`), channel 1.99.1 with clippy and rustfmt, edition 2024, `rust-version` 1.97, workspace lints, lib only -- E01-REQ-12 to 12.4
 - [x] `rust/RULES.md` -- one `rules . --add` per convention row -- E01-REQ-13
 - [x] `.github/workflows/tests.yml` -- `rust` job, matrix `ubuntu-24.04`/`ubuntu-24.04-arm`: checkout, `rustup toolchain install` in `rust/`, cache the patched binary (key: arch, patches, toolchain), install with `--test` on a miss, fmt, workspace clippy and test, the same per unit, `map --check`, AD-23's grep; no `gate` -- E01-REQ-14 to 18.1
-- [ ] CI -- a push of `rust-port`, and a throwaway branch with a planted line, deleted after; each push confirmed first. Not the implementer's: the orchestrator does it after review; implementation makes no push and no other remote write -- E01-REQ-14 to 18
+- [x] CI -- a push of `rust-port`, and a throwaway branch with a planted line, deleted after; each push confirmed first. Not the implementer's: the orchestrator does it after review; implementation makes no push and no other remote write -- E01-REQ-14 to 18
 
 **Acceptance Criteria:**
 - E01-REQ-05: WHEN `install.sh` runs on a clean machine, the system shall install rust-anything reporting 5.3.1 with both patch tests passing.
@@ -168,7 +168,7 @@ One context-free reviewer on the diff since `b19b27d`: 7 findings.
 - `rust-anything map --check`: exit 0, with the stock and with the patched binary.
 - `grep -n "uses:" .github/workflows/tests.yml`: five lines, each pinned to 40 hex with its version (`git grep` sees the file only once it is committed); the `actions/cache` and `actions/checkout` pins match their tags upstream (`git ls-remote`). The workflow parses as YAML; `suites` and `publish.yml` are unchanged.
 - `rust/RULES.md`: 21 rules, equal to the spine's 21 rows (script). No private identity or home path in the new files.
-- CI: not run; the orchestrator's task.
+- CI, after the maintainer's yes to each push: `rust-port` at `dcf1481`, run 49168422359: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm` (about 5 min each, a cache miss: both patches applied, the two lib tests and the native clippy test passed, release build, `rust-anything 5.3.1`; then fmt, clippy, test and `map --check`), `suites` green. The throwaway branch `ci-probe-ad23` (`8a7be9f`, a `# >>> rust-anything:` line in `airos_tui/__init__.py`), run 49169099401: `rust` failed on both architectures at AD-23's step, naming `airos_tui/__init__.py:13`; `suites` green. The branch was deleted from GitHub and locally.
 
 **Manual checks:**
 - `rust/RULES.md` against the spine's 21 convention rows; the drafts against upstream's templates; no private identity in any new file.
