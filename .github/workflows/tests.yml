@@ -3,6 +3,11 @@
 # (they need tmux and dialog: run.py --e2e, by hand), and the QEMU suites (test_emu*) skip
 # themselves without qemu-user and their firmware.
 #
+# The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy
+# and tests of the workspace and of every unit crate, rust-anything's `map --check`, and that no
+# `enable` block of rust-anything is committed (AD-23). It never runs `gate`, whose held-out step
+# draws from the clock (INV-2): the builder runs it locally.
+#
 # The actions are pinned to their commits (their version, beside them).
 name: Tests
 
@@ -42,3 +47,81 @@ jobs:
           name: logs-python-${{ matrix.python }}
           path: ${{ runner.temp }}/airos-tui-tests/logs/
           retention-days: 14
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No enable block of rust-anything committed (AD-23)
+        run: |
+          status=0
+          git grep -n -F ">>> rust-anything:" -- airos_tui airos_simulator || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "::error::rust-anything's enable blocks above must not be committed (AD-23)"
+            exit 1
+          fi
+          [ "$status" -eq 1 ]  # 1: none found; anything else is git grep's own failure
+      - name: Install the toolchain that rust/rust-toolchain.toml pins
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          rustup show
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustc --version | grep -q "^rustc $channel " || { echo "::error::rustc in rust/ is not $channel"; exit 1; }
+          echo "RUST_CHANNEL=$channel" >> "$GITHUB_ENV"
+      - name: Restore rust-anything with airos-tui's patches
+        id: rust-anything
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.local/rust-anything
+          key: rust-anything-5.3.1-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_CHANNEL }}-${{ hashFiles('rust/patches/rust-anything-5.3.1/*.patch', 'rust/patches/rust-anything-5.3.1/install.sh') }}
+      - name: Install rust-anything with the patches, after their tests (only on a cache miss)
+        if: steps.rust-anything.outputs.cache-hit != 'true'
+        env:
+          RUSTUP_TOOLCHAIN: ${{ env.RUST_CHANNEL }}
+        run: sh rust/patches/rust-anything-5.3.1/install.sh --test --root ~/.local/rust-anything
+      - name: Save rust-anything, so a later failing step still keeps it (only on a cache miss)
+        if: steps.rust-anything.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.local/rust-anything
+          key: rust-anything-5.3.1-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_CHANNEL }}-${{ hashFiles('rust/patches/rust-anything-5.3.1/*.patch', 'rust/patches/rust-anything-5.3.1/install.sh') }}
+      - name: rust-anything on the PATH
+        run: |
+          echo "$HOME/.local/rust-anything/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/rust-anything/bin/rust-anything" --version
+      - name: cargo fmt (workspace)
+        working-directory: rust
+        run: cargo fmt --all --check
+      - name: cargo clippy (workspace)
+        working-directory: rust
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: cargo test (workspace)
+        working-directory: rust
+        run: cargo test --workspace --locked
+      - name: cargo fmt, clippy and test (each unit crate)
+        working-directory: rust
+        run: |
+          shopt -s nullglob
+          for manifest in units/*/Cargo.toml; do
+            echo "::group::${manifest%/Cargo.toml}"
+            cargo fmt --manifest-path "$manifest" --check
+            cargo clippy --manifest-path "$manifest" --all-targets --locked -- -D warnings
+            cargo test --manifest-path "$manifest" --locked
+            echo "::endgroup::"
+          done
+      - name: rust-anything map --check
+        run: rust-anything map --check

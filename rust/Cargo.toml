@@ -1,0 +1,30 @@
+# The Rust port of airos-tui (spine: _bmad-output/initiative-rust-port/arch-spine-rust-port/).
+#
+# Product crates are members: the `airos-tui` package and those under `crates/`. Unit crates
+# (`units/<package>-<module>/`, made by `rust-anything bridge`) stay outside, each with its own
+# Cargo.lock (AD-1). Cargo reads `exclude` as a path prefix, not a glob, so `units` keeps out
+# every crate under `units/`; and `crates/*` needs the folder, which `crates/.gitkeep` keeps in git
+# until the first crate lands there.
+[workspace]
+resolver = "3"
+members = ["airos-tui", "crates/*"]
+exclude = ["units"]
+
+[workspace.package]
+edition = "2024"
+# The oldest Rust that rust-anything writes in the unit crates; builds use rust-toolchain.toml's.
+rust-version = "1.97"
+license = "GPL-3.0-only"
+repository = "https://github.com/Nibblex/airos-tui"
+
+# The spine's "Lints" convention (INV-7). Each member opts in with `[lints] workspace = true` in
+# its own Cargo.toml, as `airos-tui` does. clippy.toml lets tests use unwrap, expect and panic.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"

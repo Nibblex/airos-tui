@@ -1,0 +1,3 @@
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-rust-anything-is-patched-and-the-rust-workspace-passes-ci-plan.md`
+  summary: The spine's structural seed says the workspace excludes `units/*`, but cargo reads `exclude` as a path prefix, so `rust/Cargo.toml` excludes `units`; the spine should say so.
+  evidence: with `units/*`, a crate in `units/u1/` failed with "current package believes it's in a workspace when it's not" (story 1.2's Implementation Notes); `arch-spine-rust-port.md`, Structural seed, line `Cargo.toml  members: airos-tui, crates/*; exclude: units/*`.

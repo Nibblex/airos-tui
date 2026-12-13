@@ -1,0 +1,6 @@
+# The uConsole's Rust (Debian's rustc 1.99.1, which has no rustup and does not read this file).
+# rustup reads it in CI and on any machine that has rustup.
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

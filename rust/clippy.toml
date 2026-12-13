@@ -1,0 +1,4 @@
+# The workspace denies clippy's unwrap_used, expect_used and panic outside tests (Cargo.toml).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

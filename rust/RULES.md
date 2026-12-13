@@ -1,0 +1,25 @@
+# Port rules
+
+Behavior the port must keep exactly, learned from corrections. Every agent prompt rust-anything writes includes these rules. Edit them by hand, or add one with `rust-anything rules --add`.
+
+- **Unit crates:** Folder `rust/units/<package>-<module>/` (`core-config`, `device-radio`, `sim-cfgfile`); crate `airos-tui-<package>-<module>`; end state `scaffold` (AD-1). Each keeps its own `Cargo.lock`.
+- **Product crates:** `airos-tui-io`, `airos-tui-flows` and `airos-tui-sim` under `rust/crates/`; `airos-tui` under `rust/airos-tui/`.
+- **Names in Rust:** A unit's Rust module and functions keep the Python names, without the leading underscore. Shared nouns keep the PRD's words (`Session`, `PendingChanges`, `TestMode`).
+- **Port rules:** E01 writes these conventions into `rust/RULES.md` with `rust-anything rules --add`, because every porting prompt reads that file. The spine stays the source: a commit that changes a convention also updates `RULES.md`.
+- **Dicts:** `IndexMap` where order can reach a request, a file, the screen, JSON or a recording. `del` and `pop` become `shift_remove`, never `swap_remove`. `HashMap` only for lookups.
+- **Sets:** `BTreeSet` or a sorted `Vec`. A set order that reaches output in Python is a fix on `main` (AD-9).
+- **JSON:** serde_json with `preserve_order`. Files and request bodies are written as the Python writes them (separators, `ensure_ascii`, indent), through one helper in `core-config`.
+- **Text:** `char` counts for lengths, indexes and slices; code never slices a `&str` at a Python index. Python's whitespace (`str.isspace` adds U+001C to U+001F to Rust's) and `isdigit`, `isalpha`, `isalnum` through `core-config` helpers.
+- **Regexes:** Compiled once (`LazyLock`). `re.match` anchors with `\A`; `re.fullmatch` becomes `\A(?:…)\z`. Python's `$` without MULTILINE also matches before a final `\n`; Python's `\s` also matches U+001C to U+001F. A `bytes` pattern becomes `regex::bytes` with `(?-u)`.
+- **Numbers:** An int beyond `i64` becomes a known difference only with the maintainer's yes. Floor `//` and `%` through helpers; `round()` becomes `round_ties_even`; float and int text through helpers that match Python's `repr` and `int()`.
+- **Errors:** Unit exports return `Err("<python.dotted.Class>: <message>")` with the original's text (AD-5). `airos-tui-io` defines the error enum (`AirOSError`, `AuthError`, `SetupRefused`, I/O errors) and one function that maps a unit's `Err` text to it by its class prefix. Flows and the interface use that enum. E02 builds both.
+- **Messages:** Every user-facing text goes through `tr()` or `N_()` of `airos-tui-core-i18n`, with `{name}` placeholders as in Python. A new text gets its Spanish entry in the same change.
+- **Clock and random:** Units that read the clock or random numbers record with `--pin-clock` and read `src/port/pinned.rs`. `airos-tui-io` defines a `Clock` trait (E02) for product code that tests need to drive; the simulator keeps its own.
+- **Logging and secrets:** Only the `airos-tui-io` HTTP client writes request or response text, to `debug.log`, through `core-debuglog`'s redaction (INV-4).
+- **Data folder:** `airos-tui-io` owns the Data folder's files and formats (INV-5). It takes the path from one function in `core-config`'s port (`$XDG_DATA_HOME/airos-tui/`, else `~/.local/share/airos-tui/`). It creates the Data folder and the backups folder with mode 0700. It opens backups, `debug.log`, `recent.json` and `last-error.txt` with mode 0600 (`OpenOptionsExt::mode`), then sets 0600 on the open file (`File::set_permissions`), as the Python's `fchmod` does.
+- **Lints:** Every product crate has `#![forbid(unsafe_code)]`; every unit's `src/port.rs` keeps the `#![forbid(unsafe_code)]` that rust-anything writes, which also covers `src/port/`. Workspace clippy denies `unwrap_used`, `expect_used`, `panic`, `todo` and `unimplemented` outside tests. CI runs `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo clippy --manifest-path rust/units/<unit>/Cargo.toml --all-targets -- -D warnings` on every unit (INV-7).
+- **Tests:** `cargo test` for Rust, including flows against `airos-tui-sim` in-process on 127.0.0.160 to 127.0.0.199, which no Python suite uses. Whole-program scenarios are Python scripts that drive tmux, under `tests/e2e/`, with no third-party Python packages.
+- **Screen markers:** A screen that `bench.py` or an e2e scenario drives keeps a stable title and key path. A change to either updates the script in the same commit.
+- **Unit crate code:** `src/port.rs` holds only the recorded exports: `refresh` binds every `pub fn` there. Helpers, tables and native code of a unit crate live in modules under `src/port/` (E01's AD-24).
+- **Port parameters:** A port keeps the bridge's parameter types: `serde_json::Value` for a `dict` or an unhinted parameter. It answers a value of the wrong shape as the original does, through the helpers; an own typed parameter would turn `AttributeError` into `TypeError` (E01's AD-24).
+- **Language:** Code, comments, documents and plans in English. Spanish only in the catalog.

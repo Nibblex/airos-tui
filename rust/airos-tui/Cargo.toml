@@ -1,0 +1,13 @@
+[package]
+name = "airos-tui"
+# 0.0.0 and not published until E02's first 0.x.
+version = "0.0.0"
+description = "Terminal UI to configure Ubiquiti airMAX antennas (airOS 8 and airOS 6) as their own web does"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
