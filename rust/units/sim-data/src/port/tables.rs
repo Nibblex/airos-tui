@@ -1,7 +1,8 @@
 //! The data of `airos_simulator/data.py` (AD-22 keeps it the simulator's only home for it): its
 //! templates, tables and the small helpers that read them, in the Python's order, with its
 //! values. A dict becomes a slice of pairs in its order; a computed list is computed as the
-//! comprehension does. `BACKUP_PART_RE` and `PASSWORD_RE` stay with their callers (`device.py`).
+//! comprehension does. `BACKUP_PART_RE` and `PASSWORD_RE` stay with their callers, native code:
+//! `device.py` uses both, `web8.py` uses `PASSWORD_RE` too.
 
 use std::sync::LazyLock;
 
