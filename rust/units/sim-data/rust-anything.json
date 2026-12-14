@@ -1,0 +1,94 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_simulator/data.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-sim-data",
+  "exports": [
+    {
+      "name": "channels_of",
+      "file": "airos_simulator/data.py",
+      "line": 294,
+      "params": [
+        {
+          "name": "cc",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "regdomain_v8",
+      "file": "airos_simulator/data.py",
+      "line": 305,
+      "params": [
+        {
+          "name": "cc",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "484"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "regdomain_v6",
+      "file": "airos_simulator/data.py",
+      "line": 323,
+      "params": [
+        {
+          "name": "bw",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cc",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "484"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "country_options",
+      "file": "airos_simulator/data.py",
+      "line": 337,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "airview_payload",
+      "file": "airos_simulator/data.py",
+      "line": 379,
+      "reason": "190 KB per case; proved by fingerprints and app replay"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

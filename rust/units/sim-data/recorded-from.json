@@ -1,0 +1,58 @@
+{
+  "unit": "airos_simulator/data.py",
+  "files": 1,
+  "fingerprint": "67bca2563dd7badb",
+  "file_sha256": {
+    "airos_simulator/data.py": "b37cc8eabe65eb1586bda6aa530a247b62406f8d1bf731d1c190b5938a814083"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 594,
+  "cases_hash": "f12b3021260cef4a",
+  "coverage": {
+    "lines": 176,
+    "reached": 141,
+    "files": [
+      {
+        "file": "airos_simulator/data.py",
+        "lines": 176,
+        "reached": 141,
+        "missed": "365-370, 375-376, 383-391, 393-407, 457-459"
+      }
+    ]
+  },
+  "generated": 594,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/sim-data",
+      "--messages",
+      "--inputs",
+      "rust/units/sim-data/inputs.jsonl"
+    ],
+    "cwd": "../../.."
+  }
+}

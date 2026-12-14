@@ -61,3 +61,4 @@ Verify: `rust-anything gate` passes on `sim-cfgfile` and `sim-frames`, and their
 ## Notes
 
 - Decision: 2026-12-13 — Each unit calls `sim-data`'s helpers instead of holding a copy (AD-25); review checks it, and `size` would show a copy.
+- From story 1.4: gate counts data.py as 387 lines, so sim-data's size budget is about 1,211 lines, not 1,427; the gated port takes 1,051, leaving about 160 lines for helpers a story adds to sim-data's py.rs, after which sim-data's gate runs again (deferred-work.md asks the architect to correct AD-25's numbers).
