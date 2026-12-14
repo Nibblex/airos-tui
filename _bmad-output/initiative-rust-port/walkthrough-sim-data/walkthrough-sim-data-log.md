@@ -52,3 +52,9 @@ Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T15:55:12-03:00
 
 - Action: fresh explore subagent (ses_d8a1a6019ffeDqmWS7jtEmE6M1) traced every call site of _cc, channels_of, regdomain_v8/v6 and the values that reach them, against inputs.jsonl.
 - Result: _cc's inputs (None, "", ASCII digits known or not, padded text, ints) are all recorded through channels_of. Gap reported: web8.py:132-133 and web6.py:55-57 pass cc as text to regdomain_v8/v6, recorded only with ints (the bridge typed cc as i64). Checked in Python: regdomain_*(x) == regdomain_*(_cc(x)) for the 88 texts and None of the recording (widths 5-80), so native callers applying tables::cc first (story 6's note) match, both halves recorded. Accepted as-is; ints beyond i64 in regdomain: not reachable.
+
+## 8 — block 3 — accepted
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T15:58:56-03:00
+
+- Result: user accepted block 3 after the test and the second opinion.

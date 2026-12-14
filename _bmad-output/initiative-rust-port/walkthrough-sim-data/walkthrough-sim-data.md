@@ -2,7 +2,7 @@
 
 Target: `676868b` on `rust-port` (the unit, after the review's patches), with `76aa0ea` closing the plan. Story: [story-sim-data-passes-gate-airview-proved-by-fingerprints.md](../tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints.md); plan: [its plan](../tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints-plan.md).
 
-Current block: 3.
+Current block: 4.
 
 ## [x] 1. Intent — done (second opinion: everything callers use has a counterpart; three notes for later stories)
 
@@ -20,11 +20,11 @@ Source: the story's Description, verbatim. `airview_payload` stays out of the re
 4. [tests/fingerprints.rs:71](../../../rust/units/sim-data/tests/fingerprints.rs#L71) — its proof: 61 sha256 against `python3 -I`.
 5. [Cargo.toml:18](../../../rust/units/sim-data/Cargo.toml#L18) — `core-i18n` as a path dependency without bindings, which `size` leaves out as gated.
 
-## [ ] 3. Bridge, dependency and recording — current
+## [x] 3. Bridge, dependency and recording — done (test: 48 of 52 new inputs equal, the rest beyond the bridge; second opinion: every value the simulator sends is recorded)
 
 The bridge wrote the crate with `airview_payload` kept ([rust-anything.json:86](../../../rust/units/sim-data/rust-anything.json#L86)). `core-i18n` comes in with `default-features = false` ([Cargo.toml:18](../../../rust/units/sim-data/Cargo.toml#L18)), so no second PyO3 module or allocator. The recording ran with `--messages` on 384 input lines ([inputs.jsonl](../../../rust/units/sim-data/inputs.jsonl)): 594 cases ([cases.jsonl](../../../rust/units/sim-data/cases.jsonl), [recorded-from.json](../../../rust/units/sim-data/recorded-from.json)); the passing gates are the last lines of [audit.jsonl](../../../rust/audit.jsonl).
 
-## [ ] 4. The exports and `_cc` — not visited
+## [ ] 4. The exports and `_cc` — current
 
 Each export keeps the bridge's parameter types (AD-24): `channels_of` takes any value and reads it as `_cc` does; the `regdomain_*` take `i64`.
 
