@@ -94,3 +94,25 @@ Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:36:01-03:00
 Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:40:24-03:00
 
 - Result: user accepted block 5 after the test.
+
+## 14 — block 6 — test
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:42:23-03:00
+
+- Action: 6,000 perturbed texts and 1,500 bytes (seed 20261214) through py::py_int_of (scratch binary) vs int() on python3 -I.
+- Result: 6,981 equal (2,863 ints, 4,020 invalid literals with their exact text, 98 digit-limit errors); 519 beyond i64 give the documented INT_TOO_LARGE; no other difference. Accepted.
+- Evidence: test-py-int.md
+
+## 15 — block 6 — second opinion
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:47:13-03:00
+
+- Action: fresh subagent (ses_d89ecd779ffeYNYq261KuMVaIc) checked py_int/py_int_of against CPython 3.12.3's longobject.c and unicodeobject.c, with python3 -I one-liners on 3.15.3.
+- Result: no other difference in parsing ASCII or valid Unicode texts. Open: (1) the NUL difference is wider than the plan's note says: CPython reads up to the first NUL, so any valid literal of more than 4,300 digits before a NUL (spaces before it, anything after, bytes too: b"1"*4301+b"\x00\x80") gives the limit error, the port "invalid literal"; (2) INT_TOO_LARGE's doc calls it "the one documented difference" while py_int_of also names $utf16 by its key; (3) ZEROS and core-i18n's repr follow Unicode 17 (CPython 3.15), CI's 3.12 has 15.0 (tests avoid the newer chars; py_int's doc does not say); (4) unreachable: a class name over 200 chars in the TypeError, and a $int over 4,300 digits.
+
+## 16 — block 6 — second opinion's findings fixed (option A)
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:51:31-03:00
+
+- Action: user chose A: parse_int and py_int_of's bytes read up to the first NUL as CPython; docs of INT_TOO_LARGE and py_int (one difference left on texts and bytes; Unicode 17 digits); TypeError cuts the type name at 200; tests/py.rs gained 10 NUL texts, 3 NUL bytes values and a 300-char class name.
+- Result: fixed. fmt, clippy, the unit's tests, diff 594/594 pass; gate 19/19 again (size 1,063); catalog test and map --check pass. The unreachable $int over 4,300 digits stays as is.

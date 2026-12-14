@@ -19,8 +19,9 @@ use serde_json::{Map, Value};
 /// `json.dumps`' separators by default: between items, and between a key and its value.
 pub const DEFAULT_SEPARATORS: (&str, &str) = (", ", ": ");
 
-/// What `int()` of an int beyond `i64` gives here: Python holds it, a port cannot (the one
-/// documented difference of `py_int` and `py_int_of`).
+/// What `int()` of an int beyond `i64` gives here: Python holds it, a port cannot. It is the
+/// one difference of `py_int` from `int()` on a text or bytes; `py_int_of` also names a text
+/// with a lone surrogate (`$utf16`) by its marker.
 pub const INT_TOO_LARGE: &str = "OverflowError: Python int too large to convert to C long";
 
 /// The Unicode version of `ZEROS`, which `py_int` reads digits from (CPython 3.15's).
@@ -294,14 +295,23 @@ enum NotInt {
 
 /// `int(text)`, base 10: the text without Python's whitespace around it (ASCII ` \t\n\v\f\r` and
 /// the non-ASCII `str.isspace` chars, not U+001C to U+001F), an optional sign, then decimal digits
-/// of any script, with one `_` between two of them. Errors carry Python's text: the literal's
-/// `repr` cut at 200 chars; more than 4,300 digits (`_` not counted); and `INT_TOO_LARGE` for a
-/// valid int beyond `i64`, where Python gives the int.
+/// of any script (Unicode 17's, as CPython 3.15: `UNICODE_VERSION`), with one `_` between two of
+/// them. As CPython, it reads the literal up to a NUL, and a text holding one is invalid unless
+/// what precedes it is a literal of more than 4,300 digits. Errors carry Python's text: the
+/// literal's `repr` cut at 200 chars; more than 4,300 digits (`_` not counted); and
+/// `INT_TOO_LARGE` for a valid int beyond `i64`, where Python gives the int.
 pub fn py_int(text: &str) -> Result<i64, String> {
     parse_int(text).map_err(|not| int_error(not, || repr(text)))
 }
 
 fn parse_int(text: &str) -> Result<i64, NotInt> {
+    // CPython parses a C string: the literal ends at the first NUL, and its length then differs.
+    if let Some((head, _)) = text.split_once('\0') {
+        return match parse_int(head) {
+            Err(NotInt::Digits(count)) => Err(NotInt::Digits(count)),
+            _ => Err(NotInt::Literal),
+        };
+    }
     let body = text.trim_matches(char::is_whitespace);
     let negative = body.starts_with('-');
     let body = body.strip_prefix(['+', '-']).unwrap_or(body);
@@ -368,7 +378,12 @@ pub fn py_int_of(v: &Value) -> Result<i64, String> {
         }
         Kind::Str(text) => py_int(text),
         Kind::Bytes(bytes) => {
-            let text = std::str::from_utf8(&bytes)
+            // CPython reads them up to the first NUL: the bytes after it never count.
+            let end = bytes
+                .iter()
+                .position(|&b| b == 0)
+                .map_or(bytes.len(), |nul| nul + 1);
+            let text = std::str::from_utf8(&bytes[..end])
                 .ok()
                 .filter(|text| text.is_ascii());
             text.map_or(Err(NotInt::Literal), parse_int)
@@ -378,7 +393,7 @@ pub fn py_int_of(v: &Value) -> Result<i64, String> {
         _ => Err(format!(
             "TypeError: int() argument must be a string, a bytes-like object or a real number, \
              not '{}'",
-            py_type(v)
+            py_type(v).chars().take(200).collect::<String>() // `%.200s`
         )),
     }
 }

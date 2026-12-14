@@ -104,6 +104,16 @@ fn py_int_matches_python_int() {
         format!("{}1", "1_".repeat(4300)),
         format!("{}x", "1".repeat(4300)),
         format!("{}_", "1".repeat(4301)),
+        format!("{} \0x", "1".repeat(4301)),
+        format!("{}\u{a0}\0\u{e9}", "1".repeat(4301)),
+        format!("{}\0", "٣".repeat(4301)),
+        format!("{}\0\u{e9}", "1".repeat(4301)),
+        format!("{}\u{e9}\0", "1".repeat(4301)),
+        format!("{}\0", "1".repeat(4300)),
+        "1\0".to_owned(),
+        "1 \0".to_owned(),
+        "\0 1".to_owned(),
+        "\0".to_owned(),
     ]);
     let script = format!(
         "{ATTEMPT}\nfor line in sys.stdin:\n    \
@@ -254,6 +264,10 @@ fn helper_cases() -> Vec<Value> {
         json!({"$int $num": 5}),
         json!({"$bytes": ([39].into_iter().chain([120; 250]).chain([34]).collect::<Vec<u8>>())}),
         json!([{"$object": "Point", "attrs": {}}]),
+        json!({"$object": ("A".repeat(300)), "attrs": {}}),
+        json!({"$bytes": ([b"1".repeat(4301), b"\0\x80".to_vec()].concat())}),
+        json!({"$bytes": ([b"1".repeat(4300), b"\0".to_vec()].concat())}),
+        json!({"$bytes": [0, 49]}),
     ]
 }
 
@@ -280,7 +294,7 @@ fn helpers_match_python_on_the_bridges_values() {
             "type of {v}"
         );
         // An instance's str() and repr() hold its address, which no port can give.
-        let instance = py::py_type(v) == "Point" || line.contains("Point object");
+        let instance = v.get("attrs").is_some() || line.contains(" object at 0x");
         if !instance {
             assert_eq!(Ok(py::py_str(v)), text(&python[1]), "str of {v}");
             assert_eq!(Ok(py::py_repr(v)), text(&python[2]), "repr of {v}");
