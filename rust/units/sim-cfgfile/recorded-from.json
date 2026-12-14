@@ -1,0 +1,58 @@
+{
+  "unit": "airos_simulator/cfgfile.py",
+  "files": 1,
+  "fingerprint": "868316c82f34b240",
+  "file_sha256": {
+    "airos_simulator/cfgfile.py": "00a5c08a782ea3a07aa2eb8b5eedb073b265d2e4b6492b5311ec2bc3f128ce9d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 694,
+  "cases_hash": "6cc5512e8596d078",
+  "coverage": {
+    "lines": 16,
+    "reached": 16,
+    "files": [
+      {
+        "file": "airos_simulator/cfgfile.py",
+        "lines": 16,
+        "reached": 16,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 694,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/sim-cfgfile",
+      "--messages",
+      "--inputs",
+      "rust/units/sim-cfgfile/inputs.jsonl"
+    ],
+    "cwd": "../../.."
+  }
+}

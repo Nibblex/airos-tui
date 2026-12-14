@@ -1,0 +1,72 @@
+{"fn": "parse_cfg", "args": ["a=b\r\nc=d\r\n"]}
+{"fn": "parse_cfg", "args": ["\r\n\r\nk=v\r\n\r\n"]}
+{"fn": "parse_cfg", "args": ["\n\n   \n\t\n \n　\nk=v\n"]}
+{"fn": "parse_cfg", "args": ["  key  =  value  \n\tother\t=\tx\t\n"]}
+{"fn": "parse_cfg", "args": [" nbsp =valor con NBSP \n"]}
+{"fn": "parse_cfg", "args": ["\u001ckey\u001f=x\n\u001dclave\u001e=y\n"]}
+{"fn": "parse_cfg", "args": [" em = \nnel=z\n"]}
+{"fn": "parse_cfg", "args": ["​zwsp​=no es espacio\n"]}
+{"fn": "parse_cfg", "args": ["a=b=c\n==\n=valor\nk==v\n"]}
+{"fn": "parse_cfg", "args": ["k=1\nother=2\nk=3\nother=4\nk=5\n"]}
+{"fn": "parse_cfg", "args": ["  k =1\nk=2\n k\t=3\n"]}
+{"fn": "parse_cfg", "args": ["radio.1.freq=5180\nwireless.1.ssid=Red Ñandú\nsystem.name=Torre Señal\n"]}
+{"fn": "parse_cfg", "args": ["clé=valeur\nключ=значение\nمفتاح=قيمة\n東京=タワー\n"]}
+{"fn": "parse_cfg", "args": ["emoji=📡🛰️\n🔑=🔒\nnombre=José María\n"]}
+{"fn": "parse_cfg", "args": ["sin igual\nni aquí\n"]}
+{"fn": "parse_cfg", "args": [""]}
+{"fn": "parse_cfg", "args": ["\r"]}
+{"fn": "parse_cfg", "args": ["\n"]}
+{"fn": "parse_cfg", "args": ["a\r=b\rc\r\n"]}
+{"fn": "parse_cfg", "args": ["k=v w\nl=x y\n"]}
+{"fn": "parse_cfg", "args": ["trailing=space \nlead= space\n"]}
+{"fn": "parse_cfg", "args": ["k=v\u0000nul\n"]}
+{"fn": "parse_cfg", "args": ["$int=5\n"]}
+{"fn": "parse_cfg", "args": ["$tuple=x\n"]}
+{"fn": "parse_cfg", "args": ["$object=Foo\nattrs=y\n"]}
+{"fn": "parse_cfg", "args": ["$repr=r\ntext=t\n"]}
+{"fn": "parse_cfg", "args": ["$foo=bar\n"]}
+{"fn": "parse_cfg", "args": ["$int=5\nmás=1\n"]}
+{"fn": "parse_cfg", "args": ["Z=1\na=2\nÁ=3\nb=4\n_=5\n1=6\n"]}
+{"fn": "parse_cfg", "args": [], "kwargs": {"text": "clave=niño\n"}}
+{"fn": "cfg_text", "args": [{}]}
+{"fn": "cfg_text", "args": [{"b": "2", "a": "1", "c": "3"}]}
+{"fn": "cfg_text", "args": [{"Zeta": "1", "alpha": "2", "Beta": "3", "_x": "4", "10": "5", "9": "6", "": "7"}]}
+{"fn": "cfg_text", "args": [{"ñandú": "ave", "nandu": "x", "árbol": "y", "zorro": "z", "東京": "タワー", "📡": "🛰️", "é": "combinada", "é": "precompuesta", " nbsp": "x"}]}
+{"fn": "cfg_text", "args": [{"radio.1.freq": "5180", "radio.1.chanbw": "20", "wireless.1.ssid": "Red Señal", "users.1.name": "admin"}]}
+{"fn": "cfg_text", "args": [{"n": 1, "f": 1.5, "t": true, "fa": false, "none": null, "big": {"$int": "123456789012345678901234567890"}}]}
+{"fn": "cfg_text", "args": [{"l": [1, "x", null], "d": {"k": "v"}, "tu": {"$tuple": [1]}, "b": {"$bytes": [104, 39, 0]}, "s": {"$set": [1, 2]}, "e": {"$set": []}, "nan": {"$num": "NaN"}, "inf": {"$num": "-Infinity"}}]}
+{"fn": "cfg_text", "args": [{"x": "línea\ncon salto", "y": "tab\tchar", "z": " "}]}
+{"fn": "cfg_text", "args": [{"$object": {"$int": "5"}}]}
+{"fn": "cfg_text", "args": [{"$object": {"$tuple": [1, 2]}}]}
+{"fn": "cfg_text", "args": [{"$dict": [[3, "tres"], [1, "uno"], [2, "dos"]]}]}
+{"fn": "cfg_text", "args": [{"$dict": [[2.5, "x"], [1, "y"], [-3, "z"], [true, "w"]]}]}
+{"fn": "cfg_text", "args": [{"$dict": [[null, "solo"]]}]}
+{"fn": "cfg_text", "args": [{"$dict": [[{"$tuple": [1, 2]}, "tupla"]]}]}
+{"fn": "cfg_text", "args": [null]}
+{"fn": "cfg_text", "args": [[]]}
+{"fn": "cfg_text", "args": [["a=b"]]}
+{"fn": "cfg_text", "args": ["a=b"]}
+{"fn": "cfg_text", "args": ["ñandú=ave"]}
+{"fn": "cfg_text", "args": [0]}
+{"fn": "cfg_text", "args": [42]}
+{"fn": "cfg_text", "args": [true]}
+{"fn": "cfg_text", "args": [false]}
+{"fn": "cfg_text", "args": [1.5]}
+{"fn": "cfg_text", "args": [{"$tuple": ["a", "b"]}]}
+{"fn": "cfg_text", "args": [{"$set": ["a"]}]}
+{"fn": "cfg_text", "args": [{"$bytes": [97, 61, 98]}]}
+{"fn": "cfg_text", "args": [], "kwargs": {"cfg": {"clé": "valeur", "a": "b"}}}
+{"fn": "sim_hash", "args": ["ubnt"]}
+{"fn": "sim_hash", "args": ["contraseña"]}
+{"fn": "sim_hash", "args": [""]}
+{"fn": "sim_hash", "args": ["パスワード"]}
+{"fn": "sim_hash", "args": ["🔑🔒"]}
+{"fn": "sim_hash", "args": ["José"]}
+{"fn": "sim_hash", "args": [" espacio "]}
+{"fn": "sim_hash", "args": ["secret-a"]}
+{"fn": "sim_hash", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}
+{"fn": "sim_hash", "args": ["Ñ"]}
+{"fn": "sim_hash", "args": ["密码123"]}
+{"fn": "sim_hash", "args": ["ﬁ"]}
+{"fn": "sim_hash", "args": ["\t\n"]}
+{"fn": "sim_hash", "args": [], "kwargs": {"password": "contraseña"}}

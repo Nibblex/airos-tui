@@ -17,3 +17,7 @@
 ## Deferred from: code review of story-sim-data-passes-gate-airview-proved-by-fingerprints-plan (2026-12-14)
 
 - `tables::cc` (the port of `_cc`) reads an int beyond `i64` as 0, so a native `_cc(...) or 484` at `web8.py:85` would answer `484` and Mexico's `rd` where Python keeps the big int (in "ccode") and gives `[]`; a restored backup with a 20-digit `radio.countrycode` reaches it, since `upload_backup`/`apply_backup` do not validate it. Reason: the big int's digits in "ccode" belong with story 6's JSON answers (note on story 6).
+
+## Deferred from: code review of story-sim-cfgfile-and-sim-frames-pass-gate-on-top-of-sim-data-plan (2026-12-14)
+
+- rust-anything's generated Python wrapper raises a port's `Err("struct.error: …")` as `struct.error` only when `struct` is already in `sys.modules`; `diff`'s driver never imports it, so the class came out as `ValueError`. `rust/units/sim-frames/python/airos_tui_sim_frames/__init__.py` imports `struct` by hand (commented); `refresh` would drop the line, and CI's `diff` would then fail on 20 cases. Reason: the maintainer kept the hand edit (story 1.5's review, option c) rather than a third patch by AD-21's route; the bug goes into the upstream report, sent only with the maintainer's yes.

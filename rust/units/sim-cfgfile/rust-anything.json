@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_simulator/cfgfile.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-sim-cfgfile",
+  "exports": [
+    {
+      "name": "parse_cfg",
+      "file": "airos_simulator/cfgfile.py",
+      "line": 8,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cfg_text",
+      "file": "airos_simulator/cfgfile.py",
+      "line": 17,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sim_hash",
+      "file": "airos_simulator/cfgfile.py",
+      "line": 23,
+      "params": [
+        {
+          "name": "password",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

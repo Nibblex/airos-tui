@@ -137,6 +137,28 @@ pub fn py_type(v: &Value) -> String {
     .to_owned()
 }
 
+/// A dict as the bridge writes it (`marker_shaped` in `src/pyconv.rs`): under `{"$object": ...}`
+/// when it reads like a marker (one key that is a marker's exact name, or the two keys of an
+/// object, `$object` and `attrs`, or of a repr, `$repr` and `text`), else as it is.
+pub fn escaped(map: Map<String, Value>) -> Value {
+    let marker = match map.len() {
+        1 => map
+            .keys()
+            .all(|key| MARKERS.split_whitespace().any(|m| m == key)),
+        2 => {
+            (map.contains_key("$object") && map.contains_key("attrs"))
+                || (map.contains_key("$repr") && map.contains_key("text"))
+        }
+        _ => false,
+    };
+    let map = Value::Object(map);
+    if marker {
+        Value::Object(Map::from_iter([("$object".to_owned(), map)]))
+    } else {
+        map
+    }
+}
+
 /// `str(v)`: a text as it is; anything else as `repr()` writes it.
 pub fn py_str(v: &Value) -> String {
     match v {

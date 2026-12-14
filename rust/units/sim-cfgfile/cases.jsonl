@@ -1,0 +1,694 @@
+{"fn": "parse_cfg", "args": ["hello"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded  "], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abc"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["emoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a😀b😀c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["İstanbul"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello Worldtrailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["line1\nline2"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [":"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["key_name-1"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["emoji 👍🏽 mix./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello world"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["é"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [""], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["emoji 👍🏽 mixstraße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["aé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello Worldab"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..btab\tseparated"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [".leadinga.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ns:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ab"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello worlda:b:c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abab"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["aünïcödé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.a"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキスト{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["straße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLO"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abctab\tseparated"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["emoji 👍🏽 mix.leading"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.jsonemoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["éa"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödéhello"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.Hello World"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [".leading"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["src/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.json😀"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキスト﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello World"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLOemoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..ba😀b😀c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [".leadingé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..bns:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["tab\tseparated"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["tab\tseparatedsrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["{name} has {count} items.leading"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["tab\tseparatedab"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded  é"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abc:"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello worldhello world"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLO日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello Worlda😀b😀c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀emoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["key_name-1abc"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello.leading"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.jsonhello world"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ΣΊΣΥΦΟΣa"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["emoji 👍🏽 mixhello"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["İstanbulsrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..bhello world"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["İstanbulhello"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLOabc"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello worldstraße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["İstanbulünïcödé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a😀b😀cns:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["{name} has {count} itemsa.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["éa..b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.ns:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:chello"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀é"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abstraße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ΣΊΣΥΦΟΣé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.cünïcödé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.jsonns:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [".leading  padded  "], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLO:"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded  a"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödésrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["﻿bom  padded  "], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキストstraße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["İstanbulHello World"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["helloemoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["{name} has {count} itemsHello World"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキストabc"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..b﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded    padded  "], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["straßestraße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["straßeünïcödé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["src/a/b.tsns:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ns:key.pathünïcödé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.HELLO"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキストİstanbul"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a😀b😀cemoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["line1\nline2a😀b😀c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["src/a/b.tsa..b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.cstraße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ns:key.patha:b:c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello World:"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [".leadinghello"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLO😀"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello World{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:ctrailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.a:b:c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:ca"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:csrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["{name} has {count} itemsé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["src/a/b.tsİstanbul"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödéHello World"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abcline1\nline2"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.a..b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ns:key.path日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello worldtrailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a😀b😀cİstanbul"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["key_name-1line1\nline2"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.jsonsrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキスト./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["emoji 👍🏽 mixkey_name-1"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello worldHELLO"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello world﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.ckey_name-1"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.c😀"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["﻿bomabc"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödéa..b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["line1\nline2a"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödéa😀b😀c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ns:key.pathé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:cns:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.jsontrailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["line1\nline2.leading"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded  😀"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["key_name-1a..b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [".leadinghello world"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded  a.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ns:key.patha😀b😀c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello Worlda"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["﻿bomHello World"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.é"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödéa.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["line1\nline2  padded  "], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["straßekey_name-1"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ans:key.path"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.:"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["İstanbula:b:c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀:"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["aba😀b😀c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["key_name-1{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキストsrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["src/a/b.ts:"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abc﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["Hello Worldé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLOtrailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ΣΊΣΥΦΟΣ😀"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.c{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödétab\tseparated"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["HELLO{name} has {count} items"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.ca.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ünïcödéline1\nline2"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["﻿boma.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded  Hello World"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:c﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["abcİstanbul"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.cline1\nline2"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a😀b😀csrc/a/b.ts"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀😀"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": [":trailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["  padded  key_name-1"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["src/a/b.tsa:b:c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["emoji 👍🏽 mixa.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["hello worlda.b.c"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["trailing.ΣΊΣΥΦΟΣ"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["./x/**/*.json日本語のテキスト"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキストemoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a:b:cstraße"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["é﻿bom"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..bünïcödé"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a😀b😀cab"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語のテキストa"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀tab\tseparated"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["straßeemoji 👍🏽 mix"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a..bİstanbul"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["😀./x/**/*.json"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["{name} has {count} itemsabc"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a.b.ctrailing."], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["héllo wörld"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["👍🏽 thumbs"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["日本語"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["ılık ırmak"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["👨‍👩‍👧 family"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a😀b"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a²b x½ y①"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["aⅠb Ⅻ"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["a𐐀b 𝐀bc"], "ok": {}, "post": true}
+{"fn": "parse_cfg", "args": ["कि ٣٤"], "ok": {}, "post": true}
+{"fn": "cfg_text", "args": [{"title": "a", "10": "  padded  "}], "ok": "10=  padded  \ntitle=a\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "Hello World", "a": "{name} has {count} items", "home": "hello"}], "ok": "a={name} has {count} items\nhome=hello\ntitle=Hello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "﻿bom", "b": "ΣΊΣΥΦΟΣ", "😀": "ΣΊΣΥΦΟΣ"}], "ok": "b=ΣΊΣΥΦΟΣ\nünï=﻿bom\n😀=ΣΊΣΥΦΟΣ\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "HELLO", "b": "src/a/b.tsa😀b😀c", "😀": ":"}], "ok": "a.b=HELLO\nb=src/a/b.tsa😀b😀c\n😀=:\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "line1\nline2ΣΊΣΥΦΟΣ", "a": ".leading😀"}], "ok": "a=.leading😀\nhome=line1\nline2ΣΊΣΥΦΟΣ\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "tab\tseparated"}], "ok": "ünï=tab\tseparated\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "src/a/b.ts", "b": "a😀b😀c", "ünï": ".leading"}], "ok": "b=a😀b😀c\nnav=src/a/b.ts\nünï=.leading\n", "post": true}
+{"fn": "cfg_text", "args": [{}], "ok": "", "post": true}
+{"fn": "cfg_text", "args": [{"a": "hello", "😀": "src/a/b.tsİstanbul"}], "ok": "a=hello\n😀=src/a/b.tsİstanbul\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "﻿bomtrailing."}], "ok": "ünï=﻿bomtrailing.\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "  padded  ", "title": "é"}], "ok": "title=é\n😀=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "abc", "title": "src/a/b.tsa.b.c"}], "ok": "nav=abc\ntitle=src/a/b.tsa.b.c\n", "post": true}
+{"fn": "cfg_text", "args": [[]], "error": "AttributeError: 'list' object has no attribute 'items'", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "a.b.c", "2": "﻿bom"}], "ok": "2=﻿bom\n😀=a.b.c\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": ".leading"}], "ok": "ünï=.leading\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "hello world", "title": ":", "a.b": "ΣΊΣΥΦΟΣ"}], "ok": "10=hello world\na.b=ΣΊΣΥΦΟΣ\ntitle=:\n", "post": true}
+{"fn": "cfg_text", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'items'", "post": true}
+{"fn": "cfg_text", "args": [{"home": "src/a/b.ts{name} has {count} items"}], "ok": "home=src/a/b.ts{name} has {count} items\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "a..b"}], "ok": "title=a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "😀", "title": "emoji 👍🏽 mix"}], "ok": "nav=😀\ntitle=emoji 👍🏽 mix\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "a.b.c", "b": "a😀b😀c"}], "ok": "10=a.b.c\nb=a😀b😀c\n", "post": true}
+{"fn": "cfg_text", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'items'", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "ünïcödé"}], "ok": "a.b=ünïcödé\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "line1\nline2", "😀": ".leadingstraße", "2": "aba.b.c"}], "ok": "2=aba.b.c\nhome=line1\nline2\n😀=.leadingstraße\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "src/a/b.ts", "a": "emoji 👍🏽 mixhello world", "2": "helloemoji 👍🏽 mix"}], "ok": "2=helloemoji 👍🏽 mix\na=emoji 👍🏽 mixhello world\nnav=src/a/b.ts\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "tab\tseparated", "b": "a.b.c"}], "ok": "b=a.b.c\nhome=tab\tseparated\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "{name} has {count} items"}], "ok": "title={name} has {count} items\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "hello world", "2": "{name} has {count} items"}], "ok": "2={name} has {count} items\nnav=hello world\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "日本語のテキスト", "2": "a..b", "title": "a:b:c"}], "ok": "2=a..b\ntitle=a:b:c\n😀=日本語のテキスト\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "abc", "nav": ""}], "ok": "home=abc\nnav=\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": ":", "ünï": "trailing.a..b", "10": "İstanbul"}], "ok": "10=İstanbul\nnav=:\nünï=trailing.a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "abc", "a.b": "İstanbul"}], "ok": "a.b=İstanbul\nhome=abc\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "﻿boma..b", "home": "hello"}], "ok": "2=﻿boma..b\nhome=hello\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "line1\nline2", "a.b": "trailing.", "b": "hello world"}], "ok": "2=line1\nline2\na.b=trailing.\nb=hello world\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "abc", "b": "src/a/b.ts", "home": "a"}], "ok": "b=src/a/b.ts\nhome=a\nnav=abc\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "İstanbulns:key.path", "2": "ΣΊΣΥΦΟΣ"}], "ok": "2=ΣΊΣΥΦΟΣ\n😀=İstanbulns:key.path\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "😀", "😀": ".leading"}], "ok": "nav=😀\n😀=.leading\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "hello world", "10": "./x/**/*.json", "nav": "  padded    padded  "}], "ok": "10=./x/**/*.json\nnav=  padded    padded  \n😀=hello world\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "HELLO", "😀": "ab"}], "ok": "b=HELLO\n😀=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "tab\tseparated😀", "2": "./x/**/*.json"}], "ok": "2=./x/**/*.json\nnav=tab\tseparated😀\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "日本語のテキストa..b"}], "ok": "2=日本語のテキストa..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "  padded  ﻿bom"}], "ok": "home=  padded  ﻿bom\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "😀"}], "ok": "10=😀\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "hellohello", "home": "ab", "b": ".leading"}], "ok": "a.b=hellohello\nb=.leading\nhome=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "tab\tseparated", "2": "ab", "a.b": "a..b"}], "ok": "2=ab\na.b=a..b\nünï=tab\tseparated\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "{name} has {count} items", "nav": "ünïcödé"}], "ok": "b={name} has {count} items\nnav=ünïcödé\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "  padded  "}], "ok": "nav=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "HELLO", "title": "ab"}], "ok": "title=ab\n😀=HELLO\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "emoji 👍🏽 mix日本語のテキスト"}], "ok": "a=emoji 👍🏽 mix日本語のテキスト\n", "post": true}
+{"fn": "cfg_text", "args": [0], "error": "AttributeError: 'int' object has no attribute 'items'", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "😀"}], "ok": "😀=😀\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "b"}], "ok": "a=b\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "src/a/b.ts"}], "ok": "nav=src/a/b.ts\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": ":", "10": "line1\nline2"}], "ok": "10=line1\nline2\ntitle=:\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "a..bstraße"}], "ok": "a.b=a..bstraße\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "ns:key.path", "a": "abc"}], "ok": "a=abc\nhome=ns:key.path\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "a..b"}], "ok": "2=a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "hello", "title": "ab"}], "ok": "10=hello\ntitle=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "日本語のテキスト"}], "ok": "b=日本語のテキスト\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "hello"}], "ok": "b=hello\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "ns:key.patha:b:c", "ünï": "a..b"}], "ok": "10=ns:key.patha:b:c\nünï=a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "﻿bom", "title": "a:b:c"}], "ok": "2=﻿bom\ntitle=a:b:c\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "﻿bom", "nav": "  padded  ", "a": "a😀b😀c"}], "ok": "a=a😀b😀c\nnav=  padded  \nünï=﻿bom\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "straße", "ünï": "abcsrc/a/b.ts"}], "ok": "nav=straße\nünï=abcsrc/a/b.ts\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "trailing.emoji 👍🏽 mix", "a": "tab\tseparated"}], "ok": "a=tab\tseparated\ntitle=trailing.emoji 👍🏽 mix\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "line1\nline2a.b.c", "home": "key_name-1😀"}], "ok": "10=line1\nline2a.b.c\nhome=key_name-1😀\n", "post": true}
+{"fn": "cfg_text", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'items'", "post": true}
+{"fn": "cfg_text", "args": [{"a": "ab"}], "ok": "a=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "hello", "a": "日本語のテキスト"}], "ok": "a=日本語のテキスト\nünï=hello\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "  padded  ", "a": ""}], "ok": "a=\nhome=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "日本語のテキスト", "a.b": ".leadingHello World"}], "ok": "2=日本語のテキスト\na.b=.leadingHello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "İstanbul"}], "ok": "a=İstanbul\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "key_name-1", "😀": "Hello World"}], "ok": "ünï=key_name-1\n😀=Hello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "abc", "a.b": "é"}], "ok": "a.b=é\n😀=abc\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "a:b:c", "10": "ünïcödé😀", "2": "a.b.c"}], "ok": "10=ünïcödé😀\n2=a.b.c\na.b=a:b:c\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "a..b", "title": "src/a/b.tsstraße"}], "ok": "10=a..b\ntitle=src/a/b.tsstraße\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": ":", "a.b": "ab"}], "ok": "a.b=ab\nünï=:\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "﻿bom"}], "ok": "b=﻿bom\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "😀", "nav": "hello world", "10": "Hello Worldhello world"}], "ok": "10=Hello Worldhello world\nb=😀\nnav=hello world\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "😀", "b": "é"}], "ok": "b=é\nhome=😀\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "key_name-1日本語のテキスト"}], "ok": "2=key_name-1日本語のテキスト\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "src/a/b.tsHello World", "😀": "İstanbulHello World"}], "ok": "ünï=src/a/b.tsHello World\n😀=İstanbulHello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "a", "a.b": "éΣΊΣΥΦΟΣ"}], "ok": "a.b=éΣΊΣΥΦΟΣ\n😀=a\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "İstanbul", "a": "a"}], "ok": "a=a\nhome=İstanbul\n", "post": true}
+{"fn": "cfg_text", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'items'", "post": true}
+{"fn": "cfg_text", "args": [{"10": "straße", "home": "﻿bomé"}], "ok": "10=straße\nhome=﻿bomé\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "ΣΊΣΥΦΟΣ", "😀": "trailing.", "b": "line1\nline2"}], "ok": "b=line1\nline2\nhome=ΣΊΣΥΦΟΣ\n😀=trailing.\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "a", "2": "HELLOünïcödé"}], "ok": "2=HELLOünïcödé\nnav=a\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": {"b": "c"}}], "ok": "a={'b': 'c'}\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "a:b:c.leading"}], "ok": "😀=a:b:c.leading\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "a", "10": "﻿bomline1\nline2"}], "ok": "10=﻿bomline1\nline2\ntitle=a\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "a:b:c", "a": "abc.leading", "😀": "  padded  "}], "ok": "a=abc.leading\nnav=a:b:c\n😀=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "", "title": "hello world./x/**/*.json"}], "ok": "b=\ntitle=hello world./x/**/*.json\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "é"}], "ok": "a=é\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": ".leading"}], "ok": "a.b=.leading\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "key_name-1"}], "ok": "😀=key_name-1\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "ab"}], "ok": "10=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "a", "b": "key_name-1"}], "ok": "b=key_name-1\ntitle=a\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "ünïcödé"}], "ok": "nav=ünïcödé\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "😀", "home": "a.b.c", "b": "straßehello world"}], "ok": "b=straßehello world\nhome=a.b.c\n😀=😀\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "hello world", "ünï": "😀é"}], "ok": "home=hello world\nünï=😀é\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": ".leading", "home": "é", "ünï": ".leading"}], "ok": "home=é\ntitle=.leading\nünï=.leading\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "./x/**/*.jsonstraße", "2": "﻿bomkey_name-1"}], "ok": "2=﻿bomkey_name-1\nnav=./x/**/*.jsonstraße\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "a", "2": "a😀b😀c"}], "ok": "2=a😀b😀c\nnav=a\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "./x/**/*.json", "title": "a😀b😀c"}], "ok": "b=./x/**/*.json\ntitle=a😀b😀c\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": ":", "2": "a.b.c"}], "ok": "2=a.b.c\na.b=:\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "HELLO"}], "ok": "a=HELLO\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "trailing.tab\tseparated", "a.b": "trailing."}], "ok": "a.b=trailing.\nb=trailing.tab\tseparated\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "ΣΊΣΥΦΟΣ", "2": "src/a/b.tsabc", "nav": "straße"}], "ok": "2=src/a/b.tsabc\nnav=straße\nünï=ΣΊΣΥΦΟΣ\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "日本語のテキストΣΊΣΥΦΟΣ", "nav": "ns:key.pathHELLO"}], "ok": "nav=ns:key.pathHELLO\n😀=日本語のテキストΣΊΣΥΦΟΣ\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "a😀b😀c", "title": "src/a/b.ts", "2": "emoji 👍🏽 mix"}], "ok": "2=emoji 👍🏽 mix\ntitle=src/a/b.ts\nünï=a😀b😀c\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "a😀b😀c"}], "ok": "nav=a😀b😀c\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "  padded  ", "10": "hello world", "2": "  padded  {name} has {count} items"}], "ok": "10=hello world\n2=  padded  {name} has {count} items\nnav=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "ab"}], "ok": "nav=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "İstanbul", "home": "a.b.c"}], "ok": "a=İstanbul\nhome=a.b.c\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "ΣΊΣΥΦΟΣ"}], "ok": "title=ΣΊΣΥΦΟΣ\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "Hello World", "a.b": "a"}], "ok": "a.b=a\nhome=Hello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "{name} has {count} items", "😀": "ab"}], "ok": "10={name} has {count} items\n😀=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "  padded  ns:key.path", "ünï": "ab"}], "ok": "title=  padded  ns:key.path\nünï=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "  padded  ", "title": "abcé"}], "ok": "home=  padded  \ntitle=abcé\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "./x/**/*.json", "2": ":"}], "ok": "10=./x/**/*.json\n2=:\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": ".leading", "nav": "{name} has {count} items", "ünï": "trailing."}], "ok": "10=.leading\nnav={name} has {count} items\nünï=trailing.\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "abc", "2": "line1\nline2", "10": "hello"}], "ok": "10=hello\n2=line1\nline2\n😀=abc\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "a..b", "10": "abc"}], "ok": "10=abc\n2=a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "emoji 👍🏽 mix"}], "ok": "nav=emoji 👍🏽 mix\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "hello", "10": "{name} has {count} items"}], "ok": "10={name} has {count} items\nhome=hello\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "abc", "a.b": "./x/**/*.json", "title": "hello world"}], "ok": "a.b=./x/**/*.json\ntitle=hello world\n😀=abc\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "İstanbul", "nav": "ab"}], "ok": "a=İstanbul\nnav=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "😀a.b.c", "home": "hello"}], "ok": "2=😀a.b.c\nhome=hello\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": ""}], "ok": "b=\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "é", "title": "HELLO"}], "ok": "nav=é\ntitle=HELLO\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "straße", "a.b": "hello"}], "ok": "a.b=hello\nnav=straße\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "trailing."}], "ok": "home=trailing.\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "a..b"}], "ok": "home=a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "a.b.c", "a": "Hello World", "a.b": "a:b:c"}], "ok": "a=Hello World\na.b=a:b:c\n😀=a.b.c\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "ns:key.path", "title": "trailing."}], "ok": "title=trailing.\n😀=ns:key.path\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "line1\nline2", "nav": "a:b:c", "2": "{name} has {count} items"}], "ok": "2={name} has {count} items\nnav=a:b:c\nünï=line1\nline2\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "ünïcödé", "title": "é"}], "ok": "nav=ünïcödé\ntitle=é\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "src/a/b.tsa.b.c", "😀": "line1\nline2"}], "ok": "a.b=src/a/b.tsa.b.c\n😀=line1\nline2\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "ΣΊΣΥΦΟΣ"}], "ok": "a.b=ΣΊΣΥΦΟΣ\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "straße", "ünï": "ab", "home": ".leading"}], "ok": "b=straße\nhome=.leading\nünï=ab\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "ns:key.path", "a.b": "Hello World"}], "ok": "a.b=Hello World\nnav=ns:key.path\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "﻿bom", "10": "ab", "b": "emoji 👍🏽 mix"}], "ok": "10=ab\nb=emoji 👍🏽 mix\nhome=﻿bom\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "a.b.c", "10": "ΣΊΣΥΦΟΣkey_name-1", "nav": "ns:key.path"}], "ok": "10=ΣΊΣΥΦΟΣkey_name-1\nnav=ns:key.path\ntitle=a.b.c\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "日本語のテキスト"}], "ok": "😀=日本語のテキスト\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "HELLO", "home": "a.b.c"}], "ok": "home=a.b.c\nnav=HELLO\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "straße", "ünï": "Hello World", "title": "ab{name} has {count} items"}], "ok": "b=straße\ntitle=ab{name} has {count} items\nünï=Hello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "./x/**/*.json"}], "ok": "😀=./x/**/*.json\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "key_name-1", "😀": "ns:key.patha.b.c", "a.b": "hello"}], "ok": "a.b=hello\ntitle=key_name-1\n😀=ns:key.patha.b.c\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "Hello World", "nav": "aé"}], "ok": "10=Hello World\nnav=aé\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "{name} has {count} itemsünïcödé"}], "ok": "title={name} has {count} itemsünïcödé\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "İstanbul"}], "ok": "😀=İstanbul\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": ":İstanbul", "a.b": "a:b:c", "😀": "{name} has {count} items"}], "ok": "a.b=a:b:c\nnav=:İstanbul\n😀={name} has {count} items\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "  padded  "}], "ok": "a=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "{name} has {count} itemsa:b:c"}], "ok": "a={name} has {count} itemsa:b:c\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "😀emoji 👍🏽 mix", "😀": "straßea", "a": "a.b.c./x/**/*.json"}], "ok": "a=a.b.c./x/**/*.json\ntitle=😀emoji 👍🏽 mix\n😀=straßea\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "straße"}], "ok": "a=straße\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "{name} has {count} itemsHello World", "2": "a.b.c"}], "ok": "2=a.b.c\na={name} has {count} itemsHello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "ΣΊΣΥΦΟΣ", "nav": "line1\nline2"}], "ok": "2=ΣΊΣΥΦΟΣ\nnav=line1\nline2\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "Hello World"}], "ok": "10=Hello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": ":", "nav": "日本語のテキスト"}], "ok": "nav=日本語のテキスト\n😀=:\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "  padded  ", "10": "日本語のテキスト", "ünï": "a..b"}], "ok": "10=日本語のテキスト\nhome=  padded  \nünï=a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "abc", "title": "line1\nline2", "a": "trailing."}], "ok": "2=abc\na=trailing.\ntitle=line1\nline2\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "HELLO", "10": "./x/**/*.json", "a.b": "﻿bom"}], "ok": "10=./x/**/*.json\na.b=﻿bom\nb=HELLO\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "日本語のテキスト"}], "ok": "ünï=日本語のテキスト\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "ns:key.patha.b.c", "nav": "  padded  "}], "ok": "2=ns:key.patha.b.c\nnav=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "{name} has {count} items"}], "ok": "10={name} has {count} items\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "{name} has {count} items"}], "ok": "2={name} has {count} items\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "Hello World", "10": "line1\nline2"}], "ok": "10=line1\nline2\nünï=Hello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "a", "😀": "a:b:c"}], "ok": "title=a\n😀=a:b:c\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "trailing.", "10": "HELLO"}], "ok": "10=HELLO\ntitle=trailing.\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "", "ünï": "  padded  "}], "ok": "b=\nünï=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"title": ":", "a.b": "emoji 👍🏽 mix"}], "ok": "a.b=emoji 👍🏽 mix\ntitle=:\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": ""}], "ok": "a.b=\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "😀a", "a": ":", "😀": "hello"}], "ok": "2=😀a\na=:\n😀=hello\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "./x/**/*.json"}], "ok": "home=./x/**/*.json\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "straße"}], "ok": "ünï=straße\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "ünïcödé:", "😀": ".leading", "home": "﻿bom"}], "ok": "b=ünïcödé:\nhome=﻿bom\n😀=.leading\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "a😀b😀c", "2": "line1\nline2"}], "ok": "2=line1\nline2\na=a😀b😀c\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "  padded  "}], "ok": "2=  padded  \n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "src/a/b.ts", "home": ""}], "ok": "home=\nünï=src/a/b.ts\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "a:b:c", "a.b": "key_name-1", "home": "{name} has {count} items"}], "ok": "a.b=key_name-1\nhome={name} has {count} items\n😀=a:b:c\n", "post": true}
+{"fn": "cfg_text", "args": [{"a.b": "hello world"}], "ok": "a.b=hello world\n", "post": true}
+{"fn": "cfg_text", "args": [{"nav": "a:b:c", "😀": "  padded  ΣΊΣΥΦΟΣ", "ünï": "key_name-1"}], "ok": "nav=a:b:c\nünï=key_name-1\n😀=  padded  ΣΊΣΥΦΟΣ\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "straße", "b": "a..b"}], "ok": "2=straße\nb=a..b\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "./x/**/*.json"}], "ok": "b=./x/**/*.json\n", "post": true}
+{"fn": "cfg_text", "args": [{"home": "﻿bom"}], "ok": "home=﻿bom\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": ":", "home": "./x/**/*.json"}], "ok": "10=:\nhome=./x/**/*.json\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": ":", "b": "İstanbul"}], "ok": "a=:\nb=İstanbul\n", "post": true}
+{"fn": "cfg_text", "args": [{"ünï": "tab\tseparated", "home": "ns:key.patha..b"}], "ok": "home=ns:key.patha..b\nünï=tab\tseparated\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": ".leadinga..b", "a.b": "ns:key.path./x/**/*.json", "nav": "abc"}], "ok": "a=.leadinga..b\na.b=ns:key.path./x/**/*.json\nnav=abc\n", "post": true}
+{"fn": "cfg_text", "args": [{"10": "a", "b": "Hello World"}], "ok": "10=a\nb=Hello World\n", "post": true}
+{"fn": "cfg_text", "args": [{"😀": "key_name-1", "nav": ":"}], "ok": "nav=:\n😀=key_name-1\n", "post": true}
+{"fn": "cfg_text", "args": [{"a": "hello world"}], "ok": "a=hello world\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "a:b:cemoji 👍🏽 mix", "a": "a:b:cns:key.path", "home": "trailing."}], "ok": "2=a:b:cemoji 👍🏽 mix\na=a:b:cns:key.path\nhome=trailing.\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "", "home": "é"}], "ok": "2=\nhome=é\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "HELLO", "😀": "src/a/b.tsa", "10": "hello world"}], "ok": "10=hello world\nb=HELLO\n😀=src/a/b.tsa\n", "post": true}
+{"fn": "cfg_text", "args": [{"b": "abemoji 👍🏽 mix", "😀": "HELLO"}], "ok": "b=abemoji 👍🏽 mix\n😀=HELLO\n", "post": true}
+{"fn": "cfg_text", "args": [{"title": "./x/**/*.jsonHELLO", "2": "a.b.c", "ünï": "src/a/b.ts"}], "ok": "2=a.b.c\ntitle=./x/**/*.jsonHELLO\nünï=src/a/b.ts\n", "post": true}
+{"fn": "cfg_text", "args": [{"2": "", "ünï": "trailing."}], "ok": "2=\nünï=trailing.\n", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキストa😀b😀c"], "ok": "$1$simulated$13f3aaf1e1e3c925192ef4", "post": true}
+{"fn": "sim_hash", "args": ["é"], "ok": "$1$simulated$5526861fbb1e71a1bda6ac", "post": true}
+{"fn": "sim_hash", "args": ["﻿bom"], "ok": "$1$simulated$4fa45acfff78d2b0584756", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsonab"], "ok": "$1$simulated$39edde0de6f0efc54cb95f", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsonΣΊΣΥΦΟΣ"], "ok": "$1$simulated$012f1a0c9fdadc73680b2c", "post": true}
+{"fn": "sim_hash", "args": ["ünïcödé"], "ok": "$1$simulated$c122dd63912c7bdc299849", "post": true}
+{"fn": "sim_hash", "args": ["ab"], "ok": "$1$simulated$187ef4436122d1cc2f40dc", "post": true}
+{"fn": "sim_hash", "args": ["trailing."], "ok": "$1$simulated$0ae290b9d248405aad0599", "post": true}
+{"fn": "sim_hash", "args": ["Hello World"], "ok": "$1$simulated$b10a8db164e0754105b7a9", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.json"], "ok": "$1$simulated$7902017126261bd2df5b9a", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1"], "ok": "$1$simulated$f0b9cdfd7a3bf9adc441d2", "post": true}
+{"fn": "sim_hash", "args": ["line1\nline2"], "ok": "$1$simulated$ee5a58024a155466b43bc5", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} items"], "ok": "$1$simulated$669acce991280bd1b3f787", "post": true}
+{"fn": "sim_hash", "args": ["😀"], "ok": "$1$simulated$2a02eac39d716a70ecf375", "post": true}
+{"fn": "sim_hash", "args": ["a"], "ok": "$1$simulated$0cc175b9c0f1b6a831c399", "post": true}
+{"fn": "sim_hash", "args": ["emoji 👍🏽 mix"], "ok": "$1$simulated$de96d8f55586a227242a7d", "post": true}
+{"fn": "sim_hash", "args": ["hello world.leading"], "ok": "$1$simulated$8eb19cdbe7b396411a8f76", "post": true}
+{"fn": "sim_hash", "args": ["src/a/b.tsa..b"], "ok": "$1$simulated$a35d327ca28aca5a890263", "post": true}
+{"fn": "sim_hash", "args": ["  padded  "], "ok": "$1$simulated$2c10e6b3ece52c46634f65", "post": true}
+{"fn": "sim_hash", "args": ["a:b:c"], "ok": "$1$simulated$02cc8f08398a4f3113b554", "post": true}
+{"fn": "sim_hash", "args": ["a..b"], "ok": "$1$simulated$0c9d17c72a67182b81a102", "post": true}
+{"fn": "sim_hash", "args": ["hello"], "ok": "$1$simulated$5d41402abc4b2a76b9719d", "post": true}
+{"fn": "sim_hash", "args": [""], "ok": "$1$simulated$d41d8cd98f00b204e98009", "post": true}
+{"fn": "sim_hash", "args": ["😀a:b:c"], "ok": "$1$simulated$d71b5de995fcfeccade420", "post": true}
+{"fn": "sim_hash", "args": ["İstanbul"], "ok": "$1$simulated$ce941560c5a7ba9ff5cd24", "post": true}
+{"fn": "sim_hash", "args": [".leading"], "ok": "$1$simulated$b98c6bfb17a0b278e10054", "post": true}
+{"fn": "sim_hash", "args": ["a😀b😀c"], "ok": "$1$simulated$736463ac2d6c9270a67988", "post": true}
+{"fn": "sim_hash", "args": [":"], "ok": "$1$simulated$853ae90f0351324bd73ea6", "post": true}
+{"fn": "sim_hash", "args": ["straße"], "ok": "$1$simulated$ddc40daba2e976d4891e70", "post": true}
+{"fn": "sim_hash", "args": ["HELLOünïcödé"], "ok": "$1$simulated$3ceb1285b3bc56f662adc7", "post": true}
+{"fn": "sim_hash", "args": ["abcstraße"], "ok": "$1$simulated$3eaa7e833c308793c62b2b", "post": true}
+{"fn": "sim_hash", "args": ["src/a/b.ts"], "ok": "$1$simulated$c098a05243db4dbc378002", "post": true}
+{"fn": "sim_hash", "args": ["a{name} has {count} items"], "ok": "$1$simulated$5098a2802dafa1224d49a0", "post": true}
+{"fn": "sim_hash", "args": ["straße./x/**/*.json"], "ok": "$1$simulated$cc3e8bf2067d11c8b1d445", "post": true}
+{"fn": "sim_hash", "args": ["tab\tseparated"], "ok": "$1$simulated$7747100ec73f6220617202", "post": true}
+{"fn": "sim_hash", "args": [".leadingkey_name-1"], "ok": "$1$simulated$8162ea16a30a6b51adcacb", "post": true}
+{"fn": "sim_hash", "args": ["a:b:cΣΊΣΥΦΟΣ"], "ok": "$1$simulated$88cff6721313b86125627f", "post": true}
+{"fn": "sim_hash", "args": ["abc"], "ok": "$1$simulated$900150983cd24fb0d6963f", "post": true}
+{"fn": "sim_hash", "args": ["a.b.c"], "ok": "$1$simulated$553f764f7b436175c0387e", "post": true}
+{"fn": "sim_hash", "args": ["hello world"], "ok": "$1$simulated$5eb63bbbe01eeed093cb22", "post": true}
+{"fn": "sim_hash", "args": ["line1\nline2😀"], "ok": "$1$simulated$6534d2f235ca1e2fd12d7b", "post": true}
+{"fn": "sim_hash", "args": ["İstanbul﻿bom"], "ok": "$1$simulated$c5a0ed773f38d8800fce07", "post": true}
+{"fn": "sim_hash", "args": ["hellosrc/a/b.ts"], "ok": "$1$simulated$b7d65fd0a5a488740e34c4", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣ"], "ok": "$1$simulated$2d4d9a48923c35d758504c", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキスト{name} has {count} items"], "ok": "$1$simulated$bf8eb702c8df414549a710", "post": true}
+{"fn": "sim_hash", "args": ["a./x/**/*.json"], "ok": "$1$simulated$2d07ed4a48bcafda9375bc", "post": true}
+{"fn": "sim_hash", "args": ["a..bé"], "ok": "$1$simulated$88cde060af1619f01000fc", "post": true}
+{"fn": "sim_hash", "args": ["ns:key.path./x/**/*.json"], "ok": "$1$simulated$ca9ff31e7f777b3f1fab20", "post": true}
+{"fn": "sim_hash", "args": ["trailing.  padded  "], "ok": "$1$simulated$f68a8fd063e0d96cf1a5ba", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} items:"], "ok": "$1$simulated$d201fed1c62dc4acf3946e", "post": true}
+{"fn": "sim_hash", "args": [":  padded  "], "ok": "$1$simulated$08f7efcef838b5544efcad", "post": true}
+{"fn": "sim_hash", "args": ["ünïcödéhello world"], "ok": "$1$simulated$f237823a19a125c538a886", "post": true}
+{"fn": "sim_hash", "args": ["aHELLO"], "ok": "$1$simulated$0c8ae51a10b87a3bdce50c", "post": true}
+{"fn": "sim_hash", "args": ["trailing../x/**/*.json"], "ok": "$1$simulated$3f25c97edf96395ea3a3ea", "post": true}
+{"fn": "sim_hash", "args": ["helloa..b"], "ok": "$1$simulated$b385df7d2f1939f43db0cf", "post": true}
+{"fn": "sim_hash", "args": ["ns:key.pathns:key.path"], "ok": "$1$simulated$9b6e70c88e334ab9105c9c", "post": true}
+{"fn": "sim_hash", "args": [":ab"], "ok": "$1$simulated$14b9b28f9423e8addb7f38", "post": true}
+{"fn": "sim_hash", "args": ["ns:key.pathline1\nline2"], "ok": "$1$simulated$757148d2520c767a367405", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキスト"], "ok": "$1$simulated$6161712f6b31d73e386799", "post": true}
+{"fn": "sim_hash", "args": ["ns:key.path"], "ok": "$1$simulated$a921ae754a570825d9fa51", "post": true}
+{"fn": "sim_hash", "args": ["tab\tseparateda..b"], "ok": "$1$simulated$7eff9e0a03924f47fb208c", "post": true}
+{"fn": "sim_hash", "args": ["HELLO"], "ok": "$1$simulated$eb61eead90e3b899c6bcbe", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1.leading"], "ok": "$1$simulated$941985a96eccf74986a2f8", "post": true}
+{"fn": "sim_hash", "args": ["﻿boma..b"], "ok": "$1$simulated$87e8c78fd81cc7a71d2bfa", "post": true}
+{"fn": "sim_hash", "args": ["a😀b😀cabc"], "ok": "$1$simulated$8b7e4f72c6fe0b43e57739", "post": true}
+{"fn": "sim_hash", "args": ["ns:key.path.leading"], "ok": "$1$simulated$181b94280bafd781362e0f", "post": true}
+{"fn": "sim_hash", "args": ["hello world😀"], "ok": "$1$simulated$936a53d333973c30837198", "post": true}
+{"fn": "sim_hash", "args": ["Hello Worlda.b.c"], "ok": "$1$simulated$580a25088e8034c2d23298", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsonHELLO"], "ok": "$1$simulated$4d506978457b49b5c6ea94", "post": true}
+{"fn": "sim_hash", "args": ["trailing.ab"], "ok": "$1$simulated$2b4b521cccdc76cfdf034f", "post": true}
+{"fn": "sim_hash", "args": ["İstanbulkey_name-1"], "ok": "$1$simulated$bfd1c9688f830e5d5c2e9d", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1hello"], "ok": "$1$simulated$79ac0e69e33282da62e941", "post": true}
+{"fn": "sim_hash", "args": [".leadingHello World"], "ok": "$1$simulated$bd33097757e30b6446eea8", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} itemshello world"], "ok": "$1$simulated$ca623dee2b22f099ab9832", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1ünïcödé"], "ok": "$1$simulated$15906589eaa2f5329eb756", "post": true}
+{"fn": "sim_hash", "args": ["  padded  trailing."], "ok": "$1$simulated$3ce5409138bbe33d5fbf71", "post": true}
+{"fn": "sim_hash", "args": ["hello worldline1\nline2"], "ok": "$1$simulated$d4f916ae86b0b61483fb6c", "post": true}
+{"fn": "sim_hash", "args": ["a..btab\tseparated"], "ok": "$1$simulated$28e3238c2f98f437de6bd2", "post": true}
+{"fn": "sim_hash", "args": ["HELLOé"], "ok": "$1$simulated$275792b430d2385f11bff9", "post": true}
+{"fn": "sim_hash", "args": ["a.b.c:"], "ok": "$1$simulated$eaaa5784cfc4e5265e296e", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsona..b"], "ok": "$1$simulated$fb46d964b5dbbe0515c449", "post": true}
+{"fn": "sim_hash", "args": ["a..bhello world"], "ok": "$1$simulated$be70af5c37e7de495482f3", "post": true}
+{"fn": "sim_hash", "args": ["straßesrc/a/b.ts"], "ok": "$1$simulated$1e18f2777a964d4e5a4c51", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣHELLO"], "ok": "$1$simulated$e25b72b51120a793b60279", "post": true}
+{"fn": "sim_hash", "args": ["abline1\nline2"], "ok": "$1$simulated$5bd752610cbaf24192c407", "post": true}
+{"fn": "sim_hash", "args": ["straßea"], "ok": "$1$simulated$aae8dbd1f90ef6d3190919", "post": true}
+{"fn": "sim_hash", "args": ["a.b.cabc"], "ok": "$1$simulated$2c119fe175da48e9289773", "post": true}
+{"fn": "sim_hash", "args": ["a..b.leading"], "ok": "$1$simulated$d6009db16b429d7fbf2112", "post": true}
+{"fn": "sim_hash", "args": ["aemoji 👍🏽 mix"], "ok": "$1$simulated$c88742f93fcdb3d1c02cd8", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキスト﻿bom"], "ok": "$1$simulated$ed9614bf0277e34e5853e5", "post": true}
+{"fn": "sim_hash", "args": ["ns:key.pathab"], "ok": "$1$simulated$6e4bb2a8f04ef4a931fc76", "post": true}
+{"fn": "sim_hash", "args": ["HELLOΣΊΣΥΦΟΣ"], "ok": "$1$simulated$dc0c5ecce180d2ad99f551", "post": true}
+{"fn": "sim_hash", "args": ["tab\tseparated./x/**/*.json"], "ok": "$1$simulated$af47ebd72982da50fed8df", "post": true}
+{"fn": "sim_hash", "args": ["helloünïcödé"], "ok": "$1$simulated$7bba72a560168e73490dc9", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキストtab\tseparated"], "ok": "$1$simulated$5d9e14f8467e8a170d9961", "post": true}
+{"fn": "sim_hash", "args": ["line1\nline2ünïcödé"], "ok": "$1$simulated$137927149f6a9861f47f05", "post": true}
+{"fn": "sim_hash", "args": ["hellons:key.path"], "ok": "$1$simulated$92d95677b985a89a78cf11", "post": true}
+{"fn": "sim_hash", "args": ["﻿bomstraße"], "ok": "$1$simulated$796a498228dcaa1d496a7e", "post": true}
+{"fn": "sim_hash", "args": ["a.b.cΣΊΣΥΦΟΣ"], "ok": "$1$simulated$4796fd9593e8b8b86d836a", "post": true}
+{"fn": "sim_hash", "args": ["emoji 👍🏽 mix{name} has {count} items"], "ok": "$1$simulated$b42692733885c6e2ff1fee", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキスト.leading"], "ok": "$1$simulated$bada5764f58ad696ffaf33", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1:"], "ok": "$1$simulated$e3c9328abd47dfbba8482f", "post": true}
+{"fn": "sim_hash", "args": [".leadinga😀b😀c"], "ok": "$1$simulated$c9693a498f46b4549781ab", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキストa.b.c"], "ok": "$1$simulated$dedd80378f11e1d230ef84", "post": true}
+{"fn": "sim_hash", "args": ["a😀b😀csrc/a/b.ts"], "ok": "$1$simulated$7293ba40e0f231ade08ee5", "post": true}
+{"fn": "sim_hash", "args": ["Hello Worldtrailing."], "ok": "$1$simulated$7b83122a6e2a9dfe3f5b05", "post": true}
+{"fn": "sim_hash", "args": ["hello worldsrc/a/b.ts"], "ok": "$1$simulated$5cf7399e291f204adc56a9", "post": true}
+{"fn": "sim_hash", "args": [":a😀b😀c"], "ok": "$1$simulated$5782838de2da752ef590bb", "post": true}
+{"fn": "sim_hash", "args": ["hello.leading"], "ok": "$1$simulated$82e9c57a7c9d394d962d42", "post": true}
+{"fn": "sim_hash", "args": ["tab\tseparatedab"], "ok": "$1$simulated$8df6895e8f4b859c738756", "post": true}
+{"fn": "sim_hash", "args": ["a.b.cline1\nline2"], "ok": "$1$simulated$9f0045551ec372f17ec103", "post": true}
+{"fn": "sim_hash", "args": ["a.b.cHELLO"], "ok": "$1$simulated$8214a3bdb794df8f91c538", "post": true}
+{"fn": "sim_hash", "args": ["﻿bom﻿bom"], "ok": "$1$simulated$88d7947937b6a65b06b57a", "post": true}
+{"fn": "sim_hash", "args": ["  padded  ΣΊΣΥΦΟΣ"], "ok": "$1$simulated$5e0d327f16aadb4ff89fdb", "post": true}
+{"fn": "sim_hash", "args": ["a.b.c﻿bom"], "ok": "$1$simulated$8a5c38c78b9a20005fd1af", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1key_name-1"], "ok": "$1$simulated$766e52cea926a0d354b553", "post": true}
+{"fn": "sim_hash", "args": ["tab\tseparatedstraße"], "ok": "$1$simulated$d7870bcea789060cef4101", "post": true}
+{"fn": "sim_hash", "args": ["tab\tseparatedHello World"], "ok": "$1$simulated$24e2d002ed81ad53891ce0", "post": true}
+{"fn": "sim_hash", "args": ["straßeé"], "ok": "$1$simulated$2f2cf69da3845416cb1a53", "post": true}
+{"fn": "sim_hash", "args": ["abc.leading"], "ok": "$1$simulated$625ba63ca749fed4d16237", "post": true}
+{"fn": "sim_hash", "args": ["Hello Worldstraße"], "ok": "$1$simulated$32ceabb2a396db72a1ed27", "post": true}
+{"fn": "sim_hash", "args": ["a..bHELLO"], "ok": "$1$simulated$9b3aa278179a97e15009f7", "post": true}
+{"fn": "sim_hash", "args": ["﻿bom.leading"], "ok": "$1$simulated$d12bea548200c6e9906fc2", "post": true}
+{"fn": "sim_hash", "args": ["a😀b😀c{name} has {count} items"], "ok": "$1$simulated$326523aca3572f55216efd", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1a"], "ok": "$1$simulated$ecb7787eda1741d405aa25", "post": true}
+{"fn": "sim_hash", "args": ["a.leading"], "ok": "$1$simulated$247b51d539154390623a0d", "post": true}
+{"fn": "sim_hash", "args": ["a.b.c日本語のテキスト"], "ok": "$1$simulated$b7479ba0e10ab7cb6b5bff", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣtab\tseparated"], "ok": "$1$simulated$41ecaafda922f21abafd5a", "post": true}
+{"fn": "sim_hash", "args": ["ünïcödétab\tseparated"], "ok": "$1$simulated$2aa183922195fd9d80ba7b", "post": true}
+{"fn": "sim_hash", "args": [".leading  padded  "], "ok": "$1$simulated$eb4e304eaa595d6b03d5a8", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1tab\tseparated"], "ok": "$1$simulated$7227ceaeae0a454574e363", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣline1\nline2"], "ok": "$1$simulated$ed504a91552957608759ce", "post": true}
+{"fn": "sim_hash", "args": ["éHello World"], "ok": "$1$simulated$87a2f53ca5ae615b37a3b9", "post": true}
+{"fn": "sim_hash", "args": ["ünïcödé😀"], "ok": "$1$simulated$ca91d7c6430ba775a2e434", "post": true}
+{"fn": "sim_hash", "args": ["trailing.Hello World"], "ok": "$1$simulated$5559125a8402d58937da73", "post": true}
+{"fn": "sim_hash", "args": ["é﻿bom"], "ok": "$1$simulated$e5fcdc5eb10d5d65a1a475", "post": true}
+{"fn": "sim_hash", "args": ["line1\nline2.leading"], "ok": "$1$simulated$1bc6ce103998a9301ac6d4", "post": true}
+{"fn": "sim_hash", "args": ["İstanbulİstanbul"], "ok": "$1$simulated$511942628089062dd94153", "post": true}
+{"fn": "sim_hash", "args": ["  padded  a😀b😀c"], "ok": "$1$simulated$629d71d0c37d98a6eb2800", "post": true}
+{"fn": "sim_hash", "args": ["éemoji 👍🏽 mix"], "ok": "$1$simulated$a0bbbc4b4eb6626a30a654", "post": true}
+{"fn": "sim_hash", "args": ["straßekey_name-1"], "ok": "$1$simulated$1bcbd6cca028bceeaaeff2", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣstraße"], "ok": "$1$simulated$bed507c3a9a9ab77b4ecaa", "post": true}
+{"fn": "sim_hash", "args": ["hello worlda:b:c"], "ok": "$1$simulated$66650161f3fca4277a7db3", "post": true}
+{"fn": "sim_hash", "args": ["😀a😀b😀c"], "ok": "$1$simulated$48ef2c644eaa8acc2b0c98", "post": true}
+{"fn": "sim_hash", "args": ["hello worlda"], "ok": "$1$simulated$cc4d93d971434527159205", "post": true}
+{"fn": "sim_hash", "args": ["abΣΊΣΥΦΟΣ"], "ok": "$1$simulated$235ac0f82f251fde02b4ad", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} itemshello"], "ok": "$1$simulated$ee77058968dc994c36204b", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} itemsline1\nline2"], "ok": "$1$simulated$400d44eaeaa379015702b8", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣ.leading"], "ok": "$1$simulated$399d9b586f502d7a577ae4", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": "$1$simulated$00cf9c1a6f68c610027608", "post": true}
+{"fn": "sim_hash", "args": ["line1\nline2line1\nline2"], "ok": "$1$simulated$001edbd65681bc77d48f0f", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} items{name} has {count} items"], "ok": "$1$simulated$0f9b4eaf296f7c01b9146f", "post": true}
+{"fn": "sim_hash", "args": ["hello world:"], "ok": "$1$simulated$58520e5a9f9060eaf9af9a", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} items  padded  "], "ok": "$1$simulated$aa23181932c5e305c3ac64", "post": true}
+{"fn": "sim_hash", "args": ["a﻿bom"], "ok": "$1$simulated$e042d07c0f96948e332ff4", "post": true}
+{"fn": "sim_hash", "args": ["﻿boma😀b😀c"], "ok": "$1$simulated$5d99c42af09f30babdece8", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsontab\tseparated"], "ok": "$1$simulated$7e917dadce5a89e6efe687", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsonabc"], "ok": "$1$simulated$0c914d5dfc5a8b0e311fef", "post": true}
+{"fn": "sim_hash", "args": ["a:b:cİstanbul"], "ok": "$1$simulated$e4dd142b91b454a66ba16c", "post": true}
+{"fn": "sim_hash", "args": [":a..b"], "ok": "$1$simulated$2a18de8f31933c25626ee9", "post": true}
+{"fn": "sim_hash", "args": ["😀hello world"], "ok": "$1$simulated$2ff7cf1c644023284a7f5b", "post": true}
+{"fn": "sim_hash", "args": ["line1\nline2ns:key.path"], "ok": "$1$simulated$3d1a041523a9d0d4ab8479", "post": true}
+{"fn": "sim_hash", "args": ["ünïcödéünïcödé"], "ok": "$1$simulated$40d39138df7dae14a5bab3", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsonhello world"], "ok": "$1$simulated$4cbbce51ecfee49c79c966", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣab"], "ok": "$1$simulated$8be85f85c3f7a79ab5dc0b", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.json日本語のテキスト"], "ok": "$1$simulated$b78c7d778e49faa6f5b789", "post": true}
+{"fn": "sim_hash", "args": ["a..b:"], "ok": "$1$simulated$a362ce07615c7001ea0974", "post": true}
+{"fn": "sim_hash", "args": ["straße:"], "ok": "$1$simulated$7063f2c1ffc94629bcee56", "post": true}
+{"fn": "sim_hash", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": "$1$simulated$1c531f228f0220c71c6626", "post": true}
+{"fn": "sim_hash", "args": ["abca😀b😀c"], "ok": "$1$simulated$80b3cc34399b7cadeaa42f", "post": true}
+{"fn": "sim_hash", "args": ["helloé"], "ok": "$1$simulated$7e20dd22daade2d694e86f", "post": true}
+{"fn": "sim_hash", "args": ["ab:"], "ok": "$1$simulated$bcd2ef413ca8f8414ffba5", "post": true}
+{"fn": "sim_hash", "args": ["src/a/b.ts{name} has {count} items"], "ok": "$1$simulated$40b6c70b86dbb3dae21cb5", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキストa..b"], "ok": "$1$simulated$bc8016fee04fd6f59ddbec", "post": true}
+{"fn": "sim_hash", "args": ["  padded  src/a/b.ts"], "ok": "$1$simulated$fcf695ad46a2c49edadc88", "post": true}
+{"fn": "sim_hash", "args": ["İstanbul.leading"], "ok": "$1$simulated$e06e53805c8cf0fba59143", "post": true}
+{"fn": "sim_hash", "args": ["hello worldİstanbul"], "ok": "$1$simulated$14030f11cec6e836e8d6e5", "post": true}
+{"fn": "sim_hash", "args": ["straßens:key.path"], "ok": "$1$simulated$e03144e86105a222c8f696", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキストstraße"], "ok": "$1$simulated$ce29fa35f0c294bacc1c7e", "post": true}
+{"fn": "sim_hash", "args": ["helloa😀b😀c"], "ok": "$1$simulated$a74bc4113663a63011a6fe", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣ😀"], "ok": "$1$simulated$b88e51b20409734692b29f", "post": true}
+{"fn": "sim_hash", "args": ["a😀b😀ca:b:c"], "ok": "$1$simulated$fd8475a79fbe61d5082913", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣhello world"], "ok": "$1$simulated$02033f8cc47e97af99586e", "post": true}
+{"fn": "sim_hash", "args": ["é.leading"], "ok": "$1$simulated$e1f185ae3e0cf0f2ef0e50", "post": true}
+{"fn": "sim_hash", "args": ["日本語のテキストkey_name-1"], "ok": "$1$simulated$e701783cf9df293361b5f6", "post": true}
+{"fn": "sim_hash", "args": ["./x/**/*.jsonstraße"], "ok": "$1$simulated$b21c69985cf8eb120dd9cd", "post": true}
+{"fn": "sim_hash", "args": ["a.b.cHello World"], "ok": "$1$simulated$04387cdd4976ea5d6347d0", "post": true}
+{"fn": "sim_hash", "args": ["ns:key.pathhello"], "ok": "$1$simulated$19f38d11dfadaf45fc2c33", "post": true}
+{"fn": "sim_hash", "args": ["emoji 👍🏽 mixa.b.c"], "ok": "$1$simulated$982da50a6674a678ecca93", "post": true}
+{"fn": "sim_hash", "args": ["trailing.ns:key.path"], "ok": "$1$simulated$2e43e7b5ab78a16c3ec8ab", "post": true}
+{"fn": "sim_hash", "args": ["éabc"], "ok": "$1$simulated$973fded1fe3e3de4768db4", "post": true}
+{"fn": "sim_hash", "args": ["ünïcödé  padded  "], "ok": "$1$simulated$bb3c020f8010fdedc5f3f8", "post": true}
+{"fn": "sim_hash", "args": ["abcab"], "ok": "$1$simulated$62f0032f39cad26e7b8b7e", "post": true}
+{"fn": "sim_hash", "args": ["ΣΊΣΥΦΟΣemoji 👍🏽 mix"], "ok": "$1$simulated$c4c1f262387bb5fdd700d9", "post": true}
+{"fn": "sim_hash", "args": ["atab\tseparated"], "ok": "$1$simulated$8f3d2af069fcc12071081c", "post": true}
+{"fn": "sim_hash", "args": [".leadinghello world"], "ok": "$1$simulated$23b618bb8836e506977ba5", "post": true}
+{"fn": "sim_hash", "args": ["ünïcödéab"], "ok": "$1$simulated$34617587dae70b8437a1aa", "post": true}
+{"fn": "sim_hash", "args": [".leadinga"], "ok": "$1$simulated$c56e9267df51a41e95c996", "post": true}
+{"fn": "sim_hash", "args": ["key_name-1﻿bom"], "ok": "$1$simulated$c20bea35ac0c0e244056b7", "post": true}
+{"fn": "sim_hash", "args": ["İstanbulHELLO"], "ok": "$1$simulated$13c607557d73c4bc052f61", "post": true}
+{"fn": "sim_hash", "args": ["héllo wörld"], "ok": "$1$simulated$ed0c22cc110ede12327851", "post": true}
+{"fn": "sim_hash", "args": ["👍🏽 thumbs"], "ok": "$1$simulated$362fab40c644c05fdb28f9", "post": true}
+{"fn": "sim_hash", "args": ["日本語"], "ok": "$1$simulated$00110af8b4393ef3f72c50", "post": true}
+{"fn": "sim_hash", "args": ["ılık ırmak"], "ok": "$1$simulated$15a02cd7f2320a7e8bd110", "post": true}
+{"fn": "sim_hash", "args": ["👨‍👩‍👧 family"], "ok": "$1$simulated$de387a2ed9747cb23e705f", "post": true}
+{"fn": "sim_hash", "args": ["a b"], "ok": "$1$simulated$7570c04097240e0563415b", "post": true}
+{"fn": "sim_hash", "args": ["a😀b"], "ok": "$1$simulated$186ca4f1a2d2ac0d538117", "post": true}
+{"fn": "sim_hash", "args": ["a²b x½ y①"], "ok": "$1$simulated$2f271737f2c9fff92f5716", "post": true}
+{"fn": "sim_hash", "args": ["aⅠb Ⅻ"], "ok": "$1$simulated$97b93681824e8e8057e2a2", "post": true}
+{"fn": "sim_hash", "args": ["a𐐀b 𝐀bc"], "ok": "$1$simulated$3534c10d1c653451ede90c", "post": true}
+{"fn": "sim_hash", "args": ["कि ٣٤"], "ok": "$1$simulated$116d5666fd2171725e54db", "post": true}
+{"fn": "parse_cfg", "args": ["a=b\r\nc=d\r\n"], "ok": {"a": "b", "c": "d"}, "post": true,"from":{"source":"inputs","line":1,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["\r\n\r\nk=v\r\n\r\n"], "ok": {"k": "v"}, "post": true,"from":{"source":"inputs","line":2,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["\n\n   \n\t\n \n　\nk=v\n"], "ok": {"k": "v"}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["  key  =  value  \n\tother\t=\tx\t\n"], "ok": {"key": "  value  ", "other": "\tx\t"}, "post": true,"from":{"source":"inputs","line":4,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": [" nbsp =valor con NBSP \n"], "ok": {"nbsp": "valor con NBSP "}, "post": true,"from":{"source":"inputs","line":5,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["\u001ckey\u001f=x\n\u001dclave\u001e=y\n"], "ok": {"key": "x", "clave": "y"}, "post": true,"from":{"source":"inputs","line":6,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": [" em = \nnel=z\n"], "ok": {"em": " ", "nel": "z"}, "post": true,"from":{"source":"inputs","line":7,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["​zwsp​=no es espacio\n"], "ok": {"​zwsp​": "no es espacio"}, "post": true,"from":{"source":"inputs","line":8,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["a=b=c\n==\n=valor\nk==v\n"], "ok": {"a": "b=c", "": "valor", "k": "=v"}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["k=1\nother=2\nk=3\nother=4\nk=5\n"], "ok": {"k": "5", "other": "4"}, "post": true,"from":{"source":"inputs","line":10,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["  k =1\nk=2\n k\t=3\n"], "ok": {"k": "3"}, "post": true,"from":{"source":"inputs","line":11,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["radio.1.freq=5180\nwireless.1.ssid=Red Ñandú\nsystem.name=Torre Señal\n"], "ok": {"radio.1.freq": "5180", "wireless.1.ssid": "Red Ñandú", "system.name": "Torre Señal"}, "post": true,"from":{"source":"inputs","line":12,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["clé=valeur\nключ=значение\nمفتاح=قيمة\n東京=タワー\n"], "ok": {"clé": "valeur", "ключ": "значение", "مفتاح": "قيمة", "東京": "タワー"}, "post": true,"from":{"source":"inputs","line":13,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["emoji=📡🛰️\n🔑=🔒\nnombre=José María\n"], "ok": {"emoji": "📡🛰️", "🔑": "🔒", "nombre": "José María"}, "post": true,"from":{"source":"inputs","line":14,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["sin igual\nni aquí\n"], "ok": {}, "post": true,"from":{"source":"inputs","line":15,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": [""], "ok": {}, "post": true,"from":{"source":"inputs","line":16,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["\r"], "ok": {}, "post": true,"from":{"source":"inputs","line":17,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["\n"], "ok": {}, "post": true,"from":{"source":"inputs","line":18,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["a\r=b\rc\r\n"], "ok": {"a": "bc"}, "post": true,"from":{"source":"inputs","line":19,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["k=v w\nl=x y\n"], "ok": {"k": "v w", "l": "x y"}, "post": true,"from":{"source":"inputs","line":20,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["trailing=space \nlead= space\n"], "ok": {"trailing": "space ", "lead": " space"}, "post": true,"from":{"source":"inputs","line":21,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["k=v\u0000nul\n"], "ok": {"k": "v\u0000nul"}, "post": true,"from":{"source":"inputs","line":22,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["$int=5\n"], "ok": {"$object": {"$int": "5"}}, "post": true,"from":{"source":"inputs","line":23,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["$tuple=x\n"], "ok": {"$object": {"$tuple": "x"}}, "post": true,"from":{"source":"inputs","line":24,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["$object=Foo\nattrs=y\n"], "ok": {"$object": {"$object": "Foo", "attrs": "y"}}, "post": true,"from":{"source":"inputs","line":25,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["$repr=r\ntext=t\n"], "ok": {"$object": {"$repr": "r", "text": "t"}}, "post": true,"from":{"source":"inputs","line":26,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["$foo=bar\n"], "ok": {"$foo": "bar"}, "post": true,"from":{"source":"inputs","line":27,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["$int=5\nmás=1\n"], "ok": {"$int": "5", "más": "1"}, "post": true,"from":{"source":"inputs","line":28,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": ["Z=1\na=2\nÁ=3\nb=4\n_=5\n1=6\n"], "ok": {"Z": "1", "a": "2", "Á": "3", "b": "4", "_": "5", "1": "6"}, "post": true,"from":{"source":"inputs","line":29,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "parse_cfg", "args": [], "kwargs": {"text": "clave=niño\n"}, "ok": {"clave": "niño"}, "post": true,"from":{"source":"inputs","line":30,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{}], "ok": "", "post": true,"from":{"source":"inputs","line":31,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"b": "2", "a": "1", "c": "3"}], "ok": "a=1\nb=2\nc=3\n", "post": true,"from":{"source":"inputs","line":32,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"Zeta": "1", "alpha": "2", "Beta": "3", "_x": "4", "10": "5", "9": "6", "": "7"}], "ok": "=7\n10=5\n9=6\nBeta=3\nZeta=1\n_x=4\nalpha=2\n", "post": true,"from":{"source":"inputs","line":33,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"ñandú": "ave", "nandu": "x", "árbol": "y", "zorro": "z", "東京": "タワー", "📡": "🛰️", "é": "combinada", "é": "precompuesta", " nbsp": "x"}], "ok": "é=combinada\nnandu=x\nzorro=z\n nbsp=x\nárbol=y\né=precompuesta\nñandú=ave\n東京=タワー\n📡=🛰️\n", "post": true,"from":{"source":"inputs","line":34,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"radio.1.freq": "5180", "radio.1.chanbw": "20", "wireless.1.ssid": "Red Señal", "users.1.name": "admin"}], "ok": "radio.1.chanbw=20\nradio.1.freq=5180\nusers.1.name=admin\nwireless.1.ssid=Red Señal\n", "post": true,"from":{"source":"inputs","line":35,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"n": 1, "f": 1.5, "t": true, "fa": false, "none": null, "big": {"$int": "123456789012345678901234567890"}}], "ok": "big=123456789012345678901234567890\nf=1.5\nfa=False\nn=1\nnone=None\nt=True\n", "post": true,"from":{"source":"inputs","line":36,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"l": [1, "x", null], "d": {"k": "v"}, "tu": {"$tuple": [1]}, "b": {"$bytes": [104, 39, 0]}, "s": {"$set": [1, 2]}, "e": {"$set": []}, "nan": {"$num": "NaN"}, "inf": {"$num": "-Infinity"}}], "ok": "b=b\"h'\\x00\"\nd={'k': 'v'}\ne=set()\ninf=-inf\nl=[1, 'x', None]\nnan=nan\ns={1, 2}\ntu=(1,)\n", "post": true,"from":{"source":"inputs","line":37,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"x": "línea\ncon salto", "y": "tab\tchar", "z": " "}], "ok": "x=línea\ncon salto\ny=tab\tchar\nz= \n", "post": true,"from":{"source":"inputs","line":38,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$object": {"$int": "5"}}], "ok": "$int=5\n", "post": true,"from":{"source":"inputs","line":39,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$object": {"$tuple": [1, 2]}}], "ok": "$tuple=[1, 2]\n", "post": true,"from":{"source":"inputs","line":40,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$dict": [[3, "tres"], [1, "uno"], [2, "dos"]]}], "ok": "1=uno\n2=dos\n3=tres\n", "post": true,"from":{"source":"inputs","line":41,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$dict": [[2.5, "x"], [1, "y"], [-3, "z"], [true, "w"]]}], "ok": "-3=z\n1=w\n2.5=x\n", "post": true,"from":{"source":"inputs","line":42,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$dict": [[null, "solo"]]}], "ok": "None=solo\n", "post": true,"from":{"source":"inputs","line":43,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$dict": [[{"$tuple": [1, 2]}, "tupla"]]}], "ok": "(1, 2)=tupla\n", "post": true,"from":{"source":"inputs","line":44,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":45,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [[]], "error": "AttributeError: 'list' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":46,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [["a=b"]], "error": "AttributeError: 'list' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":47,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": ["a=b"], "error": "AttributeError: 'str' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":48,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": ["ñandú=ave"], "error": "AttributeError: 'str' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":49,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [0], "error": "AttributeError: 'int' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":50,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [42], "error": "AttributeError: 'int' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":51,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":52,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [false], "error": "AttributeError: 'bool' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":53,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [1.5], "error": "AttributeError: 'float' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":54,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$tuple": ["a", "b"]}], "error": "AttributeError: 'tuple' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":55,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$set": ["a"]}], "error": "AttributeError: 'set' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":56,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [{"$bytes": [97, 61, 98]}], "error": "AttributeError: 'bytes' object has no attribute 'items'", "post": true,"from":{"source":"inputs","line":57,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "cfg_text", "args": [], "kwargs": {"cfg": {"clé": "valeur", "a": "b"}}, "ok": "a=b\nclé=valeur\n", "post": true,"from":{"source":"inputs","line":58,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["ubnt"], "ok": "$1$simulated$ba86f2bbe107c7c57eb5f2", "post": true,"from":{"source":"inputs","line":59,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["contraseña"], "ok": "$1$simulated$4c882dcb24bcb1bc225391", "post": true,"from":{"source":"inputs","line":60,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": [""], "ok": "$1$simulated$d41d8cd98f00b204e98009", "post": true,"from":{"source":"inputs","line":61,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["パスワード"], "ok": "$1$simulated$4bdfe7e594ac464a91fa62", "post": true,"from":{"source":"inputs","line":62,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["🔑🔒"], "ok": "$1$simulated$11342177805b1bfc420293", "post": true,"from":{"source":"inputs","line":63,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["José"], "ok": "$1$simulated$8776df35e60d781cd40e2c", "post": true,"from":{"source":"inputs","line":64,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": [" espacio "], "ok": "$1$simulated$f13c7a35e75faced5cad25", "post": true,"from":{"source":"inputs","line":65,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["secret-a"], "ok": "$1$simulated$915a78fc3a507d4c89687b", "post": true,"from":{"source":"inputs","line":66,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"], "ok": "$1$simulated$8a4876ea55d998a5d91ed5", "post": true,"from":{"source":"inputs","line":67,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["Ñ"], "ok": "$1$simulated$de2630f24feeb2a649accb", "post": true,"from":{"source":"inputs","line":68,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["密码123"], "ok": "$1$simulated$d18902dd4cc8df459a9e76", "post": true,"from":{"source":"inputs","line":69,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["ﬁ"], "ok": "$1$simulated$680d619736541283ca91bc", "post": true,"from":{"source":"inputs","line":70,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": ["\t\n"], "ok": "$1$simulated$9dd172a836334f81b8e77c", "post": true,"from":{"source":"inputs","line":71,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
+{"fn": "sim_hash", "args": [], "kwargs": {"password": "contraseña"}, "ok": "$1$simulated$4c882dcb24bcb1bc225391", "post": true,"from":{"source":"inputs","line":72,"file":"rust/units/sim-cfgfile/inputs.jsonl"}}
