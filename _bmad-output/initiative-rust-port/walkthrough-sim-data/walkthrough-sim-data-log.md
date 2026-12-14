@@ -74,3 +74,23 @@ Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:23:28-03:00
 - Action: user chose "apply every patch": 8 patches in port.rs, tables.rs and tests/tables.rs (see the plan's Code Review section).
 - Result: fixed. A duplicated BOARD key now fails tables_match_data_py_in_its_order (mutation checked, reverted); gate 19/19 again (size 1,053; 16 tests, 47 assertions); diff 594/594; catalog test and map --check pass.
 - Open: commit; the user decides when block 4 is done.
+
+## 11 — block 4 — accepted
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:33:19-03:00
+
+- Result: user ended the code review ("avanza") and moved on; block 4 accepted, changed during review (8a54803).
+
+## 12 — block 5 — test
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:36:01-03:00
+
+- Action: scratch binary on py.rs vs python3 -I on 32 bridge values outside tests/py.rs: dicts with tuple, mixed, big-int, -inf and -0 keys; nested sets; escaped marker-like dicts; NaN and big ints inside dicts; floats at the fixed/exponent boundaries (1e16, 9999999999999998.0, 1e-4, 9.999999999999999e-05, subnormal); quote mixes; controls, U+2028 and emoji in dumps; bytes with both quotes; a lone surrogate; an instance.
+- Result: 29 of 32 equal in type, str, repr, dumps (both) and int. Differences, all documented: int(1e21) and int(1e22) give INT_TOO_LARGE; $utf16 is named by its key (unreachable from native code). Accepted as-is.
+- Evidence: test-py-helpers.md
+
+## 13 — block 5 — accepted
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:40:24-03:00
+
+- Result: user accepted block 5 after the test.

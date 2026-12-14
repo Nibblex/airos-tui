@@ -2,7 +2,7 @@
 
 Target: `676868b` on `rust-port` (the unit, after the review's patches), with `76aa0ea` closing the plan. Story: [story-sim-data-passes-gate-airview-proved-by-fingerprints.md](../tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints.md); plan: [its plan](../tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints-plan.md).
 
-Current block: 4.
+Current block: 6.
 
 ## [x] 1. Intent — done (second opinion: everything callers use has a counterpart; three notes for later stories)
 
@@ -24,7 +24,7 @@ Source: the story's Description, verbatim. `airview_payload` stays out of the re
 
 The bridge wrote the crate with `airview_payload` kept ([rust-anything.json:86](../../../rust/units/sim-data/rust-anything.json#L86)). `core-i18n` comes in with `default-features = false` ([Cargo.toml:18](../../../rust/units/sim-data/Cargo.toml#L18)), so no second PyO3 module or allocator. The recording ran with `--messages` on 384 input lines ([inputs.jsonl](../../../rust/units/sim-data/inputs.jsonl)): 594 cases ([cases.jsonl](../../../rust/units/sim-data/cases.jsonl), [recorded-from.json](../../../rust/units/sim-data/recorded-from.json)); the passing gates are the last lines of [audit.jsonl](../../../rust/audit.jsonl).
 
-## [ ] 4. The exports and `_cc` — current
+## [x] 4. The exports and `_cc` — done (formal review: 8 patches applied, one finding deferred to story 6; changed during review)
 
 Each export keeps the bridge's parameter types (AD-24): `channels_of` takes any value and reads it as `_cc` does; the `regdomain_*` take `i64`.
 
@@ -32,7 +32,7 @@ Each export keeps the bridge's parameter types (AD-24): `channels_of` takes any 
 - [src/port.rs:31](../../../rust/units/sim-data/src/port.rs#L31) `regdomain_v8`, [src/port.rs:63](../../../rust/units/sim-data/src/port.rs#L63) `regdomain_v6`, [src/port.rs:89](../../../rust/units/sim-data/src/port.rs#L89) `country_options`.
 - [src/port/tables.rs:344](../../../rust/units/sim-data/src/port/tables.rs#L344) `cc`: `TypeError`/`ValueError` read as 0, an int beyond `i64` too, the infinity `OverflowError` passed on; [tables.rs:328](../../../rust/units/sim-data/src/port/tables.rs#L328) and [:336](../../../rust/units/sim-data/src/port/tables.rs#L336) the lookups.
 
-## [ ] 5. Reading Python values — not visited
+## [x] 5. Reading Python values — done (test: 29 of 32 new values equal; the rest documented)
 
 Values arrive as the bridge's JSON; `kind` turns them into Python's kinds, markers included, and every helper matches on that.
 
@@ -40,7 +40,7 @@ Values arrive as the bridge's JSON; `kind` turns them into Python's kinds, marke
 - [py.rs:122](../../../rust/units/sim-data/src/port/py.rs#L122) `py_type`, [:140](../../../rust/units/sim-data/src/port/py.rs#L140) `py_str`, [:148](../../../rust/units/sim-data/src/port/py.rs#L148) `py_repr` (a text through `core-i18n`'s `repr`, imported at [:16](../../../rust/units/sim-data/src/port/py.rs#L16)), [:205](../../../rust/units/sim-data/src/port/py.rs#L205) `bytes_repr`.
 - [py.rs:229](../../../rust/units/sim-data/src/port/py.rs#L229) `float_repr` and [:390](../../../rust/units/sim-data/src/port/py.rs#L390) `dumps` (`json.dumps` with its defaults, separators as a parameter).
 
-## [ ] 6. Python's `int()` — not visited
+## [ ] 6. Python's `int()` — current
 
 `py_int` reads a text as `int()` does: Python's whitespace around it, a sign, decimal digits of any script with single `_` between them, the 4,300-digit limit, and the error text with the repr cut at 200. Two known differences: an int beyond `i64`, and a NUL after more than 4,300 digits.
 
