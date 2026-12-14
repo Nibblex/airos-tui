@@ -6,8 +6,9 @@ says yes (AD-21, E01-REQ-10), then the two pull requests that reference it:
 
 - **Template:** Bug report (`.github/ISSUE_TEMPLATE/bug_report.yml`); its fields below.
 - **Title:** `A Python unit on top of another: size never leaves the gated one out, N_ fails clippy, and a module dict written by an export is not noticed`
-- **Checked on** `main` at `4698e459` (6.0.0, 2026-12-13): the code of the first two is
-  unchanged there. The third was seen with 5.3.1 only.
+- **Checked on** `main` at `3ae0b7b8` (6.0.0 and two commits, 2026-12-14): the code of the
+  first two is unchanged there (the tests that fail without each fix were run on 5.3.1), and both
+  fixes pass their tests on it. The third was seen with 5.3.1 only.
 
 ---
 

@@ -4,10 +4,10 @@
 maintainer says yes (AD-21, E01-REQ-10), after the issue in [ISSUE.md](ISSUE.md), whose number
 replaces `#N` below.
 
-- **Base:** `main` (`4698e459`, 6.0.0, on 2026-12-13, which still has the bug). The same change
-  on `v5.3.1` is [0002-bindings-allow-non-snake-case.patch](0002-bindings-allow-non-snake-case.patch),
-  which `git apply` also applies to that `main` as it is (the lines move); its tests must still be
-  run there before the pull request.
+- **Base:** `main` at `3ae0b7b8` (6.0.0 and two commits, on 2026-12-14), which still has the
+  bug. The branch is that `main`, [0002-bindings-allow-non-snake-case.patch](0002-bindings-allow-non-snake-case.patch) applied with
+  `git apply` as it is, and the CHANGELOG entry below, in one commit; it waits in a local clone,
+  not pushed.
 - **Branch:** `bindings-allow-non-snake-case`
 - **Title:** `Python bindings: allow non_snake_case, so an export whose name ends in _ passes clippy`
 - **One change:** the `gate` stamp fix is the other pull request ([PR-1](PR-1-gate-stamp.md)).
@@ -15,9 +15,9 @@ replaces `#N` below.
   both patches apply alone and together):
 
   ```markdown
-  - Python: the bindings of an export whose name ends in `_` (gettext's `N_`) pass
-    `cargo clippy -- -D warnings`, so `gate` no longer fails them. `N_` is `n_` in Rust, and its
-    generated `n__inner` and `n__py` broke rustc's `non_snake_case` lint.
+  - Fixed the Python bindings of an export whose name ends in `_` (gettext's `N_`)
+    failing `cargo clippy -- -D warnings`, and so `gate`. `N_` is `n_` in Rust, and
+    its generated `n__inner` and `n__py` broke rustc's `non_snake_case` lint.
   ```
 
 The body, in the shape of `.github/pull_request_template.md`:
@@ -101,19 +101,36 @@ On Linux aarch64 (Debian, rustc 1.99.1, Python 3.15), at `v5.3.1`, with
   `pub fn badName() {}` added to `port.rs`, fails `cargo clippy --all-targets -- -D warnings`
   with only ``function `badName` should have a snake case name``, and passes without it.
 
+On `main` at `3ae0b7b8` (6.0.0 and two commits), Linux aarch64 (Debian, rustc 1.99.1, Python 3.15):
+
+- `cargo fmt --check` passes; `cargo test --lib -- codegen_py::`: 22 passed, 0 failed; and, with
+  `RUST_ANYTHING_REQUIRE=python3,cargo`, `cargo test --test native -- --exact
+  a_bridged_pyo3_crate_passes_clippy` passes.
+- The whole suite, with both pull requests' branches merged, `cargo test --no-fail-fast`: the
+  library's 2,585 tests pass but `anneal::tests::refused_code_is_not_supported`, which failed once
+  with "Text file busy (os error 26)" and passed three times alone. Ten integration tests fail,
+  each the same way, at the same line, on unpatched `main` on this machine:
+  `php_cli_records_and_replays`, `php_cli_lifts_to_pure_rust` (`tests/app.rs`), `php_server`
+  (`tests/http.rs`), `pointer_arguments_cross_the_c_bridge` (`tests/c_pointers.rs`),
+  `python_modules_bridge_record_and_diff`, `classes_are_bridged_recorded_and_replayed`
+  (`tests/loop.rs`), `unported_stubs_never_match_a_java_runtime_exception`,
+  `unported_stubs_never_match_in_typescript` (`tests/native.rs:1296`),
+  `generated_go_java_python_templates_include_safety_guards` (`tests/security_regressions.rs:353`)
+  and `selftest_catches_what_it_claims_and_names_what_it_does_not` (`tests/selftest.rs:121`).
+- `cargo clippy --all-targets -- -D warnings` stops, on `main` as it is too, on two
+  `needless_range_loop` of rustc 1.99.1's clippy (`src/analyze/scope.rs:685`,
+  `src/explore.rs:953`); with `-A clippy::needless_range_loop` added, it passes.
+
 ## Not verified
 
-- The whole `cargo test` and `cargo clippy --all-targets -- -D warnings`: they were not run on
-  this 4-core aarch64 machine, where a debug build of the whole suite and its language runs takes
-  hours. The run covered the `codegen_py::` unit tests and the native clippy test above. Both
-  still to run on `main` before opening.
+- The ten integration tests above, which fail on this machine with or without the change.
 - macOS and Windows: the change is one line of generated Rust, the same on every platform.
 
 ## Checklist
 
 - [ ] `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass
-  (`cargo fmt --check` passes on `v5.3.1`; clippy and the whole `cargo test` still to run on
-  `main` before opening, as listed under Not verified)
+  (`cargo fmt --check` passes; clippy and `cargo test` fail here only where `main` fails too,
+  as listed under Verified)
 - [x] A test that fails without this change
 - [x] Docs and `CHANGELOG.md` updated if users will notice the change
 - [x] Anything I couldn't test is listed under Not verified
