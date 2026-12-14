@@ -3,7 +3,7 @@ title: 'sim-cfgfile and sim-frames pass gate on top of sim-data'
 type: feature
 ticket: '5'
 created: '2026-12-14'
-status: built
+status: done
 baseline_revision: '128540a75f49f9b1fdf8450532e823d5ac24ab6d'
 route: full
 route_source: auto
@@ -64,7 +64,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - [x] `rust/units/sim-frames/src/port.rs`, `src/port/frames.rs` -- the two exports over `CDP_MAC`, `LLDP_MAC`, `LLDP_TRUE`, the checksum and the TLV writers, raising Python's errors in Python's order -- E01-REQ-20.6
 - [x] `rust/units/sim-cfgfile/tests/` -- the matrix's `SIM_PASSWORDS` row; no inline test modules -- E01-REQ-20.4
 - [x] local -- for each unit: fmt, clippy `--all-targets -D warnings`, `cargo test`, `build`, `diff`, then `gate` (same `XDG_DATA_HOME`); over budget (113 and 173): stop and ask -- E01-REQ-06, 20, 21
-- [ ] git, the full battery, CI -- not the implementer's: the orchestrator runs the battery, commits on `rust-port` and pushes only after the maintainer's yes right before it -- E01-REQ-19, 20.7
+- [x] git, the full battery, CI -- not the implementer's: the orchestrator runs the battery, commits on `rust-port` and pushes only after the maintainer's yes right before it -- E01-REQ-19, 20.7
 
 **Acceptance Criteria:**
 - E01-REQ-20: WHEN the builder marks the story done, `rust/audit.jsonl` shall hold a passing `gate` line for `rust/units/sim-cfgfile` and one for `rust/units/sim-frames`.
@@ -110,6 +110,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - Orchestrator, after the review (2026-12-14): `escaped` moved to `sim-data`'s `py.rs` (maintainer's option a), with `tests/escaped.rs`; `cfg::order`'s doc names what it leaves out (tuple, bytes, ints beyond `i64`). `gate` passed 19/19 again on all three: `sim-data` `size` 1,081 (about 130 of ~1,211 left), `sim-cfgfile` 89 of 113, `sim-frames` 98 of 173; both new units name `airos-tui-sim-data` and `airos-tui-core-i18n` as gated; `diff` 594, 694 and 689 of as many.
 
 - Battery (orchestrator, 2026-12-14): `python3 -u tests/run.py --e2e` 2257 OK, 0 FAIL in 396 s; `test_emu6`, `test_emu6_pages` and `test_emu8` ran (15, 25 and 29 OK); e2e 87 OK in 27 groups. CI waits for the push.
+- Commit `19ab305`, pushed to `rust-port` with the maintainer's yes. CI run 49402191139: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm`; both units' fmt, clippy and tests, then `diff` 694/694 (`sim-cfgfile`), 689/689 (`sim-frames`, the `struct.error` cases included) and 594/594 (`sim-data`); `suites` green on Python 3.10 and 3.x.
 ## Plan Change Log
 
 - 2026-12-14 (implementer): the real arguments of `Device.announcements()` were moved out of `sim-frames/inputs.jsonl` into `tests/announcements.rs`, which compares them with the Python. `struct` is imported by hand in the generated wrapper package. Implementation Notes give both reasons; the maintainer should confirm both.
