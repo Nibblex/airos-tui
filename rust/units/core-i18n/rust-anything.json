@@ -1,0 +1,62 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/core/i18n.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-core-i18n",
+  "exports": [
+    {
+      "name": "N_",
+      "file": "airos_tui/core/i18n.py",
+      "line": 18,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "current_language",
+      "file": "airos_tui/core/i18n.py",
+      "line": 29,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "tr",
+      "file": "airos_tui/core/i18n.py",
+      "line": 23,
+      "reason": "takes `**kwargs`"
+    },
+    {
+      "name": "detect_language",
+      "file": "airos_tui/core/i18n.py",
+      "line": 33,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "set_language",
+      "file": "airos_tui/core/i18n.py",
+      "line": 43,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

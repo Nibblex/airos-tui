@@ -9,5 +9,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[dev-dependencies]
+# tests/catalog.rs reads both catalogs.
+serde_json = "1.0.157"
+
 [lints]
 workspace = true

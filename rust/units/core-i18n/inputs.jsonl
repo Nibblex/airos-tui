@@ -1,0 +1,35 @@
+{"fn": "N_", "args": ["¿Querés guardar la configuración? Sí / No"]}
+{"fn": "N_", "args": ["Ñandú, pingüino, acción, café: áéíóú ÁÉÍÓÚ ü Ü ñ Ñ ¡!"]}
+{"fn": "N_", "args": ["La antena «S3 Torre 09» respondió…"]}
+{"fn": "N_", "args": ["天线配置已保存"]}
+{"fn": "N_", "args": ["アンテナの設定を保存しました"]}
+{"fn": "N_", "args": ["안테나 설정이 저장되었습니다"]}
+{"fn": "N_", "args": ["全角スペース\u3000と全角数字１２３"]}
+{"fn": "N_", "args": ["تم حفظ إعدادات الهوائي"]}
+{"fn": "N_", "args": ["\u200fהגדרות האנטנה נשמרו\u200e (OK)"]}
+{"fn": "N_", "args": ["م\u064eر\u0652ح\u064eب\u064bا"]}
+{"fn": "N_", "args": ["👍🏽 ok 👋🏻👋🏿"]}
+{"fn": "N_", "args": ["👨\u200d👩\u200d👧\u200d👦 family"]}
+{"fn": "N_", "args": ["🏳\ufe0f\u200d🌈 🇦🇷 🇪🇸"]}
+{"fn": "N_", "args": ["1\ufe0f\u20e3 #\ufe0f\u20e3 ❤\ufe0f ❤\ufe0e"]}
+{"fn": "N_", "args": ["😀\udbff\udfff🧑\u200d💻"]}
+{"fn": "N_", "args": ["e\u0301 n\u0303 a\u0308\u0304 Z\u0335\u0321\u0334"]}
+{"fn": "N_", "args": ["\u0301 leading combining mark"]}
+{"fn": "N_", "args": ["क\u094dषत\u094dरिय नमस\u094dत\u0947"]}
+{"fn": "N_", "args": ["ภาษาไทย ก\u0e48ำ"]}
+{"fn": "N_", "args": ["10\u00a0dBm, 5\u202fGHz, x\u2009y, a\u2007b"]}
+{"fn": "N_", "args": ["\u00a0\u00a0leading and trailing\u00a0"]}
+{"fn": "N_", "args": ["a\u200db\u200cc\u200bd\u2060e"]}
+{"fn": "N_", "args": ["\ufeffstarts with a BOM"]}
+{"fn": "N_", "args": ["ends with a BOM\ufeff"]}
+{"fn": "N_", "args": ["\ufeff"]}
+{"fn": "N_", "args": ["soft\u00adhyphen\u0080\u009f"]}
+{"fn": "N_", "args": ["line\u2028sep\u2029para\u0085next"]}
+{"fn": "N_", "args": ["tab\tnew\nline\rcr\u0000nul\u007fdel\u001bescape"]}
+{"fn": "N_", "args": ["\ue000\uf8ff\ufdd0\ufffe\uffff"]}
+{"fn": "N_", "args": ["𝔘𝔫𝔦𝔠𝔬𝔡𝔢 𝟙𝟚𝟛 𐍈 𓀀"]}
+{"fn": "N_", "args": ["{name} — «{value!r}» → {other}"]}
+{"fn": "N_", "args": ["{{literal braces}} ñ {ñ}"]}
+{"fn": "N_", "args": ["── Radio ── ⚠ {power} dBm → {real} dBm · {start}–{end} MHz"]}
+{"fn": "N_", "args": ["«{name}» − {gain} dBi × 2, ↓ {down} / ↑ {up} Mbps…"]}
+{"fn": "N_", "args": ["Reading {path} → HTTP {status}…\nThen ⚠ «{error}» · done."]}

@@ -1,3 +1,6 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-rust-anything-is-patched-and-the-rust-workspace-passes-ci-plan.md`
   summary: The spine's structural seed says the workspace excludes `units/*`, but cargo reads `exclude` as a path prefix, so `rust/Cargo.toml` excludes `units`; the spine should say so.
   evidence: with `units/*`, a crate in `units/u1/` failed with "current package believes it's in a workspace when it's not" (story 1.2's Implementation Notes); `arch-spine-rust-port.md`, Structural seed, line `Cargo.toml  members: airos-tui, crates/*; exclude: units/*`.
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-core-i18n-passes-gate-and-serves-the-catalog-plan.md`
+  summary: The arch-epic's Context row "The catalog in a unit" says `include_str!` of `es.json` passes `runtime`; that holds only while no recorded value is a catalog text, so a re-record of `core-i18n` with real msgids as `N_` inputs fails `runtime`. The architect should say so.
+  evidence: the first `gate` of `core-i18n` failed only `runtime` with 8 real msgids in `inputs.jsonl` (`rust/audit.jsonl`, line 1) and passed once they were replaced by made-up texts (line 2); `N_` returns its input, so each such case's value sits verbatim in the embedded file.

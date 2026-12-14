@@ -4,7 +4,8 @@
 # themselves without qemu-user and their firmware.
 #
 # The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy
-# and tests of the workspace and of every unit crate, rust-anything's `map --check`, and that no
+# and tests of the workspace and of every unit crate, rust-anything's `build` and `diff` of every
+# unit crate against its recorded cases (needs the runner's python3), `map --check`, and that no
 # `enable` block of rust-anything is committed (AD-23). It never runs `gate`, whose held-out step
 # draws from the clock (INV-2): the builder runs it locally.
 #
@@ -121,6 +122,18 @@ jobs:
             cargo fmt --manifest-path "$manifest" --check
             cargo clippy --manifest-path "$manifest" --all-targets --locked -- -D warnings
             cargo test --manifest-path "$manifest" --locked
+            echo "::endgroup::"
+          done
+      - name: rust-anything build and diff (each unit crate, against its recorded cases)
+        env:
+          RUSTUP_TOOLCHAIN: ${{ env.RUST_CHANNEL }}
+        run: |
+          shopt -s nullglob
+          for unit in rust/units/*/; do
+            unit=${unit%/}
+            echo "::group::$unit"
+            rust-anything build "$unit"
+            rust-anything diff "$unit"
             echo "::endgroup::"
           done
       - name: rust-anything map --check
