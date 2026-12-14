@@ -193,3 +193,11 @@ Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:23:49-03:00
 - Action: re-ran the story's bridge command on a git-archive copy of HEAD and compared every generated file with the committed one.
 - Result: lib.rs, js.rs, pyconv.rs, pynum.rs, python/__init__.py, build.rs, README.md and .gitignore byte-identical; rust-anything.json differs only by record's "messages": true, Cargo.toml only by the story's three dependencies. Pass.
 - Evidence: test-generated.md
+
+## 28 — review — wrap-up
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:27:15-03:00
+
+- Action: user accepted block 11 and the wrap-up: commit, push rust-port with the user's yes, check CI, archive in the project wiki. Story 5's note updated (size 1,063, ~148 lines left).
+- Result: review complete; every block accepted. Changed during review: tables.rs's doc (block 1), the code review's 8 patches (block 4), py_int's NUL handling (block 6), the Python 3.11+ note (block 10); gate 19/19 after each. Deferred: BOARD under a running simulator (story 12, architect), the int beyond i64 at web8.py:85 (story 6).
+- Open: CI of the push (recorded in the wiki).
