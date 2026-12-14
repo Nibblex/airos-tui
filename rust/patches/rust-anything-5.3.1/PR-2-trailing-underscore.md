@@ -1,8 +1,6 @@
-# Draft: upstream pull request 2 of 2, bindings of a name that ends in `_` pass clippy
+# Upstream pull request 2 of 2, bindings of a name that ends in `_` pass clippy
 
-**Not sent.** An agent opens this pull request on erkamyaman/rust-anything only after the
-maintainer says yes (AD-21, E01-REQ-10), after the issue in [ISSUE.md](ISSUE.md), whose number
-replaces `#N` below.
+**Sent** on 2026-12-14, with the maintainer's yes, as [erkamyaman/rust-anything#2358](https://github.com/erkamyaman/rust-anything/pull/2358), from `Nibblex/rust-anything`'s branch `bindings-allow-non-snake-case` (`0cbecfec`), `#N` being #2356. The text below is what was sent.
 
 - **Base:** `main` at `3ae0b7b8` (6.0.0 and two commits, on 2026-12-14), which still has the
   bug. The branch is that `main`, [0002-bindings-allow-non-snake-case.patch](0002-bindings-allow-non-snake-case.patch) applied with

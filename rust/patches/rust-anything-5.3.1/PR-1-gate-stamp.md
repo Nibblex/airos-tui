@@ -1,8 +1,6 @@
-# Draft: upstream pull request 1 of 2, `gate` reads the stamp it writes
+# Upstream pull request 1 of 2, `gate` reads the stamp it writes
 
-**Not sent.** An agent opens this pull request on erkamyaman/rust-anything only after the
-maintainer says yes (AD-21, E01-REQ-10), after the issue in [ISSUE.md](ISSUE.md), whose number
-replaces `#N` below.
+**Sent** on 2026-12-14, with the maintainer's yes, as [erkamyaman/rust-anything#2357](https://github.com/erkamyaman/rust-anything/pull/2357), from `Nibblex/rust-anything`'s branch `gate-reads-the-flattened-stamp` (`cba8b314`), `#N` being #2356. The text below is what was sent.
 
 - **Base:** `main` at `3ae0b7b8` (6.0.0 and two commits, on 2026-12-14), which still has the
   bug. The branch is that `main`, [0001-gate-reads-the-flattened-stamp.patch](0001-gate-reads-the-flattened-stamp.patch) applied with

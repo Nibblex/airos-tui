@@ -1,8 +1,6 @@
-# Draft: upstream issue
+# Upstream issue
 
-**Not sent.** An agent opens this issue on erkamyaman/rust-anything only after the maintainer
-says yes (AD-21, E01-REQ-10), then the two pull requests that reference it:
-[PR-1](PR-1-gate-stamp.md) and [PR-2](PR-2-trailing-underscore.md).
+**Sent** on 2026-12-14, with the maintainer's yes, as [erkamyaman/rust-anything#2356](https://github.com/erkamyaman/rust-anything/issues/2356); the pull requests are #2357 and #2358. The text below is what was sent.
 
 - **Template:** Bug report (`.github/ISSUE_TEMPLATE/bug_report.yml`); its fields below.
 - **Title:** `A Python unit on top of another: size never leaves the gated one out, N_ fails clippy, and a module dict written by an export is not noticed`
