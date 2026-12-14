@@ -3,7 +3,7 @@ title: 'core-i18n passes gate and serves the catalog'
 type: feature
 ticket: '3'
 created: '2026-12-14'
-status: built
+status: done
 baseline_revision: 'd5e68a614da71128cf1c3203fea9d075fec816c8'
 route: full
 route_source: auto
@@ -70,7 +70,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - [x] `rust/airos-tui/tests/catalog.rs` -- the catalog test, with tests of its own failure cases on scratch trees -- E01-REQ-23, 23.1, 24
 - [x] `.github/workflows/tests.yml` -- after the per-unit loop: for each `rust/units/*/`, `rust-anything build` then `rust-anything diff` -- E01-REQ-19
 - [x] local -- unit fmt and clippy `--all-targets -D warnings`, `cargo test`, `build`, `diff`, then `gate` (same `XDG_DATA_HOME`); over 197 lines in `size`, stop and ask -- E01-REQ-07, 20, 21
-- [ ] git, the full battery and CI -- not the implementer's: the orchestrator runs the battery, commits on `rust-port` and pushes after review, each push confirmed with the maintainer; the implementer makes no commit, no push and no other remote write -- E01-REQ-19
+- [x] git, the full battery and CI -- not the implementer's: the orchestrator runs the battery, commits on `rust-port` and pushes after review, each push confirmed with the maintainer; the implementer makes no commit, no push and no other remote write -- E01-REQ-19
 
 **Acceptance Criteria:**
 - E01-REQ-20: WHEN the builder marks the story done, `rust/audit.jsonl` shall hold a passing `gate` line for `rust/units/core-i18n`.
@@ -133,4 +133,4 @@ Quick review (one context-free reviewer), 8 findings: 0 high, 2 medium, 4 low, 0
 - `rust-anything build` and `diff`: 247/247. `map --check`: exit 0. `cmp` of the two catalogs: identical. No change under `airos_tui/` or `tests/test_i18n.py` since `d5e68a6`; no `enable` block.
 - `gate`, run by the orchestrator with a scratch `XDG_DATA_HOME` (left empty): passed 19/19, `size` 151 lines in 3 files for 49 of Python (3.1x, budget 197). `rust/audit.jsonl` keeps all four runs: the failing `runtime` one, and three passes.
 - `python3 -u tests/run.py --e2e`: 2257 OK, 0 FAIL in 464 s; `test_emu6`, `test_emu6_pages` and `test_emu8` ran (15, 25 and 29 OK), none skipped; e2e 87 OK in 27 groups.
-- Open: the push and CI's `rust` job on both architectures, which wait for the maintainer's yes.
+- Commit `46cf070`, pushed to `rust-port` with the maintainer's yes (with the four commits before it). CI run 49230108731: `rust` green on `ubuntu-24.04` (50 s) and `ubuntu-24.04-arm` (40 s), on the cache of the patched rust-anything; the unit's fmt, clippy and tests, then `build` and `diff` of `rust/units/core-i18n` with `RUSTUP_TOOLCHAIN` 1.99.1: 247/247; `suites` green on Python 3.10 and 3.x. `diff` printed two notes, not failures: recorded under Python 3.15.3 and replayed under the runner's 3.12.3, and in another time zone.
