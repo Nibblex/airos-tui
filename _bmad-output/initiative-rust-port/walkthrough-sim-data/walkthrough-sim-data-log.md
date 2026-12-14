@@ -58,3 +58,19 @@ Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T15:55:12-03:00
 Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T15:58:56-03:00
 
 - Result: user accepted block 3 after the test and the second opinion.
+
+## 9 — block 4 — formal review (bmad-code-review)
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:19:11-03:00
+
+- Action: four lenses (blind-hunter, edge-case-hunter, verification-gap, intent-alignment) on 740d2e1..HEAD of port.rs and tables.rs; 25 raw findings triaged in the session scratchpad; results in the plan's Code Review section.
+- Result: 2 decision-needed, 7 patch, 10 rejected. User chose the recommended options: (1) keep cc: i64 and document the tables::cc + 484 recipe (now a patch); (2) keep tables::cc's 0 for ints beyond i64, deferred to story 6 (note and deferred-work.md). Correction to entry 7: an int beyond i64 does reach web8.py:85 through a restored backup with a 20-digit radio.countrycode (not validated).
+- Open: 8 patches — how to handle them (asked).
+
+## 10 — block 4 — code review's patches applied
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:23:28-03:00
+
+- Action: user chose "apply every patch": 8 patches in port.rs, tables.rs and tests/tables.rs (see the plan's Code Review section).
+- Result: fixed. A duplicated BOARD key now fails tables_match_data_py_in_its_order (mutation checked, reverted); gate 19/19 again (size 1,053; 16 tests, 47 assertions); diff 594/594; catalog test and map --check pass.
+- Open: commit; the user decides when block 4 is done.

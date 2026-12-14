@@ -27,7 +27,16 @@ pub fn channels_of(cc: Value) -> Result<Vec<Value>, String> {
 
 /// Port of `regdomain_v8` (`airos_simulator/data.py:305`).
 ///
-/// `cc` defaults to `484` in the source.
+/// The login's rd and /api/regdomain's data, as a real 8.7.25 gives them (checked against its
+/// API, emulated): a line with the country, then one per channel: control and center
+/// frequencies, channel, band, width, maximum EIRP, a code (1 from 10 to 30 MHz; from 40 to 60,
+/// 2 or 4, its extension above or below; 8 at 80; plus 128 with DFS) and two 1s. A country it
+/// does not know: nothing.
+///
+/// `cc` defaults to `484` in the source. It is an `i64`, as the bridge typed it from that
+/// default, while the source reads any value through `_cc`: a native caller passes
+/// `tables::cc(&value)?`, or `484` for the default (`regdomain_v8(x)` is
+/// `regdomain_v8(_cc(x))`, checked on every recorded `cc`).
 pub fn regdomain_v8(cc: i64) -> Result<Vec<String>, String> {
     let Some((name, iso, chans)) = tables::country(cc).filter(|(_, _, chans)| !chans.is_empty())
     else {
@@ -59,7 +68,13 @@ pub fn regdomain_v8(cc: i64) -> Result<Vec<String>, String> {
 
 /// Port of `regdomain_v6` (`airos_simulator/data.py:323`).
 ///
-/// `cc` defaults to `484` in the source.
+/// airOS 6's regdomain_by_country.cgi, as a list the simulator sends as JSON: a line with the
+/// country, then one per channel of width `bw` (flags 1, plus 2 or 4 above or below at 40 MHz,
+/// plus 8 with DFS), then an empty one, as the source ends it; a country it does not know: two
+/// empty lines.
+///
+/// `cc` defaults to `484` in the source. As in `regdomain_v8`, it is an `i64` where the source
+/// reads any value through `_cc`: a native caller passes `tables::cc(&value)?`, or `484`.
 pub fn regdomain_v6(bw: i64, cc: i64) -> Result<Vec<String>, String> {
     let Some((name, iso, chans)) = tables::country(cc).filter(|(_, _, chans)| !chans.is_empty())
     else {
@@ -68,7 +83,7 @@ pub fn regdomain_v6(bw: i64, cc: i64) -> Result<Vec<String>, String> {
     let mut lines = vec![format!("{name} ({iso}), 0x0, {cc}")];
     // columns: frequency, channel, mode, width, EIRP, flags (1 + 2 above + 4 below; 8 DFS),
     // ubnt, obey
-    for &(f, c, b, e) in chans.iter().filter(|chan| chan.2 == bw) {
+    for &(f, c, b, e) in chans.iter().filter(|&&(_, _, b, _)| b == bw) {
         let side = if b == 40 {
             if c > f { 2 } else { 4 }
         } else {

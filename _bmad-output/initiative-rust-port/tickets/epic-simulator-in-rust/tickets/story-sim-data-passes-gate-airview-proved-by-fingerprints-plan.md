@@ -134,3 +134,34 @@ Quick review (one context-free reviewer), 7 findings: 0 high, 1 medium, 5 low, 1
 - `git diff --stat 740d2e1 -- airos_simulator rust/units/core-i18n`; `git grep ">>> rust-anything:" -- airos_tui airos_simulator` -- empty; empty
 - `python3 -u tests/run.py --e2e` once at the end, tree untouched while it runs -- 0 FAIL
 - CI after the push -- `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm`, with `sim-data`'s tests and `diff`
+
+## Code Review
+
+### 2026-12-14
+
+Code review of `port.rs` and `tables.rs` (walkthrough block 4; four lenses: blind-hunter, edge-case-hunter, verification-gap, intent-alignment). **Code review complete.** 2 `decision-needed`, 7 `patch`, 0 `defer`, 10 rejected.
+
+- [x] [Review][Decision] `regdomain_v8`/`regdomain_v6` take `cc` as `i64` — the bridge inferred `int` from the `484` default, so text, `None`, floats and big ints that the original reads through `_cc` stop in the binding (`web8.py:132-133` and `web6.py:56-57` pass text); the docs do not tell native callers to apply `tables::cc` and `484`; the recording holds only ints. Options: (a) keep `i64` (the bridge's type, AD-24's literal rule) and document the recipe in both exports; (b) take `cc` as `serde_json::Value` read through `tables::cc`, refresh the bindings, re-record with text and non-ASCII `cc` inputs, re-gate. Recommended: (a) — `regdomain_*(x) == regdomain_*(_cc(x))` for the 88 recorded values, E01 never enables the unit (AD-23), and (b) changes the API the bridge recorded for a binding nobody calls. **Resolved (maintainer, 2026-12-14): (a)**, now the patch below.
+- [x] [Review][Defer] `tables::cc` reads an int beyond `i64` as 0 — `web8.py:85`'s `_cc(...) or 484` would then answer `484` and Mexico's `rd` where Python keeps the big int and gives `[]`; reachable through an unvalidated backup (`device.py` `upload_backup`/`apply_backup`). Options: (a) keep the 0 and extend story 6's note (the backup path; "ccode" needs the digits); (b) change `cc` now to tell a big int apart (the bridge's `{"$int": digits}` or an enum) and re-gate. Recommended: (a) — writing the big int into "ccode" needs a representation that belongs with story 6's JSON answers; today's only caller, `channels_of`, cannot tell 0 from a big int. **Resolved (maintainer, 2026-12-14): (a)** — deferred: the big int's digits in "ccode" belong with story 6's JSON answers; story 6's note extended.
+- [x] [Review][Patch] `regdomain_v8`/`regdomain_v6` docs: native callers apply `tables::cc` and pass `484` (decision 1, option a) [rust/units/sim-data/src/port.rs:28]
+- [x] [Review][Patch] `tests/tables.rs` merges repeated keys of the pair tables before comparing, so a duplicated key passes [rust/units/sim-data/tests/tables.rs:11]
+- [x] [Review][Patch] `regdomain_v8` lost `data.py`'s docstring; `regdomain_v6` does not explain `["", ""]` [rust/units/sim-data/src/port.rs:28]
+- [x] [Review][Patch] Orphan "CDP and LLDP announcements" comment above `UI_LANGS` [rust/units/sim-data/src/port/tables.rs:257]
+- [x] [Review][Patch] Explanations of `NEIGHBORS`, `LEASES`, `PORTFW_OFF` and the PPPoE data as `//` instead of `///` [rust/units/sim-data/src/port/tables.rs:353]
+- [x] [Review][Patch] `ap` is `pub`; `_ap` is private in Python and used only by `SURVEY_APS` [rust/units/sim-data/src/port/tables.rs:405]
+- [x] [Review][Patch] `regdomain_v6` filters with the positional `chan.2` [rust/units/sim-data/src/port.rs:71]
+- [x] [Review][Patch] Redundant parentheses in `CHANNELS` and Spain's channels [rust/units/sim-data/src/port/tables.rs:302]
+
+Rejected:
+- `regdomain_v6`'s `bw` beyond `i64` or a float — low: `bw` is hinted `int`, `web6.py:55` passes `int(...)`; a `Value` parameter for it adds complexity.
+- `cc` of an object with `__int__`/`__index__` — false: no caller passes one, and the bridge carries an instance's fields, not its methods.
+- The tables test cannot tell tuples from lists or int keys from text — false: Rust's types fix both.
+- `size` budget 1,427 against ~1,211 — already in `deferred-work.md` and story 5's note.
+- `#[allow(clippy::too_many_arguments)]` on `ap` against INV-7 — false: clippy `-D warnings` passes; the allow is local and says why.
+- `cc` classifies errors by their text — low: a changed text fails `diff` on the recorded `null`, `"x"` and NaN cases; a typed variant adds surface.
+- `data.py` line numbers in the docs go stale — low: the bridge writes them, and `rust-anything.json` carries the same lines.
+- `UI_LANGS` and `SURVEY_APS` represent a list of dicts two ways — low: no caller yet; web8's port chooses.
+- The module doc promises readers for every table — false: it names `data.py`'s small helpers, which are there.
+- No `DEFAULT_CC` constant — low: no caller in this change.
+
+Patches applied (2026-12-14, all eight): docs of `regdomain_v8` (data.py's docstring back) and `regdomain_v6`, with the `tables::cc` + `484` recipe; `tests/tables.rs` writes the pair tables as `$dict`, so a repeated key fails (checked: a duplicated `radio.1.ccode` in `BOARD` failed the test), plus a test of that; the orphan comment gone; the tables' explanations as `///`; `ap` private; `regdomain_v6`'s filter destructures; the parentheses gone. fmt, clippy `--all-targets --locked -D warnings`, the unit's tests (16), `build` and `diff` 594/594 pass; `gate` passed again (19/19, `size` 1,053, tests 16 and 47 assertions); the workspace's catalog test and `map --check` pass.

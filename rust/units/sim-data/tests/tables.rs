@@ -8,18 +8,20 @@ use airos_tui_sim_data::port::py::{self, DEFAULT_SEPARATORS};
 use airos_tui_sim_data::port::tables::{self as t, Channel};
 use serde_json::{Value, json};
 
-fn pairs(pairs: &[(&str, &str)]) -> Value {
-    Value::Object(
-        pairs
-            .iter()
-            .map(|(k, v)| ((*k).to_owned(), json!(v)))
-            .collect(),
-    )
+/// A dict as the bridge writes one with any keys (`$dict`): `py::dumps` writes each pair, so a
+/// key that a table repeats by mistake shows as a pair Python's dict cannot have, where an
+/// ordered map would merge the two.
+fn dict(entries: impl IntoIterator<Item = (Value, Value)>) -> Value {
+    json!({"$dict": entries.into_iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>()})
 }
 
-/// A dict with int keys, as the bridge writes one (`$dict`).
+fn pairs(pairs: &[(&str, &str)]) -> Value {
+    dict(pairs.iter().map(|(k, v)| (json!(k), json!(v))))
+}
+
+/// A dict with int keys.
 fn by_int<T>(rows: &[(i64, T)], value: impl Fn(&T) -> Value) -> Value {
-    json!({"$dict": rows.iter().map(|(k, v)| json!([k, value(v)])).collect::<Vec<_>>()})
+    dict(rows.iter().map(|(k, v)| (json!(k), value(v))))
 }
 
 fn tuples(channels: &[Channel]) -> Value {
@@ -64,9 +66,10 @@ fn rust_tables() -> Vec<(&'static str, Value)> {
         ("SURVEY_TIME", json!(t::SURVEY_TIME)),
         (
             "NEIGHBORS",
-            (t::NEIGHBORS.iter())
-                .map(|(ip, (name, ms, ttl))| ((*ip).to_owned(), json!({"$tuple": [name, ms, ttl]})))
-                .collect(),
+            dict(
+                (t::NEIGHBORS.iter())
+                    .map(|(ip, (name, ms, ttl))| (json!(ip), json!({"$tuple": [name, ms, ttl]}))),
+            ),
         ),
         ("SPEEDTEST_PEER", json!(t::SPEEDTEST_PEER)),
         (
@@ -88,9 +91,7 @@ fn rust_tables() -> Vec<(&'static str, Value)> {
         ("PPPOE_SESSION", pairs(t::PPPOE_SESSION)),
         (
             "PPPINFO_LABELS",
-            (t::PPPINFO_LABELS.iter())
-                .map(|(lang, labels)| ((*lang).to_owned(), json!(labels)))
-                .collect(),
+            dict((t::PPPINFO_LABELS.iter()).map(|(lang, labels)| (json!(lang), json!(labels)))),
         ),
     ]
 }
@@ -122,6 +123,16 @@ fn tables_match_data_py_in_its_order() {
             "{name}"
         );
     }
+}
+
+/// What `tables_match_data_py_in_its_order` relies on: a repeated key stays in the written text.
+#[test]
+fn a_repeated_key_shows_in_the_written_table() {
+    let written = py::dumps(
+        &pairs(&[("a", "1"), ("b", "2"), ("a", "3")]),
+        DEFAULT_SEPARATORS,
+    );
+    assert_eq!(written.unwrap(), r#"{"a": "1", "b": "2", "a": "3"}"#);
 }
 
 #[test]

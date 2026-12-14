@@ -255,8 +255,6 @@ pub static MODEL: &[(i64, &str)] = &[
     (6, "NanoStation M5 (simulated)"),
 ];
 
-// CDP and LLDP announcements (the device sends them by itself; nobody asks for them).
-
 #[rustfmt::skip]
 pub static UI_LANGS: &[[(&str, &str); 2]] = &[
     [("lang", "Deutsch"), ("code", "de_DE")], [("lang", "English"), ("code", "en_US")],
@@ -294,13 +292,13 @@ pub static BOARD: &[(i64, &[(&str, &str)])] = &[
         ("board.netmodes", "7"), ("board.phycount", "2"),
     ]),
 ];
-// Sample channels for country 484: (control, center, width, maximum EIRP).
-// Illustrative values for testing, not the real regulations.
+/// Sample channels for country 484: (control, center, width, maximum EIRP).
+/// Illustrative values for testing, not the real regulations.
 pub const LOW: [i64; 4] = [5180, 5200, 5220, 5240];
 pub const HIGH: [i64; 4] = [5745, 5765, 5785, 5805];
 #[rustfmt::skip]
 pub static CHANNELS: LazyLock<Vec<Channel>> = LazyLock::new(|| {
-    (LOW.iter().map(|&f| (f, f, 20, 30)))
+    LOW.iter().map(|&f| (f, f, 20, 30))
         .chain(HIGH.iter().chain(&[5825]).map(|&f| (f, f, 20, 36)))
         .chain(LOW.iter().map(|&f| (f, if f < 5210 { 5190 } else { 5230 }, 40, 30)))
         .chain(HIGH.iter().map(|&f| (f, if f < 5775 { 5755 } else { 5795 }, 40, 36)))
@@ -310,12 +308,12 @@ pub static CHANNELS: LazyLock<Vec<Channel>> = LazyLock::new(|| {
 });
 
 pub const DFS: [i64; 4] = [5500, 5520, 5540, 5560];
-// More countries, to change it: also illustrative. Spain (ETSI) only has the low band and
-// the DFS channels; it is one of the countries the airOS 8 web does not let you leave.
+/// More countries, to change it: also illustrative. Spain (ETSI) only has the low band and
+/// the DFS channels; it is one of the countries the airOS 8 web does not let you leave.
 #[rustfmt::skip]
 pub static COUNTRIES: LazyLock<Vec<(i64, Country)>> = LazyLock::new(|| {
     let us = CHANNELS.iter().map(|&(f, c, w, e)| (f, c, w, if f > 5700 { e } else { e + 6 }));
-    let es = (CHANNELS.iter().filter(|ch| ch.0 < 5300).map(|&(f, c, w, _)| (f, c, w, 23)))
+    let es = CHANNELS.iter().filter(|ch| ch.0 < 5300).map(|&(f, c, w, _)| (f, c, w, 23))
         .chain(DFS.iter().map(|&f| (f, f, 20, 30)))
         .chain(DFS.iter().map(|&f| (f, if f < 5530 { 5510 } else { 5550 }, 40, 30)));
     vec![
@@ -351,8 +349,8 @@ pub fn cc(cc: &Value) -> Result<i64, String> {
 }
 
 pub const SURVEY_TIME: f64 = 1.0;
-// The network around the device, for the web's network tools: made-up answers, the device is
-// the one that asks (nothing leaves this computer). Address: (name, ms of a ping, TTL).
+/// The network around the device, for the web's network tools: made-up answers, the device is
+/// the one that asks (nothing leaves this computer). Address: (name, ms of a ping, TTL).
 #[rustfmt::skip]
 pub static NEIGHBORS: &[(&str, (&str, f64, i64))] = &[
     ("192.168.1.1", ("gateway.lan", 0.62, 64)),
@@ -360,27 +358,30 @@ pub static NEIGHBORS: &[(&str, (&str, f64, i64))] = &[
     ("100.64.0.1", ("core.isp.example.net", 6.4, 254)),
     ("8.8.8.8", ("dns.google", 14.3, 117)), ("1.1.1.1", ("one.one.one.one", 12.7, 57)),
 ];
-pub const SPEEDTEST_PEER: &str = "192.168.1.21"; // its station, the other end of a speed test
-// The leases its DHCP server gave (MAC, the host part of the IP from the range's start,
-// seconds left, name): what /api/dhcp-server/leases lists in router mode.
+/// Its station, the other end of a speed test.
+pub const SPEEDTEST_PEER: &str = "192.168.1.21";
+/// The leases its DHCP server gave (MAC, the host part of the IP from the range's start,
+/// seconds left, name): what /api/dhcp-server/leases lists in router mode.
 pub static LEASES: &[(&str, i64, i64, &str)] = &[
     ("00:15:6D:11:22:33", 98, 3561, "laptop-north"),
     ("F0:9F:C2:44:55:66", 99, 90061, "camera-gate"),
 ];
-// airView (/airviewdata.cgi), as a real 5 GHz Gen2 board gives it (8.7.14): its short-term grid
-// every 1.25 MHz from 5095.625 MHz, its ambient noise's every 5 MHz from 5097.5, its powers in
-// steps of 2 dB from -125 dBm. What it hears is made up: the noise, its own channel and, half
-// of the time, a neighbour around 5500 MHz.
+/// airView (/airviewdata.cgi), as a real 5 GHz Gen2 board gives it (8.7.14): its short-term grid
+/// every 1.25 MHz from 5095.625 MHz, its ambient noise's every 5 MHz from 5097.5, its powers in
+/// steps of 2 dB from -125 dBm. What it hears is made up: the noise, its own channel and, half
+/// of the time, a neighbour around 5500 MHz.
 pub static AV_ST: LazyLock<Vec<i64>> =
     LazyLock::new(|| (0..648).map(|i| 50956250 + 12500 * i).collect());
+/// The ambient noise's grid (see `AV_ST`).
 pub static AV_LT: LazyLock<Vec<i64>> =
     LazyLock::new(|| (0..161).map(|i| 50975000 + 50000 * i).collect());
-// its instant frames; the hours gathered (as the real one had)
+/// Its instant frames.
 pub const AV_FRAMES: i64 = 8;
+/// The hours gathered (as the real one had).
 pub const AV_HOURS: i64 = 11;
 
-// What a real 8.7.25 with its web in Spanish answers to /api/firewall/port-forward while port
-// forwarding is off (the English one is a guess: not seen on a device).
+/// What a real 8.7.25 with its web in Spanish answers to /api/firewall/port-forward while port
+/// forwarding is off (the English one is a guess: not seen on a device).
 #[rustfmt::skip]
 pub static PORTFW_OFF: &[(&str, &str)] = &[
     ("es", concat!(
@@ -406,7 +407,7 @@ pub const IPT_HEADER: &str = concat!(
 /// `_ap`: one access point of the site survey, as the web's JSON lists it.
 #[allow(clippy::too_many_arguments)] // the Python's parameters, in its order
 #[rustfmt::skip]
-pub fn ap(
+fn ap(
     mac: &str, essid: &str, hostname: &str, airmax: bool, mode: &str, signal: i64, enc: &str,
     auth: &str, freq: &str, center: &str, chanbw: &str, ch: &str,
 ) -> Value {
@@ -435,9 +436,11 @@ pub static SURVEY_APS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     ]
 });
 
-// Simulated PPPoE "provider": it accepts this user and this password, and no MPPE.
+/// Simulated PPPoE "provider": it accepts this user and this password, and no MPPE.
 pub const PPPOE_USER: &str = "customer";
+/// The password the simulated provider accepts (see `PPPOE_USER`).
 pub const PPPOE_PASSWORD: &str = "secret";
+/// The session the simulated provider gives.
 #[rustfmt::skip]
 pub static PPPOE_SESSION: &[(&str, &str)] = &[
     ("device", "ppp0"), ("name", PPPOE_USER), ("iplocal", "100.64.10.20"),
