@@ -2,6 +2,16 @@
 
 **Sent** on 2026-12-14, with the maintainer's yes, as [erkamyaman/rust-anything#2356](https://github.com/erkamyaman/rust-anything/issues/2356); the pull requests are #2357 and #2358. The text below is what was sent.
 
+**Upstream's answer** (2026-12-14): the maintainer merged #2357 and #2358 through #2379 and closed
+the issue as completed; #2375 (another contributor) flags subscript writes to module dicts, the
+third problem, and #2378 covers other generated helpers of names ending in `_`. `main` changed both
+fixes on the way: `gated_crate` prefers the flattened stamp and now checks a `gate_input_id` of the
+dependency's complete inputs (rerun a dependency's gate once if its old `last-gate.json` has none),
+and the Python bindings name `N_`'s helpers `n_0inner` and `n_0py` instead of allowing
+`non_snake_case`. No release carries them yet (latest: 6.0.0). Until one does, these patches stay
+(AD-21); moving to it means regenerating the bindings of units bridged here (`refresh`) and
+rerunning their gates.
+
 - **Template:** Bug report (`.github/ISSUE_TEMPLATE/bug_report.yml`); its fields below.
 - **Title:** `A Python unit on top of another: size never leaves the gated one out, N_ fails clippy, and a module dict written by an export is not noticed`
 - **Checked on** `main` at `3ae0b7b8` (6.0.0 and two commits, 2026-12-14): the code of the
