@@ -3,7 +3,7 @@ title: 'sim-data passes gate, airView proved by fingerprints'
 type: feature
 ticket: '4'
 created: '2026-12-14'
-status: built
+status: done
 baseline_revision: '740d2e1c519bc48340eda9c0dc2ca33b6e7119d0'
 route: full
 route_source: auto
@@ -70,7 +70,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - [x] `rust/units/sim-data/src/port.rs` -- `pub mod` the four modules; the four exports, thin over them -- AD-24, E01-REQ-20.8
 - [x] `rust/units/sim-data/tests/` -- `common/mod.rs` (runs `python3 -I -c SCRIPT <repo root>` with stdin, `Err` when it cannot start); `py.rs` (matrix rows on `py_int`; `py_isspace` over every code point; Python's Nd digits ⊆ the Rust table with the same values, equal when `unidata_version` matches; `py_type`/`py_str`/`py_repr`/`dumps` on marker values decoded by a small Python decoder; only characters stable since Unicode 15); `pyrandom.rs`; `tables.rs` (tables and `countdown`); `fingerprints.rs` (~60 combinations, plus a test that reruns its own binary with `--exact` and `PATH` pointing at an empty folder and expects failure). No inline test modules -- E01-REQ-20.5, 20.6, 20.7, 25 to 26
 - [x] local -- unit fmt, clippy `--all-targets -D warnings`, `cargo test`, `build`, `diff`, then `gate` (same `XDG_DATA_HOME`); `size` above 1,427 lines: stop and ask -- E01-REQ-06, 20, 21
-- [ ] git, the full battery, CI -- not the implementer's: the orchestrator runs the battery, commits on `rust-port`, and pushes only after the maintainer's yes right before it; the implementer makes no commit, push or other remote write -- E01-REQ-19, 20.9
+- [x] git, the full battery, CI -- not the implementer's: the orchestrator runs the battery, commits on `rust-port`, and pushes only after the maintainer's yes right before it; the implementer makes no commit, push or other remote write -- E01-REQ-19, 20.9
 
 **Acceptance Criteria:**
 - E01-REQ-20: WHEN the builder marks the story done, `rust/audit.jsonl` shall hold a passing `gate` line for `rust/units/sim-data`.
@@ -95,6 +95,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - Correction to the `int()` note above: it does not hold for an embedded NUL. CPython parses a text only up to a `\0`, so `int("1"*4301 + "\0")` raises the 4,300-digit limit error, while `py_int` gives invalid literal. Known, unfixed difference, on that input only.
 
 - Orchestrator, after the review's patches (2026-12-14, on the uConsole): unit fmt, clippy `--all-targets --locked -D warnings` and `cargo test --locked` pass (15 tests; fingerprints 61 combinations, `i64::MAX` and `i64::MIN` included); `build` and `diff` 594/594; `gate` with a scratch `XDG_DATA_HOME` (left empty) passed 19/19: `size` 1,053 lines in 5 files for 387 of Python (2.7x), `airos-tui-core-i18n` named gated and not counted, held-out 0 fresh and 63 perturbed; `rust/audit.jsonl` keeps the three passing runs. Workspace `cargo test --locked` (catalog test, 7) passes; `map --check` exits 0; no change under `airos_simulator/` or `rust/units/core-i18n/` since `740d2e1`; no `enable` block. `python3 -u tests/run.py --e2e`: 2257 OK, 0 FAIL in 395 s; `test_emu6`, `test_emu6_pages` and `test_emu8` ran (15, 25 and 29 OK); e2e 87 OK in 27 groups. CI waits for the push.
+- Commit `676868b`, pushed to `rust-port` with the maintainer's yes (with `740d2e1` before it). CI run 49347089289: `rust` green on `ubuntu-24.04` (1 min 19 s) and `ubuntu-24.04-arm` (1 min 6 s); `sim-data`'s fmt, clippy and 15 tests on the runners' Python 3.12.3, the fingerprint test's 61 hashes equal on both (glibc's math library on x86_64 too) and its rerun without `python3` failing as asked; `build` and `diff` of `rust/units/sim-data` 594/594, of `core-i18n` 247/247; `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
