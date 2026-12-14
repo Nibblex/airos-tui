@@ -116,3 +116,43 @@ Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:51:31-03:00
 
 - Action: user chose A: parse_int and py_int_of's bytes read up to the first NUL as CPython; docs of INT_TOO_LARGE and py_int (one difference left on texts and bytes; Unicode 17 digits); TypeError cuts the type name at 200; tests/py.rs gained 10 NUL texts, 3 NUL bytes values and a 300-char class name.
 - Result: fixed. fmt, clippy, the unit's tests, diff 594/594 pass; gate 19/19 again (size 1,063); catalog test and map --check pass. The unreachable $int over 4,300 digits stays as is.
+
+## 17 — block 6 — accepted
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:54:03-03:00
+
+- Result: user accepted block 6, changed during review (5dfd4ae).
+
+## 18 — review — user constraint
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:56:10-03:00
+
+- Result: user's standing instruction from block 7 on: do not offer Test or Demo moves; run the fitting tests and demos on each block without asking, then present their results. The user still accepts each block.
+
+## 19 — block 7 — test and demo
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T16:56:35-03:00
+
+- Action: test: 9 seeds × 3,000 interleaved draws (random, gauss with several mu/sigma, getrandbits k 0–200) on one generator each, Rust vs python3 -I, floats by bits. Demo: the first four 128-bit tokens of --seed 1 (C5), both sides.
+- Result: 27,000 of 27,000 draws equal (gauss_next survives other draws as in CPython); the four tokens identical. Pass.
+- Evidence: test-demo-random.md
+
+## 20 — block 7 — accepted
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:01:44-03:00
+
+- Result: user accepted block 7.
+
+## 21 — block 8 — test and demo
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:03:20-03:00
+
+- Action: test: 300 (frame, own, bw) combinations outside tests/fingerprints.rs (seed 8), odd values included (own 0, −1, 10^6; widths 0, 25, 160, −20; frames −2^31, 2^62), sha256 Rust vs python3 -I. Demo: latestPower sparklines (max per 25 MHz) for (0, 5745, 20), (2, 5745, 20), (0, 5180, 80), both sides.
+- Result: 300 of 300 hashes equal; the three sparklines and hashes identical (own channel, neighbour at 5500 MHz on busy frames). Pass.
+- Evidence: test-demo-airview.md
+
+## 22 — block 8 — accepted
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:04:31-03:00
+
+- Result: user accepted block 8 and asked to commit.

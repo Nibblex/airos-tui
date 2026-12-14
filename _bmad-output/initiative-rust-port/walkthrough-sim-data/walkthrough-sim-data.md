@@ -2,7 +2,7 @@
 
 Target: `676868b` on `rust-port` (the unit, after the review's patches), with `76aa0ea` closing the plan. Story: [story-sim-data-passes-gate-airview-proved-by-fingerprints.md](../tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints.md); plan: [its plan](../tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints-plan.md).
 
-Current block: 6.
+Current block: 9.
 
 ## [x] 1. Intent — done (second opinion: everything callers use has a counterpart; three notes for later stories)
 
@@ -40,7 +40,7 @@ Values arrive as the bridge's JSON; `kind` turns them into Python's kinds, marke
 - [py.rs:122](../../../rust/units/sim-data/src/port/py.rs#L122) `py_type`, [:140](../../../rust/units/sim-data/src/port/py.rs#L140) `py_str`, [:148](../../../rust/units/sim-data/src/port/py.rs#L148) `py_repr` (a text through `core-i18n`'s `repr`, imported at [:16](../../../rust/units/sim-data/src/port/py.rs#L16)), [:205](../../../rust/units/sim-data/src/port/py.rs#L205) `bytes_repr`.
 - [py.rs:229](../../../rust/units/sim-data/src/port/py.rs#L229) `float_repr` and [:390](../../../rust/units/sim-data/src/port/py.rs#L390) `dumps` (`json.dumps` with its defaults, separators as a parameter).
 
-## [ ] 6. Python's `int()` — current
+## [x] 6. Python's `int()` — done (test: 7,500 perturbed inputs equal but the documented i64 limit; second opinion: NUL handling fixed; changed during review)
 
 `py_int` reads a text as `int()` does: Python's whitespace around it, a sign, decimal digits of any script with single `_` between them, the 4,300-digit limit, and the error text with the repr cut at 200. Two known differences: an int beyond `i64`, and a NUL after more than 4,300 digits.
 
@@ -48,20 +48,20 @@ Values arrive as the bridge's JSON; `kind` turns them into Python's kinds, marke
 - [py.rs:37](../../../rust/units/sim-data/src/port/py.rs#L37) the Unicode 17 digit table, [:277](../../../rust/units/sim-data/src/port/py.rs#L277) `py_isspace`.
 - [py.rs:349](../../../rust/units/sim-data/src/port/py.rs#L349) `py_int_of`: `int(x)` of any value (bools, floats, bytes, `TypeError` for the rest).
 
-## [ ] 7. CPython's `Random` — not visited
+## [x] 7. CPython's `Random` — done (test: 27,000 interleaved draws equal; demo: the --seed 1 tokens equal)
 
 MT19937 seeded as `random.seed(int)` seeds it, with the three draws the simulator uses.
 
 - [src/port/pyrandom.rs:17](../../../rust/units/sim-data/src/port/pyrandom.rs#L17) `new` and [:36](../../../rust/units/sim-data/src/port/pyrandom.rs#L36) `init_by_array`.
 - [pyrandom.rs:85](../../../rust/units/sim-data/src/port/pyrandom.rs#L85) `random`, [:92](../../../rust/units/sim-data/src/port/pyrandom.rs#L92) `getrandbits` (32-bit words, least significant first, for C5's tokens), [:105](../../../rust/units/sim-data/src/port/pyrandom.rs#L105) `gauss` with `gauss_next`.
 
-## [ ] 8. `airview_payload` — not visited
+## [x] 8. `airview_payload` — done (test: 300 more combinations equal; demo: identical spectra)
 
 The Python's float order, `round_ties_even`, `libm::erf`, and the draws in the Python's order; counts in `i128`, written as `$int` past `i64`, so every `i64` frame matches.
 
 - [src/port/airview.rs:13](../../../rust/units/sim-data/src/port/airview.rs#L13) `av_mean`, [:25](../../../rust/units/sim-data/src/port/airview.rs#L25) `av_pmf`, [:38](../../../rust/units/sim-data/src/port/airview.rs#L38) `airview_payload`.
 
-## [ ] 9. The tables — not visited
+## [ ] 9. The tables — current
 
 All of `data.py`'s data in its order, but its two regexes; dicts as ordered slices, computed lists computed as the comprehensions do; `#[rustfmt::skip]` keeps the Python's layout (1,208 lines in `size` without it, 1,053 with it, for a budget near 1,211).
 
