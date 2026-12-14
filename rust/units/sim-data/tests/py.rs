@@ -1,7 +1,8 @@
 //! The Python-semantics helpers against the repository's `python3 -I` (E01-REQ-20.3, 20.5): its
 //! `int()`, `str.isspace`, decimal digits, `type()`, `str()`, `repr()`, `json.dumps` and float
 //! `repr()`. The texts use only characters that Unicode 15 (CI's Python 3.12) already had, with
-//! the properties they have today.
+//! the properties they have today. They need Python 3.11 or newer: 3.10 words the digit limit's
+//! error `Exceeds the limit (4300) for …`, without the `digits` that the port writes.
 
 mod common;
 

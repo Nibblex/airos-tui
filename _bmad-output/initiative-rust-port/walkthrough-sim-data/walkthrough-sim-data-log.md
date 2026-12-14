@@ -156,3 +156,40 @@ Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:03:20-03:00
 Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:04:31-03:00
 
 - Result: user accepted block 8 and asked to commit.
+
+## 23 — block 9 — test and demo
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:05:03-03:00
+
+- Action: built Device.__init__'s eight starting configurations (8/6 × bridge/router × AP/station: templates + extra + STATION, parsed as parse_cfg) and board.info for 8 and 6 from tables.rs (scratch binary) and from data.py (python3 -I), compared as json.dumps text.
+- Result: all ten identical (164/169 keys on airOS 8, 129 to 142 on airOS 6; STATION switches mode and wpasupplicant). Pass.
+- Evidence: test-demo-tables.md
+
+## 24 — block 9 — accepted
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:05:58-03:00
+
+- Result: user accepted block 9.
+
+## 25 — block 10 — tests
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:19:33-03:00
+
+- Action: (1) the unit's cargo tests with python3 → CPython 3.10.22 and 3.14.10; (2) eight mutations in a scratch copy (float_repr, isspace, gauss_next, a V8_EXTRA value, airView's neighbour level, dumps of U+007F, NUL in parse_int, regdomain_v8's DFS code), cargo test --no-fail-fast each, and build + diff for the export.
+- Result: 3.14 passes all; 3.10 fails 2 py tests on one message: 3.10 writes "Exceeds the limit (4300) for …", 3.11+ "(4300 digits)"; the port follows 3.15/3.12 (open: document or adapt). Every mutation caught: 1–7 by cargo tests (named in the evidence), 8 by diff (592/594), not by cargo tests, as designed.
+- Evidence: test-tests.md
+
+## 26 — block 10 — decision and acceptance
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:23:35-03:00
+
+- Action: user chose option 1: documented in tests/py.rs's header that the tests need Python 3.11 or newer, and beside py.rs's digit-limit message that it is CPython 3.11+'s wording. gate re-run since py.rs changed (a comment): 19/19, size 1,063.
+- Result: fixed (documented). User accepted block 10.
+
+## 27 — block 11 — test
+
+Session: ses_d8ca5e78effeFrxuzKMLz4Pxye · Timestamp: 2026-12-14T17:23:49-03:00
+
+- Action: re-ran the story's bridge command on a git-archive copy of HEAD and compared every generated file with the committed one.
+- Result: lib.rs, js.rs, pyconv.rs, pynum.rs, python/__init__.py, build.rs, README.md and .gitignore byte-identical; rust-anything.json differs only by record's "messages": true, Cargo.toml only by the story's three dependencies. Pass.
+- Evidence: test-generated.md

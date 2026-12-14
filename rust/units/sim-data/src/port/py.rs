@@ -342,6 +342,7 @@ fn int_error(not: NotInt, literal: impl FnOnce() -> String) -> String {
             "ValueError: invalid literal for int() with base 10: {}",
             literal().chars().take(200).collect::<String>()
         ),
+        // CPython 3.11's wording on (3.10 writes "the limit (4300) for"), as the recording's.
         NotInt::Digits(count) => format!(
             "ValueError: Exceeds the limit (4300 digits) for integer string conversion: value \
              has {count} digits; use sys.set_int_max_str_digits() to increase the limit"
