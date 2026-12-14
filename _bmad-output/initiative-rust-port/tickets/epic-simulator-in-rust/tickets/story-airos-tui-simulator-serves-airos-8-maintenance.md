@@ -60,3 +60,7 @@ Verify: with `AIROS_SIM=rust`, the e2e scenarios of backups, firmware update and
 - parent — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust.md, sections Requirements (E01-REQ-28, E01-REQ-32)
 - architecture — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md, sections Codebase grounding, Stack (flate2, tar, md-5), Invariants and decisions (AD-22, AD-25)
 - contract — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml, section simulator_cli (C1)
+
+## Notes
+
+- From story 1.6: with AIROS_SIM=rust every e2e apply takes airos-tui's fallback branch of _safety_backup (screens/apply.py:289 → screens/system.py:740-750) because GET /cfg.cgi answers 404 until this story; once /cfg.cgi is served, rerun v8, power, network, access, system, advnet, wireless, date and vlan with AIROS_SIM=rust. The simulator's native code lives in rust/crates/airos-tui-sim (web8.rs's dispatcher tables V8 open/any/post/only-if; device.rs holds every Device field with the Python's defaults); --first-setup and --factory-password are accepted, their effect is this story's.

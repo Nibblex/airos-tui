@@ -44,7 +44,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["--list"]:
     sys.exit(0)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from _common import check, fails, SIM, suite, TUI, WORK  # noqa: E402
+from _common import check, fails, SIM_CMD, suite, TUI, WORK  # noqa: E402
 T, S, XDG = suite("e2e")
 tr = T.tr                    # (Spanish, as the TUI of the scenarios: Session(lang="es"))
 
@@ -93,7 +93,7 @@ def ready(sim, timeout=20):
     end = time.time() + timeout
     while time.time() < end:
         if sim.poll() is not None:
-            raise RuntimeError(f"the simulator ended before answering: {args[2:]}")
+            raise RuntimeError(f"the simulator ended before answering: {args[len(SIM_CMD):]}")
         try:
             socket.create_connection((host, port), timeout=0.5).close()
             return
@@ -208,7 +208,7 @@ class Session:
 def scenario_v8():
     print("=== e2e airOS 8: SSID from the quick settings, test mode and Keep ===")
     port = 18188
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "6", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2e8", port)
@@ -270,7 +270,7 @@ def scenario_v8():
 def scenario_v6():
     print("=== e2e airOS 6: key editor, test mode and Revert ===")
     port = 18186
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "6", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "6", "--port", str(port),
                             "--restart", "2", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2e6", port)
@@ -331,7 +331,7 @@ def scenario_v6():
 def scenario_power():
     print("=== e2e airOS 8: power limits on screen ===")
     port = 18190
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2epw", port)
@@ -377,7 +377,7 @@ def scenario_power():
 def scenario_network():
     print("=== e2e airOS 8: change the management IP and follow it ===")
     port = 18192
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--mgmt-ip", "127.0.0.20"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -445,7 +445,7 @@ def scenario_network():
 def scenario_pppoe():
     print("=== e2e airOS 8 router: WAN over PPPoE, test, status and reconnection ===")
     port = 18194
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--mode", "router", "--mgmt-ip", "127.0.0.30"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -533,7 +533,7 @@ def scenario_pppoe():
 def scenario_netmode():
     print("=== e2e airOS 8 station: bridge → router with PPPoE, test and keep ===")
     port = 18196
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--mgmt-ip", "127.0.0.24", "--station"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -623,7 +623,7 @@ def scenario_netmode():
 def scenario_discovery():
     print("=== e2e: search for antennas without a user or password (--discover and on screen) "
           "===")
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", "18198",
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", "18198",
                             "--mgmt-ip", "127.0.0.26", "--discovery", "10001"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -740,7 +740,7 @@ def scenario_discovery():
 def scenario_english():
     print("=== e2e in English (AIROS_LANG=en): SSID, test mode and Keep; --discover ===")
     port = 18200
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--test-time", "60", "--lang", "en",
                             "--mgmt-ip", "127.0.0.28", "--discovery", "10001"],
                            stdout=subprocess.DEVNULL)
@@ -808,7 +808,7 @@ def scenario_services():
     print("=== e2e services: discovery and LLDP off, CDP and the ping watchdog on, test and "
           "keep ===")
     port = 18202
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--test-time", "60",
                             "--mgmt-ip", "127.0.0.32", "--discovery", "10001"],
                            stdout=subprocess.DEVNULL)
@@ -914,7 +914,7 @@ def scenario_access():
     print("=== e2e access: the SSH port and its web's; test and keep, and the program follows "
           "its web ===")
     port, new = 18212, 18213
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--test-time", "60", "--web-follow"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -998,7 +998,7 @@ def scenario_system():
     print("=== e2e system: the LEDs' night mode, the administrator's name and the latitude; test "
           "and keep, and the program logs in with the new name ===")
     port = 18228
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2esys", port)
@@ -1078,7 +1078,7 @@ def scenario_system():
 def scenario_graphs():
     print("=== e2e graphs: the live screen of its main page ===")
     port = 18230
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2egraphs", port)
@@ -1109,7 +1109,7 @@ def scenario_advnet():
     print("=== e2e advanced network: the advanced mode, a VLAN and a bridge with it; test and "
           "keep ===")
     port = 18232
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2eadv", port)
@@ -1199,7 +1199,7 @@ def scenario_advnet():
 def scenario_airview():
     print("=== e2e airView: its live views (waveform, waterfall and noise) ===")
     port = 18234
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--airview-period", "0.3"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -1257,7 +1257,7 @@ def scenario_airview():
 def scenario_wireless():
     print("=== e2e wireless airOS 8: 40 MHz with its frequency, WPA key, test and keep ===")
     port = 18203
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2", "--test-time", "60", "--mgmt-ip", "127.0.0.33"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -1337,7 +1337,7 @@ def scenario_tools():
     print("=== e2e tools (airOS 8 station): live alignment, find an AP and lock to it; change "
           "the password ===")
     port = 18215
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60", "--station"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -1460,7 +1460,7 @@ def scenario_tools():
 def scenario_maintenance():
     print("=== e2e maintenance (airOS 8): support info and factory reset ===")
     port = 18216
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     cli = T.AirOS(f"http://127.0.0.1:{port}", "ubnt", "ubnt")
@@ -1563,7 +1563,7 @@ def scenario_maintenance():
 def scenario_firmware():
     print("=== e2e firmware (airOS 8): upload a firmware and upgrade ===")
     port = 18217
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     fw = os.path.join(WORK, "WA.v8.7.20.bin")
@@ -1613,7 +1613,7 @@ def scenario_firmware():
 def scenario_fw_check():
     print("=== e2e check for updates (airOS 8, simulator with --fw-update) ===")
     port = 18220
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60", "--fw-update", "v8.7.20"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -1682,7 +1682,7 @@ def scenario_fw_check():
 def scenario_net_tools():
     print("=== e2e network tools (airOS 8): ping and traceroute from the device ===")
     port = 18221
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2eping", port)
@@ -1740,7 +1740,7 @@ def scenario_net_tools():
 def scenario_date():
     print("=== e2e System → Date Settings (airOS 8): time zone and NTP ===")
     port = 18222
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     art = next(i for i, (v, _) in enumerate(T.TIME_ZONES) if v == "ART3")
@@ -1787,7 +1787,7 @@ def scenario_date():
 def scenario_mgmt_vlan():
     print("=== e2e Network → Management VLAN (airOS 8): prepare it ===")
     port = 18224
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     base = T.Config(S.cfg_text(S.Device(8, "ubnt", "ubnt", 1, 60).running))
@@ -1839,7 +1839,7 @@ def scenario_router():
     print("=== e2e Network (airOS 8, router, advanced configuration): port forwarding and "
           "leases ===")
     port = 18226
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60", "--mode", "router",
                             "--advanced"], stdout=subprocess.DEVNULL)
     ready(sim)
@@ -1907,7 +1907,7 @@ def scenario_router():
 def scenario_stations():
     print("=== e2e stations (airOS 8 AP): view a station and kick it ===")
     port = 18218
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60"], stdout=subprocess.DEVNULL)
     ready(sim)
     s = Session("e2esta", port)
@@ -1943,7 +1943,7 @@ def scenario_stations():
 def scenario_first_setup():
     print("=== e2e first setup (airOS 8 just reset): its web's wizard ===")
     port = 18242
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--first-setup"], stdout=subprocess.DEVNULL)
     ready(sim)
     good = "Secure-Key-2026x"
@@ -1999,7 +1999,7 @@ def scenario_first_setup():
 def scenario_emergency():
     print("=== e2e warning at start (airOS 8): rebooted by the ping watchdog ===")
     port = 18219
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "1", "--test-time", "60", "--emergency", "0"],
                            stdout=subprocess.DEVNULL)
     ready(sim)
@@ -2138,7 +2138,7 @@ def scenario_signals():
     print("=== e2e: its terminal closes (SIGHUP) or it is terminated (SIGTERM): it ends cleanly "
           "===")
     port = 18240
-    sim = subprocess.Popen([sys.executable, SIM, "--airos", "8", "--port", str(port),
+    sim = subprocess.Popen([*SIM_CMD, "--airos", "8", "--port", str(port),
                             "--restart", "2"], stdout=subprocess.DEVNULL)
     ready(sim)
     try:

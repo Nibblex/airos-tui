@@ -21,6 +21,20 @@ from _paths import FIXTURES, HERE, ROOT, WORK  # noqa: F401  (the suites take th
 PACKAGE = os.path.join(ROOT, "airos_tui")
 TUI = PACKAGE                                   # python3 TUI …: the program, as it is used
 SIM = os.path.join(ROOT, "airos_simulator", "__main__.py")
+# How the scenarios start the simulator as a process (E01's C4): the Python one (AIROS_SIM
+# unset or python), or with AIROS_SIM=rust the Rust binary, AIROS_SIM_BIN or the debug build of
+# rust/.
+if os.environ.get("AIROS_SIM") not in (None, "python", "rust"):
+    sys.exit(f"AIROS_SIM={os.environ['AIROS_SIM']!r}: it is unset, python or rust")
+if os.environ.get("AIROS_SIM") == "rust":
+    SIM_BIN = os.environ.get("AIROS_SIM_BIN") or os.path.join(
+        ROOT, "rust", "target", "debug", "airos-tui-simulator")
+    if not (os.path.isfile(SIM_BIN) and os.access(SIM_BIN, os.X_OK)):
+        sys.exit(f"AIROS_SIM=rust: no simulator binary at {SIM_BIN}: build it (cargo build -p "
+                 "airos-tui, in rust/) or point AIROS_SIM_BIN at it")
+    SIM_CMD = [SIM_BIN]
+else:
+    SIM_CMD = [sys.executable, SIM]
 SOURCES = sorted(glob.glob(os.path.join(PACKAGE, "**", "*.py"), recursive=True))
 SIM_SOURCES = sorted(glob.glob(os.path.join(ROOT, "airos_simulator", "**", "*.py"),
                                 recursive=True))

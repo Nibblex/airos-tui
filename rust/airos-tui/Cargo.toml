@@ -9,6 +9,19 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# The simulator binary (AD-19): on by default; without it, cargo refuses to build that binary.
+default = ["simulator"]
+simulator = ["dep:airos-tui-sim"]
+
+[dependencies]
+airos-tui-sim = { path = "../crates/airos-tui-sim", optional = true }
+
+[[bin]]
+name = "airos-tui-simulator"
+path = "src/bin/airos-tui-simulator.rs"
+required-features = ["simulator"]
+
 [dev-dependencies]
 # tests/catalog.rs reads both catalogs.
 serde_json = "1.0.157"

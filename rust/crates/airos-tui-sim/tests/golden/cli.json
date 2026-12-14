@@ -1,0 +1,1147 @@
+{
+ "python": "3.15.3",
+ "cases": [
+  {
+   "args": [
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "-h"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\n\nSimulador de antena airOS para probar airos-tui.\n\nopciones:\n  -h, --help            muestra esta ayuda y sale\n  --airos {6,8}\n  --port PUERTO\n  --user USUARIO\n  --password CONTRASEÑA\n  --restart SEG         segundos sin responder tras aplicar (por defecto 8)\n  --test-time SEG       duración del modo prueba en segundos (por defecto 180)\n  --mode {bridge,router}\n                        modo de red de la configuración inicial\n  --mgmt-ip 127.0.0.X   IP de gestión (o de la LAN en modo router) dentro de\n                        127.0.0.0/8: el simulador atiende ahí y se muda si se\n                        la cambias\n  --dhcp-ip 127.0.0.X   IP que \"recibe\" por DHCP con --mgmt-ip (por defecto\n                        127.0.0.77)\n  --advanced            la configuración de red avanzada de la web de airOS 8\n                        (donde tiene el firewall y las reservas DHCP)\n  --station             estación (cliente, CPE) en vez de punto de acceso\n  --web-follow          airOS 8: su web contesta en el puerto de su\n                        configuración (httpd.port, al principio PUERTO) y se\n                        mueve si lo cambias, como la real (sólo por HTTP)\n  --discovery PUERTO    responder al descubrimiento de Ubiquiti en\n                        127.0.0.1:PUERTO\n  --announce INTERFAZ   mandar anuncios CDP y LLDP por INTERFAZ como lo haría\n                        el equipo (hace falta root o CAP_NET_RAW: úsalo dentro\n                        de un espacio de red aislado)\n  --announce-every SEG  segundos entre anuncios (por defecto 60)\n  --emergency CÓDIGO    el aviso que tiene el equipo al arrancar (airOS 8): 0\n                        un reinicio por el watchdog de ping, 1 un fallo de la\n                        memoria flash, 2 o 3 un fallo del sistema\n  --fw-update VERSIÓN   lo que encuentra «Comprobar ahora» (airOS 8): un\n                        firmware más nuevo, por ejemplo v8.7.20, que sirve el\n                        propio simulador, u «offline» para que falle como en\n                        un equipo sin internet\n  --no-setup-wizard     un airOS 8 anterior a su primera configuración: tras\n                        un reset, usuario y contraseña ubnt (por omisión, como\n                        8.7.x, espera su primera configuración: el país, sus\n                        condiciones y un administrador nuevo)\n  --first-setup         airOS 8 esperando ya su primera configuración, como\n                        recién reseteado (--user y --password: los de fábrica)\n  --factory-password    airOS 8 ya configurado, pero aún con la contraseña de\n                        fábrica: su web pide un administrador nuevo, o un\n                        respaldo (--user y --password: los de fábrica)\n  --airview-period SEG  segundos entre las lecturas de su airView (airOS 8,\n                        por defecto 1; uno real da una cada 6 más o menos)\n  -v, --verbose         registrar cada petición en stderr\n  --lang {en,es}        idioma de la interfaz (por defecto: AIROS_LANG o el\n                        idioma del sistema)\n  --journal ARCHIVO     escribe el diario de las peticiones en ARCHIVO: una\n                        línea de JSON por cada una (para las pruebas)\n  --control             atiende la API de control de las pruebas, bajo /__sim/\n  --bind 127.0.0.X      la dirección de su primer servidor, dentro de\n                        127.0.0.0/8 (para las pruebas; por omisión 127.0.0.1)\n  --sim-passwords ARCHIVO\n                        un archivo que comparten los simuladores de un mismo\n                        proceso de pruebas: el hash de cada contraseña que\n                        generan, y la contraseña\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--lang=es",
+    "-h"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\n\nSimulador de antena airOS para probar airos-tui.\n\nopciones:\n  -h, --help            muestra esta ayuda y sale\n  --airos {6,8}\n  --port PUERTO\n  --user USUARIO\n  --password CONTRASEÑA\n  --restart SEG         segundos sin responder tras aplicar (por defecto 8)\n  --test-time SEG       duración del modo prueba en segundos (por defecto 180)\n  --mode {bridge,router}\n                        modo de red de la configuración inicial\n  --mgmt-ip 127.0.0.X   IP de gestión (o de la LAN en modo router) dentro de\n                        127.0.0.0/8: el simulador atiende ahí y se muda si se\n                        la cambias\n  --dhcp-ip 127.0.0.X   IP que \"recibe\" por DHCP con --mgmt-ip (por defecto\n                        127.0.0.77)\n  --advanced            la configuración de red avanzada de la web de airOS 8\n                        (donde tiene el firewall y las reservas DHCP)\n  --station             estación (cliente, CPE) en vez de punto de acceso\n  --web-follow          airOS 8: su web contesta en el puerto de su\n                        configuración (httpd.port, al principio PUERTO) y se\n                        mueve si lo cambias, como la real (sólo por HTTP)\n  --discovery PUERTO    responder al descubrimiento de Ubiquiti en\n                        127.0.0.1:PUERTO\n  --announce INTERFAZ   mandar anuncios CDP y LLDP por INTERFAZ como lo haría\n                        el equipo (hace falta root o CAP_NET_RAW: úsalo dentro\n                        de un espacio de red aislado)\n  --announce-every SEG  segundos entre anuncios (por defecto 60)\n  --emergency CÓDIGO    el aviso que tiene el equipo al arrancar (airOS 8): 0\n                        un reinicio por el watchdog de ping, 1 un fallo de la\n                        memoria flash, 2 o 3 un fallo del sistema\n  --fw-update VERSIÓN   lo que encuentra «Comprobar ahora» (airOS 8): un\n                        firmware más nuevo, por ejemplo v8.7.20, que sirve el\n                        propio simulador, u «offline» para que falle como en\n                        un equipo sin internet\n  --no-setup-wizard     un airOS 8 anterior a su primera configuración: tras\n                        un reset, usuario y contraseña ubnt (por omisión, como\n                        8.7.x, espera su primera configuración: el país, sus\n                        condiciones y un administrador nuevo)\n  --first-setup         airOS 8 esperando ya su primera configuración, como\n                        recién reseteado (--user y --password: los de fábrica)\n  --factory-password    airOS 8 ya configurado, pero aún con la contraseña de\n                        fábrica: su web pide un administrador nuevo, o un\n                        respaldo (--user y --password: los de fábrica)\n  --airview-period SEG  segundos entre las lecturas de su airView (airOS 8,\n                        por defecto 1; uno real da una cada 6 más o menos)\n  -v, --verbose         registrar cada petición en stderr\n  --lang {en,es}        idioma de la interfaz (por defecto: AIROS_LANG o el\n                        idioma del sistema)\n  --journal ARCHIVO     escribe el diario de las peticiones en ARCHIVO: una\n                        línea de JSON por cada una (para las pruebas)\n  --control             atiende la API de control de las pruebas, bajo /__sim/\n  --bind 127.0.0.X      la dirección de su primer servidor, dentro de\n                        127.0.0.0/8 (para las pruebas; por omisión 127.0.0.1)\n  --sim-passwords ARCHIVO\n                        un archivo que comparten los simuladores de un mismo\n                        proceso de pruebas: el hash de cada contraseña que\n                        generan, y la contraseña\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--airos",
+    "7"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --airos: invalid choice: '7' (choose from '6', '8')\n"
+  },
+  {
+   "args": [
+    "--port",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --port: invalid int value: 'x'\n"
+  },
+  {
+   "args": [
+    "--mode",
+    "foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --mode: invalid choice: 'foo' (choose from 'bridge', 'router')\n"
+  },
+  {
+   "args": [
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --foo\n"
+  },
+  {
+   "args": [
+    "--a"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: ambiguous option: --a could match --airos, --advanced, --announce, --announce-every, --airview-period\n"
+  },
+  {
+   "args": [
+    "--port"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "--mgmt-ip",
+    "10.0.0.1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --mgmt-ip must be within 127.0.0.0/8\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--airos",
+    "7"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --airos: invalid choice: '7' (choose from '6', '8')\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--port",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --port: invalid int value: 'x'\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--mode",
+    "foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --mode: invalid choice: 'foo' (choose from 'bridge', 'router')\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --foo\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--a"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: ambiguous option: --a could match --airos, --advanced, --announce, --announce-every, --airview-period\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--port"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--mgmt-ip",
+    "10.0.0.1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --mgmt-ip must be within 127.0.0.0/8\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--airos",
+    "7"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumento --airos: opción no válida: '7' (elige entre '6', '8')\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--port",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumento --port: valor int no válido: 'x'\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--mode",
+    "foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumento --mode: opción no válida: 'foo' (elige entre 'bridge', 'router')\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumentos no reconocidos: --foo\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--a"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: ambiguous option: --a could match --airos, --advanced, --announce, --announce-every, --airview-period\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--port"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumento --port: falta un valor\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--mgmt-ip",
+    "10.0.0.1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: --mgmt-ip debe estar en 127.0.0.0/8\n"
+  },
+  {
+   "args": [
+    "--mode",
+    "brdge"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --mode: invalid choice: 'brdge', maybe you meant 'bridge'? (choose from 'bridge', 'router')\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "esp"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --lang: invalid choice: 'esp', maybe you meant 'es'? (choose from 'en', 'es')\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "fr"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --lang: invalid choice: 'fr' (choose from 'en', 'es')\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--mode",
+    "rooter"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumento --mode: invalid choice: 'rooter', maybe you meant 'router'? (choose from 'bridge', 'router')\n"
+  },
+  {
+   "args": [
+    "--advanced=1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --advanced: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [
+    "-v=1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument -v/--verbose: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [
+    "-vx"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: -x\n"
+  },
+  {
+   "args": [
+    "-vh"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "-hv"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "-v",
+    "--seed",
+    "1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --seed 1\n"
+  },
+  {
+   "args": [
+    "--restart",
+    "abc"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --restart: invalid float value: 'abc'\n"
+  },
+  {
+   "args": [
+    "--restart",
+    "1e"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --restart: invalid float value: '1e'\n"
+  },
+  {
+   "args": [
+    "--test-time",
+    "1.5"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --test-time: invalid int value: '1.5'\n"
+  },
+  {
+   "args": [
+    "--emergency",
+    "7"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --emergency: invalid choice: '7' (choose from '0', '1', '2', '3')\n"
+  },
+  {
+   "args": [
+    "--emergency",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --emergency: invalid int value: 'x'\n"
+  },
+  {
+   "args": [
+    "--airos",
+    "6",
+    "--fw-update",
+    "v8.7.20"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --fw-update only applies to airOS 8\n"
+  },
+  {
+   "args": [
+    "--fw-update",
+    "8.7"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --fw-update: \"8.7\" is not a version such as v8.7.20, nor \"offline\"\n"
+  },
+  {
+   "args": [
+    "--fw-update="
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --fw-update: \"\" is not a version such as v8.7.20, nor \"offline\"\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--fw-update",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: --fw-update: «x» no es una versión como v8.7.20, ni «offline»\n"
+  },
+  {
+   "args": [
+    "--lan",
+    "es",
+    "--mgmt-ip",
+    "10.0.0.1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                         [--password PASSWORD] [--restart SEC]\n                         [--test-time SEC] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PORT] [--announce IFACE]\n                         [--announce-every SEC] [--emergency CODE]\n                         [--fw-update VERSION] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEC] [-v] [--lang {en,es}]\n                         [--journal FILE] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords FILE]\nairos-tui-simulator: error: --mgmt-ip debe estar en 127.0.0.0/8\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--lang",
+    "en",
+    "--mgmt-ip",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO]\n                           [--user USUARIO] [--password CONTRASEÑA]\n                           [--restart SEG] [--test-time SEG]\n                           [--mode {bridge,router}] [--mgmt-ip 127.0.0.X]\n                           [--dhcp-ip 127.0.0.X] [--advanced] [--station]\n                           [--web-follow] [--discovery PUERTO]\n                           [--announce INTERFAZ] [--announce-every SEG]\n                           [--emergency CÓDIGO] [--fw-update VERSIÓN]\n                           [--no-setup-wizard] [--first-setup]\n                           [--factory-password] [--airview-period SEG] [-v]\n                           [--lang {en,es}] [--journal ARCHIVO] [--control]\n                           [--bind 127.0.0.X] [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: --mgmt-ip must be within 127.0.0.0/8\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "en",
+    "--lang",
+    "es",
+    "--mgmt-ip",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                         [--password PASSWORD] [--restart SEC]\n                         [--test-time SEC] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PORT] [--announce IFACE]\n                         [--announce-every SEC] [--emergency CODE]\n                         [--fw-update VERSION] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEC] [-v] [--lang {en,es}]\n                         [--journal FILE] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords FILE]\nairos-tui-simulator: error: --mgmt-ip debe estar en 127.0.0.0/8\n"
+  },
+  {
+   "args": [
+    "--s"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: ambiguous option: --s could match --station, --sim-passwords\n"
+  },
+  {
+   "args": [
+    "--p",
+    "1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: ambiguous option: --p could match --port, --password\n"
+  },
+  {
+   "args": [
+    "--he"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--h"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--port",
+    "-5",
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --foo\n"
+  },
+  {
+   "args": [
+    "--",
+    "--port"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: -- --port\n"
+  },
+  {
+   "args": [
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: x\n"
+  },
+  {
+   "args": [
+    "--port",
+    "8080",
+    "extra"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: extra\n"
+  },
+  {
+   "args": [
+    "--user",
+    "-x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --user: expected one argument\n"
+  },
+  {
+   "args": [
+    "--user",
+    "-5",
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --foo\n"
+  },
+  {
+   "args": [
+    "-"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: -\n"
+  },
+  {
+   "args": [
+    "--port=8080=9"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --port: invalid int value: '8080=9'\n"
+  },
+  {
+   "args": [
+    "--port",
+    " 80 ",
+    "--bogus"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --bogus\n"
+  },
+  {
+   "args": [
+    "--mode=router",
+    "--mode",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --mode: invalid choice: 'x' (choose from 'bridge', 'router')\n"
+  },
+  {
+   "args": [
+    "--bogus",
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--help",
+    "--bogus"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--mgmt-ip",
+    "127.0.0.5",
+    "--fw-update",
+    "x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --fw-update: \"x\" is not a version such as v8.7.20, nor \"offline\"\n"
+  },
+  {
+   "args": [
+    "--airos",
+    "6",
+    "--mgmt-ip",
+    "10.1.1.1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --mgmt-ip must be within 127.0.0.0/8\n"
+  },
+  {
+   "args": [
+    "--airos",
+    "99999999999999999999999"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --airos: invalid choice: '99999999999999999999999' (choose from '6', '8')\n"
+  },
+  {
+   "args": [
+    "--port",
+    "١٢x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --port: invalid int value: '١٢x'\n"
+  },
+  {
+   "args": [
+    "--restart",
+    "١_0",
+    "--x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --x\n"
+  },
+  {
+   "args": [
+    "--journal"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --journal: expected one argument\n"
+  },
+  {
+   "args": [
+    "--control=1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --control: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [
+    "--bind"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --bind: expected one argument\n"
+  },
+  {
+   "args": [
+    "--sim-passwords"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --sim-passwords: expected one argument\n"
+  },
+  {
+   "args": [
+    "--seed",
+    "1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --seed 1\n"
+  },
+  {
+   "args": [
+    "--mgmt-ip",
+    "",
+    "--x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --x\n"
+  },
+  {
+   "args": [
+    "--sim",
+    "x",
+    "--x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --x\n"
+  },
+  {
+   "args": [
+    "-x"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: -x\n"
+  },
+  {
+   "args": [
+    "--lang"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --lang: expected one argument\n"
+  },
+  {
+   "args": [
+    "--lang="
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: argument --lang: invalid choice: '' (choose from 'en', 'es')\n"
+  },
+  {
+   "args": [
+    "-vv",
+    "--x=1"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --x=1\n"
+  },
+  {
+   "args": [
+    "--fw-update",
+    " OFFLINE ",
+    "--airos",
+    "6"
+   ],
+   "env": {
+    "COLUMNS": "80"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: --fw-update only applies to airOS 8\n"
+  },
+  {
+   "args": [
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "80",
+    "AIROS_LANG": "es"
+   },
+   "code": 0,
+   "stdout": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\n\nSimulador de antena airOS para probar airos-tui.\n\nopciones:\n  -h, --help            muestra esta ayuda y sale\n  --airos {6,8}\n  --port PUERTO\n  --user USUARIO\n  --password CONTRASEÑA\n  --restart SEG         segundos sin responder tras aplicar (por defecto 8)\n  --test-time SEG       duración del modo prueba en segundos (por defecto 180)\n  --mode {bridge,router}\n                        modo de red de la configuración inicial\n  --mgmt-ip 127.0.0.X   IP de gestión (o de la LAN en modo router) dentro de\n                        127.0.0.0/8: el simulador atiende ahí y se muda si se\n                        la cambias\n  --dhcp-ip 127.0.0.X   IP que \"recibe\" por DHCP con --mgmt-ip (por defecto\n                        127.0.0.77)\n  --advanced            la configuración de red avanzada de la web de airOS 8\n                        (donde tiene el firewall y las reservas DHCP)\n  --station             estación (cliente, CPE) en vez de punto de acceso\n  --web-follow          airOS 8: su web contesta en el puerto de su\n                        configuración (httpd.port, al principio PUERTO) y se\n                        mueve si lo cambias, como la real (sólo por HTTP)\n  --discovery PUERTO    responder al descubrimiento de Ubiquiti en\n                        127.0.0.1:PUERTO\n  --announce INTERFAZ   mandar anuncios CDP y LLDP por INTERFAZ como lo haría\n                        el equipo (hace falta root o CAP_NET_RAW: úsalo dentro\n                        de un espacio de red aislado)\n  --announce-every SEG  segundos entre anuncios (por defecto 60)\n  --emergency CÓDIGO    el aviso que tiene el equipo al arrancar (airOS 8): 0\n                        un reinicio por el watchdog de ping, 1 un fallo de la\n                        memoria flash, 2 o 3 un fallo del sistema\n  --fw-update VERSIÓN   lo que encuentra «Comprobar ahora» (airOS 8): un\n                        firmware más nuevo, por ejemplo v8.7.20, que sirve el\n                        propio simulador, u «offline» para que falle como en\n                        un equipo sin internet\n  --no-setup-wizard     un airOS 8 anterior a su primera configuración: tras\n                        un reset, usuario y contraseña ubnt (por omisión, como\n                        8.7.x, espera su primera configuración: el país, sus\n                        condiciones y un administrador nuevo)\n  --first-setup         airOS 8 esperando ya su primera configuración, como\n                        recién reseteado (--user y --password: los de fábrica)\n  --factory-password    airOS 8 ya configurado, pero aún con la contraseña de\n                        fábrica: su web pide un administrador nuevo, o un\n                        respaldo (--user y --password: los de fábrica)\n  --airview-period SEG  segundos entre las lecturas de su airView (airOS 8,\n                        por defecto 1; uno real da una cada 6 más o menos)\n  -v, --verbose         registrar cada petición en stderr\n  --lang {en,es}        idioma de la interfaz (por defecto: AIROS_LANG o el\n                        idioma del sistema)\n  --journal ARCHIVO     escribe el diario de las peticiones en ARCHIVO: una\n                        línea de JSON por cada una (para las pruebas)\n  --control             atiende la API de control de las pruebas, bajo /__sim/\n  --bind 127.0.0.X      la dirección de su primer servidor, dentro de\n                        127.0.0.0/8 (para las pruebas; por omisión 127.0.0.1)\n  --sim-passwords ARCHIVO\n                        un archivo que comparten los simuladores de un mismo\n                        proceso de pruebas: el hash de cada contraseña que\n                        generan, y la contraseña\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--port"
+   ],
+   "env": {
+    "COLUMNS": "80",
+    "AIROS_LANG": "es"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumento --port: falta un valor\n"
+  },
+  {
+   "args": [
+    "--airos",
+    "9"
+   ],
+   "env": {
+    "COLUMNS": "80",
+    "LANG": "es_AR.UTF-8"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumento --airos: opción no válida: '9' (elige entre '6', '8')\n"
+  },
+  {
+   "args": [
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80",
+    "AIROS_LANG": "en",
+    "LANG": "es"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --foo\n"
+  },
+  {
+   "args": [
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80",
+    "AIROS_LANG": "",
+    "LC_ALL": "es-MX"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "uso: airos-tui-simulator [-h] [--airos {6,8}] [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA] [--restart SEG]\n                         [--test-time SEG] [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station] [--web-follow]\n                         [--discovery PUERTO] [--announce INTERFAZ]\n                         [--announce-every SEG] [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN] [--no-setup-wizard]\n                         [--first-setup] [--factory-password]\n                         [--airview-period SEG] [-v] [--lang {en,es}]\n                         [--journal ARCHIVO] [--control] [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\nairos-tui-simulator: error: argumentos no reconocidos: --foo\n"
+  },
+  {
+   "args": [
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "80",
+    "LC_MESSAGES": "fr_FR"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --foo\n"
+  },
+  {
+   "args": [
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "40"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h]\n                           [--airos {6,8}]\n                           [--port PORT]\n                           [--user USER]\n                           [--password PASSWORD]\n                           [--restart SEC]\n                           [--test-time SEC]\n                           [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X]\n                           [--dhcp-ip 127.0.0.X]\n                           [--advanced]\n                           [--station]\n                           [--web-follow]\n                           [--discovery PORT]\n                           [--announce IFACE]\n                           [--announce-every SEC]\n                           [--emergency CODE]\n                           [--fw-update VERSION]\n                           [--no-setup-wizard]\n                           [--first-setup]\n                           [--factory-password]\n                           [--airview-period SEC]\n                           [-v]\n                           [--lang {en,es}]\n                           [--journal FILE]\n                           [--control]\n                           [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-\ntui.\n\noptions:\n  -h, --help      show this help\n                  message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC   seconds without\n                  answering after\n                  applying (default 8)\n  --test-time SEC\n                  test mode length in\n                  seconds (default\n                  180)\n  --mode {bridge,router}\n                  network mode of the\n                  initial\n                  configuration\n  --mgmt-ip 127.0.0.X\n                  management IP (or\n                  the LAN IP in router\n                  mode) within\n                  127.0.0.0/8: the\n                  simulator answers\n                  there and moves if\n                  you change it\n  --dhcp-ip 127.0.0.X\n                  IP it \"gets\" over\n                  DHCP with --mgmt-ip\n                  (default 127.0.0.77)\n  --advanced      the advanced network\n                  configuration of the\n                  airOS 8 web (where\n                  it has the firewall\n                  and the DHCP\n                  reservations)\n  --station       station (client,\n                  CPE) instead of\n                  access point\n  --web-follow    airOS 8: its web\n                  answers at the port\n                  of its configuration\n                  (httpd.port, PORT at\n                  first) and moves if\n                  you change it, as\n                  the real one does\n                  (over HTTP only)\n  --discovery PORT\n                  answer Ubiquiti\n                  discovery on\n                  127.0.0.1:PORT\n  --announce IFACE\n                  send CDP and LLDP\n                  announcements\n                  through IFACE as the\n                  device would (it\n                  needs root or\n                  CAP_NET_RAW: use it\n                  inside a network\n                  namespace)\n  --announce-every SEC\n                  seconds between\n                  announcements\n                  (default 60)\n  --emergency CODE\n                  the notice the\n                  device has as it\n                  starts (airOS 8): 0\n                  a reboot by the ping\n                  watchdog, 1 a flash\n                  memory failure, 2 or\n                  3 a crash\n  --fw-update VERSION\n                  what \"Check Now\"\n                  finds (airOS 8): a\n                  newer firmware, for\n                  example v8.7.20,\n                  which the simulator\n                  itself serves, or\n                  \"offline\" to fail as\n                  a device without\n                  internet does\n  --no-setup-wizard\n                  an airOS 8 older\n                  than its first\n                  setup: after a\n                  reset, user and\n                  password ubnt (by\n                  default, as 8.7.x,\n                  it waits for its\n                  first setup: the\n                  country, its terms\n                  and a new\n                  administrator)\n  --first-setup   airOS 8 waiting for\n                  its first setup now,\n                  as just reset\n                  (--user and\n                  --password: the\n                  factory ones)\n  --factory-password\n                  airOS 8 set up, but\n                  with the factory\n                  password still: its\n                  web asks for a new\n                  administrator, or a\n                  backup (--user and\n                  --password: the\n                  factory ones)\n  --airview-period SEC\n                  seconds between the\n                  reads of its airView\n                  (airOS 8, default 1;\n                  a real one gives one\n                  every 6 or so)\n  -v, --verbose   log every request to\n                  stderr\n  --lang {en,es}  interface language\n                  (default: AIROS_LANG\n                  or the system\n                  locale)\n  --journal FILE  write the journal of\n                  the requests to\n                  FILE: a line of JSON\n                  each (for the tests)\n  --control       answer the control\n                  API of the tests\n                  under /__sim/\n  --bind 127.0.0.X\n                  the address of its\n                  first listener,\n                  within 127.0.0.0/8\n                  (for the tests;\n                  default 127.0.0.1)\n  --sim-passwords FILE\n                  a file that the\n                  simulators of one\n                  test process share:\n                  the hash of each\n                  password they make,\n                  and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "120"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER] [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}] [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow] [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE] [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password] [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X] [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within 127.0.0.0/8: the simulator answers there\n                        and moves if you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default 127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web (where it has the firewall and the DHCP\n                        reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its configuration (httpd.port, PORT at first) and\n                        moves if you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the device would (it needs root or\n                        CAP_NET_RAW: use it inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a reboot by the ping watchdog, 1 a flash\n                        memory failure, 2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware, for example v8.7.20, which the simulator\n                        itself serves, or \"offline\" to fail as a device without internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset, user and password ubnt (by default, as\n                        8.7.x, it waits for its first setup: the country, its terms and a new administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset (--user and --password: the factory\n                        ones)\n  --factory-password    airOS 8 set up, but with the factory password still: its web asks for a new administrator, or\n                        a backup (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8, default 1; a real one gives one every 6 or\n                        so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system locale)\n  --journal FILE        write the journal of the requests to FILE: a line of JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8 (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share: the hash of each password they make, and\n                        the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--help"
+   ],
+   "env": {},
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "abc"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--foo"
+   ],
+   "env": {
+    "COLUMNS": "10"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: airos-tui-simulator\n       [-h]\n       [--airos {6,8}]\n       [--port PORT]\n       [--user USER]\n       [--password PASSWORD]\n       [--restart SEC]\n       [--test-time SEC]\n       [--mode {bridge,router}]\n       [--mgmt-ip 127.0.0.X]\n       [--dhcp-ip 127.0.0.X]\n       [--advanced]\n       [--station]\n       [--web-follow]\n       [--discovery PORT]\n       [--announce IFACE]\n       [--announce-every SEC]\n       [--emergency CODE]\n       [--fw-update VERSION]\n       [--no-setup-wizard]\n       [--first-setup]\n       [--factory-password]\n       [--airview-period SEC]\n       [-v]\n       [--lang {en,es}]\n       [--journal FILE]\n       [--control]\n       [--bind 127.0.0.X]\n       [--sim-passwords FILE]\nairos-tui-simulator: error: unrecognized arguments: --foo\n"
+  },
+  {
+   "args": [
+    "--lang",
+    "es",
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "60"
+   },
+   "code": 0,
+   "stdout": "uso: airos-tui-simulator [-h] [--airos {6,8}]\n                         [--port PUERTO] [--user USUARIO]\n                         [--password CONTRASEÑA]\n                         [--restart SEG] [--test-time SEG]\n                         [--mode {bridge,router}]\n                         [--mgmt-ip 127.0.0.X]\n                         [--dhcp-ip 127.0.0.X]\n                         [--advanced] [--station]\n                         [--web-follow]\n                         [--discovery PUERTO]\n                         [--announce INTERFAZ]\n                         [--announce-every SEG]\n                         [--emergency CÓDIGO]\n                         [--fw-update VERSIÓN]\n                         [--no-setup-wizard]\n                         [--first-setup]\n                         [--factory-password]\n                         [--airview-period SEG] [-v]\n                         [--lang {en,es}]\n                         [--journal ARCHIVO] [--control]\n                         [--bind 127.0.0.X]\n                         [--sim-passwords ARCHIVO]\n\nSimulador de antena airOS para probar airos-tui.\n\nopciones:\n  -h, --help            muestra esta ayuda y sale\n  --airos {6,8}\n  --port PUERTO\n  --user USUARIO\n  --password CONTRASEÑA\n  --restart SEG         segundos sin responder tras\n                        aplicar (por defecto 8)\n  --test-time SEG       duración del modo prueba en\n                        segundos (por defecto 180)\n  --mode {bridge,router}\n                        modo de red de la configuración\n                        inicial\n  --mgmt-ip 127.0.0.X   IP de gestión (o de la LAN en modo\n                        router) dentro de 127.0.0.0/8: el\n                        simulador atiende ahí y se muda si\n                        se la cambias\n  --dhcp-ip 127.0.0.X   IP que \"recibe\" por DHCP con\n                        --mgmt-ip (por defecto 127.0.0.77)\n  --advanced            la configuración de red avanzada\n                        de la web de airOS 8 (donde tiene\n                        el firewall y las reservas DHCP)\n  --station             estación (cliente, CPE) en vez de\n                        punto de acceso\n  --web-follow          airOS 8: su web contesta en el\n                        puerto de su configuración\n                        (httpd.port, al principio PUERTO)\n                        y se mueve si lo cambias, como la\n                        real (sólo por HTTP)\n  --discovery PUERTO    responder al descubrimiento de\n                        Ubiquiti en 127.0.0.1:PUERTO\n  --announce INTERFAZ   mandar anuncios CDP y LLDP por\n                        INTERFAZ como lo haría el equipo\n                        (hace falta root o CAP_NET_RAW:\n                        úsalo dentro de un espacio de red\n                        aislado)\n  --announce-every SEG  segundos entre anuncios (por\n                        defecto 60)\n  --emergency CÓDIGO    el aviso que tiene el equipo al\n                        arrancar (airOS 8): 0 un reinicio\n                        por el watchdog de ping, 1 un\n                        fallo de la memoria flash, 2 o 3\n                        un fallo del sistema\n  --fw-update VERSIÓN   lo que encuentra «Comprobar ahora»\n                        (airOS 8): un firmware más nuevo,\n                        por ejemplo v8.7.20, que sirve el\n                        propio simulador, u «offline» para\n                        que falle como en un equipo sin\n                        internet\n  --no-setup-wizard     un airOS 8 anterior a su primera\n                        configuración: tras un reset,\n                        usuario y contraseña ubnt (por\n                        omisión, como 8.7.x, espera su\n                        primera configuración: el país,\n                        sus condiciones y un administrador\n                        nuevo)\n  --first-setup         airOS 8 esperando ya su primera\n                        configuración, como recién\n                        reseteado (--user y --password:\n                        los de fábrica)\n  --factory-password    airOS 8 ya configurado, pero aún\n                        con la contraseña de fábrica: su\n                        web pide un administrador nuevo, o\n                        un respaldo (--user y --password:\n                        los de fábrica)\n  --airview-period SEG  segundos entre las lecturas de su\n                        airView (airOS 8, por defecto 1;\n                        uno real da una cada 6 más o\n                        menos)\n  -v, --verbose         registrar cada petición en stderr\n  --lang {en,es}        idioma de la interfaz (por\n                        defecto: AIROS_LANG o el idioma\n                        del sistema)\n  --journal ARCHIVO     escribe el diario de las\n                        peticiones en ARCHIVO: una línea\n                        de JSON por cada una (para las\n                        pruebas)\n  --control             atiende la API de control de las\n                        pruebas, bajo /__sim/\n  --bind 127.0.0.X      la dirección de su primer\n                        servidor, dentro de 127.0.0.0/8\n                        (para las pruebas; por omisión\n                        127.0.0.1)\n  --sim-passwords ARCHIVO\n                        un archivo que comparten los\n                        simuladores de un mismo proceso de\n                        pruebas: el hash de cada\n                        contraseña que generan, y la\n                        contraseña\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--help"
+   ],
+   "env": {
+    "COLUMNS": "0"
+   },
+   "code": 0,
+   "stdout": "usage: airos-tui-simulator [-h] [--airos {6,8}] [--port PORT] [--user USER]\n                           [--password PASSWORD] [--restart SEC]\n                           [--test-time SEC] [--mode {bridge,router}]\n                           [--mgmt-ip 127.0.0.X] [--dhcp-ip 127.0.0.X]\n                           [--advanced] [--station] [--web-follow]\n                           [--discovery PORT] [--announce IFACE]\n                           [--announce-every SEC] [--emergency CODE]\n                           [--fw-update VERSION] [--no-setup-wizard]\n                           [--first-setup] [--factory-password]\n                           [--airview-period SEC] [-v] [--lang {en,es}]\n                           [--journal FILE] [--control] [--bind 127.0.0.X]\n                           [--sim-passwords FILE]\n\nairOS antenna simulator to test airos-tui.\n\noptions:\n  -h, --help            show this help message and exit\n  --airos {6,8}\n  --port PORT\n  --user USER\n  --password PASSWORD\n  --restart SEC         seconds without answering after applying (default 8)\n  --test-time SEC       test mode length in seconds (default 180)\n  --mode {bridge,router}\n                        network mode of the initial configuration\n  --mgmt-ip 127.0.0.X   management IP (or the LAN IP in router mode) within\n                        127.0.0.0/8: the simulator answers there and moves if\n                        you change it\n  --dhcp-ip 127.0.0.X   IP it \"gets\" over DHCP with --mgmt-ip (default\n                        127.0.0.77)\n  --advanced            the advanced network configuration of the airOS 8 web\n                        (where it has the firewall and the DHCP reservations)\n  --station             station (client, CPE) instead of access point\n  --web-follow          airOS 8: its web answers at the port of its\n                        configuration (httpd.port, PORT at first) and moves if\n                        you change it, as the real one does (over HTTP only)\n  --discovery PORT      answer Ubiquiti discovery on 127.0.0.1:PORT\n  --announce IFACE      send CDP and LLDP announcements through IFACE as the\n                        device would (it needs root or CAP_NET_RAW: use it\n                        inside a network namespace)\n  --announce-every SEC  seconds between announcements (default 60)\n  --emergency CODE      the notice the device has as it starts (airOS 8): 0 a\n                        reboot by the ping watchdog, 1 a flash memory failure,\n                        2 or 3 a crash\n  --fw-update VERSION   what \"Check Now\" finds (airOS 8): a newer firmware,\n                        for example v8.7.20, which the simulator itself\n                        serves, or \"offline\" to fail as a device without\n                        internet does\n  --no-setup-wizard     an airOS 8 older than its first setup: after a reset,\n                        user and password ubnt (by default, as 8.7.x, it waits\n                        for its first setup: the country, its terms and a new\n                        administrator)\n  --first-setup         airOS 8 waiting for its first setup now, as just reset\n                        (--user and --password: the factory ones)\n  --factory-password    airOS 8 set up, but with the factory password still:\n                        its web asks for a new administrator, or a backup\n                        (--user and --password: the factory ones)\n  --airview-period SEC  seconds between the reads of its airView (airOS 8,\n                        default 1; a real one gives one every 6 or so)\n  -v, --verbose         log every request to stderr\n  --lang {en,es}        interface language (default: AIROS_LANG or the system\n                        locale)\n  --journal FILE        write the journal of the requests to FILE: a line of\n                        JSON each (for the tests)\n  --control             answer the control API of the tests under /__sim/\n  --bind 127.0.0.X      the address of its first listener, within 127.0.0.0/8\n                        (for the tests; default 127.0.0.1)\n  --sim-passwords FILE  a file that the simulators of one test process share:\n                        the hash of each password they make, and the password\n",
+   "stderr": ""
+  }
+ ]
+}

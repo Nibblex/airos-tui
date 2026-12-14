@@ -1812,5 +1812,21 @@
  "the radio off (WLAN0 turns on again)": "la radio apagada (WLAN0 vuelve a encenderse)",
  "(off: its interface is down)": "(apagada: su interfaz está caída)",
  "disabled: its wireless interface (WLAN0) is off": "desactivado: su interfaz inalámbrica (WLAN0) está apagada",
- "Wireless disabled: its wireless interface (WLAN0) is off.": "Inalámbrico desactivado: su interfaz inalámbrica (WLAN0) está apagada."
+ "Wireless disabled: its wireless interface (WLAN0) is off.": "Inalámbrico desactivado: su interfaz inalámbrica (WLAN0) está apagada.",
+ "FILE": "ARCHIVO",
+ "write the journal of the requests to FILE: a line of JSON each (for the tests)": "escribe el diario de las peticiones en ARCHIVO: una línea de JSON por cada una (para las pruebas)",
+ "answer the control API of the tests under /__sim/": "atiende la API de control de las pruebas, bajo /__sim/",
+ "the address of its first listener, within 127.0.0.0/8 (for the tests; default 127.0.0.1)": "la dirección de su primer servidor, dentro de 127.0.0.0/8 (para las pruebas; por omisión 127.0.0.1)",
+ "a file that the simulators of one test process share: the hash of each password they make, and the password": "un archivo que comparten los simuladores de un mismo proceso de pruebas: el hash de cada contraseña que generan, y la contraseña",
+ "--bind must be within 127.0.0.0/8": "--bind debe estar en 127.0.0.0/8",
+ "--airos 6: this simulator does not serve airOS 6 yet": "--airos 6: este simulador todavía no sirve airOS 6",
+ "--journal: cannot write {path} ({error})": "--journal: no se puede escribir {path} ({error})",
+ "Cannot listen at {address}: {error}": "No se puede escuchar en {address}: {error}",
+ "The request from {peer} failed: {error}": "Falló la petición de {peer}: {error}",
+ "The journal cannot be written: {error}": "No se puede escribir el diario: {error}",
+ "%(heading)s:": "%(heading)s:",
+ "%(prog)s: error: %(message)s\n": "%(prog)s: error: %(message)s\n",
+ "ambiguous option: %(option)s could match %(matches)s": "ambiguous option: %(option)s could match %(matches)s",
+ "ignored explicit argument %r": "ignored explicit argument %r",
+ "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)": "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)"
 }

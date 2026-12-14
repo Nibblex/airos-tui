@@ -1,0 +1,21 @@
+//! airos-tui-sim: the airOS antenna simulator of airos-tui's tests, in Rust (E01; AD-19,
+//! AD-22). It answers as `airos_simulator/` does, so that a journal of what airos-tui sends
+//! compares between the two (INV-1).
+//!
+//! `cli` is the command line (C1), with `argparse`'s layout and rules; `server` the listeners,
+//! one thread per connection and the device under one lock; `http` a request and its answer as
+//! Python's `http.server` reads and writes them; `device` the simulated device; `web8` airOS 8's
+//! paths; `journal` the request journal (C2). `clock` and `pyfloat` hold the wall clock and
+//! Python's `float()`, which the units' helpers lack.
+
+#![forbid(unsafe_code)]
+
+pub mod argparse;
+pub mod cli;
+pub mod clock;
+pub mod device;
+pub mod http;
+pub mod journal;
+pub mod pyfloat;
+pub mod server;
+pub mod web8;

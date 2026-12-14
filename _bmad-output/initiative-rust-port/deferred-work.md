@@ -21,3 +21,7 @@
 ## Deferred from: code review of story-sim-cfgfile-and-sim-frames-pass-gate-on-top-of-sim-data-plan (2026-12-14)
 
 - rust-anything's generated Python wrapper raises a port's `Err("struct.error: …")` as `struct.error` only when `struct` is already in `sys.modules`; `diff`'s driver never imports it, so the class came out as `ValueError`. `rust/units/sim-frames/python/airos_tui_sim_frames/__init__.py` imports `struct` by hand (commented); `refresh` would drop the line, and CI's `diff` would then fail on 20 cases. Reason: the maintainer kept the hand edit (story 1.5's review, option c) rather than a third patch by AD-21's route; the bug goes into the upstream report, sent only with the maintainer's yes.
+
+## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-login-configuration-and-t-plan (2026-12-14)
+
+- `airos-tui-simulator` reads its raw arguments with lexopt but parses them with a clone of argparse (`rust/crates/airos-tui-sim/src/argparse.rs`), and reads request heads with its own code rather than httparse. AD-16 ("command lines with lexopt", against two argument parsers) and the arch-epic's Stack row for httparse should say so: C1 binds the simulator to argparse's behavior and layout (abbreviations, error order, help), which lexopt's tokenizer and httparse's strictness did not reproduce, while the `airos-tui` binary (E02) has no such contract and can use lexopt as designed. Reason: the maintainer accepted it (story 1.6's review, option a).

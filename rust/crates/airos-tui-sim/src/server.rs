@@ -1,0 +1,510 @@
+//! The servers (`server.py`): `make_server`, one listener per address and port the device
+//! takes (`Cluster`: 127.* only, never closed), a thread per connection, and each request in the
+//! Python's order (`Handler.handle_one_request`, `_handle`): the head; a method other than GET
+//! or POST gets `http.server`'s 501 page without the device's lock; else, under the lock for
+//! the whole request, test mode ticks, a request while restarting or at an address the device no
+//! longer has is closed with no answer and its body unread, then the body is read and airOS 8's
+//! web answers. `-v` logs each answer as `http.server` does; the journal (C2) records each
+//! request after its answer is written, or after the connection closed without one.
+//!
+//! Listeners open only on 127.0.0.0/8 (INV-3): an address outside it is refused, and one that
+//! is not a number is never looked up.
+
+use std::io::{self, BufReader, Write};
+use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::thread;
+
+use airos_tui_core_i18n::port::catalog::{Arg, tr};
+use indexmap::IndexSet;
+
+use crate::clock;
+use crate::device::{Device, Int, Setup};
+use crate::http::{self, Answer, Head, Read0, Response};
+use crate::journal::{HttpEntry, Journal};
+use crate::web8::{self, Request};
+
+/// What the requests share: the device under its lock, the journal, `-v`, and the listeners.
+pub struct Shared {
+    pub device: Mutex<Device>,
+    pub journal: Option<Journal>,
+    pub verbose: bool,
+    /// `Cluster.servers`: every `(ip, port)` with a listener; `None` without a cluster.
+    servers: Option<Mutex<IndexSet<(String, i64)>>>,
+    /// `Cluster.port`: the port of an address given without one.
+    port: i64,
+}
+
+impl Shared {
+    /// The device, locked; a lock a panic left poisoned still holds a whole device.
+    pub fn device(&self) -> MutexGuard<'_, Device> {
+        self.device.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The listeners the device has, in the order they opened.
+    pub fn listeners(&self) -> Vec<(String, i64)> {
+        match &self.servers {
+            Some(servers) => {
+                let servers = servers.lock().unwrap_or_else(PoisonError::into_inner);
+                servers.iter().cloned().collect()
+            }
+            None => Vec::new(),
+        }
+    }
+}
+
+/// `make_server(...)`'s arguments that the command line gives.
+pub struct Make<'a> {
+    pub version: i64,
+    pub port: i64,
+    pub user: &'a str,
+    pub password: &'a str,
+    pub restart: f64,
+    pub test_secs: Int,
+    pub bind: &'a str,
+    pub verbose: bool,
+    pub mode: &'a str,
+    pub mgmt_ip: Option<&'a str>,
+    pub dhcp_ip: &'a str,
+    pub station: bool,
+    pub emergency: i64,
+    pub fw_update: Option<&'a str>,
+    pub web_follow: bool,
+    pub setup_wizard: bool,
+    pub first_setup: bool,
+    pub factory_password: bool,
+    pub journal: Option<Journal>,
+}
+
+/// Why `make_server` failed.
+#[derive(Debug)]
+pub enum MakeError {
+    /// The device could not be built (Python's exception text).
+    Device(String),
+    /// The first listener could not open at that address.
+    Listen(String, String),
+}
+
+/// A simulator ready to serve: its first listener and what the requests share.
+pub struct Simulator {
+    pub shared: Arc<Shared>,
+    pub address: SocketAddr,
+    listener: TcpListener,
+}
+
+impl Simulator {
+    /// `serve_forever()` on this thread.
+    pub fn serve_forever(self) {
+        serve(self.listener, &self.shared);
+    }
+
+    /// Serves on a thread of its own (the tests' in-process simulators).
+    pub fn spawn(self) -> (Arc<Shared>, SocketAddr) {
+        let (shared, address) = (Arc::clone(&self.shared), self.address);
+        thread::spawn(move || self.serve_forever());
+        (shared, address)
+    }
+}
+
+/// `inet_aton`'s reading of an IPv4 address (`127.1`, `0x7f.0.0.1`), as `bind` resolves a
+/// numeric host; `None` for anything else, which is never looked up.
+fn inet_aton(text: &str) -> Option<Ipv4Addr> {
+    let parts: Vec<u64> = text
+        .split('.')
+        .map(|part| {
+            let (digits, radix) =
+                if let Some(hex) = part.strip_prefix("0x").or(part.strip_prefix("0X")) {
+                    (hex, 16)
+                } else if part.len() > 1 && part.starts_with('0') {
+                    (&part[1..], 8)
+                } else {
+                    (part, 10)
+                };
+            if digits.is_empty() && radix != 8 {
+                return None;
+            }
+            if digits.is_empty() {
+                return Some(0);
+            }
+            u64::from_str_radix(digits, radix)
+                .ok()
+                .filter(|_| digits.chars().all(|c| c.is_ascii_hexdigit()))
+        })
+        .collect::<Option<_>>()?;
+    let (head, last) = parts.split_at(parts.len().checked_sub(1)?);
+    if head.len() > 3 || head.iter().any(|&p| p > 255) {
+        return None;
+    }
+    let bits = 8 * (4 - head.len() as u32);
+    if last[0] >= 1_u64 << bits {
+        return None;
+    }
+    let value = head.iter().fold(0_u64, |acc, &p| acc << 8 | p) << bits | last[0];
+    u32::try_from(value).ok().map(Ipv4Addr::from)
+}
+
+/// A listener at `(ip, port)`, within 127.0.0.0/8 only.
+fn listen(ip: &str, port: i64) -> Result<TcpListener, String> {
+    let port = u16::try_from(port).map_err(|_| "bind(): port must be 0-65535.".to_owned())?;
+    let address = inet_aton(ip).ok_or_else(|| "[Errno -2] Name or service not known".to_owned())?;
+    if address.octets()[0] != 127 {
+        return Err("not within 127.0.0.0/8".to_owned());
+    }
+    TcpListener::bind(SocketAddrV4::new(address, port)).map_err(|e| e.to_string())
+}
+
+/// `make_server` (`server.py:168-220`) for airOS 8. airOS 6, discovery and the announcements
+/// are later stories': their arguments are not taken here.
+pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
+    let mut dev = Device::new(&Setup {
+        version: make.version,
+        user: make.user,
+        password: make.password,
+        restart: make.restart,
+        test_secs: make.test_secs.clone(),
+        mode: make.mode,
+        mgmt_ip: make.mgmt_ip,
+        dhcp_ip: make.dhcp_ip,
+        station: make.station,
+    })
+    .map_err(MakeError::Device)?;
+    dev.wizard =
+        make.version == 8 && (make.setup_wizard || make.first_setup || make.factory_password);
+    // `--first-setup` and `--factory-password` take effect in story 1.7: until then the device
+    // is set up, with its own password (setup_pending and factory_password stay false).
+    dev.emerg_reason = make.emergency;
+    match make.fw_update {
+        Some("offline") => dev.fw_check_error = true,
+        Some(version) => dev.fw_available = Some(version.to_owned()),
+        None => {}
+    }
+    let mgmt_ip = make.mgmt_ip.filter(|ip| !ip.is_empty());
+    let host = mgmt_ip.unwrap_or(make.bind).to_owned();
+    let listener = listen(&host, make.port).map_err(|e| MakeError::Listen(host.clone(), e))?;
+    let address = listener
+        .local_addr()
+        .map_err(|e| MakeError::Listen(host.clone(), e.to_string()))?;
+    dev.at = (host.clone(), make.port);
+    if make.web_follow {
+        for cfg in [&mut dev.running, &mut dev.saved, &mut dev.system] {
+            cfg.insert("httpd.port".into(), make.port.to_string());
+        }
+        dev.web_follow = true;
+        dev.follow = true;
+    }
+    let cluster = mgmt_ip.is_some() || make.web_follow;
+    let servers = cluster.then(|| Mutex::new(IndexSet::from([(host, make.port)])));
+    let shared = Arc::new(Shared {
+        device: Mutex::new(dev),
+        journal: make.journal,
+        verbose: make.verbose,
+        servers,
+        port: make.port,
+    });
+    if cluster {
+        let weak = Arc::downgrade(&shared);
+        shared.device().on_address = Some(Box::new(move |ip, port| ensure(&weak, ip, port)));
+    }
+    Ok(Simulator {
+        shared,
+        address,
+        listener,
+    })
+}
+
+/// `Cluster.ensure(ip, port)`: a listener there if the device has none yet (127.* only).
+fn ensure(weak: &Weak<Shared>, ip: &str, port: i64) -> Result<(), String> {
+    let Some(shared) = weak.upgrade() else {
+        return Ok(());
+    };
+    let port = if port == 0 { shared.port } else { port };
+    if !ip.starts_with("127.") {
+        return Ok(());
+    }
+    let Some(servers) = &shared.servers else {
+        return Ok(());
+    };
+    let mut servers = servers.lock().unwrap_or_else(PoisonError::into_inner);
+    if servers.contains(&(ip.to_owned(), port)) {
+        return Ok(());
+    }
+    let listener = listen(ip, port).map_err(|e| format!("OSError: {e}"))?;
+    let serving = Arc::clone(&shared);
+    thread::Builder::new()
+        .spawn(move || serve(listener, &serving))
+        .map_err(|e| format!("RuntimeError: {e}"))?;
+    servers.insert((ip.to_owned(), port));
+    Ok(())
+}
+
+/// `serve_forever`: a thread for each connection.
+fn serve(listener: TcpListener, shared: &Arc<Shared>) {
+    let Ok(local) = listener.local_addr() else {
+        return;
+    };
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else {
+            continue;
+        };
+        let shared = Arc::clone(shared);
+        let _ = thread::Builder::new().spawn(move || connection(&shared, stream, local));
+    }
+}
+
+/// A line on standard error (`[sim] …` and the failures), ignoring a closed one.
+fn say(line: &str) {
+    let _ = writeln!(io::stderr(), "{line}");
+}
+
+/// The path and the query of a request target, for the journal, also where Python never splits
+/// it.
+fn path_and_query(target: &str) -> (String, Vec<(String, String)>) {
+    let (path, query) = http::urlsplit(target).unwrap_or_else(|_| {
+        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+        (path.to_owned(), query.to_owned())
+    });
+    (path, http::parse_qsl(&query))
+}
+
+/// What the journal and the answer need of one connection.
+struct Conn<'a> {
+    shared: &'a Shared,
+    local: SocketAddr,
+    peer: String,
+    t: f64,
+}
+
+impl Conn<'_> {
+    fn journal(&self, entry: HttpEntry<'_>) {
+        if let Some(journal) = &self.shared.journal
+            && let Err(e) = journal.http(&entry)
+        {
+            say(&tr(
+                "The journal cannot be written: {error}",
+                &[("error", Arg::Str(&e))],
+            ));
+        }
+    }
+
+    fn entry<'b>(
+        &self,
+        head: &'b Head,
+        path: &'b str,
+        query: &'b [(String, String)],
+    ) -> HttpEntry<'b> {
+        HttpEntry {
+            t: self.t,
+            at: self.local.to_string(),
+            peer: self.peer.clone(),
+            method: &head.command,
+            path,
+            query,
+            headers: &head.headers,
+            form: &[],
+            files: &[],
+            body: None,
+            declared: None,
+            status: None,
+        }
+    }
+
+    /// `log_request`: `[sim] "<request line>" <code> -`.
+    fn log(&self, head: &Head, code: u16) {
+        if self.shared.verbose {
+            say(&format!("[sim] \"{}\" {code} -", head.requestline));
+        }
+    }
+
+    /// `send_error`: logged, journaled, written.
+    fn error(
+        &self,
+        stream: &mut TcpStream,
+        head: &Head,
+        code: u16,
+        message: Option<&str>,
+        explain: Option<&str>,
+    ) {
+        let (message, response) = http::send_error(
+            code,
+            message,
+            explain,
+            head,
+            &clock::http_date(clock::now()),
+        );
+        if self.shared.verbose {
+            say(&format!("[sim] code {code}, message {message}"));
+        }
+        self.log(head, code);
+        let _ = stream.write_all(&response.bytes);
+        let (path, query) = path_and_query(&head.path);
+        self.journal(HttpEntry {
+            status: Some(code),
+            ..self.entry(head, &path, &query)
+        });
+    }
+
+    /// A request closed with no answer: a handler's exception (`error`) as a line on standard
+    /// error; the connection closed, then the request journaled unanswered (C2's order).
+    fn unanswered(&self, stream: &mut TcpStream, entry: HttpEntry<'_>, error: Option<&str>) {
+        if let Some(error) = error {
+            say(&tr(
+                "The request from {peer} failed: {error}",
+                &[("peer", Arg::Str(&self.peer)), ("error", Arg::Str(error))],
+            ));
+        }
+        let _ = stream.shutdown(Shutdown::Write);
+        self.journal(entry);
+    }
+}
+
+/// One connection: one request, then the connection closes (HTTP/1.0).
+fn connection(shared: &Shared, mut stream: TcpStream, local: SocketAddr) {
+    let peer = stream
+        .peer_addr()
+        .map_or_else(|_| "?".to_owned(), |peer| peer.to_string());
+    let Ok(reading) = stream.try_clone() else {
+        return;
+    };
+    let mut reader = BufReader::new(reading);
+    let Ok(read) = http::read_head(&mut reader) else {
+        return;
+    };
+    let conn = Conn {
+        shared,
+        local,
+        peer,
+        t: clock::now(),
+    };
+    match read {
+        Read0::Nothing => {}
+        Read0::Error(head, code, message, explain) => {
+            conn.error(
+                &mut stream,
+                &head,
+                code,
+                message.as_deref(),
+                explain.as_deref(),
+            );
+        }
+        Read0::Ok(head) if head.command != "GET" && head.command != "POST" => {
+            let message = format!(
+                "Unsupported method ({})",
+                airos_tui_core_i18n::port::repr::repr(&head.command)
+            );
+            conn.error(&mut stream, &head, 501, Some(&message), None);
+        }
+        Read0::Ok(head) => handle(&conn, &head, &mut reader, &mut stream),
+    }
+    let _ = stream.flush();
+    let _ = stream.shutdown(Shutdown::Write);
+}
+
+/// `_handle(method)` (`server.py:69-84`), under the device's lock until the answer is written.
+fn handle(conn: &Conn<'_>, head: &Head, reader: &mut impl io::BufRead, stream: &mut TcpStream) {
+    let mut dev = conn.shared.device();
+    let (journal_path, journal_query) = path_and_query(&head.path);
+    // every unanswered entry: the declared Content-Length (or null), no body, no form
+    let unanswered = || HttpEntry {
+        declared: http::content_length(head).ok().flatten(),
+        ..conn.entry(head, &journal_path, &journal_query)
+    };
+    if let Err(e) = dev.tick() {
+        return conn.unanswered(stream, unanswered(), Some(&e));
+    }
+    if clock::now() < dev.down_until {
+        return conn.unanswered(stream, unanswered(), None); // restarting: no answer
+    }
+    if dev.follow {
+        let here = (conn.local.ip().to_string(), i64::from(conn.local.port()));
+        match dev.endpoints() {
+            Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
+            // the device no longer has this IP or port
+            Ok(endpoints) if !endpoints.contains(&here) => {
+                return conn.unanswered(stream, unanswered(), None);
+            }
+            Ok(_) => {}
+        }
+    }
+    let (path, query) = match http::urlsplit(&head.path) {
+        Ok((path, query)) => (path, http::parse_qsl(&query)),
+        Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
+    };
+    let mut body = None;
+    let (mut form, mut files) = (Vec::new(), Vec::new());
+    if head.command == "POST" {
+        let length = match http::content_length(head) {
+            Ok(length) => length.unwrap_or(0),
+            Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
+        };
+        let raw = match http::read_body(reader, length) {
+            Ok(raw) => raw,
+            Err(e) => {
+                let error = format!("OSError: {e}");
+                return conn.unanswered(stream, unanswered(), Some(&error));
+            }
+        };
+        (form, files) = http::parse_body(head.header("Content-Type").unwrap_or(""), &raw);
+        body = Some(raw);
+    }
+    let read = |status: Option<u16>| HttpEntry {
+        form: &form,
+        files: &files,
+        body: body.as_deref(),
+        status,
+        ..conn.entry(head, &path, &query)
+    };
+    let sid = match http::cookie(head.header("Cookie").unwrap_or(""), &web8::cookie_name()) {
+        Ok(sid) => sid,
+        Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
+    };
+    let request = Request {
+        method: &head.command,
+        path: &path,
+        query: &query,
+        form: &form,
+        files: &files,
+        head,
+        sid: sid.as_deref(),
+    };
+    let answer: Result<Answer, String> = if dev.version == 8 {
+        web8::handle(&mut dev, &request)
+    } else {
+        Err("NotImplementedError: airOS 6".to_owned())
+    };
+    let response: Result<Response, String> = answer
+        .and_then(|answer| http::send(answer, head.http09(), &clock::http_date(clock::now())));
+    match response {
+        Err(e) => conn.unanswered(stream, unanswered(), Some(&e)),
+        Ok(response) => {
+            conn.log(head, response.status);
+            let _ = stream.write_all(&response.bytes);
+            conn.journal(read(Some(response.status)));
+        }
+    }
+    drop(dev);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::inet_aton;
+    use std::net::Ipv4Addr;
+
+    #[test]
+    fn numeric_hosts_as_inet_aton_reads_them() {
+        assert_eq!(inet_aton("127.0.0.1"), Some(Ipv4Addr::new(127, 0, 0, 1)));
+        assert_eq!(inet_aton("127.1"), Some(Ipv4Addr::new(127, 0, 0, 1)));
+        assert_eq!(inet_aton("127.256"), Some(Ipv4Addr::new(127, 0, 1, 0)));
+        assert_eq!(inet_aton("0x7f.0.0.010"), Some(Ipv4Addr::new(127, 0, 0, 8)));
+        for bad in [
+            "",
+            "127.0.0.1.1",
+            "127.x",
+            "localhost",
+            "127.0.0.256",
+            "127..1",
+            "09.1",
+        ] {
+            assert_eq!(inet_aton(bad), None, "{bad}");
+        }
+    }
+}
