@@ -170,10 +170,8 @@ fn every_decimal_digit_of_python_reads_as_its_value() {
     }
 }
 
-/// The values below, decoded from the bridge's markers as Python values, then what Python
-/// makes of each: its type's name, `str()`, `repr()`, `json.dumps` with both separators, and
-/// `int()`.
-const HELPERS: &str = r#"
+/// `dec(v)`: a value of the bridge, its markers decoded as Python values.
+const DECODE: &str = r#"
 import math
 def instance(name):
     return type(name, (), {})()
@@ -196,6 +194,11 @@ def dec(v):
         (key, inner), = v.items()
         return MARK[key](inner)
     return {k: dec(x) for k, x in v.items()}
+"#;
+
+/// The values below, decoded (`DECODE`), then what Python makes of each: its type's name,
+/// `str()`, `repr()`, `json.dumps` with both separators, and `int()`.
+const HELPERS: &str = r#"
 for line in sys.stdin:
     x = dec(json.loads(line))
     print(json.dumps([type(x).__name__, attempt(lambda: str(x)), attempt(lambda: repr(x)),
@@ -275,7 +278,7 @@ fn helper_cases() -> Vec<Value> {
 #[test]
 fn helpers_match_python_on_the_bridges_values() {
     let cases = helper_cases();
-    let output = common::python(&format!("{ATTEMPT}{HELPERS}"), &lines(&cases)).unwrap();
+    let output = common::python(&format!("{ATTEMPT}{DECODE}{HELPERS}"), &lines(&cases)).unwrap();
     assert_eq!(output.lines().count(), cases.len());
     for (v, line) in cases.iter().zip(output.lines()) {
         let python: Value = serde_json::from_str(line).unwrap();
@@ -311,6 +314,47 @@ fn helpers_match_python_on_the_bridges_values() {
             "compact dumps of {v}"
         );
         assert_eq!(py::py_int_of(v), expected_int(&python[5]), "int of {v}");
+    }
+}
+
+/// `json.dumps(x, indent=n)` of each value, for each `n` in the line's first item.
+const INDENTED: &str = r#"
+for line in sys.stdin:
+    indent, v = json.loads(line)
+    x = dec(v)
+    print(json.dumps(attempt(lambda: json.dumps(x, indent=indent))))
+"#;
+
+#[test]
+fn dumps_indented_matches_python_json_dumps_with_indent() {
+    let mut values = helper_cases();
+    values.extend([
+        json!({"a": [], "b": {}, "c": [1, [2, {"d": [], "e": {"f": null}}]], "g": "x"}),
+        json!([[], {}, [[]], [{}], {"k": {}}]),
+        json!({"host": {"uptime": 259_200, "cpuload": 12.5, "height": null},
+               "wireless": {"sta": [{"chainrssi": [37, 34, 0]}], "polling": {}},
+               "big": {"$int": "123456789012345678901234567890"}}),
+        json!({"$dict": [[1, []], [2.5, {"x": [1]}]]}),
+        json!({"$tuple": [{"$tuple": []}, {"$set": []}]}),
+    ]);
+    let cases: Vec<(usize, &Value)> = [0, 1, 2, 4]
+        .into_iter()
+        .flat_map(|indent| values.iter().map(move |v| (indent, v)))
+        .collect();
+    let input = lines(&cases.iter().map(|(n, v)| json!([n, v])).collect::<Vec<_>>());
+    let output = common::python(&format!("{ATTEMPT}{DECODE}{INDENTED}"), &input).unwrap();
+    assert_eq!(output.lines().count(), cases.len());
+    for ((indent, v), line) in cases.iter().zip(output.lines()) {
+        let python: Value = serde_json::from_str(line).unwrap();
+        let expected = match python[0].as_str() {
+            Some("ok") => Ok(python[1].as_str().unwrap_or_default().to_owned()),
+            _ => Err(python[1].as_str().unwrap_or_default().to_owned()),
+        };
+        assert_eq!(
+            py::dumps_indented(v, *indent),
+            expected,
+            "indent {indent} of {v}"
+        );
     }
 }
 

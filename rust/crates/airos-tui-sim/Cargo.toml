@@ -14,6 +14,12 @@ airos-tui-core-i18n = { path = "../../units/core-i18n", default-features = false
 airos-tui-sim-data = { path = "../../units/sim-data", default-features = false }
 airos-tui-sim-cfgfile = { path = "../../units/sim-cfgfile", default-features = false }
 airos-tui-sim-frames = { path = "../../units/sim-frames", default-features = false }
+# The support file's gzip stream (its tar is support.rs's own: `tar` is not in the offline cache).
+flate2 = "1.1.11"
+# The md5 line of cfg.cgi's backup (as sim-cfgfile's sim_hash).
+md-5 = "0.11.0"
+# The Python simulator's regexes (rust/RULES.md, Regexes).
+regex = "1.13.2"
 # Local time in the system's zone, with no bundled database (AD-31).
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-zoneinfo"] }
 # Python dicts: insertion order, a re-assigned key keeps its place (rust/RULES.md, Dicts).

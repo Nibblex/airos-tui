@@ -5,24 +5,28 @@
 //! the whole request, test mode ticks, a request while restarting or at an address the device no
 //! longer has is closed with no answer and its body unread, then the body is read and airOS 8's
 //! web answers. `-v` logs each answer as `http.server` does; the journal (C2) records each
-//! request after its answer is written, or after the connection closed without one.
+//! request after its answer is written, or after the connection closed without one. Two things
+//! take the device's lock apart from a request's own: `/api/fw/download`, which releases it
+//! while its download lasts and takes it again to answer, and the flash timer's thread.
 //!
 //! Listeners open only on 127.0.0.0/8 (INV-3): an address outside it is refused, and one that
-//! is not a number is never looked up.
+//! is not a number is never looked up. No connection goes out: the firmware's update check,
+//! download and release notes are answered by the simulator itself.
 
 use std::io::{self, BufReader, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
+use std::time::Duration;
 
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use indexmap::IndexSet;
 
 use crate::clock;
-use crate::device::{Device, Int, Setup};
+use crate::device::{Device, Int, Setup, Task};
 use crate::http::{self, Answer, Head, Read0, Response};
 use crate::journal::{HttpEntry, Journal};
-use crate::web8::{self, Request};
+use crate::web8::{self, Request, Step};
 
 /// What the requests share: the device under its lock, the journal, `-v`, and the listeners.
 pub struct Shared {
@@ -170,9 +174,10 @@ pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
     .map_err(MakeError::Device)?;
     dev.wizard =
         make.version == 8 && (make.setup_wizard || make.first_setup || make.factory_password);
-    // `--first-setup` and `--factory-password` take effect in story 1.7: until then the device
-    // is set up, with its own password (setup_pending and factory_password stay false).
+    dev.setup_pending = dev.wizard && make.first_setup;
+    dev.factory_password = dev.wizard && make.factory_password && !make.first_setup;
     dev.emerg_reason = make.emergency;
+    // (`flash_delay` has no flag: the tests set it, as `make_server(flash_delay=)` does)
     match make.fw_update {
         Some("offline") => dev.fw_check_error = true,
         Some(version) => dev.fw_available = Some(version.to_owned()),
@@ -205,11 +210,55 @@ pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
         let weak = Arc::downgrade(&shared);
         shared.device().on_address = Some(Box::new(move |ip, port| ensure(&weak, ip, port)));
     }
+    let weak = Arc::downgrade(&shared);
+    shared.device().timer = Some(Box::new(move |delay, task| timer(&weak, delay, task)));
     Ok(Simulator {
         shared,
         address,
         listener,
     })
+}
+
+/// `threading.Timer(delay, task).start()` (a daemon): `task` runs on the device after `delay`
+/// seconds, in a thread of its own, under the device's lock. A negative delay runs it at once, an
+/// endless one never. Where `task` fails, its thread writes the exception to standard error (as
+/// Python's `threading.excepthook` does, translated as the handlers' failures are), and the
+/// device stays as it was.
+fn timer(weak: &Weak<Shared>, delay: f64, task: Task) -> Result<(), String> {
+    let Ok(wait) = Duration::try_from_secs_f64(delay.max(0.0)) else {
+        return Ok(());
+    };
+    let weak = Weak::clone(weak);
+    thread::Builder::new()
+        .spawn(move || {
+            thread::sleep(wait);
+            let Some(shared) = weak.upgrade() else {
+                return;
+            };
+            let mut dev = shared.device();
+            if let Err(e) = task(&mut dev) {
+                say(&tr("The timer failed: {error}", &[("error", Arg::Str(&e))]));
+            }
+        })
+        .map(|_| ())
+        .map_err(|e| format!("RuntimeError: can't start new thread ({e})"))
+}
+
+/// `time.sleep(seconds)`, or the Python's exception for a time it cannot sleep.
+fn sleep(seconds: f64) -> Result<(), String> {
+    if seconds.is_nan() {
+        return Err("ValueError: Invalid value NaN (not a number)".into());
+    }
+    if seconds < 0.0 {
+        return Err("ValueError: sleep length must be non-negative".into());
+    }
+    // (Python counts the time in nanoseconds of an i64)
+    let wait = Duration::try_from_secs_f64(seconds)
+        .ok()
+        .filter(|_| seconds * 1e9 < 9.223_372_036_854_775e18)
+        .ok_or_else(|| "OverflowError: timestamp out of range for C PyTime_t".to_owned())?;
+    thread::sleep(wait);
+    Ok(())
 }
 
 /// `Cluster.ensure(ip, port)`: a listener there if the device has none yet (127.* only).
@@ -465,11 +514,23 @@ fn handle(conn: &Conn<'_>, head: &Head, reader: &mut impl io::BufRead, stream: &
         files: &files,
         head,
         sid: sid.as_deref(),
+        local: conn.local,
     };
-    let answer: Result<Answer, String> = if dev.version == 8 {
+    let step = if dev.version == 8 {
         web8::handle(&mut dev, &request)
     } else {
         Err("NotImplementedError: airOS 6".to_owned())
+    };
+    let answer: Result<Answer, String> = match step {
+        Ok(Step::Answer(answer)) => Ok(answer),
+        // the lock released while it waits (`dev.lock.release()`), then taken again to answer
+        Ok(Step::Unlocked(seconds, then)) => {
+            drop(dev);
+            let slept = sleep(seconds);
+            dev = conn.shared.device();
+            slept.and_then(|()| then(&mut dev))
+        }
+        Err(e) => Err(e),
     };
     let response: Result<Response, String> = answer
         .and_then(|answer| http::send(answer, head.http09(), &clock::http_date(clock::now())));

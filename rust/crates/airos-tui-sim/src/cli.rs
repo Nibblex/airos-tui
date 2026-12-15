@@ -5,8 +5,8 @@
 //!
 //! The Rust-only flags (`--journal`, `--control`, `--bind`, `--sim-passwords`) come after the
 //! Python's. `--seed` is story 1.11's; `--control` and `--sim-passwords` are accepted and wait
-//! for story 1.12, `--discovery` and `--announce` for story 1.10, `--first-setup` and
-//! `--factory-password` for story 1.7; airOS 6 (story 1.9) is refused.
+//! for story 1.12, `--discovery` and `--announce` for story 1.10; airOS 6 (story 1.9) is
+//! refused.
 
 use std::ffi::OsString;
 use std::io::{self, Write};

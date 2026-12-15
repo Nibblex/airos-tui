@@ -427,43 +427,100 @@ pub fn py_int_of(v: &Value) -> Result<i64, String> {
 /// `TypeError`.
 pub fn dumps(v: &Value, (item, key): (&str, &str)) -> Result<String, String> {
     let mut out = String::new();
-    write_json(&mut out, v, (item, key))?;
+    write_json(
+        &mut out,
+        v,
+        &Style {
+            item,
+            key,
+            indent: None,
+        },
+        0,
+    )?;
     Ok(out)
 }
 
-fn write_json(out: &mut String, v: &Value, seps: (&str, &str)) -> Result<(), String> {
+/// `json.dumps(v, indent=indent)`, with its other defaults: the separators become `","` between
+/// items and `": "` after a key, each item goes on a line of its own behind `indent` spaces per
+/// level (none when 0), and an empty list or dict stays `[]` or `{}`.
+pub fn dumps_indented(v: &Value, indent: usize) -> Result<String, String> {
+    let mut out = String::new();
+    let indent = " ".repeat(indent);
+    let style = Style {
+        item: ",",
+        key: ": ",
+        indent: Some(&indent),
+    };
+    write_json(&mut out, v, &style, 0)?;
+    Ok(out)
+}
+
+/// How `write_json` writes a list or a dict: its separators, and the indent of one level.
+struct Style<'a> {
+    item: &'a str,
+    key: &'a str,
+    indent: Option<&'a str>,
+}
+
+impl Style<'_> {
+    /// What opens an item: its separator after the first, then (indented) a new line and the
+    /// item's level of indent, as `_iterencode_list` and `_iterencode_dict` write them.
+    fn before(&self, out: &mut String, i: usize, level: usize) {
+        out.push_str(if i == 0 { "" } else { self.item });
+        if let Some(indent) = self.indent {
+            out.push('\n');
+            out.push_str(&indent.repeat(level + 1));
+        }
+    }
+
+    /// What closes a list or a dict that has items: (indented) a new line at its own level.
+    fn close(&self, out: &mut String, level: usize) {
+        if let Some(indent) = self.indent {
+            out.push('\n');
+            out.push_str(&indent.repeat(level));
+        }
+    }
+}
+
+fn write_json(out: &mut String, v: &Value, style: &Style, level: usize) -> Result<(), String> {
     match kind(v) {
         Kind::None => out.push_str("null"),
         Kind::Bool(b) => out.push_str(if b { "true" } else { "false" }),
         Kind::Int(digits) => out.push_str(&digits),
         Kind::Float(x) => out.push_str(&json_float(x)),
         Kind::Str(s) => json_str(out, s),
+        Kind::List([]) | Kind::Tuple([]) => out.push_str("[]"),
         Kind::List(items) | Kind::Tuple(items) => {
             out.push('[');
             for (i, item) in items.iter().enumerate() {
-                out.push_str(if i == 0 { "" } else { seps.0 });
-                write_json(out, item, seps)?;
+                style.before(out, i, level);
+                write_json(out, item, style, level + 1)?;
             }
+            style.close(out, level);
             out.push(']');
         }
+        Kind::Dict(map) if map.is_empty() => out.push_str("{}"),
         Kind::Dict(map) => {
             out.push('{');
             for (i, (key, value)) in map.iter().enumerate() {
-                out.push_str(if i == 0 { "" } else { seps.0 });
+                style.before(out, i, level);
                 json_str(out, key);
-                out.push_str(seps.1);
-                write_json(out, value, seps)?;
+                out.push_str(style.key);
+                write_json(out, value, style, level + 1)?;
             }
+            style.close(out, level);
             out.push('}');
         }
+        Kind::Pairs([]) => out.push_str("{}"),
         Kind::Pairs(pairs) => {
             out.push('{');
             for (i, pair) in pairs.iter().enumerate() {
-                out.push_str(if i == 0 { "" } else { seps.0 });
+                style.before(out, i, level);
                 json_str(out, &json_key(&pair[0])?);
-                out.push_str(seps.1);
-                write_json(out, &pair[1], seps)?;
+                out.push_str(style.key);
+                write_json(out, &pair[1], style, level + 1)?;
             }
+            style.close(out, level);
             out.push('}');
         }
         _ => {

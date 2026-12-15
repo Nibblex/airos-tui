@@ -1,175 +1,17 @@
 //! The simulator in-process, on 127.0.0.160 to 127.0.0.199 (INV-3; no Python suite uses them):
-//! the rows of story 1.6's matrix that the server answers (E01-REQ-30, 31, 37, 38). The helpers
-//! return errors rather than panic: clippy.toml lets only the tests themselves unwrap.
+//! the rows of story 1.6's matrix that the server answers (E01-REQ-30, 31, 37, 38).
 
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
+mod common;
+
 use std::os::unix::fs::PermissionsExt;
-use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
 use airos_tui_sim::device::Int;
 use airos_tui_sim::journal::Journal;
-use airos_tui_sim::server::{Make, Shared, make_server};
+use common::*;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-
-const PORT: i64 = 18761;
-
-fn make(bind: &str) -> Make<'_> {
-    Make {
-        version: 8,
-        port: PORT,
-        user: "ubnt",
-        password: "ubnt",
-        restart: 0.4,
-        test_secs: Int::Small(180),
-        bind,
-        verbose: false,
-        mode: "bridge",
-        mgmt_ip: None,
-        dhcp_ip: "127.0.0.77",
-        station: false,
-        emergency: -1,
-        fw_update: None,
-        web_follow: false,
-        setup_wizard: true,
-        first_setup: false,
-        factory_password: false,
-        journal: None,
-    }
-}
-
-type R<T> = Result<T, String>;
-
-fn start(make: Make<'_>) -> R<(Arc<Shared>, SocketAddr)> {
-    let simulator = make_server(make).map_err(|e| format!("{e:?}"))?;
-    Ok(simulator.spawn())
-}
-
-/// The bytes a request gets, or what reading them failed with (a reset, when the server
-/// closed with the request's body unread).
-fn exchange(at: &str, raw: &[u8]) -> R<Vec<u8>> {
-    let mut stream = TcpStream::connect(at).map_err(|e| e.to_string())?;
-    stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .map_err(|e| e.to_string())?;
-    stream.write_all(raw).map_err(|e| e.to_string())?;
-    let mut out = Vec::new();
-    stream.read_to_end(&mut out).map_err(|e| e.to_string())?;
-    Ok(out)
-}
-
-struct Reply {
-    status_line: String,
-    status: u16,
-    headers: Vec<(String, String)>,
-    body: String,
-}
-
-impl Reply {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    }
-
-    fn json(&self) -> R<Value> {
-        serde_json::from_str(&self.body).map_err(|e| format!("{e}: {}", self.body))
-    }
-}
-
-fn parse(bytes: &[u8]) -> R<Reply> {
-    let text = String::from_utf8(bytes.to_vec()).map_err(|e| e.to_string())?;
-    let (head, body) = text.split_once("\r\n\r\n").ok_or("no head")?;
-    let mut lines = head.split("\r\n");
-    let status_line = lines.next().ok_or("no status line")?.to_owned();
-    let status = status_line
-        .split(' ')
-        .nth(1)
-        .and_then(|code| code.parse().ok())
-        .ok_or("no status")?;
-    let headers = lines
-        .map(|l| {
-            l.split_once(": ")
-                .map(|(k, v)| (k.to_owned(), v.to_owned()))
-        })
-        .collect::<Option<_>>()
-        .ok_or("a bad header")?;
-    Ok(Reply {
-        status_line,
-        status,
-        headers,
-        body: body.to_owned(),
-    })
-}
-
-/// A session: its cookie and its CSRF token.
-struct Session(String, String);
-
-fn request(at: &str, method: &str, path: &str, body: &str, session: Option<&Session>) -> R<Reply> {
-    let mut raw = format!("{method} {path} HTTP/1.1\r\nHost: {at}\r\n");
-    if let Some(Session(sid, csrf)) = session {
-        raw.push_str(&format!(
-            "Cookie: AIROS_68D79A98FBFF={sid}; ok=1\r\nX-CSRF-ID: {csrf}\r\n"
-        ));
-    }
-    if method == "POST" {
-        raw.push_str("Content-Type: application/x-www-form-urlencoded\r\n");
-        raw.push_str(&format!("Content-Length: {}\r\n", body.len()));
-    }
-    raw.push_str("\r\n");
-    raw.push_str(body);
-    parse(&exchange(at, raw.as_bytes())?)
-}
-
-fn login(at: &str) -> R<Session> {
-    let reply = request(at, "POST", "/api/auth", "username=ubnt&password=ubnt", None)?;
-    if reply.status != 200 {
-        return Err(reply.body);
-    }
-    let cookie = reply
-        .headers
-        .iter()
-        .find(|(k, v)| k == "Set-Cookie" && v.starts_with("AIROS_"))
-        .map(|(_, v)| v.clone())
-        .ok_or("no session cookie")?;
-    let sid = cookie
-        .split(['=', ';'])
-        .nth(1)
-        .ok_or("no session")?
-        .to_owned();
-    let csrf = reply.header("X-CSRF-ID").ok_or("no X-CSRF-ID")?.to_owned();
-    Ok(Session(sid, csrf))
-}
-
-fn quote(text: &str) -> String {
-    text.bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-' | b'_' => {
-                char::from(b).to_string()
-            }
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-/// The configuration `getcfg.cgi` gives, with `changes` made, as `writecfg.cgi`'s form.
-fn writecfg_form(at: &str, session: &Session, changes: &[(&str, &str)], test: bool) -> R<String> {
-    let current = request(at, "GET", "/getcfg.cgi", "", Some(session))?.body;
-    let mut lines: Vec<String> = current.lines().map(str::to_owned).collect();
-    for (key, value) in changes {
-        lines.retain(|l| !l.starts_with(&format!("{key}=")));
-        lines.push(format!("{key}={value}"));
-    }
-    let mut form = format!("cfgData={}", quote(&(lines.join("\n") + "\n")));
-    if test {
-        form.push_str("&testmode=yes");
-    }
-    Ok(form)
-}
 
 #[test]
 fn another_method_gets_http_servers_501_without_the_lock() -> R<()> {
@@ -262,8 +104,9 @@ fn without_a_session_403_and_with_one_404() -> R<()> {
         ("GET", "/nothing", ""),
         ("GET", "/writecfg.cgi", ""),
         ("POST", "/reboot.cgi", "reboot=no"),
-        ("POST", "/api/fw/update-check", ""),
-        ("GET", "/api/warnings", ""),
+        ("POST", "/reset.cgi", "reset=no"),
+        ("POST", "/api/provmode", "action=on"),
+        ("GET", "/fwflash.cgi", ""),
     ] {
         let reply = request(&at, method, path, body, Some(&session))?;
         assert_eq!(
@@ -479,32 +322,4 @@ fn the_journal_is_truncated_private_and_a_line_per_request_at_once() -> R<()> {
     assert_eq!(lines[0]["body_size"], 0);
     std::fs::remove_dir_all(dir).unwrap();
     Ok(())
-}
-
-/// The journal's lines once it has `n`: an unanswered request's line is written after the
-/// close that the client sees.
-fn wait_lines(path: &std::path::Path, n: usize) -> R<Vec<Value>> {
-    for _ in 0..100 {
-        let lines = read_lines(path)?;
-        if lines.len() >= n {
-            return Ok(lines);
-        }
-        sleep(Duration::from_millis(20));
-    }
-    read_lines(path)
-}
-
-fn read_lines(path: &std::path::Path) -> R<Vec<Value>> {
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    text.lines()
-        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
-        .collect()
-}
-
-/// A folder of this test's own under the system's temporary one.
-fn scratch(name: &str) -> R<std::path::PathBuf> {
-    let dir = std::env::temp_dir().join(format!("airos-tui-sim-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir)
 }

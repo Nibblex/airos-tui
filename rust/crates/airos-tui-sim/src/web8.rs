@@ -1,19 +1,21 @@
-//! airOS 8's web and its API (`web8.py`): the dispatcher's order of checks and the eleven paths
-//! of this story, as the Python simulator answers them. Every other path is unknown for now:
-//! without a session 403, with one 404 (`/api/warnings` and `/api/fw/update-check`, which every
-//! airos-tui start asks for, included: the client tolerates it, as from an airOS 8 without them).
+//! airOS 8's web and its API (`web8.py`): the dispatcher's order of checks and its paths, as the
+//! Python simulator answers them: login, configuration and test mode (story 1.6), and the
+//! maintenance (story 1.7: backups, firmware and its update check, the first setup, the factory
+//! reset, the passwords, the management radio, the warnings and the support file). Every other
+//! path is unknown for now: without a session 403, with one 404.
 //!
 //! The dispatcher is the Python's tables (`V8_OPEN`, `V8_ANY`, `V8_POST`, `V8_ONLY_IF`), so later
 //! stories add their paths as rows.
 
 use std::fs::File;
 use std::io::Read;
+use std::net::SocketAddr;
 
 use airos_tui_sim_data::port::{py, regdomain_v8, tables};
 use serde_json::{Value, json};
 
 use crate::clock;
-use crate::device::{Cfg, Device, cfg_text, int_of_float, is_password_key, parse_cfg};
+use crate::device::{Device, board, cfg_text, int_of_float, is_password_key, masked, parse_cfg};
 use crate::http::{self, Answer, Body, Field, File as Upload, Head};
 
 /// The session cookie's name: `AIROS_` and the device's MAC.
@@ -33,12 +35,23 @@ pub struct Request<'a> {
     pub head: &'a Head,
     /// The session cookie's value.
     pub sid: Option<&'a str>,
+    /// The listener that took the request (`self.server.server_address`).
+    pub local: SocketAddr,
 }
 
 impl Request<'_> {
     /// `self.form.get(name)`.
     pub fn form(&self, name: &str) -> Option<&str> {
         http::lookup(self.form, name)
+    }
+
+    /// `self.files.get(name) or b""`: the last file of that name.
+    pub fn file(&self, name: &str) -> &[u8] {
+        self.files
+            .iter()
+            .rev()
+            .find(|file| file.name.as_deref() == Some(name))
+            .map_or(&[], |file| &file.data)
     }
 
     /// `self.query.get(name)`.
@@ -51,7 +64,22 @@ impl Request<'_> {
     }
 }
 
-type Handler = fn(&mut Device, &Request<'_>) -> Result<Answer, String>;
+/// What a handler leaves to the server, which holds the device's lock (`dev.lock`).
+pub enum Step {
+    /// The answer, written under the lock.
+    Answer(Answer),
+    /// `/api/fw/download` with `fw_download_seconds`: the lock released while it sleeps that
+    /// long (`dev.lock.release()`, `time.sleep`), then `then` answers under it again.
+    Unlocked(f64, fn(&mut Device) -> Result<Answer, String>),
+}
+
+impl From<Answer> for Step {
+    fn from(answer: Answer) -> Step {
+        Step::Answer(answer)
+    }
+}
+
+type Handler = fn(&mut Device, &Request<'_>) -> Result<Step, String>;
 
 /// `V8_OPEN`: answered without a session.
 const OPEN: &[(&str, Handler)] = &[
@@ -59,15 +87,30 @@ const OPEN: &[(&str, Handler)] = &[
     ("/", root),
     ("/api/info/public", api_info_public),
     ("/api/auth", api_auth),
+    ("/changelog.md", changelog_md),
 ];
 /// `V8_ANY`: with a session, by any method.
 const ANY: &[(&str, Handler)] = &[
+    ("/api/warnings", api_warnings),
     ("/status.cgi", status_cgi),
     ("/getcfg.cgi", getcfg_cgi),
+    ("/cfg.cgi", cfg_cgi),
     ("/test_mode.cgi", test_mode_cgi),
+    ("/support.cgi", support_cgi),
 ];
 /// `V8_POST`: with a session, by POST.
 const POST: &[(&str, Handler)] = &[
+    ("/api/warnings/dismiss", api_warnings_dismiss),
+    ("/fwupl.cgi", fwupl_cgi),
+    ("/fwflash.cgi", fwflash_cgi),
+    ("/api/fw/update-check", api_fw_update_check),
+    ("/api/fw/download", api_fw_download),
+    ("/api/fw/download-progress", api_fw_download_progress),
+    ("/api/fw/download-eula", api_fw_download_eula),
+    ("/cfgupl.cgi", cfgupl_cgi),
+    ("/reset.cgi", reset_cgi),
+    ("/pwd.cgi", pwd_cgi),
+    ("/api/provmode", api_provmode),
     ("/writecfg.cgi", writecfg_cgi),
     ("/apply.cgi", apply_cgi),
     ("/discard.cgi", discard_cgi),
@@ -82,64 +125,56 @@ fn find(table: &[(&str, Handler)], path: &str) -> Option<Handler> {
 fn takes(path: &str, req: &Request<'_>) -> bool {
     match path {
         "/api/auth" => req.method == "POST",
+        "/reset.cgi" => req.form("reset") == Some("yes"),
+        "/api/provmode" => matches!(req.form("action"), Some("start" | "stop")),
         "/reboot.cgi" => req.form("reboot") == Some("yes"),
         _ => true,
     }
 }
 
 /// `_v8(method, path)`: the open paths, then the session (else 403), then the rest.
-pub fn handle(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
+pub fn handle(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     if let Some(handler) = find(OPEN, req.path).filter(|_| takes(req.path, req)) {
         return handler(dev, req);
     }
     let csrf = dev.sessions.get(req.sid.unwrap_or(""));
     if csrf.is_none_or(|csrf| req.head.header("X-CSRF-ID") != Some(csrf.as_str())) {
-        return Ok(Answer::new(
-            403,
-            Body::Json(json!({"error": "unauthorized"})),
-        ));
+        return answer(403, Body::Json(json!({"error": "unauthorized"})));
     }
     if let Some(handler) = find(ANY, req.path) {
         return handler(dev, req);
     }
     if req.method != "POST" {
-        return Ok(not_found());
+        return not_found();
     }
     match find(POST, req.path).filter(|_| takes(req.path, req)) {
         Some(handler) => handler(dev, req),
-        None => Ok(not_found()),
+        None => not_found(),
     }
 }
 
-fn not_found() -> Answer {
-    Answer::new(404, Body::Text("not found".into()))
+fn answer(status: u16, body: Body) -> Result<Step, String> {
+    Ok(Answer::new(status, body).into())
 }
 
-fn ok_json(value: Value) -> Result<Answer, String> {
-    Ok(Answer::new(200, Body::Json(value)))
+fn not_found() -> Result<Step, String> {
+    answer(404, Body::Text("not found".into()))
 }
 
-fn poll_cgi(_: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
-    Ok(Answer::new(200, Body::Text(String::new())))
+fn ok_json(value: Value) -> Result<Step, String> {
+    answer(200, Body::Json(value))
 }
 
-fn root(_: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
-    Ok(Answer::new(
-        200,
-        Body::Text("<html>airOS 8 (simulated)</html>".into()),
-    ))
+fn poll_cgi(_: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    answer(200, Body::Text(String::new()))
 }
 
-/// `BOARD[8]`'s pairs.
-fn board() -> &'static [(&'static str, &'static str)] {
-    tables::BOARD
-        .iter()
-        .find(|(v, _)| *v == 8)
-        .map_or(&[], |(_, pairs)| pairs)
+fn root(_: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    answer(200, Body::Text("<html>airOS 8 (simulated)</html>".into()))
 }
 
-fn api_info_public(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
-    let name = board()
+fn api_info_public(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let name = board(8)
         .iter()
         .find(|(k, _)| *k == "board.name")
         .map_or("", |(_, v)| *v);
@@ -192,10 +227,10 @@ fn token() -> Result<String, String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
+fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     let setup = req.form("device_setup").is_some_and(|v| !v.is_empty());
     let setup_error = if setup && dev.wizard {
-        dev.first_setup(|name| req.form(name).map(str::to_owned))
+        dev.first_setup(|name| req.form(name).map(str::to_owned))?
     } else {
         Some("no setup".into())
     };
@@ -206,7 +241,7 @@ fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
         let sid = token()?;
         let csrf = token()?;
         dev.sessions.insert(sid.clone(), csrf.clone());
-        let board: String = board().iter().map(|(k, v)| format!("{k}={v}\n")).collect();
+        let board: String = board(8).iter().map(|(k, v)| format!("{k}={v}\n")).collect();
         // `_cc(radio.countrycode) or 484`: an int past i64 is truthy, and no country's
         let country = dev
             .running
@@ -224,49 +259,227 @@ fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
             "fullVersion": format!("WA.ar934x.{}.48279.250811.0636", dev.fw_version),
             "readOnlyUser": false, "boardinfo": board, "ccode": ccode, "rd": rd,
         });
-        return Ok(Answer::new(200, Body::Json(body))
+        let answer = Answer::new(200, Body::Json(body))
             .header(
                 "Set-Cookie",
                 &format!("{}={sid}; Path=/; HttpOnly", cookie_name()),
             )
             .header("Set-Cookie", "ok=1; Path=/")
-            .header("X-CSRF-ID", &csrf));
+            .header("X-CSRF-ID", &csrf);
+        return Ok(answer.into());
     }
     if setup && dev.wizard {
         return ok_json(json!({"error": setup_error}));
     }
-    Ok(Answer::new(
-        403,
-        Body::Json(json!({"error": "Invalid credentials"})),
-    ))
+    answer(403, Body::Json(json!({"error": "Invalid credentials"})))
 }
 
-fn status_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
+/// The release notes the update check points to.
+fn changelog_md(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let offered = after_first_dot(
+        dev.fw_available
+            .as_deref()
+            .filter(|v| !v.is_empty())
+            .unwrap_or("WA.v8.7.20"),
+    );
+    let text = format!("# airOS {offered} (simulated)\n\n- Fixes.\n");
+    Ok(Answer::new(200, Body::Text(text))
+        .ctype("text/markdown")
+        .into())
+}
+
+/// `text.split(".", 1)[-1]`: what follows the first dot, or the whole text.
+fn after_first_dot(text: &str) -> &str {
+    text.split_once('.').map_or(text, |(_, rest)| rest)
+}
+
+fn api_warnings(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    ok_json(dev.warnings_info())
+}
+
+fn status_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
     ok_json(dev.status()?)
 }
 
-fn getcfg_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
-    let masked: Cfg = dev
-        .system
-        .iter()
-        .map(|(k, v)| {
-            (
-                k.clone(),
-                if is_password_key(k) {
-                    "-".into()
-                } else {
-                    v.clone()
-                },
-            )
-        })
-        .collect();
+fn getcfg_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
     let modified = if dev.backup_loaded { "1" } else { "0" };
-    Ok(Answer::new(200, Body::Text(cfg_text(&masked)?))
+    let answer = Answer::new(200, Body::Text(cfg_text(&masked(&dev.system))?))
         .ctype("text/plain")
-        .header("X-Cfg-Modified", modified))
+        .header("X-Cfg-Modified", modified);
+    Ok(answer.into())
 }
 
-fn test_mode_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
+/// "Back Up Configuration".
+fn cfg_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let disposition = format!("attachment; filename=\"WA-{}.cfg\"", tables::MAC);
+    let answer = Answer::new(200, Body::Text(dev.backup_file()?))
+        .ctype("text/plain; charset=utf-8")
+        .header("Content-Disposition", &disposition);
+    Ok(answer.into())
+}
+
+/// "Download Support Info".
+fn support_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let disposition = format!(
+        "attachment; filename=\"WA-{}.sup\"",
+        tables::MAC.to_lowercase()
+    );
+    let answer = Answer::new(200, Body::Bytes(dev.support_file()?))
+        .ctype("application/force-download")
+        .header("Content-Disposition", &disposition);
+    Ok(answer.into())
+}
+
+/// "Dismiss" of the emergency notice (its web does not read the answer).
+fn api_warnings_dismiss(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    dev.emerg_reason = -1;
+    dev.events.push("warnings-dismissed".into());
+    ok_json(json!({"ok": true}))
+}
+
+/// "Upload Firmware".
+fn fwupl_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    ok_json(dev.check_firmware(req.file("fwfile")))
+}
+
+/// Discard the uploaded firmware, or write it: at once, or (with `flash_delay`) on a timer while
+/// its web still answers.
+fn fwflash_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    if req.form("discard") == Some("1") {
+        dev.fw_pending = None;
+        dev.fw_third_party = false;
+        dev.events.push("fw-discarded".into());
+        return ok_json(json!({"code": 0}));
+    }
+    let pending = dev.fw_pending.as_deref().is_some_and(|p| !p.is_empty());
+    if req.form("do_update") == Some("1") && pending {
+        if dev.flash_delay != 0.0 {
+            let timer = dev
+                .timer
+                .as_ref()
+                .ok_or("RuntimeError: the simulator starts no timer")?;
+            timer(dev.flash_delay, Device::flash_firmware)?;
+        } else {
+            dev.flash_firmware()?;
+        }
+        return ok_json(json!({"code": 0}));
+    }
+    ok_json(json!({"code": 1, "message": "No firmware to update"}))
+}
+
+/// "Check Now", answered locally (INV-3): no connection leaves the simulator. The release notes'
+/// address is the listener that took the request.
+fn api_fw_update_check(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let forced = if req.form("force") == Some("yes") {
+        "-forced"
+    } else {
+        ""
+    };
+    dev.events.push(format!("fw-check{forced}"));
+    if dev.fw_check_error {
+        // (as a NanoStation 5AC without internet)
+        return ok_json(json!({"status": 0, "error": "connection failed",
+                              "error_details": "host or service not provided, or not known"}));
+    }
+    let available = dev.fw_available.as_deref().filter(|v| !v.is_empty());
+    let Some(available) = available.filter(|v| after_first_dot(v) != dev.fw_version) else {
+        return ok_json(json!({"update": false})); // (nothing newer than it runs)
+    };
+    let changelog = format!(
+        "http://{}:{}/changelog.md",
+        req.local.ip(),
+        req.local.port()
+    );
+    ok_json(
+        json!({"date": "20261001", "version": available, "update": true, "security": "",
+                   "changelog": changelog}),
+    )
+}
+
+/// The download of the offered firmware, simulated: with `fw_download_seconds`, the device's
+/// lock is released while it takes that long, so `download-progress` answers meanwhile.
+fn api_fw_download(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    if dev.fw_download_seconds != 0.0 {
+        dev.fw_download_started = Some(clock::now());
+        return Ok(Step::Unlocked(dev.fw_download_seconds, fw_download_done));
+    }
+    fw_downloaded(dev)
+}
+
+/// `/api/fw/download` once its time is over, under the lock again.
+fn fw_download_done(dev: &mut Device) -> Result<Answer, String> {
+    dev.fw_download_started = None;
+    match fw_downloaded(dev)? {
+        Step::Answer(answer) => Ok(answer),
+        Step::Unlocked(..) => Err("RuntimeError: the download waited twice".into()),
+    }
+}
+
+fn fw_downloaded(dev: &mut Device) -> Result<Step, String> {
+    dev.fw_pending = dev.fw_available.clone();
+    dev.fw_third_party = false;
+    dev.events.push("fw-downloaded".into());
+    ok_json(json!({"ok": true}))
+}
+
+fn api_fw_download_progress(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let Some(since) = dev.fw_download_started else {
+        return ok_json(json!({"progress": 100}));
+    };
+    dev.events.push("fw-download-progress".into());
+    if dev.fw_download_seconds == 0.0 {
+        return Err("ZeroDivisionError: float division by zero".into());
+    }
+    let done = int_of_float((clock::now() - since) * 100.0 / dev.fw_download_seconds)?;
+    ok_json(json!({"progress": done.min(99)}))
+}
+
+fn api_fw_download_eula(_: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    answer(
+        200,
+        Body::Text("<h1>License</h1><p>Simulated license.</p>".into()),
+    )
+}
+
+/// "Upload Configuration" (as a NanoStation 5AC answers).
+fn cfgupl_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    if !dev.upload_backup(req.file("cfgfile")) {
+        return ok_json(json!({"code": 1, "message": "Invalid configuration file"}));
+    }
+    ok_json(json!({"ok": true, "code": 0}))
+}
+
+/// "Reset to Factory Defaults".
+fn reset_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    dev.factory_reset()?;
+    ok_json(json!({"ok": true}))
+}
+
+/// The "Change Password" dialog: the read-only account's (no current password asked), or the
+/// administrator's (the current one checked; an empty new one taken).
+fn pwd_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let change = req.form("change") == Some("yes");
+    if let Some(pwd) = req.form("pwd").filter(|p| !p.is_empty())
+        && change
+        && req.form("ro") == Some("1")
+    {
+        dev.set_ro_password(pwd)?;
+        return ok_json(json!({"success": true}));
+    }
+    if !change || req.form("ro") != Some("0") || req.form("oldPwd") != dev.password.as_deref() {
+        return ok_json(json!({"success": false}));
+    }
+    dev.set_password(req.form("pwd").unwrap_or(""))?;
+    ok_json(json!({"success": true}))
+}
+
+/// The management radio: on for 15 minutes, or off.
+fn api_provmode(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    dev.management_radio(req.form("action") == Some("start"))?;
+    ok_json(json!({"ok": true}))
+}
+
+fn test_mode_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
     match dev.test_until.filter(|&until| until != 0.0) {
         Some(until) => {
             let left = int_of_float(until - clock::now())?;
@@ -288,7 +501,7 @@ fn test_deadline(dev: &Device) -> Result<f64, String> {
     Ok(clock::now() + dev.restart + secs)
 }
 
-fn writecfg_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
+fn writecfg_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     let mut new = parse_cfg(req.form("cfgData").unwrap_or(""));
     if new.get("radio.status").map(String::as_str) != Some("enabled") {
         return ok_json(json!({"code": 1, "error": "Invalid configuration"}));
@@ -313,7 +526,7 @@ fn writecfg_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
     ok_json(json!({"ok": true, "fast_restart": true, "code": 0}))
 }
 
-fn apply_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
+fn apply_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
     if dev.test_until.is_some_and(|until| until != 0.0) {
         dev.saved = dev.running.clone();
         dev.test_until = None;
@@ -324,7 +537,7 @@ fn apply_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
     ok_json(json!({"code": 0}))
 }
 
-fn discard_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
+fn discard_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     let testmode = req.form("testmode") == Some("yes");
     if testmode && dev.test_until.is_some_and(|until| until != 0.0) {
         dev.system = dev.saved.clone();
@@ -345,7 +558,7 @@ fn discard_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
     ok_json(json!({"code": 0}))
 }
 
-fn reboot_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Answer, String> {
+fn reboot_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
     dev.reboot()?;
     ok_json(json!({"ok": true}))
 }

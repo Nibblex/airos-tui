@@ -54,3 +54,7 @@ Verify: with `AIROS_SIM=rust`, the e2e scenarios of the tools, airView, graphs, 
 - parent — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust.md, sections Requirements (E01-REQ-28, E01-REQ-32)
 - architecture — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md, sections Codebase grounding, Invariants and decisions (AD-22, AD-26)
 - contract — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml, section simulator_cli (C1)
+
+## Notes
+
+- From story 1.7: /api/warnings and /api/warnings/dismiss (E01-REQ-32.11) are already served in rust/crates/airos-tui-sim (web8.rs), because story 1.7's emergency scenario needs them; check them here, do not port them again. Maintenance (backups, firmware, first setup, reset, pwd, provmode, support file) is in device.rs and support.rs; regexes go through the regex crate (rust/RULES.md).
