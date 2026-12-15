@@ -3,7 +3,7 @@ title: 'airos-tui-simulator answers discovery and sends CDP and LLDP'
 type: feature
 ticket: '10'
 created: '2026-12-15'
-status: built
+status: done
 baseline_revision: 'be0478a1d732dc7aa0574de898a1aac009065b18'
 route: full
 route_source: auto
@@ -96,6 +96,7 @@ Implemented 2026-12-15 by a subagent, on top of `be0478a`. What deviates from th
 - Not run here, the orchestrator's: the two full batteries, git and CI.
 
 - Orchestrator (after the review's patches): workspace fmt, clippy and `cargo test --locked` pass (announce 9, discovery 8, web6 7, live 11, maintenance 14, server 7, unit 25, CLI goldens, catalog), nothing left out; `--announce lo --lang es` as a user exits 2 with the message. `AIROS_SIM=rust python3 -u tests/run.py --e2e`: 2257 OK, 0 FAIL in 393 s, e2e 87 OK in 27 groups, every scenario on the Rust simulator (the in-process suites still take the Python one, until story 1.12). `python3 -u tests/run.py --e2e`: 2257 OK, 0 FAIL in 395 s, emu suites ran. Both were run again one after the other: the first time the orchestrator started them together, they share ports and folders, and `test_emu6_pages` failed for it (a 404 from the other run). CI waits for the push.
+- Commit `fbc7ab9`, pushed to `rust-port` with the maintainer's yes (with `be0478a`). CI run 49472083944: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm`, `tests/announce.rs` whole in the runners' namespaces (9 of 9, nothing left out), every unit's `diff` whole; `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
