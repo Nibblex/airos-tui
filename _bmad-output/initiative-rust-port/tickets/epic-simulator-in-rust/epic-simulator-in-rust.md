@@ -55,10 +55,10 @@ The version (AD-7):
 
 rust-anything with our fixes (AD-21):
 
-- **E01-REQ-05 — Patched install:** The uConsole and CI shall install rust-anything from tag `v5.3.1` with the patches in `rust/patches/rust-anything-5.3.1/`.
+- **E01-REQ-05 — Patched install:** The uConsole and CI shall install rust-anything from tag `v5.3.1` with the patches in `rust/patches/rust-anything-5.3.1/`. (Replaced by E01-REQ-67 when story 16 lands.)
 - **E01-REQ-06 — Gated dependency left out:** WHEN a unit imports a gated unit, the patched `gate` shall leave that dependency out of the unit's `size` check.
 - **E01-REQ-07 — Trailing underscore:** WHEN an export's name ends in `_`, the patched `bridge` shall generate bindings that pass clippy with `-D warnings`.
-- **E01-REQ-08 — A test per fix:** Each patch shall carry a test that fails without the patch and passes with it.
+- **E01-REQ-08 — A test per fix:** Each patch shall carry a test that fails without the patch and passes with it. (Retired with the patches by E01-REQ-67.)
 - **E01-REQ-09 — Independent review:** A fresh agent shall review each patch before its commit.
 - **E01-REQ-10 — Upstream only with a yes:** IF the maintainer has not approved the upstream issue and pull request, THEN no agent shall send them.
 - **E01-REQ-11 — Report the bridge too:** The upstream report shall also name the bridge's missed write of `sim_hash` to `SIM_PASSWORDS`.
@@ -116,6 +116,30 @@ The suites against the Rust simulator (AD-29; C3, C4):
 - **E01-REQ-48 — Suites in CI:** CI's `suites-rust-sim` job shall run the suites and the e2e scenarios with `AIROS_SIM=rust` on x86_64.
 - **E01-REQ-49 — Process switch:** WHEN `AIROS_SIM=rust`, `tests/_common.py` shall give the e2e scenarios `SIM_CMD` as the binary that `AIROS_SIM_BIN` names.
 
+The closing stories ([retrospective](epic-simulator-in-rust-retrospective.md), actions 1 to 5):
+
+- **E01-REQ-50 — Journal in order:** WHEN a client sends a request after it has read the previous answer, `airos-tui-simulator` shall journal both in that order.
+- **E01-REQ-51 — Journal kept:** IF `airos-tui-simulator` cannot start, THEN it shall leave an existing journal file unchanged.
+- **E01-REQ-52 — Causes in the journal:** `airos-tui-simulator` shall write in each unanswered HTTP entry why it gave no answer, as C2 defines.
+- **E01-REQ-53 — Multipart as the Python's:** `airos-tui-simulator` shall read a multipart body's names, file names and boundary as the Python simulator does.
+- **E01-REQ-54 — Shared passwords:** WHEN the shared password file gives a hash two passwords, `airos-tui-simulator` shall use the last one.
+- **E01-REQ-55 — Control values:** IF a control request gives a field a value that the device cannot hold, THEN `airos-tui-simulator` shall answer 400.
+- **E01-REQ-56 — Random comparison:** IF the two simulators answer the same random request sequence differently, THEN CI's `rust` job shall fail.
+- **E01-REQ-57 — Values compared:** `airos-tui-sim`'s tests shall compare the power, the local time, the byte counters and the command line's defaults with the Python simulator's.
+- **E01-REQ-58 — The simulator named:** `tests/run.py` shall print the simulator it runs against and the number of cases it skipped.
+- **E01-REQ-59 — Wrong simulator:** IF `AIROS_SIM=rust` and a suite runs the Python simulator's `make_server` or `main` outside `PYTHON_SIM_ONLY`, THEN CI shall fail.
+- **E01-REQ-60 — A shim that refuses:** IF a suite changes a value that cannot reach the binary, THEN `tests/sim_rust.py` shall raise an error.
+- **E01-REQ-61 — No tight limits:** `airos-tui-sim`'s tests shall give each request at least 5 seconds to arrive.
+- **E01-REQ-62 — Same behavior:** Story 15's builder shall change no answer, journal line or recorded case of `airos-tui-simulator`.
+- **E01-REQ-63 — One copy:** `airos-tui-sim` shall define each helper once.
+- **E01-REQ-64 — No cycles:** The modules of `airos-tui-sim` shall import each other without a cycle.
+- **E01-REQ-65 — File size:** Except for `http.rs` and `argparse.rs`, no file under `airos-tui-sim`'s `src/` shall exceed 900 lines.
+- **E01-REQ-66 — Messages of their own:** IF an announcement or the password file fails, THEN the message shall name what failed.
+- **E01-REQ-67 — Released tool:** The uConsole and CI shall install rust-anything from tag `v6.1.0` with no patch.
+- **E01-REQ-68 — Gated again:** Each of the four units shall pass `gate` of rust-anything 6.1.0 after every unit it depends on (INV-2).
+- **E01-REQ-69 — CI on the release:** CI's `rust` job shall run `diff`, `app replay` and `map --check` with rust-anything 6.1.0.
+- **E01-REQ-70 — Names, not lines:** The hand-written comments of `airos-tui-sim` and the four units shall name the Python function they mirror, not its line.
+
 ## Story Coverage Matrix
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
@@ -132,15 +156,24 @@ The suites against the Rust simulator (AD-29; C3, C4):
 | **10** | airos-tui-simulator answers discovery and sends CDP and LLDP | E01-REQ-28, E01-REQ-34 to E01-REQ-37 | INV-3, INV-7, INV-9 | — |
 | **11** | Seeded sessions make the airOS 8 recording replay at 100 % | E01-REQ-28, E01-REQ-39 to E01-REQ-42 | INV-1, INV-4, INV-7 | — |
 | **12** | The suites pass against the Rust simulator | E01-REQ-28, E01-REQ-37, E01-REQ-43 to E01-REQ-48 | INV-1, INV-3, INV-4, INV-7 | — |
+| **13** | The journal tells what happened, in order | E01-REQ-37, E01-REQ-50 to E01-REQ-55 | INV-1, INV-4, INV-7 | — |
+| **14** | A difference between the two simulators fails CI | E01-REQ-56, E01-REQ-57, E01-REQ-61 | INV-1, INV-3, INV-4, INV-7 | — |
+| **17** | A battery says which simulator it proved | E01-REQ-58 to E01-REQ-60 | INV-1 | — |
+| **15** | The Rust simulator keeps one copy of each thing | E01-REQ-62 to E01-REQ-66, E01-REQ-70 | INV-1, INV-2, INV-7, INV-9 | — |
+| **16** | The four units pass gate on rust-anything 6.1.0 | E01-REQ-19, E01-REQ-20, E01-REQ-67 to E01-REQ-70 | INV-2, INV-7 | — |
 
 ## Done when
 
 - `__version__` lives in `airos_tui/core/version.py`, `airos_tui/__init__.py` re-exports it, `pyproject.toml` and AGENTS.md's release line point to it, and `analyze` runs again with AGENTS.md's excludes (AD-7).
-- `core-i18n`, `sim-data`, `sim-cfgfile` and `sim-frames` pass `rust-anything gate` against the Python version, with rust-anything patched as AD-21 says (INV-2).
+- `core-i18n`, `sim-data`, `sim-cfgfile` and `sim-frames` pass `rust-anything gate` against the Python version, with rust-anything as E01-REQ-67 says (INV-2).
 - `airos-tui-simulator`, built from the `airos-tui` package with its `simulator` feature, answers `app replay` of an `app record --http` of the Python simulator at 100 %, and writes the request journal with `--journal` (AD-6, AD-12, AD-19, AD-28).
 - Every suite and every e2e scenario passes with `AIROS_SIM=rust`, except the seven `PYTHON_SIM_ONLY` cases, and those seven still pass against the Python simulator (AD-29).
 - CI's `rust` job runs on x86_64 and aarch64 the Lints convention on the workspace and every unit, `cargo test`, `map --check`, `diff` on every unit, `app replay` and AD-23's check; its `suites-rust-sim` job runs the suites with `AIROS_SIM=rust`; `rust/RULES.md` holds the spine's conventions (INV-7).
 - The Rust catalog test fails on a msgid that the code uses with no Spanish entry (AD-17, INV-9).
+- The journal lists the requests of one client in the order it sent them, with the four cores busy too, and CI fails when the two simulators answer a random sequence differently (stories 13 and 14).
+- A battery names the simulator it ran against, and a suite on the wrong one fails (story 17).
+- `airos-tui-sim` holds each helper once, with no module cycle and no file under `src/` over 900 lines but `http.rs` and `argparse.rs`, and every recording passes as before (story 15).
+- The four units pass `gate` on the released rust-anything 6.1.0, with no patch of ours (story 16).
 
 ## Boundaries
 
@@ -154,7 +187,7 @@ The suites against the Rust simulator (AD-29; C3, C4):
 - Touch point: `airos_tui/__init__.py`, `pyproject.toml` and AGENTS.md — AD-7's move of `__version__`; owner: this epic.
 - Touch point: `airos_tui/locales/es.json` — seeds the catalog that `core-i18n` embeds (AD-17); owner: this epic.
 - Touch point: `airos_simulator/` — the Python simulator stays the reference for gate and `app record --http` until E09, and gains `--seed` (AD-27); owner: this epic.
-- Touch point: `tests/_common.py`, `tests/sim_rust.py`, `tests/sim-cases/` and `tests/bench/bench.py` — the suites' switch, the shim, the recording's inputs and `bench.py`'s variables (C4); owner: this epic.
+- Touch point: `tests/_common.py`, `tests/run.py`, `tests/sim_rust.py`, `tests/sim-cases/` and `tests/bench/bench.py` — the suites' switch, the shim, the recording's inputs and `bench.py`'s variables (C4); owner: this epic.
 - Touch point: `.github/workflows/tests.yml` — gets the `rust` and `suites-rust-sim` jobs; owner: this epic.
 - Touch point: rust-anything upstream — the issue and pull request for AD-21's fixes, sent only with the maintainer's yes.
 - Touch point: `airos-tui-simulator`, its `--journal`, the control API, the workspace and `rust/RULES.md` — consumed by every later epic, first epic-binary-and-discovery.
@@ -166,6 +199,7 @@ The suites against the Rust simulator (AD-29; C3, C4):
 - architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, sections Capability map, Consistency conventions, Contract index (AD-1 to AD-9, AD-12, AD-16, AD-17, AD-19)
 - architecture — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md, sections Story seam contracts, Component and state flows, Invariants and decisions (AD-21 to AD-32)
 - contract — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml (C1 to C5)
+- retrospective — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust-retrospective.md, sections Findings, Action items
 - project rules — AGENTS.md
 
 ## Notes
@@ -182,4 +216,7 @@ The suites against the Rust simulator (AD-29; C3, C4):
 - Decision: 2026-12-13 — Story 6 accepts every flag of C1 but `--seed`, which story 11 adds to both simulators, so the usage line, the help and the errors are checked once; `--mgmt-ip`, `--web-follow` and `--dhcp-ip` work from story 6, and stories 7 to 12 give the other flags their effect. The maintainer left this call to the PO.
 - Decision: 2026-12-13 — The process half of C4 (`AIROS_SIM_BIN` to `SIM_CMD`, which the e2e scenarios start) moves from build step 7 to story 6, so stories 6 to 10 each bring their e2e scenarios to green; story 12 keeps the control API, the shim, `bench.py`, `test_neighbors_netns.py` and the CI job. The contract does not change. The maintainer left this call to the PO.
 - Decision: 2026-12-13 — A message that only the Rust code uses (the help of `--journal`, `--control`, `--bind`, `--sim-passwords`) goes only in `core-i18n`'s `es.json`, because `tests/test_i18n.py` fails on Python entries no code uses; E01-REQ-24 checks one direction only. Any story that changes `core-i18n`'s `es.json` runs its gate again locally (INV-2). The maintainer left this call to the PO.
-- Open question: Whether and when a rust-anything release carries AD-21's fixes. Owner: the maintainer, on the issue and the pull request; not blocking; review at E02's first unit on top of another.
+- Decision: 2026-12-15 — The open question on AD-21's fixes is settled: upstream merged both (#2357, #2358), and rust-anything 6.1.0, published on 2026-12-14, carries them. Story 16 moves to it.
+- Decision: 2026-12-15 — The maintainer accepted the epic with open items (retrospective) and asked for closing stories: 13, 14, 17 and 15 for the retrospective's actions 1 to 4, and 16 for action 5, in that order. 14 comes before 15 because it is the net under it; 17 touches only `tests/` and waits for nobody. The twelve finished stories stay as they are.
+- Decision: 2026-12-15 — The retrospective's action 4 is split between stories 13 (what the simulator reads and shares) and 17 (what a battery proves), where each half can be verified end to end.
+- Decision: 2026-12-15 — Outside these stories: the architecture's corrections (but for the convention that E01-REQ-68.2 adds to the spine) and `core-config`'s budget (action 6, Winston with E02's design) and the working rules (action 7, the maintainer).

@@ -168,3 +168,73 @@ after = [11]
 hitl = false
 risk = "high"
 refine = true
+
+[[entry]]
+id = 13
+type = "story"
+title = "The journal tells what happened, in order"
+description = "The journal lists what one client did in the order it did it, survives a failed start and says why a request got no answer, so the next epics can compare journals. The multipart reader and the shared passwords behave as the Python's, and the control API refuses what the device cannot hold."
+verify = "With the four cores busy, 3,000 pairs of a refused head and the request that follows it are journaled in order; a second start on the same port leaves the first one's journal whole; an upload named `copia-ñ.cfg` is journaled with that name."
+covers = ["E01-REQ-37", "E01-REQ-50", "E01-REQ-51", "E01-REQ-52", "E01-REQ-53", "E01-REQ-54", "E01-REQ-55"]
+invariants = ["INV-1", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust-retrospective.md", "airos_simulator/server.py", "airos_simulator/cfgfile.py", "airos_simulator/device.py"]
+after = [12]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 14
+type = "story"
+title = "A difference between the two simulators fails CI"
+description = "CI sends the same random request sequences to both simulators and fails when an answer differs, and the crate's tests that could not fail now can. Stories 15 and 16 lean on this comparison."
+verify = "CI's `rust` job runs the random comparison green on both architectures; the same comparison fails when one simulator starts with another password."
+covers = ["E01-REQ-56", "E01-REQ-57", "E01-REQ-61"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust-retrospective.md", "_bmad-output/initiative-rust-port/research/random-comparison.py", ".github/workflows/tests.yml", "airos_simulator/cli.py", "airos_simulator/device.py"]
+after = [13]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 17
+type = "story"
+title = "A battery says which simulator it proved"
+description = "A battery names the simulator it ran against and counts what it skipped, and a suite that gets the wrong simulator, or one that died, fails. The stand-in module refuses what it cannot carry to the binary."
+verify = "`AIROS_SIM=rust python3 -u tests/run.py` names the Rust simulator and its six skipped cases; with `tests/_common.py` made to return the Python simulator, it fails."
+covers = ["E01-REQ-58", "E01-REQ-59", "E01-REQ-60"]
+invariants = ["INV-1"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust-retrospective.md", "tests/_common.py", "tests/run.py", "tests/sim_rust.py"]
+after = [12]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 15
+type = "story"
+title = "The Rust simulator keeps one copy of each thing"
+description = "`airos-tui-sim` is put in order for whoever maintains it: one type for Python's integers, one copy of each helper, no modules in a circle, and `device.rs` split along its seams. Every test and recording passes as it was, and so does story 14's comparison."
+verify = "The comparison, the recording, the goldens and both batteries pass with no expected value changed; no file but `http.rs` and `argparse.rs` is over 900 lines."
+covers = ["E01-REQ-62", "E01-REQ-63", "E01-REQ-64", "E01-REQ-65", "E01-REQ-66", "E01-REQ-70"]
+invariants = ["INV-1", "INV-2", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust-retrospective.md", "rust/RULES.md", "docs/decisions/adr-simulator-argparse-clone.md"]
+after = [14]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 16
+type = "story"
+title = "The four units pass gate on rust-anything 6.1.0"
+description = "The uConsole and CI use the released rust-anything 6.1.0, our patches go, and the four units are refreshed, recorded and gated again in the order they depend on each other. E02 starts with no patch of ours."
+verify = "`rust-anything --version` prints 6.1.0 on the uConsole and in CI; `rust/audit.jsonl` has a passing 6.1.0 gate for each unit, in dependency order; CI's `rust` job is green on both architectures."
+covers = ["E01-REQ-19", "E01-REQ-20", "E01-REQ-67", "E01-REQ-68", "E01-REQ-69", "E01-REQ-70"]
+invariants = ["INV-2", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust-retrospective.md", "rust/RULES.md", "_bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md", "_bmad-output/initiative-rust-port/deferred-work.md", ".github/workflows/tests.yml"]
+after = [15]
+hitl = true
+risk = "high"
+refine = true
