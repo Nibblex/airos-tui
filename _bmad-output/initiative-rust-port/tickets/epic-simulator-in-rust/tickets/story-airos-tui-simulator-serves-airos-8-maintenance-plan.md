@@ -3,7 +3,7 @@ title: 'airos-tui-simulator serves airOS 8 maintenance'
 type: feature
 ticket: '7'
 created: '2026-12-14'
-status: built
+status: done
 baseline_revision: '839361ba7fe9079291355607a61e415af151631e'
 route: full
 route_source: auto
@@ -94,6 +94,7 @@ Implemented 2026-12-14 by a subagent, on top of `839361b`. What deviates from th
 - `cargo build -p airos-tui --locked`; `AIROS_SIM=rust python3 tests/e2e/e2e.py maintenance firmware fwcheck firstsetup emergency` and `… v8 power network access system advnet wireless date vlan signals graphs`: `FAILURES: none` each. With `-v` through an `AIROS_SIM_BIN` wrapper, network and system now request `GET /cfg.cgi` with 200: the main `_safety_backup` branch.
 
 - Orchestrator (2026-12-14, after the review's patches): `core-i18n`'s gate passed again (247/247); workspace fmt, clippy and tests pass (maintenance 14, unit 17, server 7, CLI goldens, catalog); `AIROS_SIM=rust python3 tests/e2e/e2e.py maintenance firmware fwcheck firstsetup emergency v8 power network access system advnet wireless date vlan signals graphs`: no failure; `python3 -u tests/run.py --e2e`: 2257 OK, 0 FAIL in 404 s, emu suites ran. CI waits for the push.
+- Commit `522fafb`, pushed to `rust-port` with the maintainer's yes (with `839361b`). CI run 49439661167: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm` (the maintenance tests on the runners' `python3`); `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
