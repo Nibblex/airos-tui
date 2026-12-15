@@ -3,7 +3,7 @@ title: 'airos-tui-simulator serves airOS 8 live and network pages'
 type: feature
 ticket: '8'
 created: '2026-12-14'
-status: built
+status: done
 baseline_revision: 'a7956f4abf2d13bb875dd7ecc479a3c38520f6ff'
 route: full
 route_source: auto
@@ -84,6 +84,7 @@ Implemented 2026-12-14 by a subagent, on top of `a7956f4`. What deviates from th
 
 - Orchestrator (after the review's patches): workspace fmt, clippy and `cargo test --locked` pass (live 11, maintenance 14, server 7, unit 23, CLI goldens, catalog); the tools test passes inside `unshare -rn` with only `lo`; `AIROS_SIM=rust python3 tests/e2e/e2e.py airview tools ping stations pppoe router graphs maintenance firmware fwcheck firstsetup emergency v8 power network access system advnet wireless date vlan signals`: no failure; `python3 -u tests/run.py --e2e`: 2257 OK, 0 FAIL in 394 s, emu suites ran. CI waits for the push.
 - Commit `f8d498e`, pushed to `rust-port` with the maintainer's yes: CI run 49451900617 failed in `rust` on both architectures, in one test only, `the_speed_test_answers_as_the_pythons`. The test's fault, not the port's: with `speedtest_speedup` at 1000 it needed 2 ms between starting the speed test and asking for it, which the uConsole takes and the runners do not (0.6 and 1.2 ms). It now sets 1e6, as `tests/test_tools.py` does.
+- Commit `def7d6f` (that fix), pushed with the maintainer's yes. CI run 49453461628: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm`, every unit's `diff` whole; `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
