@@ -7,7 +7,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from _common import check, fails, FakeUI, suite, WORK  # noqa: E402
+from _common import check, fails, FakeUI, python_sim_only, suite, WORK  # noqa: E402
 T, S, XDG = suite("app")
 tr = T.tr
 
@@ -148,8 +148,7 @@ def flows(version, port):
     srv.shutdown()
 
 
-def tls_tests():
-    print("=== HTTPS and redirects ===")
+def https():
     tmp = os.path.join(WORK, "tls")
     os.makedirs(tmp, exist_ok=True)
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout",
@@ -181,6 +180,12 @@ def tls_tests():
     dev.connect()
     check("http->https redirect followed", dev.base == "https://127.0.0.1:18443"
           and any("HTTPS" in n for n in dev.notes), f"{dev.base} {dev.notes}")
+
+
+def tls_tests():
+    print("=== HTTPS and redirects ===")
+    if python_sim_only("test_app: HTTPS, with srv.socket wrapped in TLS"):
+        https()
     dev = T.AirOS("127.0.0.1:18099", "ubnt", "ubnt", timeout=3)
     try:
         dev.connect()

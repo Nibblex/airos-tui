@@ -4,8 +4,10 @@
 //! or POST gets `http.server`'s 501 page without the device's lock; else, under the lock for
 //! the whole request, test mode ticks, a request while restarting or at an address the device no
 //! longer has is closed with no answer and its body unread, then the body is read and the web of
-//! the device's version answers. `-v` logs each answer as `http.server` does; the journal (C2)
-//! records each request after its answer is written, or after the connection closed without one.
+//! the device's version answers. A control request (C3, `control.rs`), with `--control` only,
+//! leaves that order before the lock and the tick. `-v` logs each answer as `http.server` does; the
+//! journal (C2) records each request after its answer is written, or after the connection closed
+//! without one.
 //! Other things take the device's lock apart from a request's own: `/api/fw/download`, which
 //! releases it while its download lasts and takes it again to answer, the flash timer's thread,
 //! and the threads that `make_server` starts where asked: the discovery responder
@@ -26,6 +28,7 @@ use indexmap::IndexSet;
 
 use crate::announce::serve_announcements;
 use crate::clock;
+use crate::control::{self, Stop};
 use crate::device::{Device, Int, Setup, Task};
 use crate::discovery::serve_discovery;
 use crate::http::{self, Answer, Head, Read0, Response, Unsent};
@@ -33,11 +36,14 @@ use crate::journal::{HttpEntry, Journal};
 use crate::web6;
 use crate::web8::{self, Request, Step};
 
-/// What the requests share: the device under its lock, the journal, `-v`, and the listeners.
+/// What the requests share: the device under its lock, the journal, `-v`, the control API and the
+/// listeners.
 pub struct Shared {
     pub device: Mutex<Device>,
     pub journal: Option<Journal>,
     pub verbose: bool,
+    /// The control API's stop; none, and there is no control API.
+    control: Option<Stop>,
     /// `Cluster.servers`: every `(ip, port)` with a listener; `None` without a cluster.
     servers: Option<Mutex<IndexSet<(String, i64)>>>,
     /// `Cluster.port`: the port of an address given without one.
@@ -100,6 +106,8 @@ pub struct Make<'a> {
     pub first_setup: bool,
     pub factory_password: bool,
     pub journal: Option<Journal>,
+    /// What ends the simulator at the control API's `/__sim/stop`; none, and it has no control API.
+    pub control: Option<Stop>,
 }
 
 /// Why `make_server` failed.
@@ -208,7 +216,7 @@ pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
     dev.setup_pending = dev.wizard && make.first_setup;
     dev.factory_password = dev.wizard && make.factory_password && !make.first_setup;
     dev.emerg_reason = make.emergency;
-    // (`flash_delay` has no flag: the tests set it, as `make_server(flash_delay=)` does)
+    // (`flash_delay` has no flag: the tests set it through the control API)
     match make.fw_update {
         Some("offline") => dev.fw_check_error = true,
         Some(version) => dev.fw_available = Some(version.to_owned()),
@@ -234,6 +242,7 @@ pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
         device: Mutex::new(dev),
         journal: make.journal,
         verbose: make.verbose,
+        control: make.control,
         servers,
         port: make.port,
     });
@@ -438,7 +447,7 @@ impl Conn<'_> {
 }
 
 /// One connection: one request, then the connection closes (HTTP/1.0).
-fn connection(shared: &Shared, mut stream: TcpStream, local: SocketAddr) {
+fn connection(shared: &Arc<Shared>, mut stream: TcpStream, local: SocketAddr) {
     let peer = stream
         .peer_addr()
         .map_or_else(|_| "?".to_owned(), |peer| peer.to_string());
@@ -473,7 +482,12 @@ fn connection(shared: &Shared, mut stream: TcpStream, local: SocketAddr) {
             );
             conn.error(&mut stream, &head, 501, Some(&message), None);
         }
-        Read0::Ok(head) => handle(&conn, &head, &mut reader, &mut stream),
+        Read0::Ok(head) => match &shared.control {
+            Some(stop) if control::takes(&head) => {
+                control::handle(shared, stop, &head, &mut reader, &mut stream);
+            }
+            _ => handle(&conn, &head, &mut reader, &mut stream),
+        },
     }
     let _ = stream.flush();
     let _ = stream.shutdown(Shutdown::Write);

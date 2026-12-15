@@ -2,7 +2,7 @@
 import sys
 import threading
 
-from _common import check, fails, FakeUI, suite  # noqa: E402
+from _common import check, fails, FakeUI, python_sim_only, suite  # noqa: E402
 T, S, XDG = suite("limits")
 tr = T.tr
 
@@ -268,16 +268,19 @@ def app_flows(version, port):
     check(f"v{version}: 19 dBm accepted", app.working.get("radio.1.txpower") == "19")
 
     ui.log.clear()
-    d.effective_power = lambda: 18           # (the radio transmits less than asked for)
+    less = python_sim_only("test_limits: the device's effective_power replaced")
+    if less:
+        d.effective_power = lambda: 18       # (the radio transmits less than asked for)
     ui.script = [("yesno", 0), ("yesno", 0)]
     app.apply(test=True)
-    del d.effective_power
-    decide = [t for k, ti, t in ui.log if k == "yesno" and ti == tr("Test mode")]
-    check(f"v{version}: the real power in the decision", decide
-          and tr("⚠ You asked for {asked} dBm and the radio reports {real} dBm.", asked=19,
-                 real=18) in decide[0]
-          and tr("TX power: {power}", power="18 dBm") in decide[0],
-          decide[0] if decide else str(ui.titles("yesno")))
+    if less:
+        del d.effective_power
+        decide = [t for k, ti, t in ui.log if k == "yesno" and ti == tr("Test mode")]
+        check(f"v{version}: the real power in the decision", decide
+              and tr("⚠ You asked for {asked} dBm and the radio reports {real} dBm.", asked=19,
+                     real=18) in decide[0]
+              and tr("TX power: {power}", power="18 dBm") in decide[0],
+              decide[0] if decide else str(ui.titles("yesno")))
     check(f"v{version}: 19 saved", d.saved["radio.1.txpower"] == "19")
 
     ui.log.clear()

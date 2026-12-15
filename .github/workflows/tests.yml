@@ -1,7 +1,11 @@
 # Runs the test suites (tests/run.py) on each push and pull request, against the simulator on
-# 127.0.0.x, on the oldest Python the package supports and on the latest. Not the e2e scenarios
-# (they need tmux and dialog: run.py --e2e, by hand), and the QEMU suites (test_emu*) skip
-# themselves without qemu-user and their firmware.
+# 127.0.0.x, on the oldest Python the package supports and on the latest. The QEMU suites
+# (test_emu*) skip themselves without qemu-user and their firmware.
+#
+# The `suites-rust-sim` job runs them again, and the e2e scenarios (which need tmux and dialog),
+# against the Rust simulator (AIROS_SIM=rust; AD-29, AD-32): every check but those of the cases
+# that only the Python simulator can serve, which it names as skipped (PYTHON_SIM_ONLY, in
+# tests/_common.py). The e2e scenarios against the Python one are run by hand (run.py --e2e).
 #
 # The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy
 # and tests of the workspace and of every unit crate, the replay of the airOS 8 recording
@@ -49,6 +53,44 @@ jobs:
         with:
           name: logs-python-${{ matrix.python }}
           path: ${{ runner.temp }}/airos-tui-tests/logs/
+          retention-days: 14
+
+  suites-rust-sim:
+    name: Suites and e2e (Rust simulator)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Install the toolchain that rust/rust-toolchain.toml pins
+        working-directory: rust
+        run: rustup toolchain install && rustup show
+      - name: Build the debug airos-tui-simulator
+        working-directory: rust
+        run: cargo build -p airos-tui --bin airos-tui-simulator --locked
+      - name: Install tmux and dialog (the e2e scenarios)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tmux dialog
+      - name: Allow unprivileged user namespaces (test_neighbors_netns runs in one)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Run the suites and the e2e scenarios
+        env:
+          AIROS_SIM: rust
+          AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
+        run: python -u tests/run.py --e2e
+      - name: Keep the logs, and the scenarios' screens, when one fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: logs-rust-simulator
+          path: |
+            ${{ runner.temp }}/airos-tui-tests/logs/
+            ${{ runner.temp }}/airos-tui-tests/e2e/*/screens/
           retention-days: 14
 
   rust:

@@ -354,3 +354,28 @@ rust-anything app replay . --build "$PWD/rust/target/debug/airos-tui-simulator -
 ```
 
 CI replays it against both.
+
+## The suites on the Rust simulator
+
+The suites (`tests/test_*.py`) and the e2e scenarios start the Python simulator unless
+`AIROS_SIM=rust` says otherwise: then it is the Rust one, the debug build of `rust/` or the binary
+that `AIROS_SIM_BIN` names. A scenario starts either of them as a process. A suite, though, has the
+Python one inside its own process and reads and changes its device's state directly (its
+configurations, its sessions, what it did), so with the Rust one `tests/_common.py` gives it
+`tests/sim_rust.py` instead, with the same names. It starts the binary with `--control`, and each
+read or write of the device is a request to its control API: `GET` and `POST /__sim/state`, and
+`POST /__sim/call` for the device's methods. That API exists only with `--control`. It answers also
+while the device restarts, it does not end a test mode, it is not in the journal, and a field or a
+method it does not know is an error, so a suite never checks the Python one unseen. The binary ends
+at `POST /__sim/stop` or when its standard input closes, so none outlives its suite. The hashes of
+the passwords that a suite's simulators make are shared in a file (`--sim-passwords`), in the
+tests' work folder and deleted at the end. The cases that only the Python simulator can serve (its
+HTTPS, its functions and its page handler called directly, an address out of 127.0.0.0/8) are in
+`PYTHON_SIM_ONLY`, in `tests/_common.py`, each with its reason: with the Rust one they are skipped,
+and it says so (but the HTTPS device of `test_discovery`, one of four that the same checks look at,
+which stays the Python one).
+
+```sh
+(cd rust && cargo build -p airos-tui --bin airos-tui-simulator)
+AIROS_SIM=rust python3 tests/run.py --e2e
+```

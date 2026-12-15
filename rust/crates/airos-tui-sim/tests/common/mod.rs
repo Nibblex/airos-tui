@@ -48,6 +48,7 @@ pub fn make(bind: &str) -> Make<'_> {
         first_setup: false,
         factory_password: false,
         journal: None,
+        control: None,
     }
 }
 

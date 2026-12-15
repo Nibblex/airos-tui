@@ -992,9 +992,10 @@ def antenna_discovery():
     check("discovery from this computer: this device is the one at its own addresses too (if "
           "connected by a name, still marked)", own and got.get("current") == own | {
               app.dev.host}, str((own, got)))
-    real_found = d.discovered
-    d.discovered = lambda: [{"hwaddr": "68:D7:9A:98:FB:FF", "hostname": "AP-North-Tower",
-                             "wmode": 3, "ipv4": "127.0.0.1", "product": "LiteBeam 5AC"}]
+    real_disc = app.dev.device_discovery
+    app.dev.device_discovery = lambda ms: [
+        {"hwaddr": "68:D7:9A:98:FB:FF", "hostname": "AP-North-Tower", "wmode": 3,
+         "ipv4": "127.0.0.1", "product": "LiteBeam 5AC"}]
     ok = run(app, "tools_menu", [("menu", "d"), ("menu", "1"), ("menu", None), ("menu", None)])
     lists = [(t, dict(items)) for (ti, items, _), (k, _t, t) in zip(
         ui.menus[-2:], [x for x in ui.log if x[0] == "menu"][-2:]) if ti == title]
@@ -1003,17 +1004,16 @@ def antenna_discovery():
           and lists[0][0].endswith(tr("→ = the device you are connected to."))
           and msgs(ui, "AP-North-Tower")[0].endswith(tr("You are connected to this device.")),
           str(lists))
-    d.discovered = lambda: []
+    app.dev.device_discovery = lambda ms: []
     ok = run(app, "tools_menu", [("menu", "d"), ("menu", None), ("menu", None)])
     last = [(t, dict(items)) for (ti, items, _), (k, _t, t) in zip(
         ui.menus[-2:], [x for x in ui.log if x[0] == "menu"][-2:]) if ti == title]
     check('no devices (as the real antenna): "No devices found."', ok and last
           and last[0][0] == tr("No devices found.") and list(last[0][1]) == ["r"], str(last))
-    d.discovered = real_found
 
     def no_answer(ms):
         raise T.AirOSError("discovery.cgi answered HTTP 500: x")
-    real_disc, app.dev.device_discovery = app.dev.device_discovery, no_answer
+    app.dev.device_discovery = no_answer
     ok = run(app, "tools_menu", [("menu", "d"), ("menu", None), ("menu", None)])
     app.dev.device_discovery = real_disc
     check("if the antenna does not answer: it says so", ok and msgs(ui, title) == [

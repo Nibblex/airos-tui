@@ -17,7 +17,7 @@ import threading
 import time
 import types
 
-from _common import check, fails, FakeUI, suite  # noqa: E402
+from _common import check, fails, FakeUI, python_sim, suite  # noqa: E402
 T, S, XDG = suite("disc")
 tr = T.tr
 
@@ -562,9 +562,10 @@ def active():
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout",
                     f"{tls}/k.pem", "-out", f"{tls}/c.pem", "-days", "1", "-subj", "/CN=airos"],
                    check=True, capture_output=True)
+    https = python_sim("test_discovery: an HTTPS simulator, with srv.socket wrapped in TLS")
     sims = [S.make_server(8, P, restart=0.5, mgmt_ip="127.0.0.97"),
             S.make_server(6, P, restart=0.5, mgmt_ip="127.0.0.98"),
-            S.make_server(8, PS, restart=0.5, mgmt_ip="127.0.0.101", first_setup=True),
+            https.make_server(8, PS, restart=0.5, mgmt_ip="127.0.0.101", first_setup=True),
             S.make_server(8, P, restart=0.5, mgmt_ip="127.0.0.102", factory_password=True)]
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(f"{tls}/c.pem", f"{tls}/k.pem")

@@ -17,8 +17,10 @@ it ends. Each suite (and each scenario) uses its own ports (127.0.0.x): one shar
 when they run at the same time.
 
 They all use the simulator on 127.0.0.x, with no traffic to your networks, and leave their
-temporary files in /tmp/airos-tui-tests (or in AIROS_TEST_WORK). test_neighbors_netns needs
-unshare (an isolated network namespace, without privileges), and e2e needs tmux and dialog.
+temporary files in /tmp/airos-tui-tests (or in AIROS_TEST_WORK). It is the Python simulator or,
+with AIROS_SIM=rust, the Rust one (docs/design.md, The suites on the Rust simulator).
+test_neighbors_netns needs unshare (an isolated network namespace, without privileges), and e2e
+needs tmux and dialog.
 test_emu6 and test_emu6_pages test against the web of a real airOS 6, emulated
 (emu/emu6.py), and test_emu8 against the API of a real airOS 8 (emu/emu8.py, which also
 compares the simulator with it): they need qemu-user and qemu-user-binfmt, unsquashfs and the
@@ -35,11 +37,13 @@ with the least coverage. A line that runs does not mean its result is checked.
 """
 from __future__ import annotations
 import ast
+import contextlib
 import glob
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -280,5 +284,19 @@ def report(data: str, worst: int = 15) -> None:
         print(f"    {miss:4d} not run ({100 * ratio:3.0f} %)  {name}")
 
 
+def delete_passwords():
+    """The files of passwords (sim_rust.py's) of the suites that were killed, this time or before:
+    any other deletes its own."""
+    for path in glob.glob(os.path.join(glob.escape(WORK), "sim-passwords-*")):
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(path)
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    for sig in (signal.SIGTERM, signal.SIGHUP):     # (they go through the finally too)
+        if signal.getsignal(sig) == signal.SIG_DFL:         # (under nohup, SIGHUP is ignored)
+            signal.signal(sig, lambda n, _: sys.exit(128 + n))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    finally:
+        delete_passwords()

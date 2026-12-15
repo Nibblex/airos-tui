@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::clock;
 use crate::device::{
-    Device, Int, Session, board, cfg_text, int_of_float, is_password_key, masked, parse_cfg,
+    Device, Int, Session, cfg_text, int_of_float, is_password_key, masked, parse_cfg,
 };
 use crate::http::{self, Answer, Body, Field, File as Upload, Head};
 use crate::tools::Speedtest;
@@ -201,10 +201,7 @@ fn root(_: &mut Device, _: &Request<'_>) -> Result<Step, String> {
 }
 
 fn api_info_public(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
-    let name = board(8)
-        .iter()
-        .find(|(k, _)| *k == "board.name")
-        .map_or("", |(_, v)| *v);
+    let name = dev.board.get("board.name").map_or("", String::as_str);
     let lang = dev
         .running
         .get("gui.language")
@@ -261,7 +258,6 @@ fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
         let csrf = dev.token()?;
         dev.sessions
             .insert(sid.clone(), Session::V8 { csrf: csrf.clone() });
-        let board: String = board(8).iter().map(|(k, v)| format!("{k}={v}\n")).collect();
         // `_cc(radio.countrycode) or 484`: an int past i64 is truthy, and no country's
         let country = dev
             .running
@@ -277,7 +273,7 @@ fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
         };
         let body = json!({
             "fullVersion": format!("WA.ar934x.{}.48279.250811.0636", dev.fw_version),
-            "readOnlyUser": false, "boardinfo": board, "ccode": ccode, "rd": rd,
+            "readOnlyUser": false, "boardinfo": dev.board_text(), "ccode": ccode, "rd": rd,
         });
         let answer = Answer::new(200, Body::Json(body))
             .header(

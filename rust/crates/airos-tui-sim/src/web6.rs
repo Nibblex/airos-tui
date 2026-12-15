@@ -9,7 +9,7 @@
 use airos_tui_sim_data::port::{country_options, regdomain_v6, tables};
 use serde_json::{Value, json};
 
-use crate::device::{Cfg, Device, Int, Session, board, cfg_text, parse_cfg};
+use crate::device::{Cfg, Device, Int, Session, cfg_text, parse_cfg};
 use crate::http::{Answer, Body};
 use crate::web8::{Request, Step, cookie_name};
 
@@ -80,10 +80,7 @@ fn respond(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
         "/" | "/index.cgi" => html(200, "<html>airOS 6 (simulated)</html>"),
         "/status.cgi" => Answer::new(200, Body::Json(dev.status()?)),
         "/cfg.cgi" => html(200, cfg_text(&dev.system)?).ctype("application/force-download"),
-        "/getboardinfo.sh" => {
-            let lines: String = board(6).iter().map(|(k, v)| format!("{k}={v}\n")).collect();
-            html(200, lines).ctype("text/plain")
-        }
+        "/getboardinfo.sh" => html(200, dev.board_text()).ctype("text/plain"),
         "/regdomain_by_country.cgi" => regdomain_by_country(dev, req)?,
         "/cc_change.cgi" => html(
             200,

@@ -5,7 +5,8 @@
 
 It runs on the computer it measures (the uConsole, for the PRD) against the simulator on
 127.0.0.250:18990, in a tmux server of its own (tmux -L airos-bench): nothing leaves this
-computer. It needs tmux, and dialog for the Python version.
+computer. It needs tmux, and dialog for the Python version. The simulator is the Python one or,
+with AIROS_SIM=rust, the Rust binary (AIROS_SIM_BIN, or the debug build of rust/).
 
 - Start (OKR-1): `--version`, the median of 20 runs; and, beside it, the time until the
   connection screen is drawn (no device given), the median of 20.
@@ -36,6 +37,40 @@ SOCKET = "airos-bench"
 TICK = os.sysconf("SC_CLK_TCK")
 SIZE = (91, 24)                    # a uConsole's text console
 PIDS = []                          # the program's processes, to wait for at the end
+
+
+def simulator():
+    """What starts the simulator: AIROS_SIM and AIROS_SIM_BIN, as the suites read them."""
+    which = os.environ.get("AIROS_SIM")
+    if which in (None, "python"):
+        return [sys.executable, "-m", "airos_simulator"]
+    if which != "rust":
+        raise SystemExit(f"AIROS_SIM={which!r}: it is unset, python or rust")
+    binary = os.path.abspath(os.environ.get("AIROS_SIM_BIN") or os.path.join(
+        REPO, "rust", "target", "debug", "airos-tui-simulator"))
+    if not (os.path.isfile(binary) and os.access(binary, os.X_OK)):
+        raise SystemExit(f"AIROS_SIM=rust: no simulator binary at {binary}")
+    return [binary]
+
+
+def answers():
+    """Whether something takes connections at the simulator's address."""
+    try:
+        socket.create_connection((HOST, PORT), 0.5).close()
+        return True
+    except OSError:
+        return False
+
+
+def wait_simulator(sim):
+    """Until it takes connections: nothing is measured without it."""
+    for _ in range(100):
+        if sim.poll() is not None:
+            raise SystemExit(f"the simulator ended with code {sim.returncode}")
+        if answers():
+            return
+        time.sleep(0.2)
+    raise SystemExit(f"the simulator does not answer at {HOST}:{PORT}")
 
 
 def tmux(*args):
@@ -153,17 +188,16 @@ def main():
     first = shutil.which(shlex.split(a.program)[0])
     if first and not os.path.basename(first).startswith("python"):
         print(f"Size (OKR-4): {os.path.getsize(first) / 1e6:.1f} MB ({first})")
+    command = [*simulator(), "--airos", "8", "--port", str(PORT), "--mgmt-ip", HOST,
+               "--restart", "1"]
+    if answers():                       # (it would be the one measured)
+        raise SystemExit(f"something already answers at {HOST}:{PORT} (a simulator left "
+                         "running?): end it first")
     data = tempfile.mkdtemp(prefix="airos-bench-")
-    sim = subprocess.Popen([sys.executable, "-m", "airos_simulator", "--airos", "8",
-                            "--port", str(PORT), "--mgmt-ip", HOST, "--restart", "1"],
-                           cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sim = subprocess.Popen(command, cwd=REPO, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
     try:
-        for _ in range(100):
-            try:
-                socket.create_connection((HOST, PORT), 0.5).close()
-                break
-            except OSError:
-                time.sleep(0.2)
+        wait_simulator(sim)
         start(a.program)
         connection_screen(a.program, data)
         live(a.program, data, a.seconds)

@@ -17,7 +17,7 @@ use std::fs::File;
 use std::io::Read;
 use std::sync::LazyLock;
 
-use airos_tui_sim_cfgfile::port::{cfg, passwords, sim_hash};
+use airos_tui_sim_cfgfile::port::cfg;
 use airos_tui_sim_data::port::py;
 use airos_tui_sim_data::port::pyrandom::Random;
 use airos_tui_sim_data::port::tables;
@@ -31,6 +31,7 @@ use serde_json::{Map, Value, json};
 
 use crate::argparse::int_text;
 use crate::clock;
+use crate::passwords;
 use crate::pyfloat::py_float;
 use crate::support;
 use crate::tools::Speedtest;
@@ -112,12 +113,14 @@ pub fn masked(c: &Cfg) -> Cfg {
         .collect()
 }
 
-/// `BOARD[version]`'s pairs.
-pub fn board(version: i64) -> &'static [(&'static str, &'static str)] {
-    tables::BOARD
+/// `BOARD[version]`, copied: each device has its own (`Device::board`).
+fn board(version: i64) -> Cfg {
+    let pairs = tables::BOARD.iter().find(|(v, _)| *v == version);
+    pairs
+        .map_or(&[][..], |(_, pairs)| pairs)
         .iter()
-        .find(|(v, _)| *v == version)
-        .map_or(&[], |(_, pairs)| pairs)
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect()
 }
 
 /// `MODEL[version]` or `FIRMWARE[version]`.
@@ -443,6 +446,9 @@ pub struct Device {
     /// Where its first server listens: `(mgmt_ip or bind, port)`.
     pub at: (String, i64),
     pub dhcp_ip: String,
+    /// Its board's table, `BOARD[version]` as it starts: the Python's devices share one, which a
+    /// test changes before it starts a device; here the control API changes this device's.
+    pub board: Cfg,
     pub saved: Cfg,
     pub system: Cfg,
     pub running: Cfg,
@@ -521,7 +527,7 @@ impl Device {
             tables::V6_EXTRA
         };
         let mut c = parse_cfg(&format!("{}{net}{extra}", tables::COMMON_CFG));
-        let pw_hash = sim_hash(setup.password.to_owned())?;
+        let pw_hash = passwords::sim_hash(setup.password)?;
         c.insert("users.1.name".into(), setup.user.into());
         c.insert("users.1.password".into(), pw_hash.clone());
         if setup.station {
@@ -561,6 +567,7 @@ impl Device {
             web_follow: false,
             at: (mgmt_ip.unwrap_or("127.0.0.1").into(), 0),
             dhcp_ip: setup.dhcp_ip.into(),
+            board: board(setup.version),
             saved: c.clone(),
             system: c.clone(),
             running: c,
@@ -624,6 +631,14 @@ impl Device {
             .and_then(|mut f| f.read_exact(&mut bytes))
             .map_err(|e| format!("OSError: /dev/urandom: {e}"))?;
         Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    }
+
+    /// Its board's table as its web gives it: a `key=value` line each.
+    pub fn board_text(&self) -> String {
+        self.board
+            .iter()
+            .map(|(k, v)| format!("{k}={v}\n"))
+            .collect()
     }
 
     /// `login_name()`: the administrator of the configuration in use.
@@ -696,7 +711,7 @@ impl Device {
             self.pw_hash = get(&self.running, "users.1.password")
                 .unwrap_or("")
                 .to_owned();
-            self.password = passwords::password_of(&self.pw_hash);
+            self.password = passwords::password_of(&self.pw_hash)?;
         }
         self.soft_restart(1.0)?;
         self.events.push("backup-applied".into());
@@ -723,7 +738,7 @@ impl Device {
         ));
         self.user = "ubnt".into();
         self.password = Some("ubnt".into());
-        self.pw_hash = sim_hash("ubnt".into())?;
+        self.pw_hash = passwords::sim_hash("ubnt")?;
         c.insert("users.1.name".into(), "ubnt".into());
         c.insert("users.1.password".into(), self.pw_hash.clone());
         if c.contains_key("mac-telnetd.users.1.password") {
@@ -751,7 +766,10 @@ impl Device {
             format!("# {}", int_of_float(clock::now())?),
             format!("#WA.{}", self.fw_version),
         ];
-        head.extend(board(8).iter().map(|(k, v)| format!("{k}={v}")));
+        // (`BOARD[8]`, whatever its version: only airOS 8's web asks for it)
+        let other = (self.version != 8).then(|| board(8));
+        let board = other.as_ref().unwrap_or(&self.board);
+        head.extend(board.iter().map(|(k, v)| format!("{k}={v}")));
         let digest = Md5::digest(format!("{}\n", head.join("\n")).as_bytes());
         head.push(digest.iter().map(|b| format!("{b:02x}")).collect());
         let sha512 = get(&self.system, "users.1.password").is_some_and(|p| p.starts_with("$6$"));
@@ -881,7 +899,7 @@ impl Device {
 
     /// `set_ro_password(password)`: `/pwd.cgi` with `ro=1`, saved at once, the account on.
     pub fn set_ro_password(&mut self, password: &str) -> Result<(), String> {
-        let digest = sim_hash(password.to_owned())?;
+        let digest = passwords::sim_hash(password)?;
         for c in self.configs() {
             c.insert("users.2.password".into(), digest.clone());
             c.insert("users.2.status".into(), "enabled".into());
@@ -907,7 +925,7 @@ impl Device {
     /// `set_password(password)`: `/pwd.cgi`, the administrator's new password, saved at once.
     pub fn set_password(&mut self, password: &str) -> Result<(), String> {
         self.password = Some(password.to_owned());
-        self.pw_hash = sim_hash(password.to_owned())?;
+        self.pw_hash = passwords::sim_hash(password)?;
         let hash = self.pw_hash.clone();
         for c in self.configs() {
             c.insert("users.1.password".into(), hash.clone());
@@ -991,7 +1009,7 @@ impl Device {
         if first {
             self.change_country(cc)?;
         }
-        self.pw_hash = sim_hash(password.clone())?;
+        self.pw_hash = passwords::sim_hash(&password)?;
         self.user = user.clone();
         self.password = Some(password);
         let hash = self.pw_hash.clone();
@@ -1018,15 +1036,7 @@ impl Device {
         let mut c = self.system.clone();
         c.insert("radio.countrycode".into(), cc.to_string());
         c.insert("radio.1.countrycode".into(), cc.to_string());
-        let modes = board(self.version)
-            .iter()
-            .find(|(k, _)| *k == "radio.1.ieee_modes")
-            .map_or("", |(_, v)| *v);
-        let modes = if modes.is_empty() {
-            0
-        } else {
-            py::py_int(modes)?
-        };
+        let modes = py::py_int(get_or(&self.board, "radio.1.ieee_modes", "0"))?;
         if modes & 5 != 0 && modes & 10 != 0 && get_or(&c, "radio.1.ieee_mode", "auto") == "auto" {
             let mode = if tables::channels(cc).len() >= 3 {
                 "11acvht80"
@@ -1379,14 +1389,7 @@ impl Device {
     /// `effective_power()` (`device.py:832-848`): capped by the hardware and the country.
     pub fn effective_power(&self) -> Result<i64, String> {
         let c = &self.running;
-        let board = tables::BOARD.iter().find(|(v, _)| *v == self.version);
-        let board = board.map_or(&[][..], |(_, pairs)| pairs);
-        let field = |key: &str| {
-            board
-                .iter()
-                .find(|(k, _)| *k == key)
-                .map_or("", |(_, v)| *v)
-        };
+        let field = |key: &str| get(&self.board, key).unwrap_or("");
         let lo = Int::parse(field("radio.1.txpower.min"))?.saturated();
         let hi = Int::parse(field("radio.1.txpower.max"))?.saturated();
         let mut power = Int::parse(get_or(c, "radio.1.txpower", "0"))?

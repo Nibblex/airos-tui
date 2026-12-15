@@ -5,7 +5,7 @@ import threading
 import time
 import types
 
-from _common import check, fails, FakeUI, suite  # noqa: E402
+from _common import check, fails, FakeUI, python_sim_only, suite  # noqa: E402
 T, S, XDG = suite("ppp")
 tr = T.tr
 
@@ -37,6 +37,37 @@ def levels(cfg, flavor="v8"):
 
 GOOD = {"name": "customer", "password": "secret", "service": "", "fallback": "192.168.10.1",
         "fallback_netmask": "255.255.255.0", "mtu": 1492, "mru": 1492, "mppe": False}
+
+
+def airos6_page():
+    d = S.Device(6, "ubnt", "ubnt", 1, 10, mode="router")
+    h = S.Handler.__new__(S.Handler)
+    h.server = types.SimpleNamespace(dev=d)
+
+    def page():
+        return h._pppinfo_page({"token": "t"})
+    check("airOS 6: not enabled", T.parse_pppoe_v6(page()) == {"error": "PPPoE is not enabled."})
+    c = T.Config(S.cfg_text(d.running))
+    d.running = S.parse_cfg(applied(c, T.plan_pppoe(c, T.main_iface(c), GOOD)).text())
+    d.ppp_up_at = time.time() - 3700
+    english = T.parse_pppoe_v6(page())
+    check("airOS 6: connected",
+          {k: english.get(k) for k in ("name", "iplocal", "ipremote", "dns1", "dns2")}
+          == {k: S.PPPOE_SESSION[k] for k in ("name", "iplocal", "ipremote", "dns1", "dns2")}
+          and english["duration"].startswith("01:01:"), str(english))
+    d.ui_lang = "es"
+    spanish = T.parse_pppoe_v6(page())
+    check("airOS 6: labels in Spanish (it reads by position)", spanish == english, str(spanish))
+    saved = dict(S.PPPOE_SESSION)
+    S.PPPOE_SESSION["dns2"] = ""
+    try:
+        no2 = T.parse_pppoe_v6(page())
+    finally:
+        S.PPPOE_SESSION.update(saved)
+    check("airOS 6: no secondary DNS", no2["dns2"] == "" and no2["duration"].startswith("01:01:"),
+          str(no2))
+    d.running["ppp.1.password"] = "wrong"
+    check("airOS 6: Not Connected", T.parse_pppoe_v6(page()) == {"error": "Not Connected"})
 
 
 def unit():
@@ -141,34 +172,8 @@ def unit():
                                                                                        "connected"}
           and T.parse_pppoe_v8({"interfaces": []}) == {"error": "Not connected"}
           and T.parse_pppoe_v8([]) == {"error": tr("Invalid response.")})
-    d = S.Device(6, "ubnt", "ubnt", 1, 10, mode="router")
-    h = S.Handler.__new__(S.Handler)
-    h.server = types.SimpleNamespace(dev=d)
-
-    def page():
-        return h._pppinfo_page({"token": "t"})
-    check("airOS 6: not enabled", T.parse_pppoe_v6(page()) == {"error": "PPPoE is not enabled."})
-    c = T.Config(S.cfg_text(d.running))
-    d.running = S.parse_cfg(applied(c, T.plan_pppoe(c, T.main_iface(c), GOOD)).text())
-    d.ppp_up_at = time.time() - 3700
-    english = T.parse_pppoe_v6(page())
-    check("airOS 6: connected",
-          {k: english.get(k) for k in ("name", "iplocal", "ipremote", "dns1", "dns2")}
-          == {k: S.PPPOE_SESSION[k] for k in ("name", "iplocal", "ipremote", "dns1", "dns2")}
-          and english["duration"].startswith("01:01:"), str(english))
-    d.ui_lang = "es"
-    spanish = T.parse_pppoe_v6(page())
-    check("airOS 6: labels in Spanish (it reads by position)", spanish == english, str(spanish))
-    saved = dict(S.PPPOE_SESSION)
-    S.PPPOE_SESSION["dns2"] = ""
-    try:
-        no2 = T.parse_pppoe_v6(page())
-    finally:
-        S.PPPOE_SESSION.update(saved)
-    check("airOS 6: no secondary DNS", no2["dns2"] == "" and no2["duration"].startswith("01:01:"),
-          str(no2))
-    d.running["ppp.1.password"] = "wrong"
-    check("airOS 6: Not Connected", T.parse_pppoe_v6(page()) == {"error": "Not Connected"})
+    if python_sim_only("test_pppoe: airOS 6's PPPoE page, by S.Handler"):
+        airos6_page()
     check("texts", tr("No connection: the device could not open the PPPoE session.\n\nCheck the "
                       "user, the password and the service name, and that the WAN is connected to "
                       "the modem or to the provider's network.")

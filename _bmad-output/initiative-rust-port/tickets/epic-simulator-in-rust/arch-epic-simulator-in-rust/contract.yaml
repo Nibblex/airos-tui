@@ -135,6 +135,9 @@ control_api:                        # C3 / AD-29
     - method: POST
       path: /__sim/stop
       answers: '{"ok": true}, then the process exits'
+  errors: >-
+    400 {"error": ...} for a field, name or argument it does not know or of the wrong type, with
+    nothing applied; 404 for another /__sim/ path; 500 {"error": ...} where the method raises
   fields:
     read_only: [version, at, now]
     writable: [user, password, pw_hash, restart, test_secs, ip_follow, follow, web_follow, dhcp_ip,
@@ -144,7 +147,8 @@ control_api:                        # C3 / AD-29
                fw_download_started, flash_delay, emerg_reason, provmode_until, pings, speedtest,
                speedtest_speedup, airview_period, airview_frame, airview_at, on_vlan, radio_caps,
                unms_state, kicked_until, test_until, boot, events, ui_lang, ppp_up_at,
-               prev_running, running_cfg_at]
+               prev_running, running_cfg_at, board]
+    board: "the device's own copy of its board's table ({key: value}); a write changes the keys it names"
 
 suites_switch:                      # C4 / AD-29
   env:
@@ -153,7 +157,7 @@ suites_switch:                      # C4 / AD-29
   tests/_common.py:
     S: "airos_simulator (Python), or tests/sim_rust.py (the shim)"
     SIM_CMD: '[sys.executable, airos_simulator/__main__.py], or [AIROS_SIM_BIN]; e2e and test_neighbors_netns.py start it'
-    PYTHON_SIM_ONLY: "the names of the cases skipped with AIROS_SIM=rust, each with its reason"
+    PYTHON_SIM_ONLY: "the names of the cases that need the Python simulator, each with its reason; with AIROS_SIM=rust they are skipped, but for test_discovery.py's, which keeps its one Python device"
   tests/bench/bench.py: "reads AIROS_SIM and AIROS_SIM_BIN itself; its default is E03's decision"
   shim: >-
     tests/sim_rust.py. make_server(...) takes the Python's keyword arguments, starts the binary
@@ -166,10 +170,11 @@ suites_switch:                      # C4 / AD-29
     method calls go to /__sim/call. main(args) runs the binary with args, copies its standard
     output and error to sys.stdout and sys.stderr, and raises SystemExit with its exit code.
     serve_discovery(dev, bind, port) is a call. Data that needs no server (BOARD, MAC, cfg_text,
-    Device used as test data, the frames) comes from the Python simulator.
+    Device used as test data, the frames) comes from the Python simulator; what a test changes in
+    BOARD before it starts a device goes to that device's `board`.
   python_sim_only:
     - {case: "tests/test_app.py: HTTPS through srv.socket wrapped in TLS", reason: "the Rust simulator serves HTTP only"}
-    - {case: "tests/test_discovery.py: an HTTPS simulator through srv.socket", reason: "the Rust simulator serves HTTP only"}
+    - {case: "tests/test_discovery.py: an HTTPS simulator through srv.socket", reason: "the Rust simulator serves HTTP only; with AIROS_SIM=rust this one device of four stays the Python one, and no check is skipped"}
     - {case: "tests/test_limits.py: d.effective_power replaced", reason: "a Python method cannot be replaced in the binary"}
     - {case: "tests/test_pppoe.py: the airOS 6 PPPoE page rendered by S.Handler", reason: "it renders the Python handler's page in-process"}
     - {case: "tests/test_i18n.py: S.detect_language", reason: "a Python function; core-i18n's cargo test covers the Rust one"}

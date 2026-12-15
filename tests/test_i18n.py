@@ -12,7 +12,7 @@ import string
 import sys
 import tempfile
 
-from _common import check, fails, SIM_SOURCES, SOURCES, suite, WORK  # noqa: E402
+from _common import check, fails, python_sim_only, SIM_SOURCES, SOURCES, suite, WORK  # noqa: E402
 T, S, XDG = suite("i18n", lang="en")      # the language choice is what this suite tests
 
 
@@ -85,8 +85,9 @@ try:
     os.environ["AIROS_LANG"] = "fr"
     check("a language without a translation: English", T.detect_language() == "en")
     check("C/POSIX: English", T.detect_language("C") == "en")
-    check("the simulator chooses the same way", S.detect_language("es") == "es"
-          and S.detect_language() == "en")
+    if python_sim_only("test_i18n: S.detect_language"):
+        check("the simulator chooses the same way", S.detect_language("es") == "es"
+              and S.detect_language() == "en")
 finally:
     for k, v in saved.items():
         os.environ.pop(k, None)

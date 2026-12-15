@@ -21,12 +21,13 @@ from _paths import FIXTURES, HERE, ROOT, WORK  # noqa: F401  (the suites take th
 PACKAGE = os.path.join(ROOT, "airos_tui")
 TUI = PACKAGE                                   # python3 TUI …: the program, as it is used
 SIM = os.path.join(ROOT, "airos_simulator", "__main__.py")
-# How the scenarios start the simulator as a process (E01's C4): the Python one (AIROS_SIM
-# unset or python), or with AIROS_SIM=rust the Rust binary, AIROS_SIM_BIN or the debug build of
-# rust/.
+# Which simulator the tests use (E01's C4): the Python one (AIROS_SIM unset or python), or with
+# AIROS_SIM=rust the Rust binary, AIROS_SIM_BIN or the debug build of rust/. SIM_CMD starts it as
+# a process, as the scenarios do; suite() gives it to the suites as S.
 if os.environ.get("AIROS_SIM") not in (None, "python", "rust"):
     sys.exit(f"AIROS_SIM={os.environ['AIROS_SIM']!r}: it is unset, python or rust")
-if os.environ.get("AIROS_SIM") == "rust":
+RUST_SIM = os.environ.get("AIROS_SIM") == "rust"
+if RUST_SIM:
     SIM_BIN = os.environ.get("AIROS_SIM_BIN") or os.path.join(
         ROOT, "rust", "target", "debug", "airos-tui-simulator")
     if not (os.path.isfile(SIM_BIN) and os.access(SIM_BIN, os.X_OK)):
@@ -39,6 +40,25 @@ SOURCES = sorted(glob.glob(os.path.join(PACKAGE, "**", "*.py"), recursive=True))
 SIM_SOURCES = sorted(glob.glob(os.path.join(ROOT, "airos_simulator", "**", "*.py"),
                                 recursive=True))
 
+# The cases that only the Python simulator can serve, each with its reason. With AIROS_SIM=rust
+# they are skipped (python_sim_only), but for test_discovery's: it is one device of four that the
+# same checks look at, so it stays the Python one (python_sim) and nothing is skipped.
+PYTHON_SIM_ONLY = {
+    "test_app: HTTPS, with srv.socket wrapped in TLS": "the Rust simulator serves HTTP only",
+    "test_discovery: an HTTPS simulator, with srv.socket wrapped in TLS":
+        "the Rust simulator serves HTTP only",
+    "test_limits: the device's effective_power replaced":
+        "a Python method cannot be replaced in the binary",
+    "test_pppoe: airOS 6's PPPoE page, by S.Handler":
+        "it renders the Python handler's page in-process",
+    "test_i18n: S.detect_language":
+        "a Python function; core-i18n's cargo test covers the Rust one",
+    "test_firmware: S.fw_update_arg":
+        "a Python function; the binary's --fw-update errors are checked through S.main",
+    "test_neighbors_netns: the simulator as a library, at 10.77.0.5":
+        "the command line takes 127.0.0.0/8 only",
+}
+
 fails = []
 
 
@@ -47,6 +67,23 @@ def check(name, cond, detail=""):
                                                        else ""))
     if not cond:
         fails.append(name)
+
+
+def python_sim_only(case):
+    """Whether to run a case of PYTHON_SIM_ONLY; with AIROS_SIM=rust it is skipped, saying so."""
+    reason = PYTHON_SIM_ONLY[case]
+    if RUST_SIM:
+        print(f"  SKIP {case} [{reason}]")
+    return not RUST_SIM
+
+
+def python_sim(case):
+    """The Python simulator, whatever AIROS_SIM says, for a case of PYTHON_SIM_ONLY that is not
+    skipped; with AIROS_SIM=rust it says so."""
+    reason = PYTHON_SIM_ONLY[case]
+    if RUST_SIM:
+        print(f"  PYTHON {case} [{reason}]")
+    return importlib.import_module("airos_simulator")
 
 
 def _modules(name="airos_tui"):
@@ -107,7 +144,8 @@ class Package:
 
 def suite(name, lang="es"):
     """Prepare a suite: its own XDG_DATA_HOME (where the program keeps its backups), the
-    program and the simulator speaking lang. Returns (T, S, the XDG folder)."""
+    program and the simulator speaking lang. Returns (T, S, the XDG folder): S is the Python
+    simulator or, with AIROS_SIM=rust, the Rust one in its place (sim_rust.py)."""
     xdg = os.path.join(WORK, f"xdg-{name}")
     shutil.rmtree(xdg, ignore_errors=True)
     os.environ["XDG_DATA_HOME"] = xdg          # before importing: BACKUP_DIR depends on it
@@ -119,7 +157,7 @@ def suite(name, lang="es"):
     T = Package()
     T.set_language(lang)
     os.environ["AIROS_LANG"] = lang            # main() picks the language again
-    import airos_simulator as S
+    S = importlib.import_module("sim_rust" if RUST_SIM else "airos_simulator")
     return T, S, xdg
 
 

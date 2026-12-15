@@ -4,20 +4,24 @@
 //! until it is killed (SIGTERM ends it).
 //!
 //! The Rust-only flags (`--journal`, `--control`, `--bind`, `--sim-passwords`) come after the
-//! Python's. `--control` and `--sim-passwords` are accepted and wait for story 1.12.
+//! Python's. With `--control`, the process also ends when its standard input does: whoever
+//! controls the simulator holds the other end, so it never outlives them.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::thread;
 
 use airos_tui_core_i18n::port::catalog::{Arg, detect_language_from, set_language, tr};
 use airos_tui_sim_data::port::pyrandom::Random;
 use airos_tui_sim_data::port::{py, tables};
 
 use crate::argparse::{Action, Choices, Exit, Kind, Namespace, Parser, PyInt, Type, Value};
+use crate::control::Stop;
 use crate::device::Int;
 use crate::journal::Journal;
+use crate::passwords;
 use crate::server::{Make, MakeError, make_server};
 
 /// The program's name when the process gives none.
@@ -363,7 +367,9 @@ struct Args {
     lang: Option<String>,
     seed: Option<PyInt>,
     journal: Option<String>,
+    control: bool,
     bind: Option<String>,
+    sim_passwords: Option<String>,
 }
 
 fn int(value: i64) -> PyInt {
@@ -420,7 +426,9 @@ impl Args {
             lang: text("lang"),
             seed: number("seed"),
             journal: text("journal"),
+            control: on("control"),
             bind: text("bind"),
+            sim_passwords: text("sim_passwords"),
         }
     }
 }
@@ -496,6 +504,18 @@ pub fn run(
             }
         },
     };
+    if let Some(path) = a.sim_passwords.as_deref()
+        && let Err(e) = passwords::share(Path::new(path))
+    {
+        let message = tr(
+            "Could not save {path}: {error}",
+            &[
+                ("path", Arg::Str(path)),
+                ("error", Arg::Str(&e.to_string())),
+            ],
+        );
+        return fail(format!("--sim-passwords: {message}"), out, err);
+    }
     let test_secs = match a.test_time.value {
         Some(value) => Int::Small(value),
         None => Int::Big(a.test_time.text.clone()),
@@ -523,6 +543,9 @@ pub fn run(
         first_setup: a.first_setup,
         factory_password: a.factory_password,
         journal,
+        control: a
+            .control
+            .then(|| -> Stop { Box::new(|| std::process::exit(0)) }),
     });
     let cannot_listen = |host: &str, port: &PyInt, error: &str, err: &mut dyn Write| {
         let address = format!("{host}:{}", port.text);
@@ -609,8 +632,20 @@ pub fn run(
         let _ = writeln!(out, "{line}");
     }
     let _ = out.flush();
+    if a.control
+        && let Err(e) = thread::Builder::new().spawn(exit_with_stdin)
+    {
+        let _ = writeln!(err, "{e}");
+        return 1;
+    }
     simulator.serve_forever();
     0
+}
+
+/// Ends the process once its standard input does.
+fn exit_with_stdin() {
+    let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
+    std::process::exit(0);
 }
 
 /// `airos-tui-simulator`'s entry point: the process's arguments through lexopt (AD-16), its

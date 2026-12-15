@@ -14,7 +14,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from _common import check, FakeUI, fails, suite  # noqa: E402
+from _common import check, FakeUI, fails, python_sim_only, suite  # noqa: E402
 T, S, XDG = suite("firmware")
 tr = T.tr
 T.UPGRADE_POLL_DELAY = 0      # (it asks at once: what answers then may be the old firmware)
@@ -259,16 +259,17 @@ def check_and_download():
 
 def simulator_option():
     print("=== the simulator: --fw-update ===")
-    check("the version, as its update server gives it", [S.fw_update_arg(v) for v in (
-        "v8.7.20", "8.7.20", "WA.v8.7.20", " wa.V8.7.21 ", "offline", "OFFLINE")]
-          == ["WA.v8.7.20"] * 3 + ["WA.v8.7.21", "offline", "offline"])
-    bad = []
-    for value in ("8.7", "latest", "v8.7.20.1", ""):
-        try:
-            S.fw_update_arg(value)
-        except ValueError:
-            bad.append(value)
-    check("  (and not what is not a version)", bad == ["8.7", "latest", "v8.7.20.1", ""])
+    if python_sim_only("test_firmware: S.fw_update_arg"):
+        check("the version, as its update server gives it", [S.fw_update_arg(v) for v in (
+            "v8.7.20", "8.7.20", "WA.v8.7.20", " wa.V8.7.21 ", "offline", "OFFLINE")]
+              == ["WA.v8.7.20"] * 3 + ["WA.v8.7.21", "offline", "offline"])
+        bad = []
+        for value in ("8.7", "latest", "v8.7.20.1", ""):
+            try:
+                S.fw_update_arg(value)
+            except ValueError:
+                bad.append(value)
+        check("  (and not what is not a version)", bad == ["8.7", "latest", "v8.7.20.1", ""])
     said = []
     for args in (["--airos", "6", "--fw-update", "v8.7.20"], ["--fw-update", "latest"]):
         err = io.StringIO()

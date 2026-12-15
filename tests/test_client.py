@@ -1,5 +1,5 @@
 """Tests of airos-tui's HTTP client against the simulator (airOS 8 and 6), and of the
-simulator's --seed."""
+simulator's --seed and its port when it is taken."""
 import contextlib
 import glob
 import http.client
@@ -428,9 +428,28 @@ def seeded_sessions(port):
                                                  for x in one + other), str((one, other)))
 
 
+def taken_port(port):
+    print("\n=== simulator: its port taken ===")
+    srv = start(8, port)
+    try:
+        dev = T.AirOS(f"http://127.0.0.1:{port}", "ubnt", "ubnt")
+        dev.connect()
+        try:
+            S.make_server(8, port)
+            error = None
+        except (OSError, RuntimeError) as e:    # (the Rust one's is a RuntimeError)
+            error = e
+        check("at the port of a live simulator another one does not start, and the first one still "
+              "answers", error is not None and dev.ping() and srv.dev.user == "ubnt", repr(error))
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
 if __name__ == "__main__":
     offline_tests()
     seeded_sessions(18092)
+    taken_port(18093)
     probe_without_session(18090, 18091)
     run_common(8, 18088)
     srv6, dev6 = run_common(6, 18086)

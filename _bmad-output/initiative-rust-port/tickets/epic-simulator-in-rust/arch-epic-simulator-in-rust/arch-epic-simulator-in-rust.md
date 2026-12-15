@@ -279,9 +279,11 @@ The local decisions continue above the spine's AD-20. None moves a key result, a
   | `S.main(args)` | The shim runs the binary with `args`, copies its standard output and error, and raises `SystemExit` with its exit code |
   | `SIM_PASSWORDS` across simulators | One `--sim-passwords FILE` per test process. Each binary appends the hashes it makes and reads the file on lookup. The shim also writes the Python registry's entries before each start and each control request |
   | `S.Device(...)` as test data; `cfg_text`, `BOARD`, `MAC`, the frames | The Python simulator, unchanged: no server is involved |
+  | `S.BOARD[8][...] =` before a device starts (`test_wireless.py`) | The shim sends what differs to C3's `board` field (amended 2026-12-15, story 12) |
+  | `d.discovered` replaced (`test_tools.py`) | The suite replaces the client's `device_discovery` instead (amended 2026-12-15, story 12) |
 
 - **Rule:** Seven cases run only against the Python simulator, each named with its reason in `PYTHON_SIM_ONLY` (C4): the TLS wrap of `srv.socket` in `test_app.py` and in `test_discovery.py`; the replaced `effective_power` in `test_limits.py`; the `S.Handler` page in `test_pppoe.py`; `S.detect_language` in `test_i18n.py`; `S.fw_update_arg` in `test_firmware.py`; the library simulator at 10.77.0.5 in `test_neighbors_netns.py`.
-- **Rule:** The epic's "Python suites pass" means: every suite and every e2e scenario passes with `AIROS_SIM=rust`, with only those seven cases skipped. Each skipped case still passes against the Python simulator.
+- **Rule:** The epic's "Python suites pass" means: every suite and every e2e scenario passes with `AIROS_SIM=rust`, with only those seven cases excepted. Each still passes against the Python simulator. Six are skipped; in `test_discovery.py` the one HTTPS device of four stays the Python one, so its six shared checks run (amended 2026-12-15, story 12).
 
 ### AD-30 — Raw Ethernet frames with pnet_datalink
 - **Binds:** E01; constrains E02
