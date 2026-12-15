@@ -6,8 +6,8 @@
 //! longer has is closed with no answer and its body unread, then the body is read and the web of
 //! the device's version answers. A control request (C3, `control.rs`), with `--control` only,
 //! leaves that order before the lock and the tick. `-v` logs each answer as `http.server` does; the
-//! journal (C2) records each request after its answer is written, or after the connection closed
-//! without one.
+//! journal (C2) records each request before its answer's first byte, or before its connection
+//! closes without one, so whoever has seen a request's outcome finds its line.
 //! Other things take the device's lock apart from a request's own: `/api/fw/download`, which
 //! releases it while its download lasts and takes it again to answer, the flash timer's thread,
 //! and the threads that `make_server` starts where asked: the discovery responder
@@ -26,13 +26,13 @@ use std::time::Duration;
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use indexmap::IndexSet;
 
-use crate::announce::serve_announcements;
+use crate::announce::Announcer;
 use crate::clock;
 use crate::control::{self, Stop};
 use crate::device::{Device, Int, Setup, Task};
-use crate::discovery::serve_discovery;
+use crate::discovery::Responder;
 use crate::http::{self, Answer, Head, Read0, Response, Unsent};
-use crate::journal::{HttpEntry, Journal};
+use crate::journal::{Cause, HttpEntry, Journal};
 use crate::web6;
 use crate::web8::{self, Request, Step};
 
@@ -121,6 +121,8 @@ pub enum MakeError {
     Discovery(String),
     /// The announcements could not start (`AnnounceError`): `str()` of Python's `OSError`.
     Announce(String),
+    /// The journal could not be emptied.
+    Journal(String),
 }
 
 /// A simulator ready to serve: its first listener and what the requests share.
@@ -196,8 +198,10 @@ fn listen(ip: &str, port: i64) -> Result<TcpListener, String> {
     TcpListener::bind(loopback(ip, port)?).map_err(|e| e.to_string())
 }
 
-/// `make_server` (`server.py:168-220`): the first listener, then the discovery responder, then
-/// the announcements; whichever fails, the listener closes.
+/// `make_server` (`server.py`): the first listener, then the discovery responder, then the
+/// announcements; whichever fails, the listener closes. They open first, and only once all of them
+/// are open is the journal emptied and do their threads start: a simulator that cannot start leaves
+/// the journal of the one that runs as it was.
 pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
     let mut dev = Device::new(&Setup {
         version: make.version,
@@ -252,11 +256,27 @@ pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
     }
     let weak = Arc::downgrade(&shared);
     shared.device().timer = Some(Box::new(move |delay, task| timer(&weak, delay, task)));
-    if let Some(port) = make.discovery_port.filter(|&port| port != 0) {
-        serve_discovery(&shared, "127.0.0.1", port).map_err(MakeError::Discovery)?;
+    let responder = make
+        .discovery_port
+        .filter(|&port| port != 0)
+        .map(|port| Responder::open("127.0.0.1", port).map_err(MakeError::Discovery))
+        .transpose()?;
+    let announcer = make
+        .announce
+        .filter(|name| !name.is_empty())
+        .map(|interface| Announcer::open(interface).map_err(MakeError::Announce))
+        .transpose()?;
+    if let Some(journal) = &shared.journal {
+        journal
+            .empty()
+            .map_err(|e| MakeError::Journal(e.to_string()))?;
     }
-    if let Some(interface) = make.announce.filter(|name| !name.is_empty()) {
-        serve_announcements(&shared, interface, make.announce_every)
+    if let Some(responder) = responder {
+        responder.start(&shared).map_err(MakeError::Discovery)?;
+    }
+    if let Some(announcer) = announcer {
+        announcer
+            .start(&shared, make.announce_every)
             .map_err(MakeError::Announce)?;
     }
     Ok(Simulator {
@@ -338,18 +358,27 @@ fn serve(listener: TcpListener, shared: &Arc<Shared>) {
     let Ok(local) = listener.local_addr() else {
         return;
     };
-    for stream in listener.incoming() {
-        let Ok(stream) = stream else {
+    loop {
+        // (the peer from here: a connection already reset no longer tells it)
+        let Ok((stream, peer)) = listener.accept() else {
             continue;
         };
         let shared = Arc::clone(shared);
-        let _ = thread::Builder::new().spawn(move || connection(&shared, stream, local));
+        let _ = thread::Builder::new().spawn(move || connection(&shared, stream, local, peer));
     }
 }
 
 /// A line on standard error (`[sim] …` and the failures), ignoring a closed one.
 pub(crate) fn say(line: &str) {
     let _ = writeln!(io::stderr(), "{line}");
+}
+
+/// The line on standard error of a request, or a datagram, that could not be handled.
+pub(crate) fn request_failed(peer: &str, error: &str) {
+    say(&tr(
+        "The request from {peer} failed: {error}",
+        &[("peer", Arg::Str(peer)), ("error", Arg::Str(error))],
+    ));
 }
 
 /// The path and the query of a request target, for the journal, also where Python never splits
@@ -380,6 +409,7 @@ impl Conn<'_> {
         head: &'b Head,
         path: &'b str,
         query: &'b [(String, String)],
+        status: Result<u16, Cause>,
     ) -> HttpEntry<'b> {
         HttpEntry {
             t: self.t,
@@ -393,7 +423,7 @@ impl Conn<'_> {
             files: &[],
             body: None,
             declared: None,
-            status: None,
+            status,
         }
     }
 
@@ -424,39 +454,23 @@ impl Conn<'_> {
             say(&format!("[sim] code {code}, message {message}"));
         }
         self.log(head, code);
-        let _ = stream.write_all(&response.bytes);
         let (path, query) = path_and_query(&head.path);
-        self.journal(HttpEntry {
-            status: Some(code),
-            ..self.entry(head, &path, &query)
-        });
-    }
-
-    /// A request closed with no answer: a handler's exception (`error`) as a line on standard
-    /// error; the connection closed, then the request journaled unanswered (C2's order).
-    fn unanswered(&self, stream: &mut TcpStream, entry: HttpEntry<'_>, error: Option<&str>) {
-        if let Some(error) = error {
-            say(&tr(
-                "The request from {peer} failed: {error}",
-                &[("peer", Arg::Str(&self.peer)), ("error", Arg::Str(error))],
-            ));
-        }
-        let _ = stream.shutdown(Shutdown::Write);
-        self.journal(entry);
+        self.journal(self.entry(head, &path, &query, Ok(code)));
+        let _ = stream.write_all(&response.bytes);
     }
 }
 
-/// One connection: one request, then the connection closes (HTTP/1.0).
-fn connection(shared: &Arc<Shared>, mut stream: TcpStream, local: SocketAddr) {
-    let peer = stream
-        .peer_addr()
-        .map_or_else(|_| "?".to_owned(), |peer| peer.to_string());
+/// One connection: one request, then the connection closes (HTTP/1.0). One that breaks before its
+/// head is whole gives no request: a line on standard error, and none in the journal.
+fn connection(shared: &Arc<Shared>, mut stream: TcpStream, local: SocketAddr, peer: SocketAddr) {
+    let peer = peer.to_string();
     let Ok(reading) = stream.try_clone() else {
         return;
     };
     let mut reader = BufReader::new(reading);
-    let Ok(read) = http::read_head(&mut reader) else {
-        return;
+    let read = match http::read_head(&mut reader) {
+        Ok(read) => read,
+        Err(e) => return request_failed(&peer, &format!("OSError: {e}")),
     };
     let conn = Conn {
         shared,
@@ -493,63 +507,58 @@ fn connection(shared: &Arc<Shared>, mut stream: TcpStream, local: SocketAddr) {
     let _ = stream.shutdown(Shutdown::Write);
 }
 
-/// `_handle(method)` (`server.py:69-84`), under the device's lock until the answer is written.
+/// `_handle(method)` (`server.py`), under the device's lock until the answer is written. Where it
+/// returns without one, `connection` closes the connection.
 fn handle(conn: &Conn<'_>, head: &Head, reader: &mut impl io::BufRead, stream: &mut TcpStream) {
     let mut dev = conn.shared.device();
     let (journal_path, journal_query) = path_and_query(&head.path);
     // every unanswered entry: the declared Content-Length (or null), no body, no form
-    let unanswered = || HttpEntry {
-        declared: http::content_length(head).ok().flatten(),
-        ..conn.entry(head, &journal_path, &journal_query)
+    let unanswered = |cause| {
+        conn.journal(HttpEntry {
+            declared: http::content_length(head).ok().flatten(),
+            ..conn.entry(head, &journal_path, &journal_query, Err(cause))
+        });
+    };
+    // a handler's exception: its text on standard error too
+    let failed = |error: &str| {
+        request_failed(&conn.peer, error);
+        unanswered(Cause::Failed);
     };
     if let Err(e) = dev.tick() {
-        return conn.unanswered(stream, unanswered(), Some(&e));
+        return failed(&e);
     }
     if clock::now() < dev.down_until {
-        return conn.unanswered(stream, unanswered(), None); // restarting: no answer
+        return unanswered(Cause::Restarting);
     }
     if dev.follow {
         let here = (conn.local.ip().to_string(), i64::from(conn.local.port()));
         match dev.endpoints() {
-            Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
-            // the device no longer has this IP or port
-            Ok(endpoints) if !endpoints.contains(&here) => {
-                return conn.unanswered(stream, unanswered(), None);
-            }
+            Err(e) => return failed(&e),
+            Ok(endpoints) if !endpoints.contains(&here) => return unanswered(Cause::Moved),
             Ok(_) => {}
         }
     }
     let (path, query) = match http::urlsplit(&head.path) {
         Ok((path, query)) => (path, http::parse_qsl(&query)),
-        Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
+        Err(e) => return failed(&e),
     };
     let mut body = None;
     let (mut form, mut files) = (Vec::new(), Vec::new());
     if head.command == "POST" {
         let length = match http::content_length(head) {
             Ok(length) => length.unwrap_or(0),
-            Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
+            Err(e) => return failed(&e),
         };
         let raw = match http::read_body(reader, length) {
             Ok(raw) => raw,
-            Err(e) => {
-                let error = format!("OSError: {e}");
-                return conn.unanswered(stream, unanswered(), Some(&error));
-            }
+            Err(e) => return failed(&format!("OSError: {e}")),
         };
         (form, files) = http::parse_body(head.header("Content-Type").unwrap_or(""), &raw);
         body = Some(raw);
     }
-    let read = |status: Option<u16>| HttpEntry {
-        form: &form,
-        files: &files,
-        body: body.as_deref(),
-        status,
-        ..conn.entry(head, &path, &query)
-    };
     let sid = match http::cookie(head.header("Cookie").unwrap_or(""), &web8::cookie_name()) {
         Ok(sid) => sid,
-        Err(e) => return conn.unanswered(stream, unanswered(), Some(&e)),
+        Err(e) => return failed(&e),
     };
     let request = Request {
         method: &head.command,
@@ -585,12 +594,17 @@ fn handle(conn: &Conn<'_>, head: &Head, reader: &mut impl io::BufRead, stream: &
             if let Some(status) = status {
                 conn.log(head, status);
             }
-            conn.unanswered(stream, unanswered(), Some(&error));
+            failed(&error);
         }
         Ok(response) => {
             conn.log(head, response.status);
+            conn.journal(HttpEntry {
+                form: &form,
+                files: &files,
+                body: body.as_deref(),
+                ..conn.entry(head, &path, &query, Ok(response.status))
+            });
             let _ = stream.write_all(&response.bytes);
-            conn.journal(read(Some(response.status)));
         }
     }
     drop(dev);

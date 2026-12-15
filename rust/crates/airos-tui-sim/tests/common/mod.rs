@@ -6,9 +6,10 @@
 
 #![allow(dead_code)] // (each test binary uses some of them)
 
-use std::io::{Read, Write};
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::thread::sleep;
@@ -68,6 +69,32 @@ pub fn exchange(at: &str, raw: &[u8]) -> R<Vec<u8>> {
     let mut out = Vec::new();
     stream.read_to_end(&mut out).map_err(|e| e.to_string())?;
     Ok(out)
+}
+
+/// A request's answer, read by its `Content-Length` and not to the end of the connection: as soon
+/// as a client can have it. `exchange` has it once the server has closed, which is later.
+pub fn answered(at: &str, raw: &[u8]) -> R<Reply> {
+    let mut stream = TcpStream::connect(at).map_err(|e| e.to_string())?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(60)))
+        .map_err(|e| e.to_string())?;
+    stream.write_all(raw).map_err(|e| e.to_string())?;
+    let mut reader = BufReader::new(stream);
+    let mut bytes = Vec::new();
+    while !bytes.ends_with(b"\r\n\r\n") {
+        let read = reader.read_until(b'\n', &mut bytes);
+        if read.map_err(|e| e.to_string())? == 0 {
+            return Err("the answer ends in its head".into());
+        }
+    }
+    let length = parse(&bytes)?
+        .header("Content-Length")
+        .and_then(|length| length.parse().ok())
+        .ok_or("no Content-Length")?;
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).map_err(|e| e.to_string())?;
+    bytes.extend(body);
+    parse(&bytes)
 }
 
 /// Whether a request to `at` gets no answer (the device restarting).
@@ -236,9 +263,9 @@ pub fn writecfg_form(
     Ok(form)
 }
 
-/// The journal's lines once it has `n`: an unanswered request's line is written after the
-/// close that the client sees.
-pub fn wait_lines(path: &std::path::Path, n: usize) -> R<Vec<Value>> {
+/// The journal's lines once it has `n`. A client that has seen its request's outcome finds its
+/// line; the wait is for what has none to see, such as a datagram with no reply.
+pub fn wait_lines(path: &Path, n: usize) -> R<Vec<Value>> {
     for _ in 0..1500 {
         let lines = read_lines(path)?;
         if lines.len() >= n {
@@ -249,11 +276,37 @@ pub fn wait_lines(path: &std::path::Path, n: usize) -> R<Vec<Value>> {
     read_lines(path)
 }
 
-pub fn read_lines(path: &std::path::Path) -> R<Vec<Value>> {
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+pub fn read_lines(path: &Path) -> R<Vec<Value>> {
+    json_lines(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)
+}
+
+fn json_lines(text: &str) -> R<Vec<Value>> {
     text.lines()
-        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
+        .map(|l| serde_json::from_str(l).map_err(|e| format!("{e}: {l:?}")))
         .collect()
+}
+
+/// What a journal gains, from the moment this is made: only the new bytes are read each time.
+pub struct Tail(File);
+
+impl Tail {
+    pub fn new(path: &Path) -> R<Tail> {
+        let mut file = File::open(path).map_err(|e| e.to_string())?;
+        file.seek(SeekFrom::End(0)).map_err(|e| e.to_string())?;
+        Ok(Tail(file))
+    }
+
+    /// The lines written since the last call, each of them whole.
+    pub fn new_lines(&mut self) -> R<Vec<Value>> {
+        let mut text = String::new();
+        self.0
+            .read_to_string(&mut text)
+            .map_err(|e| e.to_string())?;
+        if !text.is_empty() && !text.ends_with('\n') {
+            return Err(format!("a line cut short: {text:?}"));
+        }
+        json_lines(&text)
+    }
 }
 
 /// A folder of this test's own under the system's temporary one.

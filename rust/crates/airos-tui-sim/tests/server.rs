@@ -173,6 +173,7 @@ fn while_restarting_requests_close_with_no_answer_and_are_journaled() -> R<()> {
     let last: Vec<Value> = lines[lines.len() - 2..].to_vec();
     assert_eq!(last[0]["answered"], false);
     assert_eq!(last[0]["status"], Value::Null);
+    assert_eq!(last[0]["cause"], "restarting");
     assert_eq!(last[0]["body_size"], 9);
     assert_eq!(last[0]["body_sha256"], Value::Null);
     assert_eq!(last[0]["form"], serde_json::json!([]));
@@ -294,6 +295,7 @@ fn the_journal_is_truncated_private_and_a_line_per_request_at_once() -> R<()> {
         "body_sha256",
         "answered",
         "status",
+        "cause",
     ];
     assert_eq!(keys, order);
     assert_eq!(first["at"], format!("127.0.0.166:{PORT}"));
@@ -307,6 +309,7 @@ fn the_journal_is_truncated_private_and_a_line_per_request_at_once() -> R<()> {
         (first["answered"].clone(), first["status"].clone()),
         (true.into(), 200.into())
     );
+    assert_eq!(first["cause"], Value::Null);
     assert_eq!(
         lines[1]["form"],
         serde_json::json!([["username", "ubnt"], ["password", "x"]])

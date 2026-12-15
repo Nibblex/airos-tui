@@ -381,6 +381,14 @@ pub fn int_of_float(x: f64) -> Result<i64, String> {
     Ok(x.trunc() as i64)
 }
 
+/// `int(x) + 86400 * 3`, `status.cgi`'s uptime. Past `i64` it is the nearest one, where the Python
+/// writes every digit: a known difference, which the maintainer accepted.
+fn uptime(x: f64) -> Result<i64, String> {
+    int_of_float(x)?; // (its errors)
+    let up = (x.trunc() as i128).saturating_add(86400 * 3);
+    Ok(up.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64)
+}
+
 /// A float in JSON: a number, or `sim-data`'s `$num` marker for what JSON lacks.
 pub fn float_json(x: f64) -> Value {
     match x {
@@ -711,7 +719,7 @@ impl Device {
             self.pw_hash = get(&self.running, "users.1.password")
                 .unwrap_or("")
                 .to_owned();
-            self.password = passwords::password_of(&self.pw_hash)?;
+            self.password = passwords::password_of(&self.pw_hash);
         }
         self.soft_restart(1.0)?;
         self.events.push("backup-applied".into());
@@ -1529,7 +1537,7 @@ impl Device {
     fn status_v6(&self) -> Result<Value, String> {
         let c = &self.running;
         let ap = get(c, "radio.1.mode").unwrap_or("").to_lowercase() == "master";
-        let up = int_of_float(clock::now() - self.boot)? + 86400 * 3;
+        let up = uptime(clock::now() - self.boot)?;
         let host = json!({"hostname": self.host_name(),
                           "devmodel": "NanoStation M5 (simulated) ",
                           "fwversion": "v6.3.16", "fwprefix": "XW",
@@ -1558,7 +1566,7 @@ impl Device {
         let c = &self.running;
         let now = clock::now();
         let ap = get(c, "radio.1.mode").unwrap_or("").to_lowercase() == "master";
-        let up = int_of_float(now - self.boot)? + 86400 * 3;
+        let up = uptime(now - self.boot)?;
         let name = self.host_name();
         let height = match get(c, "system.height").filter(|v| !v.is_empty()) {
             Some(text) => float_json(py_float(text)?),

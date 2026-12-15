@@ -1,21 +1,24 @@
 //! The control API (C3; E01-REQ-43 to 43.5, 37, 44) and the passwords that simulators share
 //! (E01-REQ-28): every field written and read back, as the Python's attribute is in JSON; a change's
 //! parts in their order, and nothing of a wrong one made; the calls, against the Python's methods;
-//! and what a control request leaves alone: the test mode, the journal, the log.
+//! and what a control request leaves alone: the test mode, the journal, the log. And `/status.cgi`
+//! for any time the device may have started at (E01-REQ-55.2), which only the control API sets.
 //!
 //! What ends the process is checked on a process: the test `a_simulator_of_its_own` is one, when
 //! another test runs it with its command line.
 
 mod common;
 
-use std::io::{Read, Write};
+use std::fs::OpenOptions;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread::sleep;
+use std::sync::mpsc::channel;
+use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use airos_tui_sim::clock;
@@ -85,8 +88,13 @@ fn still(mut state: Value) -> Value {
     state
 }
 
-/// C3's writable fields, each with values for an airOS 8 device.
-fn writable() -> Vec<(&'static str, Vec<Value>)> {
+/// C3's writable fields, each with values for a device of this version.
+fn writable(version: i64) -> Vec<(&'static str, Vec<Value>)> {
+    let sessions = if version == 8 {
+        json!({"b": {"csrf": "t"}, "a": {"csrf": "u"}})
+    } else {
+        json!({"b": {"auth": true, "token": "t"}, "a": {"auth": false, "token": "u"}})
+    };
     let cfg = json!({"z": "1", "a": "ñ \"x\"\n", "$int": "5", "": ""});
     let time = || vec![json!(1765000000.25), json!(0.0), json!(null)];
     let on = || vec![json!(true), json!(false)];
@@ -114,14 +122,7 @@ fn writable() -> Vec<(&'static str, Vec<Value>)> {
         ("saved", vec![cfg.clone()]),
         ("system", vec![cfg.clone()]),
         ("modified", on()),
-        (
-            "sessions",
-            vec![
-                json!({"b": {"csrf": "t"}, "a": {"csrf": "u"}}),
-                json!({"c": {"auth": true, "token": "v"}}),
-                json!({}),
-            ],
-        ),
+        ("sessions", vec![sessions, json!({})]),
         ("down_until", float()),
         ("wizard", on()),
         ("setup_pending", on()),
@@ -190,7 +191,7 @@ for line in sys.stdin:
         let mut ours = state(&at)?;
         let fields = ours.as_object().ok_or("no state")?;
         let found: Vec<&str> = fields.keys().map(String::as_str).collect();
-        let writable = writable();
+        let writable = writable(version);
         let named = writable.iter().map(|(name, _)| *name);
         let named = ["version", "at", "now"].into_iter().chain(named);
         assert_eq!(found, named.chain(["board"]).collect::<Vec<_>>());
@@ -215,16 +216,19 @@ for line in sys.stdin:
 
 #[test]
 fn each_field_takes_its_values_and_no_other_field_changes() -> R<()> {
-    let (_, at) = controlled(8, "127.0.0.162")?;
-    let mut expected = still(state(&at)?);
-    for (name, values) in writable() {
-        for value in values {
-            expected[name] = value.clone();
-            let after = change(&at, &json!({"set": {name: value}}))?;
-            assert_eq!(still(after), expected, "{name}");
+    for (version, bind) in [(6, "127.0.0.179"), (8, "127.0.0.162")] {
+        let (_, at) = controlled(version, bind)?;
+        let mut expected = still(state(&at)?);
+        for (name, values) in writable(version) {
+            for value in values {
+                expected[name] = value.clone();
+                let after = change(&at, &json!({"set": {name: value}}))?;
+                assert_eq!(still(after), expected, "{version} {name}");
+            }
         }
+        assert_eq!(still(state(&at)?), expected);
     }
-    assert_eq!(still(state(&at)?), expected);
+    let at = format!("127.0.0.162:{CONTROL_PORT}");
     // the order of a configuration is the request's
     change(
         &at,
@@ -244,6 +248,146 @@ fn each_field_takes_its_values_and_no_other_field_changes() -> R<()> {
     let after = change(&at, &json!({"set": {"airview_period": 0, "test_until": 5}}))?;
     assert_eq!(after["airview_period"], json!(0.0));
     assert_eq!(after["test_until"], json!(5.0));
+    Ok(())
+}
+
+#[test]
+fn a_session_of_the_other_version_is_refused() -> R<()> {
+    let v8 = json!({"a": {"csrf": "t"}});
+    let v6 = json!({"a": {"auth": true, "token": "t"}});
+    for (version, bind, other, error) in [
+        (8, "127.0.0.180", &v6, "airOS 8's (csrf) are needed"),
+        (
+            6,
+            "127.0.0.181",
+            &v8,
+            "airOS 6's (auth and token) are needed",
+        ),
+    ] {
+        let (_, at) = controlled(version, bind)?;
+        let before = still(state(&at)?);
+        let body = json!({"events": {"append": ["made"]}, "set": {"sessions": other}});
+        let answer = ask(&at, "POST", "state", &body.to_string())?;
+        assert_eq!(
+            answer,
+            (400, json!({"error": format!("sessions: {error}")}))
+        );
+        assert_eq!(still(state(&at)?), before);
+    }
+    Ok(())
+}
+
+/// The state's text: a JSON reader that is not Python's takes no bare float.
+fn state_text(at: &str, body: Option<&str>) -> R<String> {
+    let method = if body.is_some() { "POST" } else { "GET" };
+    let reply = request(at, method, "/__sim/state", body.unwrap_or_default(), None)?;
+    match reply.status {
+        200 => Ok(reply.body),
+        status => Err(format!("{status}: {}", reply.body)),
+    }
+}
+
+#[test]
+fn every_float_goes_out_and_comes_in() -> R<()> {
+    let (_, at) = controlled(8, "127.0.0.182")?;
+    for bare in ["NaN", "Infinity", "-Infinity"] {
+        let map = format!("{{\"x\": {bare}, \"NaN \\\"\": 1.5}}");
+        let test = format!(
+            "{{\"ticket\": 1, \"start\": {bare}, \"duration\": 2, \"direction\": \"rx NaN\"}}"
+        );
+        for (name, value) in [
+            ("restart", bare),
+            ("down_until", bare),
+            ("survey_until", bare),
+            ("fw_download_seconds", bare),
+            ("fw_download_started", bare),
+            ("flash_delay", bare),
+            ("provmode_until", bare),
+            ("speedtest_speedup", bare),
+            ("airview_period", bare),
+            ("airview_at", bare),
+            ("test_until", bare),
+            ("boot", bare),
+            ("ppp_up_at", bare),
+            ("running_cfg_at", bare),
+            ("kicked_until", &map),
+            ("speedtest", &test),
+        ] {
+            let pair = format!("\"{name}\": {value}");
+            let after = state_text(&at, Some(&format!("{{\"set\": {{{pair}}}}}")))?;
+            assert!(after.contains(&pair), "{pair}: {after}");
+            assert!(state_text(&at, None)?.contains(&pair), "{pair}");
+        }
+    }
+    // in a text they are text, also after what looks like its end
+    let texts = json!({"events": {"append": ["NaN", "\"Infinity", "\\", "-Infinity"]}});
+    state_text(&at, Some(&texts.to_string()))?;
+    let events = r#""events": ["NaN", "\"Infinity", "\\", "-Infinity"]"#;
+    assert!(state_text(&at, None)?.contains(events));
+    Ok(())
+}
+
+#[test]
+fn status_cgi_answers_for_every_boot_that_the_python_answers_for() -> R<()> {
+    /// Its uptime, as the nearest 64-bit integer, or `null` where it raises.
+    const UPTIMES: &str = r#"
+import json
+from airos_simulator.device import Device
+for line in sys.stdin:
+    version, boot = json.loads(line)
+    d = Device(version, "ubnt", "ubnt", 0.4, 180)
+    d.running["ntpclient.status"] = "disabled"
+    d.boot = boot
+    try:
+        up = max(-2**63, min(2**63 - 1, d.status()["host"]["uptime"]))
+    except (OverflowError, ValueError):
+        up = None
+    print(json.dumps(up))
+"#;
+    // (each so far from now that the clock does not change its uptime)
+    const BOOTS: [&str; 8] = [
+        "-1e300",
+        "1e300",
+        "-1.7e308",
+        "1.7e308",
+        "-9.3e18",
+        "NaN",
+        "Infinity",
+        "-Infinity",
+    ];
+    let sessions = [
+        json!({"s": {"csrf": "t"}}),
+        json!({"s": {"auth": true, "token": "t"}}),
+    ];
+    let mut answers = 0;
+    for ((version, bind), sessions) in [(8, "127.0.0.183"), (6, "127.0.0.184")]
+        .into_iter()
+        .zip(sessions)
+    {
+        let input: String = BOOTS
+            .iter()
+            .map(|boot| format!("[{version}, {boot}]\n"))
+            .collect();
+        let theirs = python(UPTIMES, &input)?;
+        assert_eq!(theirs.lines().count(), BOOTS.len());
+        let (_, at) = controlled(version, bind)?;
+        let set = json!({"set": {"sessions": sessions},
+                         "cfg": {"running": {"ntpclient.status": "disabled"}}});
+        change(&at, &set)?;
+        for (boot, theirs) in BOOTS.iter().zip(theirs.lines()) {
+            state_text(&at, Some(&format!("{{\"set\": {{\"boot\": {boot}}}}}")))?;
+            let raw = "GET /status.cgi HTTP/1.1\r\nCookie: AIROS_68D79A98FBFF=s\r\n\
+                       X-CSRF-ID: t\r\n\r\n";
+            let answer = exchange(&at, raw.as_bytes())?;
+            let ours = match answer.as_slice() {
+                [] => json!(null),
+                bytes => parse(bytes)?.json()?["host"]["uptime"].clone(),
+            };
+            assert_eq!(ours.to_string(), theirs, "airOS {version}, boot {boot}");
+            answers += usize::from(!ours.is_null());
+        }
+    }
+    assert!(answers > 4, "{answers} answers");
     Ok(())
 }
 
@@ -365,6 +509,10 @@ fn a_wrong_request_changes_nothing() -> R<()> {
             "sim_passwords: an object (each value, a text) is needed",
         ),
         (json!({"set": []}), "set: an object is needed"),
+        (
+            json!({"set": {"sessions": {"a": {"csrf": "t"}, "b": {"auth": true, "token": "u"}}}}),
+            "sessions: airOS 8's (csrf) are needed",
+        ),
     ];
     for (body, _) in &mut wrong {
         let parts = body.as_object_mut().ok_or("no parts")?;
@@ -386,6 +534,29 @@ fn a_wrong_request_changes_nothing() -> R<()> {
     for (body, error) in sent.iter().map(|(b, e)| (b.as_str(), *e)).chain([
         ("[]", "the body: an object is needed"),
         ("", "the body: EOF while parsing a value at line 1 column 0"),
+        // a bare float where none goes
+        ("NaN", "the body: unknown \"$num\""),
+        ("[NaN]", "the body: an object is needed"),
+        (
+            r#"{"set": {"user": "made", "pings": NaN}}"#,
+            "pings: a 64-bit integer is needed",
+        ),
+        (
+            r#"{"set": {"user": "made", "dhcp_ip": Infinity}}"#,
+            "dhcp_ip: a text is needed",
+        ),
+        (
+            r#"{"set": {"user": "made", "prev_running": -Infinity}}"#,
+            "prev_running: an object (each value, a text) or null is needed",
+        ),
+        (
+            r#"{"set": {"user": "made", "kicked_until": NaN}}"#,
+            "kicked_until: an object (each value, a number) is needed",
+        ),
+        (
+            r#"{"cfg": {"running": {"made": "1"}, "saved": NaN}}"#,
+            "saved: an object (each value, a text or null) is needed",
+        ),
     ]) {
         let answer = ask(&at, "POST", "state", body)?;
         assert_eq!(answer, (400, json!({"error": error})), "{body}");
@@ -787,7 +958,7 @@ impl Process {
         let at = format!("{ip}:{CONTROL_PORT}");
         let mut process = Process { child, stdin, at };
         for _ in 0..1200 {
-            if state(&process.at).is_ok() {
+            if state_text(&process.at, None).is_ok() {
                 return Ok(process);
             }
             if let Ok(Some(status)) = process.child.try_wait() {
@@ -857,6 +1028,130 @@ fn apply_backup(at: &str, session: &Session, hash: &str) -> R<Value> {
     }
     request(at, "POST", "/apply.cgi", "", Some(session))?;
     state(at)
+}
+
+#[test]
+fn a_restart_of_any_float_is_read_and_written_back() -> R<()> {
+    for (flag, bare) in [("inf", "Infinity"), ("nan", "NaN")] {
+        let process = Process::start("127.0.0.185", &["--restart", flag])?;
+        let pair = format!("\"restart\": {bare}");
+        assert!(state_text(&process.at, None)?.contains(&pair), "{flag}");
+        state_text(&process.at, Some("{\"set\": {\"restart\": 1}}"))?;
+        let after = state_text(&process.at, Some(&format!("{{\"set\": {{{pair}}}}}")))?;
+        assert!(after.contains(&pair), "{flag}: {after}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_connection_reset_inside_a_head_is_told_and_is_no_request() -> R<()> {
+    /// Sends each head and resets its connection (`SO_LINGER` of 0 seconds); its own addresses.
+    const RESETS: &str = r#"
+import socket, struct
+for head in (b"", b"GET / HT", b"GET / HTTP/1.1\r\n", b"GET / HTTP/1.1\r\nHost: a\r\nCoo"):
+    s = socket.create_connection((sys.argv[2], int(sys.argv[3])))
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    s.sendall(head)
+    print("%s:%d" % s.getsockname())
+    s.close()
+"#;
+    let dir = scratch("reset")?;
+    let path = dir.join("journal.jsonl");
+    let ip = "127.0.0.186";
+    let mut process = Process::start(ip, &["--journal", path.to_str().ok_or("no path")?])?;
+    let client = python_process(RESETS, &[ip, &CONTROL_PORT.to_string()])?;
+    let client = client.wait_with_output().map_err(|e| e.to_string())?;
+    assert!(client.status.success());
+    let peers = String::from_utf8(client.stdout).map_err(|e| e.to_string())?;
+    let mut expected: Vec<String> = peers
+        .lines()
+        .map(|peer| {
+            let error = "OSError: Connection reset by peer (os error 104)";
+            format!("The request from {peer} failed: {error}")
+        })
+        .collect();
+    assert_eq!(expected.len(), 4);
+    // its standard error, for as long as it takes, in any order: each has its own thread
+    let err = process.child.stderr.take().ok_or("no standard error")?;
+    let (sender, said) = channel();
+    spawn(move || {
+        for line in BufReader::new(err).lines().map_while(Result::ok) {
+            let _ = sender.send(line);
+        }
+    });
+    let wait = Duration::from_secs(60);
+    let mut told = (0..expected.len())
+        .map(|_| said.recv_timeout(wait).map_err(|e| e.to_string()))
+        .collect::<R<Vec<String>>>()?;
+    told.sort();
+    expected.sort();
+    assert_eq!(told, expected);
+
+    request(&process.at, "GET", "/after", "", None)?;
+    let paths: Vec<Value> = read_lines(&path)?
+        .iter()
+        .map(|line| line["path"].clone())
+        .collect();
+    assert_eq!(paths, [json!("/after")]);
+    std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
+}
+
+#[test]
+fn the_last_password_of_a_hash_is_the_one_that_logs_in() -> R<()> {
+    let dir = scratch("last-password")?;
+    let path = dir.join("passwords");
+    let file = path.to_str().ok_or("no path")?;
+    // (a hash that another simulator gave two passwords, and nothing this one made)
+    let other = "$1$simulated$other";
+    std::fs::write(&path, format!("{other}\tfirst\n{other}\tlast\n")).map_err(|e| e.to_string())?;
+    let mut process = Process::start("127.0.0.187", &["--sim-passwords", file])?;
+    let at = process.at.clone();
+    let own = state(&at)?["pw_hash"].clone();
+    let own = own.as_str().ok_or("no hash")?;
+    let after = apply_backup(&at, &login(&at)?, other)?;
+    assert_eq!(after["password"], json!("last"));
+    assert!(login_with(&at, "username=ubnt&password=first").is_err());
+    let session = login_with(&at, "username=ubnt&password=last")?;
+
+    // a hash of this simulator's own, with another password since
+    let mut shared = OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .map_err(|e| e.to_string())?;
+    shared
+        .write_all(format!("{own}\tlater\n").as_bytes())
+        .map_err(|e| e.to_string())?;
+    let after = apply_backup(&at, &session, own)?;
+    assert_eq!(after["password"], json!("later"));
+    assert!(login(&at).is_err());
+    let session = login_with(&at, "username=ubnt&password=later")?;
+
+    // without the file, the whole backup all the same, and a password that nobody knows
+    call(&at, "set_password", &json!(["now"]))?;
+    std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+    change(&at, &json!({"events": {"clear": true}}))?;
+    let after = apply_backup(&at, &session, own)?;
+    assert_eq!(after["password"], json!(null));
+    assert_eq!(after["pw_hash"], json!(own));
+    assert_eq!(after["backup_loaded"], json!(false));
+    assert_eq!(
+        after["events"],
+        json!(["backup-uploaded", "backup-applied"])
+    );
+    for cfg in ["running", "saved"] {
+        assert_eq!(after[cfg]["users.1.password"], json!(own));
+        assert_eq!(after[cfg], after["system"], "{cfg}");
+    }
+    for password in ["ubnt", "later", "now", "last"] {
+        let form = format!("username=ubnt&password={password}");
+        assert!(login_with(&at, &form).is_err(), "{password}");
+    }
+    drop(process.stdin.take());
+    let (code, said) = process.ended()?;
+    assert_eq!(code, Some(0));
+    let line = format!("Could not read {file}: No such file or directory (os error 2)\n");
+    assert_eq!(said, line);
+    std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
 }
 
 fn lines(path: &Path) -> R<Vec<String>> {

@@ -23,33 +23,38 @@ use crate::server::{Shared, say, sleep};
 /// `errno.ENODEV`, what Python's `bind` gives for an interface that does not exist.
 const ENODEV: i32 = 19;
 
-/// Sends the device's announcements through `interface`, the first at once and then every
-/// `every` seconds, on a thread of its own, until the process ends. The error is `str()` of the
-/// Python's `OSError`.
-pub fn serve_announcements(
-    shared: &Arc<Shared>,
-    interface: &str,
-    every: f64,
-) -> Result<(), String> {
-    let mut channel = open(interface).map_err(|e| os_error(&e))?;
-    let shared = Arc::clone(shared);
-    thread::Builder::new()
-        .spawn(move || {
-            loop {
-                let round = frames(&shared).unwrap_or_else(|e| {
-                    failed(&e);
-                    Vec::new()
-                });
-                for frame in round {
-                    send(channel.as_mut(), &frame);
+/// The announcements' channel, open and with nothing sent through it yet. Its errors are `str()`
+/// of the Python's `OSError`.
+pub(crate) struct Announcer(Box<dyn DataLinkSender>);
+
+impl Announcer {
+    pub(crate) fn open(interface: &str) -> Result<Announcer, String> {
+        open(interface).map(Announcer).map_err(|e| os_error(&e))
+    }
+
+    /// Sends the device's announcements, the first at once and then every `every` seconds, on a
+    /// thread of its own, until the process ends.
+    pub(crate) fn start(self, shared: &Arc<Shared>, every: f64) -> Result<(), String> {
+        let Announcer(mut channel) = self;
+        let shared = Arc::clone(shared);
+        thread::Builder::new()
+            .spawn(move || {
+                loop {
+                    let round = frames(&shared).unwrap_or_else(|e| {
+                        failed(&e);
+                        Vec::new()
+                    });
+                    for frame in round {
+                        send(channel.as_mut(), &frame);
+                    }
+                    if let Err(e) = sleep(every) {
+                        return failed(&e); // a period Python cannot sleep: its thread ends too
+                    }
                 }
-                if let Err(e) = sleep(every) {
-                    return failed(&e); // a period Python cannot sleep: its thread ends too
-                }
-            }
-        })
-        .map(|_| ())
-        .map_err(|e| os_error(&e))
+            })
+            .map(|_| ())
+            .map_err(|e| os_error(&e))
+    }
 }
 
 /// The frames of a round: none while the device restarts.

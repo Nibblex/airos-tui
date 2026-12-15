@@ -8,7 +8,8 @@
 //!
 //! Each field has the name and the JSON of the Python's attribute (`Field`). A request that changes
 //! the state is read and checked whole before any of it is made, so a `400` leaves the device as it
-//! was. Its errors are for the tests, not for a user: plain English.
+//! was. The floats that JSON lacks go out and come in as Python's `json` writes them: `NaN`,
+//! `Infinity` and `-Infinity`. Its errors are for the tests, not for a user: plain English.
 
 use std::io::{BufRead, Write};
 use std::net::TcpStream;
@@ -99,12 +100,58 @@ fn body(head: &Head, reader: &mut impl BufRead) -> Done<Vec<u8>> {
 
 /// The body as a JSON object whose keys are among `known`.
 fn parts(body: &[u8], known: &[&str]) -> Done<Map<String, Value>> {
-    let body = serde_json::from_slice(body).or_else(|e| bad(format!("the body: {e}")))?;
+    let body = with_bare_floats(body);
+    let body = serde_json::from_slice(&body).or_else(|e| bad(format!("the body: {e}")))?;
     let Value::Object(parts) = body else {
         return bad("the body: an object is needed");
     };
     only("the body", &parts, known)?;
     Ok(parts)
+}
+
+/// The floats that Python's `json` writes bare, and JSON lacks.
+const BARE: [(&str, f64); 3] = [
+    ("NaN", f64::NAN),
+    ("Infinity", f64::INFINITY),
+    ("-Infinity", f64::NEG_INFINITY),
+];
+/// The key of the object that stands for one of them once its body is read.
+const BARE_KEY: &str = "$num";
+
+/// A body with each bare float, outside its texts, as an object that only a float field reads:
+/// `{"$num": ["NaN"]}`, whose value is a list so that no map of texts takes it.
+fn with_bare_floats(body: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(body.len());
+    let (mut rest, mut in_text) = (body, false);
+    while let Some(&c) = rest.first() {
+        let mut taken = 1;
+        if in_text {
+            in_text = c != b'"';
+            if c == b'\\' {
+                taken = rest.len().min(2); // (what it escapes ends no text)
+            }
+        } else if let Some((name, _)) = BARE.iter().find(|(n, _)| rest.starts_with(n.as_bytes())) {
+            out.extend(json!({ BARE_KEY: [name] }).to_string().into_bytes());
+            rest = &rest[name.len()..];
+            continue;
+        } else {
+            in_text = c == b'"';
+        }
+        out.extend(&rest[..taken]);
+        rest = &rest[taken..];
+    }
+    out
+}
+
+/// The bare float that an object of `with_bare_floats` stands for.
+fn bare_float(value: &Value) -> Option<f64> {
+    let map = value.as_object().filter(|map| map.len() == 1)?;
+    let [Value::String(name)] = map.get(BARE_KEY)?.as_array()?.as_slice() else {
+        return None;
+    };
+    BARE.iter()
+        .find(|(known, _)| known == name)
+        .map(|(_, x)| *x)
 }
 
 /// Refuses an object with a key that is not among `known`.
@@ -179,7 +226,7 @@ impl Field for Int {
     }
 }
 
-/// A float takes an integer too, as the Python's attributes do.
+/// A float takes an integer too, as the Python's attributes do, and a bare one.
 impl Field for f64 {
     fn needs() -> String {
         "a number".into()
@@ -188,7 +235,7 @@ impl Field for f64 {
         float_json(*self)
     }
     fn write(value: &Value) -> Option<f64> {
-        value.as_f64()
+        value.as_f64().or_else(|| bare_float(value))
     }
 }
 
@@ -303,6 +350,21 @@ fn changing(change: impl FnOnce(&mut Device) + 'static) -> Change {
     })
 }
 
+/// Refuses the sessions of the other airOS version: each web reads only its own.
+fn own_sessions(version: i64, value: &Value) -> Done<()> {
+    let sessions: IndexMap<String, Session> = typed("sessions", value)?;
+    let own = |session: &Session| matches!(session, Session::V8 { .. }) == (version == 8);
+    if sessions.values().all(own) {
+        return Ok(());
+    }
+    let keys = if version == 8 {
+        "csrf"
+    } else {
+        "auth and token"
+    };
+    bad(format!("sessions: airOS {version}'s ({keys}) are needed"))
+}
+
 /// The fields that are written as they are read, by the names of `Device`'s: what reads them all,
 /// and the change that gives one of them a value.
 macro_rules! fields {
@@ -311,7 +373,10 @@ macro_rules! fields {
             $(out.insert(stringify!($name).to_owned(), dev.$name.read());)*
         }
 
-        fn set(name: &str, value: &Value) -> Done<Change> {
+        fn set(version: i64, name: &str, value: &Value) -> Done<Change> {
+            if name == "sessions" {
+                own_sessions(version, value)?;
+            }
             $(if name == stringify!($name) {
                 let value = typed(name, value)?;
                 return Ok(changing(move |dev| dev.$name = value));
@@ -429,7 +494,7 @@ fn change(dev: &mut Device, body: &[u8]) -> Done<()> {
             }
             "set" => {
                 for (field, value) in part {
-                    changes.push(set(field, value)?);
+                    changes.push(set(dev.version, field, value)?);
                 }
             }
             "sessions" => {

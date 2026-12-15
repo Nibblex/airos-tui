@@ -457,6 +457,206 @@ pub fn lookup<'a>(fields: &'a [Field], name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.as_str())
 }
 
+/// The characters that end a MIME parameter's value without quotes (`EXTENDED_ATTRIBUTE_ENDS` of
+/// `email._header_value_parser`); its name ends at a `%` too (`ATTRIBUTE_ENDS`).
+const VALUE_ENDS: &[u8] = b"\t \"()*',/:;<=>?@[\\]";
+
+/// A MIME header's value as `email`'s default policy gives it to `get_param`: the text of the
+/// header that it parses (`parse_content_type_header`, `parse_content_disposition_header`), in
+/// which only the parameters that it understood are left, each between quotes. What comes before
+/// them stays, its comments and quoted texts written again. The text is decoded as UTF-8 at the
+/// end (`_sanitize`). RFC 2231's `name*=` and encoded words are not decoded.
+fn mime_header(value: &[u8]) -> String {
+    let mut value = value.to_vec();
+    value.retain(|c| !matches!(c, b'\r' | b'\n'));
+    let mut rest = value.as_slice();
+    let mut out = up_to_semicolon(&mut rest);
+    if !rest.is_empty() {
+        out.push(b';');
+    }
+    let mut names: Vec<Vec<u8>> = Vec::new();
+    while let Some(after) = rest.strip_prefix(b";") {
+        rest = after;
+        let mut param = after;
+        if let Some((name, value)) = mime_param(&mut param) {
+            rest = param;
+            if !names.contains(&name) {
+                out.extend(if names.is_empty() { &b" "[..] } else { b"; " });
+                out.extend(&name);
+                if !value.is_empty() {
+                    out.push(b'=');
+                    out.extend(quote_string(&value));
+                }
+                names.push(name);
+            }
+        }
+        up_to_semicolon(&mut rest); // (what follows a value, or no parameter at all)
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `get_parameter`: a name and its value, with white space and comments around either, or a bare
+/// name, whose value is empty; `None` for anything else.
+fn mime_param(rest: &mut &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    skip_cfws(rest);
+    let name = run(rest, |c| c != b'%' && !VALUE_ENDS.contains(&c))?;
+    let name = strip_bytes(name).to_vec();
+    skip_cfws(rest);
+    if matches!(rest.first(), None | Some(b';')) {
+        return Some((name, Vec::new()));
+    }
+    *rest = rest.strip_prefix(b"=")?;
+    skip_cfws(rest);
+    let mut value = Vec::new();
+    if rest.first() != Some(&b'\'') {
+        value = mime_value(rest)?;
+    }
+    // RFC 2231's `charset'language'value`, which Python reads also in a name with no `*`
+    if let Some(after) = rest.strip_prefix(b"'") {
+        *rest = after;
+        if rest.first() != Some(&b'\'') {
+            run(rest, |c| c != b'%' && !VALUE_ENDS.contains(&c))?;
+        }
+        *rest = rest.strip_prefix(b"'")?;
+        value = mime_value(rest)?;
+    }
+    Some((name, value))
+}
+
+/// `get_value`: a quoted text or a run of characters, with white space and comments around it.
+fn mime_value(rest: &mut &[u8]) -> Option<Vec<u8>> {
+    skip_cfws(rest);
+    let value = if rest.first() == Some(&b'"') {
+        quoted(rest)
+    } else {
+        run(rest, |c| !VALUE_ENDS.contains(&c))?.to_vec()
+    };
+    skip_cfws(rest);
+    Some(value)
+}
+
+/// The characters at the start of `rest` that `takes` takes, at least one.
+fn run<'a>(rest: &mut &'a [u8], takes: impl Fn(u8) -> bool) -> Option<&'a [u8]> {
+    let end = rest.iter().take_while(|&&c| takes(c)).count();
+    let (found, after) = rest.split_at(end);
+    *rest = after;
+    Some(found).filter(|found| !found.is_empty())
+}
+
+/// `get_cfws`: white space and comments. White space starts at a space or a tab, and then it is
+/// whatever `str.lstrip()` takes.
+fn skip_cfws(rest: &mut &[u8]) {
+    loop {
+        match rest.first() {
+            Some(b' ' | b'\t') => {
+                run(rest, ascii_isspace);
+            }
+            Some(b'(') => {
+                comment(rest);
+            }
+            _ => return,
+        }
+    }
+}
+
+/// `str.isspace()` of a header's raw byte: those past ASCII are none (they are surrogates there).
+fn ascii_isspace(c: u8) -> bool {
+    c.is_ascii() && py::py_isspace(char::from(c))
+}
+
+/// `str.strip()` of a header's raw bytes.
+fn strip_bytes(mut bytes: &[u8]) -> &[u8] {
+    while let Some((_, inner)) = bytes.split_first().filter(|(c, _)| ascii_isspace(**c)) {
+        bytes = inner;
+    }
+    while let Some((_, inner)) = bytes.split_last().filter(|(c, _)| ascii_isspace(**c)) {
+        bytes = inner;
+    }
+    bytes
+}
+
+/// What comes up to the first `;` that is in no quoted text and no comment, these written again.
+fn up_to_semicolon(rest: &mut &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    while let Some((&c, after)) = rest.split_first() {
+        match c {
+            b';' => break,
+            b'"' => out.extend(quote_string(&quoted(rest))),
+            b'(' => out.extend(comment(rest)),
+            _ => {
+                out.push(c);
+                *rest = after;
+            }
+        }
+    }
+    out
+}
+
+/// `get_bare_quoted_string`: the content of the quoted text that `rest` starts with. A backslash
+/// goes and the character after it stays; one that nothing closes goes up to the end.
+fn quoted(rest: &mut &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut at = 1;
+    while let Some(&c) = rest.get(at) {
+        at += 1;
+        match c {
+            b'"' => break,
+            b'\\' => {
+                out.extend(rest.get(at));
+                at += 1;
+            }
+            _ => out.push(c),
+        }
+    }
+    *rest = rest.get(at..).unwrap_or_default();
+    out
+}
+
+/// `quote_string(content)`.
+fn quote_string(content: &[u8]) -> Vec<u8> {
+    let mut out = vec![b'"'];
+    for &c in content {
+        if matches!(c, b'"' | b'\\') {
+            out.push(b'\\');
+        }
+        out.push(c);
+    }
+    out.push(b'"');
+    out
+}
+
+/// `get_comment`: the comment that `rest` starts with and those in it, written again, with the
+/// parentheses that nothing closes closed at the end.
+fn comment(rest: &mut &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let (mut at, mut depth) = (0, 0_usize);
+    while let Some(&c) = rest.get(at) {
+        at += 1;
+        match c {
+            b'\\' => {
+                if let Some(&c) = rest.get(at) {
+                    if matches!(c, b'(' | b')' | b'\\') {
+                        out.push(b'\\');
+                    }
+                    out.push(c);
+                }
+                at += 1;
+                continue;
+            }
+            b'(' => depth += 1,
+            b')' => depth -= 1, // (it starts at a parenthesis, and ends at the one that closes it)
+            _ => {}
+        }
+        out.push(c);
+        if depth == 0 {
+            break;
+        }
+    }
+    out.extend(std::iter::repeat_n(b')', depth));
+    *rest = rest.get(at..).unwrap_or_default();
+    out
+}
+
 /// `email.message._parseparam`: a header's main value, then its `name=value` parameters, the
 /// names lower-cased.
 fn params(value: &str) -> Vec<String> {
@@ -511,14 +711,14 @@ fn unquote_param(value: &str) -> String {
     value.to_owned()
 }
 
-/// `get_content_type()` of a header value: `maintype/subtype` lower-cased, `text/plain` when it
+/// `get_content_type()` of a header's text: `maintype/subtype` lower-cased, `text/plain` when it
 /// is not one.
 fn content_type(value: Option<&str>) -> String {
     let Some(value) = value else {
         return "text/plain".to_owned();
     };
     let main = value.split(';').next().unwrap_or("").to_lowercase();
-    let main = main.trim();
+    let main = strip(&main);
     if main.matches('/').count() == 1 {
         main.to_owned()
     } else {
@@ -566,13 +766,23 @@ fn boundary_line(line: &[u8], boundary: &[u8]) -> Option<bool> {
 
 /// The parts of a `multipart/form-data` body as `email`'s parser splits them: a part's
 /// payload is the raw bytes between its headers and the next boundary, its last line ending
-/// left out. Transfer encodings, RFC 2231 parameters and nested multiparts are not decoded.
+/// left out. Transfer encodings, RFC 2231 parameters, encoded words and nested multiparts are not
+/// decoded.
 fn multipart(ctype: &str, raw: &[u8]) -> (Vec<Field>, Vec<File>) {
     let (mut fields, mut files) = (Vec::new(), Vec::new());
-    if !content_type(Some(ctype)).starts_with("multipart/") {
+    let ctype = mime_header(ctype.as_bytes()); // (`ctype.encode()`)
+    if !content_type(Some(&ctype)).starts_with("multipart/") {
         return (fields, files);
     }
-    let Some(boundary) = param(ctype, "boundary").map(|b| b.trim_end().to_owned()) else {
+    // `get_boundary()`; one that is not ASCII equals no line, whose bytes are surrogates there
+    let boundary = param(&ctype, "boundary")
+        .map(|b| {
+            unquote_param(&b)
+                .trim_end_matches(py::py_isspace)
+                .to_owned()
+        })
+        .filter(|b| b.is_ascii());
+    let Some(boundary) = boundary else {
         return (fields, files);
     };
     let boundary = boundary.as_bytes();
@@ -616,7 +826,7 @@ fn multipart(ctype: &str, raw: &[u8]) -> (Vec<Field>, Vec<File>) {
             headers
                 .iter()
                 .find(|(key, _)| key.eq_ignore_ascii_case(name))
-                .map(|(_, value)| value.as_str())
+                .map(|(_, value)| mime_header(&latin1_bytes(value)))
         };
         let mut payload: Vec<u8> = lines[body_at.min(lines.len())..].concat();
         for ending in [&b"\r\n"[..], b"\r", b"\n"] {
@@ -626,17 +836,19 @@ fn multipart(ctype: &str, raw: &[u8]) -> (Vec<Field>, Vec<File>) {
             }
         }
         let disposition = get("content-disposition");
-        let name = disposition.and_then(|d| param(d, "name"));
-        let filename = disposition
-            .and_then(|d| param(d, "filename"))
-            .or_else(|| get("content-type").and_then(|t| param(t, "name")))
-            .map(|f| f.trim_matches(py::py_isspace).to_owned())
+        let ctype = get("content-type");
+        let of = |header: &Option<String>, name: &str| param(header.as_deref()?, name);
+        let name = of(&disposition, "name");
+        // `get_filename()`
+        let filename = of(&disposition, "filename")
+            .or_else(|| of(&ctype, "name"))
+            .map(|f| strip(&unquote_param(&f)).to_owned())
             .filter(|f| !f.is_empty());
         match filename {
             Some(filename) => files.push(File {
                 name,
                 filename,
-                content_type: content_type(get("content-type")),
+                content_type: content_type(ctype.as_deref()),
                 data: payload,
             }),
             None => fields.push((name, String::from_utf8_lossy(&payload).into_owned())),

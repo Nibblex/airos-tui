@@ -41,7 +41,7 @@ simulator_cli:                      # C1: `airos-tui-simulator` (Rust) and `pyth
     - {name: --journal, type: str, new: true, meaning: "write the request journal to FILE (journal)"}
     - {name: --control, type: flag, new: true, meaning: "answer the control API (control_api)"}
     - {name: --bind, type: str, new: true, test_only: true, meaning: "the first listener's address, as make_server(bind=); default 127.0.0.1"}
-    - {name: --sim-passwords, type: str, new: true, test_only: true, meaning: "a file shared by simulators of one test process: hash and password of each sim_hash, one tab-separated pair per line"}
+    - {name: --sim-passwords, type: str, new: true, test_only: true, meaning: "a file shared by simulators of one test process: hash and password of each sim_hash, one tab-separated pair per line; of two pairs with one hash, the last counts"}
 
 deterministic_mode:                 # C5 / AD-27
   flag: --seed N
@@ -56,12 +56,22 @@ deterministic_mode:                 # C5 / AD-27
 journal:                            # C2 / AD-12 (spine)
   consumers: ["E02 (--discover --active-scan)", "E03 to E09 (journeys)"]
   started_by: "airos-tui-simulator --journal FILE"
-  file: "JSON Lines, UTF-8; FILE truncated at start, mode 0600; one line per entry, flushed after each"
+  file: >-
+    JSON Lines, UTF-8, mode 0600; one line per entry, added at the end of FILE with one write. FILE
+    is emptied once per start, when every address, port and interface of the command line is open
+    and before the first entry. A simulator that cannot start leaves a FILE that existed as it was.
+    IF another process empties FILE meanwhile, the next line goes at its start and `seq` goes on.
+    One running simulator per FILE.
   order: >-
-    `seq` counts every kind together. The simulator assigns it under the journal's own mutex when
-    it writes the entry's line: after the answer, after the close without an answer, or after the
-    datagram is handled.
-  excludes: "requests answered by control_api"
+    `seq` counts every kind together, in the order of the lines. A line is in FILE before its client
+    can see the outcome: before the answer's first byte, before the connection closes with no
+    answer, before the reply to the datagram. So what a client sends after reading an answer comes
+    later, and whoever has read an answer finds its line. The order of what two clients send at once
+    is not defined.
+  excludes: >-
+    requests answered by control_api; a connection reset before its head is whole, also before its
+    first byte (a line on standard error: "The request from {peer} failed: {error}"); one closed,
+    not reset, before its first byte, or with a blank request line (no line on standard error)
   secrets: >-
     A journal holds what clients sent, passwords included. It is a test file: written only into the
     test's own temporary folder, never committed, never attached to a report (INV-4).
@@ -83,9 +93,19 @@ journal:                            # C2 / AD-12 (spine)
       files: "[{name, filename, content_type, size, sha256}] the multipart parts with a filename, in order"
       body_size: "integer, bytes of the body read; for an unanswered request, the declared Content-Length, or null"
       body_sha256: "hex sha256 of the body read; null when not read"
-      answered: "bool; false when restarting or not at this address (closed with no answer, body not read)"
+      answered: "bool; false when the connection closed with no answer: `cause` says why"
       status: "integer, or null when not answered"
+      cause: >-
+        null when answered; "restarting": the device restarts; "moved": the device no longer has
+        the address or the port of `at`; "failed": the request could not be handled, where the
+        Python's handler raises, and standard error has the message. The body is not read in the
+        first two
       unanswered_entry: "form and files are empty lists"
+      refused_head: >-
+        a head answered with an error page is an answered entry, with the page's status, null cause,
+        empty form and files, body_size 0 and body_sha256 null. It has what was read before the
+        refusal, the rest empty: 400, 414 and 505 refuse the request line (method and path "", no
+        query, no headers); 431 has no headers; 501 (a method other than GET and POST) has them all
     udp:
       v: "integer 1"
       seq: "integer"
@@ -94,7 +114,11 @@ journal:                            # C2 / AD-12 (spine)
       at: '"IP:PORT" that received the datagram (--discovery)'
       peer: '"IP:PORT"'
       data: "hex of the datagram"
-      answered: "bool; false when discovery is off or the datagram is not a v1 query (01 00 ...)"
+      answered: >-
+        bool; false when discovery is off, the datagram is not a v1 query (01 00 ...), or its reply
+        cannot be made (an impossible address in the configuration, over 65,507 bytes), and then
+        standard error has the message. A reply that the system refuses to send stays true, with a
+        line on standard error
   comparison:                       # what the comparison script (spine AD-12) normalizes; listed so both sides agree
     ignored: [seq, t, peer]
     normalized: ["User-Agent version", "multipart boundary in Content-Type and in the body", "query value of `_`", "session cookie and X-CSRF-ID values when no --seed", "files[].sha256 and body_sha256 of the program's own backups"]
@@ -108,7 +132,9 @@ control_api:                        # C3 / AD-29
     under /__sim/ on every listener the simulator has opened; every listener stays open until the
     process exits, and the shim uses the first one
   lifetime: "with --control, the process exits when its standard input reaches end of file"
-  format: 'JSON bodies; bytes as {"$hex": "..."}; times as UNIX seconds (float)'
+  format: >-
+    JSON bodies; bytes as {"$hex": "..."}; times as UNIX seconds (float); NaN, Infinity and
+    -Infinity as Python's json writes them, both ways
   locking: "each control request runs under the device's lock, and never ticks test mode"
   endpoints:
     - method: GET
@@ -137,7 +163,8 @@ control_api:                        # C3 / AD-29
       answers: '{"ok": true}, then the process exits'
   errors: >-
     400 {"error": ...} for a field, name or argument it does not know or of the wrong type, with
-    nothing applied; 404 for another /__sim/ path; 500 {"error": ...} where the method raises
+    nothing applied; 400 also for a session of the other airOS version; 404 for another /__sim/
+    path; 500 {"error": ...} where the method raises
   fields:
     read_only: [version, at, now]
     writable: [user, password, pw_hash, restart, test_secs, ip_follow, follow, web_follow, dhcp_ip,

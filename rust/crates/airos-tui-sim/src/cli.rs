@@ -488,20 +488,17 @@ pub fn run(
     if bind.is_some_and(|ip| !ip.starts_with("127.")) {
         return fail(tr("--bind must be within 127.0.0.0/8", &[]), out, err);
     }
+    let cannot_write = |path: &str, error: &str| {
+        tr(
+            "--journal: cannot write {path} ({error})",
+            &[("path", Arg::Str(path)), ("error", Arg::Str(error))],
+        )
+    };
     let journal = match a.journal.as_deref() {
         None => None,
         Some(path) => match Journal::create(Path::new(path)) {
             Ok(journal) => Some(journal),
-            Err(e) => {
-                let message = tr(
-                    "--journal: cannot write {path} ({error})",
-                    &[
-                        ("path", Arg::Str(path)),
-                        ("error", Arg::Str(&e.to_string())),
-                    ],
-                );
-                return fail(message, out, err);
-            }
+            Err(e) => return fail(cannot_write(path, &e.to_string()), out, err),
         },
     };
     if let Some(path) = a.sim_passwords.as_deref()
@@ -569,6 +566,10 @@ pub fn run(
                 &[("error", Arg::Str(&error))],
             );
             return fail(message, out, err);
+        }
+        Err(MakeError::Journal(error)) => {
+            let path = a.journal.as_deref().unwrap_or_default();
+            return fail(cannot_write(path, &error), out, err);
         }
         Err(MakeError::Device(error)) => {
             let _ = writeln!(err, "{error}");

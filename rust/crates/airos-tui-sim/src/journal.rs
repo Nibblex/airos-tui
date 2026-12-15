@@ -2,10 +2,15 @@
 //! simulator received, answered or not, so that what airos-tui sends compares between runs and
 //! simulators.
 //!
-//! The file is truncated when the simulator starts and has mode 0600: it holds what clients
-//! sent, passwords included, and lives only in a test's temporary folder (INV-4). Each line is
-//! written whole with one write on an unbuffered file, so it can be read at once; `seq` counts
-//! the lines under the journal's own lock.
+//! The file is emptied once per start, when all that the simulator opens is open (`empty`): one
+//! that cannot start leaves it as it was. It has mode 0600, as it holds what clients sent,
+//! passwords included, and lives only in a test's temporary folder (INV-4). Each line is written
+//! whole with one write at the end of an unbuffered file, so it can be read at once and, were
+//! the file emptied meanwhile, goes at its start; `seq` counts the lines under the journal's own
+//! lock.
+//!
+//! Who writes an entry does it before its client can see the outcome (`server.rs`,
+//! `discovery.rs`), so the lines of what one client does are in the order it did it.
 
 use std::fs::{File, OpenOptions, Permissions};
 use std::io::{self, Write};
@@ -22,6 +27,28 @@ use crate::http::{Field, File as Upload};
 /// The journal's file and its last `seq`.
 pub struct Journal {
     inner: Mutex<(File, u64)>,
+}
+
+/// Why a connection closed with no answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// The device restarts.
+    Restarting,
+    /// The device no longer has the address or the port that received the request.
+    Moved,
+    /// The request could not be handled: where the Python's handler raises.
+    Failed,
+}
+
+impl Cause {
+    /// C2's name for it.
+    fn name(self) -> &'static str {
+        match self {
+            Cause::Restarting => "restarting",
+            Cause::Moved => "moved",
+            Cause::Failed => "failed",
+        }
+    }
 }
 
 /// An HTTP request, as C2's `http` entry tells it.
@@ -42,8 +69,8 @@ pub struct HttpEntry<'a> {
     pub body: Option<&'a [u8]>,
     /// The declared `Content-Length` (`int()` of it), for a body never read.
     pub declared: Option<i64>,
-    /// The answer's status; `None` when the connection closed with no answer.
-    pub status: Option<u16>,
+    /// The answer's status, or why the connection closed with no answer.
+    pub status: Result<u16, Cause>,
 }
 
 /// A datagram, as C2's `udp` entry tells it.
@@ -72,23 +99,34 @@ fn pairs(list: &[(String, String)]) -> Value {
 }
 
 impl Journal {
-    /// The journal at `path`, truncated, with mode 0600 (set again on a file that existed).
+    /// The journal at `path`, created with mode 0600 if there is none. A file that existed stays
+    /// as it was until `empty`.
     pub fn create(path: &Path) -> io::Result<Journal> {
         let file = OpenOptions::new()
-            .write(true)
+            .append(true)
             .create(true)
-            .truncate(true)
             .mode(0o600)
             .open(path)?;
-        file.set_permissions(Permissions::from_mode(0o600))?;
         Ok(Journal {
             inner: Mutex::new((file, 0)),
         })
     }
 
+    /// Leaves the file private (mode 0600) and with nothing in it, before the first entry. What
+    /// is not a regular file, such as a FIFO, has nothing to empty.
+    pub fn empty(&self) -> io::Result<()> {
+        let inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        let file = &inner.0;
+        file.set_permissions(Permissions::from_mode(0o600))?;
+        if file.metadata()?.is_file() {
+            file.set_len(0)?;
+        }
+        Ok(())
+    }
+
     /// The entry's line, in C2's field order.
     fn http_line(seq: u64, entry: &HttpEntry<'_>) -> Result<String, String> {
-        let answered = entry.status.is_some();
+        let answered = entry.status.is_ok();
         let (form, files) = if answered {
             (entry.form, entry.files)
         } else {
@@ -123,7 +161,8 @@ impl Journal {
             "body_size": body_size,
             "body_sha256": body_sha256,
             "answered": answered,
-            "status": entry.status,
+            "status": entry.status.ok(),
+            "cause": entry.status.err().map(Cause::name),
         });
         py::dumps(&line, (",", ":"))
     }

@@ -5,8 +5,9 @@
 //! device's password.
 //!
 //! The file holds a line for each hash made: the hash, a tab and the password, in UTF-8. A line is
-//! one write at the end of the file, so the processes do not mix theirs. It holds passwords: it has
-//! mode 0600, and whoever runs the tests deletes it (INV-4).
+//! one write at the end of the file, so the processes do not mix theirs; of two lines with one hash,
+//! the last counts, as in the dict. It holds passwords: it has mode 0600, and whoever runs the tests
+//! deletes it (INV-4).
 
 use std::fs::{File, OpenOptions, Permissions};
 use std::io::{self, Write};
@@ -14,8 +15,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_sim_cfgfile::port;
 use airos_tui_sim_cfgfile::port::passwords as own;
+
+use crate::server::say;
 
 /// The shared file, if the command line gave one: one per process, as the registry.
 static SHARED: Mutex<Option<(PathBuf, File)>> = Mutex::new(None);
@@ -42,19 +46,31 @@ pub fn remember(hash: &str, password: &str) -> Result<(), String> {
     write(hash, password)
 }
 
-/// `SIM_PASSWORDS.get(hash)`: this process's, else the file's; `None` for a hash that no simulator
-/// made.
-pub fn password_of(hash: &str) -> Result<Option<String>, String> {
-    if let Some(password) = own::password_of(hash) {
-        return Ok(Some(password));
-    }
+/// `SIM_PASSWORDS.get(hash)`: the file's last, else this process's (a pair that did not fit in a
+/// line); `None` for a hash that no simulator made. Where the file cannot be read, nobody knows the
+/// password, not even this process's own, as the last one cannot be told: a line on standard error.
+pub fn password_of(hash: &str) -> Option<String> {
     let shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
-    let Some((path, _)) = &*shared else {
-        return Ok(None);
-    };
-    let text = std::fs::read_to_string(path).map_err(|e| format!("OSError: {e}"))?;
-    let mut pairs = text.split('\n').filter_map(|line| line.split_once('\t'));
-    Ok(pairs.find(|(h, _)| *h == hash).map(|(_, p)| p.to_owned()))
+    if let Some((path, _)) = &*shared {
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) => {
+                say(&tr(
+                    "Could not read {path}: {error}",
+                    &[
+                        ("path", Arg::Str(&path.to_string_lossy())),
+                        ("error", Arg::Str(&e.to_string())),
+                    ],
+                ));
+                return None;
+            }
+        };
+        let mut pairs = text.split('\n').filter_map(|line| line.split_once('\t'));
+        if let Some((_, password)) = pairs.rfind(|(h, _)| *h == hash) {
+            return Some(password.to_owned());
+        }
+    }
+    own::password_of(hash)
 }
 
 /// Appends a pair to the file, if there is one. One that does not fit in a line (a line break in
