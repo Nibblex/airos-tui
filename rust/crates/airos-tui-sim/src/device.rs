@@ -4,8 +4,8 @@
 //! reset, the passwords, the management radio, the warnings and the support file. Its tools and
 //! live data (ping, traceroute, the speed test, discovery, airView) are `tools.rs`'s, and its
 //! firewall, port forwarding and DHCP listings `listings.rs`'s: more `impl Device` blocks. airOS 6
-//! shares it, with its own `status.cgi` and `apply_running`. The fields of later stories
-//! (discovery) keep the Python's defaults.
+//! shares it, with its own `status.cgi` and `apply_running`. Its answer to Ubiquiti discovery and
+//! its CDP and LLDP announcements are here too; `discovery.rs` and `announce.rs` send them.
 //!
 //! A configuration is an `IndexMap`, as a Python dict: a key set again keeps its place, a new
 //! key goes last. Where the Python raises (an `int()` of a bad value, a listener that cannot
@@ -18,6 +18,8 @@ use std::sync::LazyLock;
 use airos_tui_sim_cfgfile::port::{cfg, passwords, sim_hash};
 use airos_tui_sim_data::port::py;
 use airos_tui_sim_data::port::tables;
+use airos_tui_sim_frames::port::frames::{LLDP_TRUE, ip_bytes};
+use airos_tui_sim_frames::port::{cdp_frame, lldp_frame};
 use indexmap::IndexMap;
 use md5::{Digest, Md5};
 use regex::Regex;
@@ -113,6 +115,39 @@ pub fn board(version: i64) -> &'static [(&'static str, &'static str)] {
         .iter()
         .find(|(v, _)| *v == version)
         .map_or(&[], |(_, pairs)| pairs)
+}
+
+/// `MODEL[version]` or `FIRMWARE[version]`.
+fn by_version(table: &[(i64, &'static str)], version: i64) -> &'static str {
+    table
+        .iter()
+        .find(|(v, _)| *v == version)
+        .map_or("", |(_, text)| text)
+}
+
+/// `bytes.fromhex(MAC)`.
+fn mac_bytes() -> Vec<u8> {
+    let digits: Vec<u8> = tables::MAC
+        .chars()
+        .filter_map(|c| c.to_digit(16)?.try_into().ok())
+        .collect();
+    digits
+        .chunks(2)
+        .map(|pair| pair[0] << 4 | pair[1])
+        .collect()
+}
+
+/// `n.to_bytes(size, "big")`'s error for an int that does not fit.
+fn too_big<E>(_: E) -> String {
+    "OverflowError: int too big to convert".to_owned()
+}
+
+/// Discovery's TLV: `bytes([kind]) + len(value).to_bytes(2, "big") + value`, appended to `out`.
+fn discovery_tlv(out: &mut Vec<u8>, kind: u8, value: &[u8]) -> Result<(), String> {
+    out.push(kind);
+    out.extend(u16::try_from(value.len()).map_err(too_big)?.to_be_bytes());
+    out.extend(value);
+    Ok(())
 }
 
 /// `BACKUP_PART_RE.split(text)[-1]`: what follows the last match, or the whole text.
@@ -1370,6 +1405,93 @@ impl Device {
             .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64)
     }
 
+    // -- what it tells its network -----------------------------------------------------------
+
+    /// Its host name: `c.get("resolv.host.1.name") or "airOS"`.
+    fn host_name(&self) -> &str {
+        get_or(&self.running, "resolv.host.1.name", "airOS")
+    }
+
+    /// `discovery_reply()` (`device.py:788-803`): its answer to a v1 query of Ubiquiti
+    /// discovery, `01 00`, the length of the rest, and its TLVs.
+    pub fn discovery_reply(&self) -> Result<Vec<u8>, String> {
+        let (c, mac) = (&self.running, mac_bytes());
+        let mut ips = self.reachable_ips();
+        if ips.is_empty() {
+            ips.push("0.0.0.0".to_owned());
+        }
+        let up = int_of_float(clock::now() - self.boot)?.saturating_add(86400 * 3);
+        let ap = get_or(c, "radio.1.mode", "").to_lowercase() == "master";
+        let addresses: Vec<Vec<u8>> = ips
+            .iter()
+            .map(|ip| Ok([&mac[..], &ip_bytes(ip)?].concat()))
+            .collect::<Result<_, String>>()?;
+        if up < 0 {
+            return Err("OverflowError: can't convert negative int to unsigned".to_owned());
+        }
+        let up = u32::try_from(up).map_err(too_big)?.to_be_bytes();
+        let short_model = if self.version == 8 {
+            "LBE-5AC-Gen2"
+        } else {
+            "NSM5"
+        };
+        let mut body = Vec::new();
+        for address in &addresses {
+            discovery_tlv(&mut body, 0x02, address)?;
+        }
+        for (kind, value) in [
+            (0x01, &mac[..]),
+            (0x0A, &up),
+            (0x0B, self.host_name().as_bytes()),
+            (0x0C, short_model.as_bytes()),
+            (0x0D, get_or(c, "wireless.1.ssid", "").as_bytes()),
+            (0x0E, &[if ap { 3 } else { 2 }]),
+            (0x14, by_version(tables::MODEL, self.version).as_bytes()),
+            (0x03, by_version(tables::FIRMWARE, self.version).as_bytes()),
+        ] {
+            discovery_tlv(&mut body, kind, value)?;
+        }
+        let length = u16::try_from(body.len()).map_err(too_big)?.to_be_bytes();
+        Ok([&[1, 0], &length[..], &body].concat())
+    }
+
+    /// `announcements()` (`device.py:805-819`): the CDP and LLDP frames it would send now, as
+    /// its configuration says: CDP if `discovery.cdp.status` is enabled; LLDP only on airOS 8,
+    /// on unless `discovery.lldp.status` says otherwise.
+    pub fn announcements(&self) -> Result<Vec<Vec<u8>>, String> {
+        let (c, mac, name) = (&self.running, mac_bytes(), self.host_name());
+        let (ips, port) = (self.reachable_ips(), "eth0".to_owned());
+        let firmware = by_version(tables::FIRMWARE, self.version);
+        let model = by_version(tables::MODEL, self.version);
+        let mut out = Vec::new();
+        if get(c, "discovery.cdp.status") == Some("enabled") {
+            out.push(cdp_frame(
+                mac.clone(),
+                name.to_owned(),
+                ips.clone(),
+                port.clone(),
+                firmware.to_owned(),
+                model.to_owned(),
+                180,
+            )?);
+        }
+        let lldp = get(c, "discovery.lldp.status")
+            .is_none_or(|status| LLDP_TRUE.contains(&status.to_lowercase().as_str()));
+        if self.version == 8 && lldp {
+            let description = format!("{model} {firmware}");
+            out.push(lldp_frame(
+                mac.clone(),
+                mac,
+                port,
+                name.to_owned(),
+                description,
+                ips,
+                240,
+            )?);
+        }
+        Ok(out)
+    }
+
     /// `status()` (`device.py:841-906`), each web's own.
     pub fn status(&self) -> Result<Value, String> {
         if self.version == 8 {
@@ -1385,7 +1507,7 @@ impl Device {
         let c = &self.running;
         let ap = get(c, "radio.1.mode").unwrap_or("").to_lowercase() == "master";
         let up = int_of_float(clock::now() - self.boot)? + 86400 * 3;
-        let host = json!({"hostname": get_or(c, "resolv.host.1.name", "airOS"),
+        let host = json!({"hostname": self.host_name(),
                           "devmodel": "NanoStation M5 (simulated) ",
                           "fwversion": "v6.3.16", "fwprefix": "XW",
                           "netrole": get_or(c, "netmode", "bridge"), "uptime": up,
@@ -1414,7 +1536,7 @@ impl Device {
         let now = clock::now();
         let ap = get(c, "radio.1.mode").unwrap_or("").to_lowercase() == "master";
         let up = int_of_float(now - self.boot)? + 86400 * 3;
-        let name = get_or(c, "resolv.host.1.name", "airOS");
+        let name = self.host_name();
         let height = match get(c, "system.height").filter(|v| !v.is_empty()) {
             Some(text) => float_json(py_float(text)?),
             None => Value::Null,

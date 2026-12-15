@@ -26,6 +26,8 @@ jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-sys
 indexmap = "2.15.0"
 # The command line's arguments (AD-16); argparse's layout and rules are argparse.rs's.
 lexopt = "0.3.2"
+# CDP's and LLDP's raw Ethernet frames, with no `unsafe` in this code (AD-30).
+pnet_datalink = "0.35.0"
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 # The journal's hashes (C2).
 sha2 = "0.11.3"

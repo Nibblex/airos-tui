@@ -14,9 +14,9 @@ use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
-use airos_tui_sim::device::Int;
+use airos_tui_sim::device::{Cfg, Device, Int, Setup};
 use airos_tui_sim::server::{Make, Shared, make_server};
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 pub const PORT: i64 = 18761;
 
@@ -37,7 +37,10 @@ pub fn make(bind: &str) -> Make<'_> {
         mode: "bridge",
         mgmt_ip: None,
         dhcp_ip: "127.0.0.77",
+        discovery_port: None,
         station: false,
+        announce: None,
+        announce_every: 60.0,
         emergency: -1,
         fw_update: None,
         web_follow: false,
@@ -235,7 +238,7 @@ pub fn writecfg_form(
 /// The journal's lines once it has `n`: an unanswered request's line is written after the
 /// close that the client sees.
 pub fn wait_lines(path: &std::path::Path, n: usize) -> R<Vec<Value>> {
-    for _ in 0..100 {
+    for _ in 0..1500 {
         let lines = read_lines(path)?;
         if lines.len() >= n {
             return Ok(lines);
@@ -319,6 +322,158 @@ pub fn command_line(bind: &str, flags: &[&str]) -> R<String> {
         sleep(Duration::from_millis(25));
     }
     Err(format!("no simulator answers at {at}"))
+}
+
+/// The exit code and the standard error of a command line that does not start the simulator.
+pub fn ended(args: &[&str]) -> (u8, String) {
+    let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = airos_tui_sim::cli::run("airos-tui-simulator", &args, &|_| None, &mut out, &mut err);
+    (code, String::from_utf8_lossy(&err).into_owned())
+}
+
+/// Devices with the configurations that decide what they tell their network (discovery, CDP and
+/// LLDP): each version as a bridge, a router and a station as they start, then `count` with
+/// some of those keys changed, to values that fail too.
+pub fn telling_devices(count: usize) -> R<Vec<Device>> {
+    const ROLES: &[&str] = &["lan", "wan", "mlan", ""];
+    const IPS: &[&str] = &[
+        "10.0.0.1",
+        "",
+        "0.0.0.0",
+        "999.1.1.1",
+        "1.2.3",
+        "1.2.3.4.5",
+        "a.b.c.d",
+        "-1.0.0.1",
+        " 7.\u{661}.0.0_1",
+        "99999999999999999999.0.0.1",
+    ];
+    const ON: &[&str] = &["enabled", "disabled", "", "Enabled"];
+    const DEVICES: &[&str] = &["eth0", "ath0", "br0", "ppp+", ""];
+    let long = |n: usize| "ñ".repeat(n);
+    let texts = [
+        String::new(),
+        "Torre Ñ 9".into(),
+        long(200),
+        long(20_000),
+        long(40_000),
+    ];
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let keys: &[(&str, &[&str])] = &[
+        ("netmode", &["bridge", "router", "soho", "", "x"]),
+        ("netconf.1.role", ROLES),
+        ("netconf.2.role", ROLES),
+        ("netconf.3.role", ROLES),
+        ("netconf.1.ip", IPS),
+        ("netconf.2.ip", IPS),
+        ("netconf.3.ip", IPS),
+        ("netconf.2.status", ON),
+        ("netconf.3.status", ON),
+        ("dhcpc.status", ON),
+        ("dhcpc.1.status", ON),
+        ("dhcpc.1.devname", DEVICES),
+        ("iptables.sys.mgmt.status", ON),
+        ("iptables.sys.mgmt.1.status", ON),
+        ("iptables.sys.mgmt.1.devname", DEVICES),
+        ("resolv.host.1.name", &texts),
+        ("wireless.1.ssid", &texts),
+        ("radio.1.mode", &["master", "Master", "managed", ""]),
+        ("discovery.cdp.status", ON),
+        ("discovery.cdp.status", &["enabled"]),
+        ("discovery.lldp.status", ON),
+        (
+            "discovery.lldp.status",
+            &["On", "1", "TRUE", "active", "Enable", "yes", "off"],
+        ),
+    ];
+    let device = |version, mode, station| {
+        Device::new(&Setup {
+            version,
+            user: "ubnt",
+            password: "ubnt",
+            restart: 8.0,
+            test_secs: Int::Small(180),
+            mode,
+            mgmt_ip: None,
+            dhcp_ip: "127.0.0.77",
+            station,
+        })
+    };
+    let kinds = [
+        ("bridge", false),
+        ("router", false),
+        ("bridge", true),
+        ("router", true),
+    ];
+    let mut devices = Vec::new();
+    for version in [8, 6] {
+        for (mode, station) in kinds {
+            devices.push(device(version, mode, station)?);
+        }
+    }
+    let mut rng = Rng(0x10);
+    for _ in 0..count {
+        let (mode, station) = kinds[rng.next(kinds.len())];
+        let mut dev = device([8, 8, 6][rng.next(3)], mode, station)?;
+        for _ in 0..1 + rng.next(6) {
+            let (key, values) = keys[rng.next(keys.len())];
+            match rng.next(values.len() + 1) {
+                0 => dev.running.shift_remove(key),
+                n => dev.running.insert(key.to_owned(), values[n - 1].to_owned()),
+            };
+        }
+        devices.push(dev);
+    }
+    Ok(devices)
+}
+
+/// What the Python's device, with the configuration in use and the version of each of
+/// `devices`, gives for `expression` (of `d`): its value, or `{"error": <exception class>}`.
+pub fn python_devices(expression: &str, devices: &[(i64, &Cfg)]) -> R<Vec<Value>> {
+    let script = format!(
+        r#"
+import json
+from airos_simulator.device import Device
+for line in sys.stdin:
+    version, running = json.loads(line)
+    d = Device(version, "ubnt", "ubnt", 8.0, 180)
+    d.running = running
+    try:
+        out = {expression}
+    except Exception as e:
+        module = type(e).__module__
+        out = {{"error": ("" if module == "builtins" else module + ".") + type(e).__name__}}
+    print(json.dumps(out))
+"#
+    );
+    let input: String = devices
+        .iter()
+        .map(|(version, running)| {
+            let running: Map<String, Value> = running
+                .iter()
+                .map(|(key, value)| (key.clone(), json!(value)))
+                .collect();
+            format!("{}\n", json!([version, running]))
+        })
+        .collect();
+    python(&script, &input)?
+        .lines()
+        .map(|line| serde_json::from_str(line).map_err(|e| e.to_string()))
+        .collect()
+}
+
+/// A result as `python_devices` gives it.
+pub fn outcome<T>(result: Result<T, String>, ok: impl FnOnce(T) -> Value) -> Value {
+    match result {
+        Ok(value) => ok(value),
+        Err(e) => json!({"error": e.split(':').next().unwrap_or("")}),
+    }
+}
+
+/// `data.hex()`.
+pub fn hex(data: &[u8]) -> String {
+    data.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// A xorshift generator: the differential tests' cases, the same at every run.

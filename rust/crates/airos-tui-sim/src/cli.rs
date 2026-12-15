@@ -5,7 +5,7 @@
 //!
 //! The Rust-only flags (`--journal`, `--control`, `--bind`, `--sim-passwords`) come after the
 //! Python's. `--seed` is story 1.11's; `--control` and `--sim-passwords` are accepted and wait
-//! for story 1.12, `--discovery` and `--announce` for story 1.10.
+//! for story 1.12.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -339,6 +339,9 @@ struct Args {
     advanced: bool,
     station: bool,
     web_follow: bool,
+    discovery: Option<PyInt>,
+    announce: Option<String>,
+    announce_every: f64,
     emergency: Option<PyInt>,
     fw_update: Option<String>,
     no_setup_wizard: bool,
@@ -392,6 +395,9 @@ impl Args {
             advanced: on("advanced"),
             station: on("station"),
             web_follow: on("web_follow"),
+            discovery: number("discovery"),
+            announce: text("announce"),
+            announce_every: float("announce_every", 60.0),
             emergency: number("emergency"),
             fw_update: text("fw_update"),
             no_setup_wizard: on("no_setup_wizard"),
@@ -493,7 +499,10 @@ pub fn run(
         mode: &a.mode,
         mgmt_ip: a.mgmt_ip.as_deref(),
         dhcp_ip: &a.dhcp_ip,
+        discovery_port: a.discovery.as_ref().map(|p| p.value.unwrap_or(i64::MAX)),
         station: a.station,
+        announce: a.announce.as_deref(),
+        announce_every: a.announce_every,
         emergency: a.emergency.as_ref().and_then(|e| e.value).unwrap_or(-1),
         fw_update: fw_update.as_deref(),
         web_follow: a.web_follow,
@@ -502,16 +511,28 @@ pub fn run(
         factory_password: a.factory_password,
         journal,
     });
+    let cannot_listen = |host: &str, port: &PyInt, error: &str, err: &mut dyn Write| {
+        let address = format!("{host}:{}", port.text);
+        let line = tr(
+            "Cannot listen at {address}: {error}",
+            &[("address", Arg::Str(&address)), ("error", Arg::Str(error))],
+        );
+        let _ = writeln!(err, "{line}");
+        1
+    };
     let simulator = match made {
         Ok(simulator) => simulator,
-        Err(MakeError::Listen(host, error)) => {
-            let address = format!("{host}:{}", a.port.text);
-            let line = tr(
-                "Cannot listen at {address}: {error}",
-                &[("address", Arg::Str(&address)), ("error", Arg::Str(&error))],
+        Err(MakeError::Listen(host, error)) => return cannot_listen(&host, &a.port, &error, err),
+        Err(MakeError::Discovery(error)) => {
+            let port = a.discovery.unwrap_or_else(|| int(0));
+            return cannot_listen("127.0.0.1", &port, &error, err);
+        }
+        Err(MakeError::Announce(error)) => {
+            let message = tr(
+                "--announce needs root or CAP_NET_RAW ({error})",
+                &[("error", Arg::Str(&error))],
             );
-            let _ = writeln!(err, "{line}");
-            return 1;
+            return fail(message, out, err);
         }
         Err(MakeError::Device(error)) => {
             let _ = writeln!(err, "{error}");

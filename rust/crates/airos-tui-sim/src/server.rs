@@ -6,9 +6,10 @@
 //! longer has is closed with no answer and its body unread, then the body is read and the web of
 //! the device's version answers. `-v` logs each answer as `http.server` does; the journal (C2)
 //! records each request after its answer is written, or after the connection closed without one.
-//! Two things take the device's lock apart from a request's own: `/api/fw/download`, which
-//! releases it while its download lasts and takes it again to answer, and the flash timer's
-//! thread.
+//! Other things take the device's lock apart from a request's own: `/api/fw/download`, which
+//! releases it while its download lasts and takes it again to answer, the flash timer's thread,
+//! and the threads that `make_server` starts where asked: the discovery responder
+//! (`discovery.rs`) and the CDP and LLDP announcements (`announce.rs`).
 //!
 //! Listeners open only on 127.0.0.0/8 (INV-3): an address outside it is refused, and one that
 //! is not a number is never looked up. No connection goes out: the firmware's update check,
@@ -23,8 +24,10 @@ use std::time::Duration;
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use indexmap::IndexSet;
 
+use crate::announce::serve_announcements;
 use crate::clock;
 use crate::device::{Device, Int, Setup, Task};
+use crate::discovery::serve_discovery;
 use crate::http::{self, Answer, Head, Read0, Response, Unsent};
 use crate::journal::{HttpEntry, Journal};
 use crate::web6;
@@ -57,6 +60,18 @@ impl Shared {
             None => Vec::new(),
         }
     }
+
+    /// Writes an entry in the journal, if there is one; a failure is a line on standard error.
+    pub(crate) fn record(&self, write: impl FnOnce(&Journal) -> Result<(), String>) {
+        if let Some(journal) = &self.journal
+            && let Err(e) = write(journal)
+        {
+            say(&tr(
+                "The journal cannot be written: {error}",
+                &[("error", Arg::Str(&e))],
+            ));
+        }
+    }
 }
 
 /// `make_server(...)`'s arguments that the command line gives.
@@ -72,7 +87,12 @@ pub struct Make<'a> {
     pub mode: &'a str,
     pub mgmt_ip: Option<&'a str>,
     pub dhcp_ip: &'a str,
+    /// The port of 127.0.0.1 where it answers discovery; none, or 0, and it does not.
+    pub discovery_port: Option<i64>,
     pub station: bool,
+    /// The interface it sends CDP and LLDP through; none, or an empty one, and it does not.
+    pub announce: Option<&'a str>,
+    pub announce_every: f64,
     pub emergency: i64,
     pub fw_update: Option<&'a str>,
     pub web_follow: bool,
@@ -89,6 +109,10 @@ pub enum MakeError {
     Device(String),
     /// The first listener could not open at that address.
     Listen(String, String),
+    /// The discovery responder could not open at 127.0.0.1.
+    Discovery(String),
+    /// The announcements could not start (`AnnounceError`): `str()` of Python's `OSError`.
+    Announce(String),
 }
 
 /// A simulator ready to serve: its first listener and what the requests share.
@@ -149,18 +173,23 @@ fn inet_aton(text: &str) -> Option<Ipv4Addr> {
     u32::try_from(value).ok().map(Ipv4Addr::from)
 }
 
-/// A listener at `(ip, port)`, within 127.0.0.0/8 only.
-fn listen(ip: &str, port: i64) -> Result<TcpListener, String> {
+/// The address `(ip, port)`, within 127.0.0.0/8 only.
+pub(crate) fn loopback(ip: &str, port: i64) -> Result<SocketAddrV4, String> {
     let port = u16::try_from(port).map_err(|_| "bind(): port must be 0-65535.".to_owned())?;
     let address = inet_aton(ip).ok_or_else(|| "[Errno -2] Name or service not known".to_owned())?;
     if address.octets()[0] != 127 {
         return Err("not within 127.0.0.0/8".to_owned());
     }
-    TcpListener::bind(SocketAddrV4::new(address, port)).map_err(|e| e.to_string())
+    Ok(SocketAddrV4::new(address, port))
 }
 
-/// `make_server` (`server.py:168-220`). Discovery and the announcements are later stories': their
-/// arguments are not taken here.
+/// A listener at `(ip, port)`, within 127.0.0.0/8 only.
+fn listen(ip: &str, port: i64) -> Result<TcpListener, String> {
+    TcpListener::bind(loopback(ip, port)?).map_err(|e| e.to_string())
+}
+
+/// `make_server` (`server.py:168-220`): the first listener, then the discovery responder, then
+/// the announcements; whichever fails, the listener closes.
 pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
     let mut dev = Device::new(&Setup {
         version: make.version,
@@ -214,6 +243,13 @@ pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
     }
     let weak = Arc::downgrade(&shared);
     shared.device().timer = Some(Box::new(move |delay, task| timer(&weak, delay, task)));
+    if let Some(port) = make.discovery_port.filter(|&port| port != 0) {
+        serve_discovery(&shared, "127.0.0.1", port).map_err(MakeError::Discovery)?;
+    }
+    if let Some(interface) = make.announce.filter(|name| !name.is_empty()) {
+        serve_announcements(&shared, interface, make.announce_every)
+            .map_err(MakeError::Announce)?;
+    }
     Ok(Simulator {
         shared,
         address,
@@ -247,7 +283,7 @@ fn timer(weak: &Weak<Shared>, delay: f64, task: Task) -> Result<(), String> {
 }
 
 /// `time.sleep(seconds)`, or the Python's exception for a time it cannot sleep.
-fn sleep(seconds: f64) -> Result<(), String> {
+pub(crate) fn sleep(seconds: f64) -> Result<(), String> {
     if seconds.is_nan() {
         return Err("ValueError: Invalid value NaN (not a number)".into());
     }
@@ -303,7 +339,7 @@ fn serve(listener: TcpListener, shared: &Arc<Shared>) {
 }
 
 /// A line on standard error (`[sim] …` and the failures), ignoring a closed one.
-fn say(line: &str) {
+pub(crate) fn say(line: &str) {
     let _ = writeln!(io::stderr(), "{line}");
 }
 
@@ -327,14 +363,7 @@ struct Conn<'a> {
 
 impl Conn<'_> {
     fn journal(&self, entry: HttpEntry<'_>) {
-        if let Some(journal) = &self.shared.journal
-            && let Err(e) = journal.http(&entry)
-        {
-            say(&tr(
-                "The journal cannot be written: {error}",
-                &[("error", Arg::Str(&e))],
-            ));
-        }
+        self.shared.record(|journal| journal.http(&entry));
     }
 
     fn entry<'b>(

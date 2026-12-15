@@ -25,14 +25,6 @@ fn dumps(value: &Value) -> String {
     py::dumps(value, DEFAULT_SEPARATORS).unwrap_or_else(|e| e)
 }
 
-/// A result as the Python scripts print one: the value, or `{"error": <exception class>}`.
-fn outcome<T>(result: Result<T, String>, ok: impl FnOnce(T) -> Value) -> Value {
-    match result {
-        Ok(value) => ok(value),
-        Err(e) => json!({"error": e.split(':').next().unwrap_or("")}),
-    }
-}
-
 fn device(mode: &str) -> R<Device> {
     Device::new(&Setup {
         version: 8,

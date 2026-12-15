@@ -7,16 +7,19 @@
 //! Python's `http.server` reads and writes them; `device` the simulated device, `tools` its
 //! network tools and live data, `listings` its firewall, port forwarding and DHCP listings;
 //! `support` its support file (a `.tar.gz`); `web8` airOS 8's paths and what both webs share of a
-//! request; `web6` airOS 6's paths; `journal` the request journal (C2).
+//! request; `web6` airOS 6's paths; `discovery` the Ubiquiti discovery responder and `announce` the
+//! CDP and LLDP announcements, each on its own thread; `journal` the request journal (C2).
 //! `clock` and `pyfloat` hold the wall clock and Python's floats (`float()`, `round`, `sum`),
 //! which the units' helpers lack.
 
 #![forbid(unsafe_code)]
 
+pub mod announce;
 pub mod argparse;
 pub mod cli;
 pub mod clock;
 pub mod device;
+pub mod discovery;
 pub mod http;
 pub mod journal;
 pub mod listings;

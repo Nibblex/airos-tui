@@ -1,5 +1,6 @@
-//! The request journal (C2, AD-12): one JSON line per HTTP request the simulator received,
-//! answered or not, so that the requests airos-tui sends compare between runs and simulators.
+//! The request journal (C2, AD-12): one JSON line per HTTP request and per discovery datagram the
+//! simulator received, answered or not, so that what airos-tui sends compares between runs and
+//! simulators.
 //!
 //! The file is truncated when the simulator starts and has mode 0600: it holds what clients
 //! sent, passwords included, and lives only in a test's temporary folder (INV-4). Each line is
@@ -45,11 +46,25 @@ pub struct HttpEntry<'a> {
     pub status: Option<u16>,
 }
 
+/// A datagram, as C2's `udp` entry tells it.
+pub struct UdpEntry<'a> {
+    /// When it arrived (UNIX seconds).
+    pub t: f64,
+    /// `IP:PORT` of the responder that received it.
+    pub at: String,
+    /// `IP:PORT` of the client.
+    pub peer: String,
+    pub data: &'a [u8],
+    pub answered: bool,
+}
+
+/// `data.hex()`.
+fn hex(data: &[u8]) -> String {
+    data.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn sha256(data: &[u8]) -> String {
-    Sha256::digest(data)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    hex(&Sha256::digest(data))
 }
 
 fn pairs(list: &[(String, String)]) -> Value {
@@ -113,11 +128,37 @@ impl Journal {
         py::dumps(&line, (",", ":"))
     }
 
-    /// Writes the entry's line, numbered; a write that fails is reported once to the caller.
+    /// The entry's line, in C2's field order.
+    fn udp_line(seq: u64, entry: &UdpEntry<'_>) -> Result<String, String> {
+        let line = json!({
+            "v": 1,
+            "seq": seq,
+            "kind": "udp",
+            "t": entry.t,
+            "at": entry.at,
+            "peer": entry.peer,
+            "data": hex(entry.data),
+            "answered": entry.answered,
+        });
+        py::dumps(&line, (",", ":"))
+    }
+
+    /// Writes an HTTP request's line.
     pub fn http(&self, entry: &HttpEntry<'_>) -> Result<(), String> {
+        self.write(|seq| Self::http_line(seq, entry))
+    }
+
+    /// Writes a datagram's line.
+    pub fn udp(&self, entry: &UdpEntry<'_>) -> Result<(), String> {
+        self.write(|seq| Self::udp_line(seq, entry))
+    }
+
+    /// Writes the line that `line` makes of its number, which counts the entries of every kind;
+    /// a write that fails is reported once to the caller.
+    fn write(&self, line: impl FnOnce(u64) -> Result<String, String>) -> Result<(), String> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let seq = inner.1 + 1;
-        let mut line = Self::http_line(seq, entry)?;
+        let mut line = line(seq)?;
         line.push('\n');
         inner
             .0
