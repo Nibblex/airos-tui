@@ -1,0 +1,5 @@
+Bridge table: filter
+
+Bridge chain: FIREWALL, entries: 2, policy: RETURN
+-p IPv6 -j FIREWALL6, pcnt = 0 -- bcnt = 0
+-p IPv4 -i ath0 --ip-dst 10.0.0.0/8 --ip-proto tcp --ip-dport 22 -j DROP , pcnt = 0 -- bcnt = 0

@@ -328,3 +328,29 @@ screens/                 the screens: dialog, the application and its menus
                          screen (discovery)
 cli                      startup: command line, connection screen and --discover
 ```
+
+## The simulator's recording
+
+`rust/app-cases/` holds what the Python simulator answers as an airOS 8, so that the Rust one can
+be compared with it. With `--seed N`, both draw their session ids and tokens from Python's
+`random.Random(N)`, in the same order (the id, then the token), so a recorded request carries a
+session that exists when it is sent again; without it they are random. The requests are written
+by hand in `tests/sim-cases/airos8.jsonl`, one per line, and are sent in the order of their names
+to one simulator. First go the ones that end every session (the reboot, the firmware, the reset
+and the first setup), each group with its own login, and then all the others in the session the
+first setup opens, with the cookie and the token that seed 1 gives it. `--restart 0` has it answer
+right after each change, and `--airview-period 0` gives an airView read per request. What depends
+on the clock (uptimes, times, byte counters, the test mode's time left) is recorded as `[..]`,
+which matches anything; `/support.cgi`, whose archive holds the time, is left out. After changing
+the requests, or the Python simulator's answers, it is recorded again with the command and the
+normalizers kept in `rust/app-cases/rust-anything.json`, and nothing in it is edited by hand:
+
+```sh
+rust-anything app record . --inputs tests/sim-cases/airos8.jsonl
+rust-anything app replay .                     # the Python simulator, then the Rust one
+(cd rust && cargo build -p airos-tui --bin airos-tui-simulator)
+rust-anything app replay . --build "$PWD/rust/target/debug/airos-tui-simulator --airos 8 \
+  --port {port} --seed 1 --restart 0 --airview-period 0"
+```
+
+CI replays it against both.

@@ -6,3 +6,4 @@ dist/
 .venv/
 .ruff_cache/
 rust/target/
+rust/app-cases/replay-report.md

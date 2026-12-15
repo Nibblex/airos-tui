@@ -1,0 +1,10 @@
+[request]
+method = "GET"
+path = "/api/info/%F0%9F%91%8D%F0%9F%8F%BD%20thumbs?include_langs=true&force_setup_data=true"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

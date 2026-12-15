@@ -1,4 +1,4 @@
-//! What airOS 8's main page lists in its device details (`device.py:572-705`): the firewall's
+//! What airOS 8's main page lists in its device details (`device.py:583-716`): the firewall's
 //! rules as `ebtables -L` (bridge) or `iptables -L -v -n` (router) print them, port forwarding's
 //! NAT rules, and the DHCP server's leases.
 //!
@@ -160,7 +160,7 @@ impl Device {
         Ok(out)
     }
 
-    /// `firewall_listing()` (`device.py:611-640`): `/api/firewall/user-rules`, as a real 8.7.14
+    /// `firewall_listing()` (`device.py:622-651`): `/api/firewall/user-rules`, as a real 8.7.14
     /// and 8.7.25 list it: in bridge mode the ebtables chain FIREWALL (the jump to FIREWALL6
     /// first if the IPv6 firewall is on), in router mode the iptables chain FIREWALL; P2P rules
     /// are left out, as the device does not apply them.
@@ -243,7 +243,7 @@ impl Device {
         Ok(lines.join("\n") + "\n")
     }
 
-    /// `portfw_listing()` (`device.py:660-687`): `/api/firewall/port-forward`, its notice while
+    /// `portfw_listing()` (`device.py:671-698`): `/api/firewall/port-forward`, its notice while
     /// port forwarding is off (in the web's language); on, its NAT rules as a real 8.7.14 lists
     /// them: a DNAT for each rule and, for those open to any source, a SNAT to the LAN's
     /// address.
@@ -308,7 +308,7 @@ impl Device {
         Ok(dnat.join("\n") + "\n\n\n" + &snat.join("\n") + "\n")
     }
 
-    /// `leases()` (`device.py:696-705`): `/api/dhcp-server/leases`, `{"ok": true}` with no DHCP
+    /// `leases()` (`device.py:707-716`): `/api/dhcp-server/leases`, `{"ok": true}` with no DHCP
     /// server (as a real 8.7.25 in bridge mode); with one, `LEASES` in its range.
     pub fn leases(&self) -> Value {
         let entries = self.dhcpd_entries();

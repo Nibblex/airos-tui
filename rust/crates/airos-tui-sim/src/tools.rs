@@ -1,4 +1,4 @@
-//! airOS 8's tools and live data (`device.py:278-351`, `:412-414`, `:707-728`): ping,
+//! airOS 8's tools and live data (`device.py:289-362`, `:423-425`, `:718-739`): ping,
 //! traceroute, the speed test, discovery, the PPPoE restart and airView's reads. Every answer
 //! comes from `sim-data`'s tables (`NEIGHBORS`, `SPEEDTEST_PEER`) and the device's state:
 //! nothing is sent to the addresses the tools name (INV-3).
@@ -127,7 +127,7 @@ impl Device {
             .collect()
     }
 
-    /// `ping_answer(ip)` (`device.py:305-311`): `/pingtest_action.cgi`'s `code|host|time|ttl`,
+    /// `ping_answer(ip)` (`device.py:316-322`): `/pingtest_action.cgi`'s `code|host|time|ttl`,
     /// each ping a little slower than the last; `-4|` (no answer) for an address it does not
     /// know, `-1|` for a name.
     pub fn ping_answer(&mut self, ip: &str) -> String {
@@ -146,7 +146,7 @@ impl Device {
         .to_owned()
     }
 
-    /// `trace_hop(target, hop, resolve)` (`device.py:313-332`): `/api/traceroute`'s hop toward
+    /// `trace_hop(target, hop, resolve)` (`device.py:324-343`): `/api/traceroute`'s hop toward
     /// the target (a name it knows too): its own network in one hop, a neighbour in four
     /// (`100.64.0.1` leaving a probe unanswered), any other address timing out past the
     /// provider.
@@ -189,7 +189,7 @@ impl Device {
                "timeout": false, "rtts": rtts, "last_hop": here == ip, "target_ip": ip})
     }
 
-    /// `speedtest_status(ticket)` (`device.py:334-351`): the speed test in progress, as a real
+    /// `speedtest_status(ticket)` (`device.py:345-362`): the speed test in progress, as a real
     /// 8.7.25 answers it: state 5 while it runs and 9 at the end, about three figures a second of
     /// each direction, the first one 0. `elapsed` is Python's `min(elapsed, duration)`, which
     /// keeps the int duration once the test is over (and `round` keeps an int as it is).
@@ -245,7 +245,7 @@ impl Device {
         Ok(out)
     }
 
-    /// `discovered()` (`device.py:278-300`): what the antenna finds with Ubiquiti discovery, in
+    /// `discovered()` (`device.py:289-311`): what the antenna finds with Ubiquiti discovery, in
     /// the fields of the web's DiscoveryResultModel: the other end of the link and a router, at
     /// 127.0.0.x addresses.
     pub fn discovered(&self) -> Result<Vec<Value>, String> {
@@ -281,7 +281,7 @@ impl Device {
         self.events.push("pppoe-restart".into());
     }
 
-    /// `airview_data()` (`device.py:716-728`): while airView runs, a new read every
+    /// `airview_data()` (`device.py:727-739`): while airView runs, a new read every
     /// `airview_period` seconds (one step per read, however long the gap); disabled, the last one
     /// again. Its bytes are `json.dumps` of `airview_payload(frame, freq or 5745, chanbw)`.
     pub fn airview_data(&mut self) -> Result<Vec<u8>, String> {

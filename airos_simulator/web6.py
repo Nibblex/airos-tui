@@ -2,7 +2,6 @@
 session, a hidden token in the POSTs, a page per section)."""
 from __future__ import annotations
 
-import secrets
 import time
 from .data import BOARD, MAC, PPPINFO_LABELS, _countdown, country_options, regdomain_v6
 from .cfgfile import cfg_text, parse_cfg
@@ -22,8 +21,8 @@ class Web6:
         dev: Device = self.server.dev
         set_cookie = []
         if not self.sid or self.sid not in dev.sessions:
-            self.sid = secrets.token_hex(16)
-            dev.sessions[self.sid] = {"auth": False, "token": secrets.token_hex(16)}
+            self.sid = dev.token()
+            dev.sessions[self.sid] = {"auth": False, "token": dev.token()}
             set_cookie = [("Set-Cookie", f"AIROS_{MAC}={self.sid}; Path=/")]
             if path not in ("/login.cgi", "/poll.cgi"):
                 return self._send(302, "", headers=set_cookie

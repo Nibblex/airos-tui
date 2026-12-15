@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import random
 import re
 import sys
 from .i18n import LANGUAGES, detect_language, set_language, tr
@@ -91,6 +92,9 @@ def main(argv=None) -> None:
                     help=tr("log every request to stderr"))
     ap.add_argument("--lang", choices=LANGUAGES,
                     help=tr("interface language (default: AIROS_LANG or the system locale)"))
+    ap.add_argument("--seed", type=int, metavar="N",
+                    help=tr("draw the session ids and tokens from N: the same ones each time it "
+                            "starts (for the tests; default: at random)"))
     a = ap.parse_args(argv)
     if a.lang:
         set_language(a.lang)
@@ -120,6 +124,8 @@ def main(argv=None) -> None:
         for cfg in (srv.dev.running, srv.dev.saved, srv.dev.system):
             cfg["gui.network.advanced.status"] = "enabled"
     srv.dev.airview_period = a.airview_period
+    if a.seed is not None:
+        srv.dev.rng = random.Random(a.seed)
     host = a.mgmt_ip or "127.0.0.1"
     print(tr("airOS {version} simulator ({mode}) at http://{host}:{port} (user {user}, "
              "password {password}). Ctrl+C to exit.", version=a.airos, mode=a.mode, host=host,

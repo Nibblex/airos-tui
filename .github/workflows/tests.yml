@@ -4,10 +4,12 @@
 # themselves without qemu-user and their firmware.
 #
 # The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy
-# and tests of the workspace and of every unit crate, rust-anything's `build` and `diff` of every
-# unit crate against its recorded cases (needs the runner's python3), `map --check`, and that no
-# `enable` block of rust-anything is committed (AD-23). It never runs `gate`, whose held-out step
-# draws from the clock (INV-2): the builder runs it locally.
+# and tests of the workspace and of every unit crate, the replay of the airOS 8 recording
+# (rust/app-cases/) against the Rust simulator and against the Python one it was recorded from
+# (AD-28), rust-anything's `build` and `diff` of every unit crate against its recorded cases (needs
+# the runner's python3), `map --check`, and that no `enable` block of rust-anything is committed
+# (AD-23). It never runs `gate`, whose held-out step draws from the clock (INV-2): the builder runs
+# it locally.
 #
 # The actions are pinned to their commits (their version, beside them).
 name: Tests
@@ -115,6 +117,15 @@ jobs:
       - name: cargo test (workspace)
         working-directory: rust
         run: cargo test --workspace --locked
+      - name: Build the debug airos-tui-simulator
+        working-directory: rust
+        run: cargo build -p airos-tui --bin airos-tui-simulator --locked
+      - name: Replay the airOS 8 recording against it (AD-28)
+        run: >-
+          rust-anything app replay . --build "$PWD/rust/target/debug/airos-tui-simulator
+          --airos 8 --port {port} --seed 1 --restart 0 --airview-period 0"
+      - name: Replay it against the Python simulator (a change there that leaves it behind fails)
+        run: rust-anything app replay .
       - name: cargo fmt, clippy and test (each unit crate)
         working-directory: rust
         run: |

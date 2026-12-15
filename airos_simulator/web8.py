@@ -2,7 +2,6 @@
 them (cookie session, X-CSRF-ID, masked passwords, test mode)."""
 from __future__ import annotations
 
-import secrets
 import threading
 import time
 from .data import (
@@ -79,7 +78,7 @@ class Web8:
         if setup_error is None or (self.form.get("username") == dev.login_name()
                                    and self.form.get("password") == dev.password
                                    and not self.form.get("device_setup")):
-            sid, csrf = secrets.token_hex(16), secrets.token_hex(16)
+            sid, csrf = dev.token(), dev.token()
             dev.sessions[sid] = {"csrf": csrf}
             board = "".join(f"{k}={v}\n" for k, v in BOARD[8].items())
             cc = _cc(dev.running.get("radio.countrycode")) or 484

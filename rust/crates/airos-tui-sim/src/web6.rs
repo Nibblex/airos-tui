@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::device::{Cfg, Device, Int, Session, board, cfg_text, parse_cfg};
 use crate::http::{Answer, Body};
-use crate::web8::{Request, Step, cookie_name, token};
+use crate::web8::{Request, Step, cookie_name};
 
 /// `LOGIN_V6` up to its message, and after it.
 const LOGIN: (&str, &str) = (
@@ -39,8 +39,8 @@ fn respond(dev: &mut Device, req: &Request<'_>) -> Result<Answer, String> {
         Some(session) => session,
         None => {
             // the id first, then the token (C5's order)
-            let sid = token()?;
-            let token = token()?;
+            let sid = dev.token()?;
+            let token = dev.token()?;
             let session = Session::V6 {
                 auth: false,
                 token: token.clone(),

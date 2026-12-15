@@ -1,0 +1,14 @@
+[request]
+method = "GET"
+path = "/sptest_action.cgi?action=remote&ticket=7&target=192.168.1.21&port=80&login=h%C3%A9llo%20w%C3%B6rld&passwd=ubnt"
+
+[request.headers]
+Cookie = "AIROS_68D79A98FBFF=b2221a58008a05a6c4647159c324c985"
+X-CSRF-ID = "cd447e35b8b6d8fe442e3d437204e52d"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

@@ -1,0 +1,10 @@
+[request]
+method = "GET"
+path = "/api/info/public?include_langs=true&force_setup_data=true"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

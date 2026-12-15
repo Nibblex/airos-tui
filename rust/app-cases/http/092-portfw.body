@@ -1,0 +1,8 @@
+Chain PREROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 DNAT       tcp  --  eth0   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:8080 to:192.168.1.10:80
+
+
+Chain POSTROUTING (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 SNAT       tcp  --  *      eth0    0.0.0.0/0            192.168.1.10         tcp dpt:80 to:192.168.1.1

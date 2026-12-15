@@ -35,7 +35,7 @@ risk: medium
 - **E01-REQ-41.5 — Server and Date:** The recording shall hold the `Date` header and the version part of the `Server` header as wildcards.
 - **E01-REQ-42.1 (INV-7) — Lints:** The code this story adds shall pass the spine's Lints convention.
 - **E01-REQ-41 — The inputs:** `tests/sim-cases/airos8.jsonl` shall hold hand-written request sequences: login, each airOS 8 path that airos-tui uses, writes with test mode, and error answers, without `/support.cgi`.
-- **E01-REQ-41.1 — The recording:** `app record --http` shall run `python3 airos_simulator/__main__.py --airos 8 --port {port} --seed 1`, with those inputs, the traps on and `--error-bodies exact`.
+- **E01-REQ-41.1 — The recording:** `app record --http` shall run `python3 airos_simulator/__main__.py --airos 8 --port {port} --seed 1 --restart 0 --airview-period 0`, with those inputs, the traps on and `--error-bodies exact`.
 - **E01-REQ-41.2 — The clock:** The recording shall hold values that depend on the wall clock as `[..]` wildcards.
 - **E01-REQ-41.3 — Replay:** `airos-tui-simulator` shall pass `app replay` of that recording at 100 %.
 - **E01-REQ-42 — Replay in CI:** CI's `rust` job shall run `app replay` against the debug `airos-tui-simulator`.

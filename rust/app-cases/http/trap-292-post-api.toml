@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/api/%E6%97%A5%E6%9C%AC%E8%AA%9E/dismiss"
+body = ""
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "AIROS_68D79A98FBFF=b2221a58008a05a6c4647159c324c985"
+X-CSRF-ID = "cd447e35b8b6d8fe442e3d437204e52d"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-type = "text/html"

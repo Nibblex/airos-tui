@@ -1,0 +1,18 @@
+[request]
+method = "POST"
+path = "/api/auth"
+body = "username=ubnt&password=ubnt"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "AIROS_68D79A98FBFF=b2221a58008a05a6c4647159c324c985"
+X-CSRF-ID = "cd447e35b8b6d8fe442e3d437204e52d"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+set-cookie = "AIROS_68D79A98FBFF=1a2b8f1ff1fd42a29755d4c13a902931; Path=/; HttpOnly, ok=1; Path=/"
+x-csrf-id = "05b6e6e307d4bedc51431193e6c3f339"

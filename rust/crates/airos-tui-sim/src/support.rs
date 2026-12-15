@@ -1,4 +1,4 @@
-//! `/support.cgi`'s file (`device.py:362-380`): a folder and its text files in a tar, gzipped, as
+//! `/support.cgi`'s file (`device.py:373-391`): a folder and its text files in a tar, gzipped, as
 //! Python's `tarfile.open(fileobj=buf, mode="w:gz")` writes them. The tar is written by hand (the
 //! `tar` crate is not in the offline cache): Python's default format, PAX, writes these short
 //! ASCII names and small numbers as plain ustar headers. The gzip stream is flate2's with the

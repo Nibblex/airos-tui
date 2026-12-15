@@ -1,0 +1,10 @@
+[request]
+method = "GET"
+path = "/changelog.md"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "text/markdown"

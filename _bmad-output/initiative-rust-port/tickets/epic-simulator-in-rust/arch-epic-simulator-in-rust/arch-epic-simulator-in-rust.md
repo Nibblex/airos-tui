@@ -254,10 +254,11 @@ The local decisions continue above the spine's AD-20. None moves a key result, a
 ### AD-28 — One HTTP recording, airOS 8
 - **Binds:** E01
 - **Prevents:** a recording that no single command can start, and noise from a time-stamped archive.
-- **Rule:** `app record --http` runs `python3 airos_simulator/__main__.py --airos 8 --port {port} --seed 1`, with `--inputs tests/sim-cases/airos8.jsonl`, the traps on and `--error-bodies exact`.
+- **Rule:** `app record --http` runs `python3 airos_simulator/__main__.py --airos 8 --port {port} --seed 1 --restart 0 --airview-period 0`, with `--inputs tests/sim-cases/airos8.jsonl`, the traps on and `--error-bodies exact`.
 - **Rule:** The inputs file holds hand-written request sequences: login, each path that airos-tui uses, writes with test mode, and error answers. `/support.cgi` stays out.
 - **Rule:** The suites prove airOS 6 and the other configurations (AD-29).
 - **Why:** `app record` keeps one recording, with one saved command, per repository.
+- **Why the two flags** (amended 2026-12-15, story 11): with the default `--restart 8`, 54 of 62 cases got no answer after the first change; with `--airview-period 1`, airView's frame depends on the clock.
 
 ### AD-29 — The suites reach the Rust simulator through a control API
 - **Binds:** E01, then every epic that runs the suites

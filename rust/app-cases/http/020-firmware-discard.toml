@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/fwflash.cgi"
+body = "discard=1"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "AIROS_68D79A98FBFF=78e510617311d8a3c2ce6f447ed4d57b"
+X-CSRF-ID = "35bf992dc9e9c616612e7696a6cecc1b"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

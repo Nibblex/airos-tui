@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/writecfg.cgi"
+body = "testmode=yes&cfgData=bridge.1.devname%3Dbr0%0Abridge.1.port.1.devname%3Deth0%0Abridge.1.port.2.devname%3Dath0%0Agui.language%3Den_US%0Ahttpd.port%3D80%0Anetconf.1.devname%3Deth0%0Anetconf.1.ip%3D0.0.0.0%0Anetconf.1.status%3Denabled%0Anetconf.2.devname%3Dath0%0Anetconf.2.ip%3D0.0.0.0%0Anetconf.2.status%3Denabled%0Anetconf.3.devname%3Dbr0%0Anetconf.3.ip%3D192.168.1.20%0Anetconf.3.role%3Dmlan%0Anetconf.3.status%3Denabled%0Anetmode%3Dbridge%0Aradio.1.chanbw%3D20%0Aradio.1.freq%3D5745%0Aradio.1.mode%3Dmaster%0Aradio.1.status%3Denabled%0Aradio.1.txpower%3D11%0Aradio.countrycode%3D484%0Aradio.status%3Denabled%0Aresolv.host.1.name%3DAP-Simulated%0Awireless.1.ssid%3DSimulated%0Aebtables.1.cmd%3D-A+FIREWALL+-i+ath0+-p+0x0800+--ip-protocol+6+--ip-dst+10.0.0.0%2F8+--ip-dport+22+-j+DROP%0Aebtables.1.status%3Denabled%0Aebtables.sys.fw.status%3Denabled%0Aebtables.sys.fw6.status%3Denabled%0A"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "AIROS_68D79A98FBFF=b2221a58008a05a6c4647159c324c985"
+X-CSRF-ID = "cd447e35b8b6d8fe442e3d437204e52d"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/writecfg.cgi"
+body = "cfgData=dhcpd.1.devname%3Dbr0%0Adhcpd.1.start%3D192.168.1.2%0Adhcpd.1.status%3Denabled%0Adhcpd.status%3Denabled%0Aiptables.1.cmd%3D-A+FIREWALL+-i+eth0+--protocol+6+%21+--src+10.0.0.0%2F8+--dport+1000%3A2000+-j+ACCEPT%0Aiptables.1.status%3Denabled%0Aiptables.sys.fw.status%3Denabled%0Aiptables.sys.portfw.1.devname%3Deth0%0Aiptables.sys.portfw.1.dport%3D8080%0Aiptables.sys.portfw.1.host%3D192.168.1.10%0Aiptables.sys.portfw.1.port%3D80%0Aiptables.sys.portfw.1.status%3Denabled%0Aiptables.sys.portfw.status%3Denabled%0Anetconf.1.devname%3Deth0%0Anetconf.1.ip%3D0.0.0.0%0Anetconf.1.role%3Dwan%0Anetconf.1.status%3Denabled%0Anetconf.2.devname%3Dbr0%0Anetconf.2.ip%3D192.168.1.1%0Anetconf.2.role%3Dlan%0Anetconf.2.status%3Denabled%0Anetmode%3Drouter%0Appp.1.name%3Dsim%0Appp.1.password%3Dsim%0Appp.1.status%3Denabled%0Appp.status%3Denabled%0Aradio.1.chanbw%3D20%0Aradio.1.freq%3D5745%0Aradio.1.mode%3Dmaster%0Aradio.1.status%3Denabled%0Aradio.1.txpower%3D12%0Aradio.countrycode%3D484%0Aradio.status%3Denabled%0A"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "AIROS_68D79A98FBFF=b2221a58008a05a6c4647159c324c985"
+X-CSRF-ID = "cd447e35b8b6d8fe442e3d437204e52d"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

@@ -48,8 +48,8 @@ deterministic_mode:                 # C5 / AD-27
   generator: "CPython random.Random(N); each draw is getrandbits(128) written as 32 lowercase hex digits"
   getrandbits_128: "four 32-bit MT19937 outputs, the first one least significant (CPython's order)"
   draws_in_order:
-    airos8_login: [session_id, csrf_token]          # web8.py:82, POST /api/auth
-    airos6_new_session: [session_id, form_token]    # web6.py:24-26, any request without a known session
+    airos8_login: [session_id, csrf_token]          # web8.py:81, POST /api/auth
+    airos6_new_session: [session_id, form_token]    # web6.py:23-25, any request without a known session
   unchanged: "the wall clock; values that depend on it are app record's [..] wildcards"
   without_flag: "secrets.token_hex(16) in Python; 16 bytes of /dev/urandom in hex in Rust"
 

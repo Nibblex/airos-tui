@@ -1,0 +1,19 @@
+[request]
+method = "POST"
+path = "/fwupl.cgi"
+body = """
+日本語 テキスト\r
+line two\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----sim-cases"
+Cookie = "AIROS_68D79A98FBFF=78e510617311d8a3c2ce6f447ed4d57b"
+X-CSRF-ID = "35bf992dc9e9c616612e7696a6cecc1b"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

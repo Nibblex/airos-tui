@@ -554,6 +554,7 @@
  "discovery: the devices on the network (no user or password needed)": "descubrimiento: los equipos de la red (no hace falta usuario ni contraseña)",
  "with --discover, the list as JSON": "con --discover, la lista en JSON",
  "interface language (default: AIROS_LANG or the system locale)": "idioma de la interfaz (por defecto: AIROS_LANG o el idioma del sistema)",
+ "draw the session ids and tokens from N: the same ones each time it starts (for the tests; default: at random)": "saca de N los identificadores y los tokens de las sesiones: los mismos cada vez que arranca (para las pruebas; por defecto, al azar)",
  "Error: {error}": "Error: {error}",
  "airOS antenna simulator to test airos-tui.": "Simulador de antena airOS para probar airos-tui.",
  "seconds without answering after applying (default 8)": "segundos sin responder tras aplicar (por defecto 8)",

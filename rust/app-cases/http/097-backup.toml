@@ -1,0 +1,52 @@
+[request]
+method = "POST"
+path = "/cfgupl.cgi"
+body = """
+------sim-cases\r
+Content-Disposition: form-data; name="cfgfile"; filename="f.bin"\r
+Content-Type: application/octet-stream\r
+\r
+### PART ###
+## 1796000000
+##WA.v8.7.19
+### PART ###
+bridge.1.devname=br0
+bridge.1.port.1.devname=eth0
+bridge.1.port.2.devname=ath0
+gui.language=en_US
+httpd.port=80
+netconf.1.devname=eth0
+netconf.1.ip=0.0.0.0
+netconf.1.status=enabled
+netconf.2.devname=ath0
+netconf.2.ip=0.0.0.0
+netconf.2.status=enabled
+netconf.3.devname=br0
+netconf.3.ip=192.168.1.20
+netconf.3.role=mlan
+netconf.3.status=enabled
+netmode=bridge
+radio.1.chanbw=20
+radio.1.freq=5745
+radio.1.mode=master
+radio.1.status=enabled
+radio.1.txpower=12
+radio.countrycode=484
+radio.status=enabled
+resolv.host.1.name=AP-Simulated
+wireless.1.ssid=Simulated
+\r
+------sim-cases--\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----sim-cases"
+Cookie = "AIROS_68D79A98FBFF=b2221a58008a05a6c4647159c324c985"
+X-CSRF-ID = "cd447e35b8b6d8fe442e3d437204e52d"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

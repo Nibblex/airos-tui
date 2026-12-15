@@ -1,0 +1,10 @@
+[request]
+method = "GET"
+path = "/status.cgi"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

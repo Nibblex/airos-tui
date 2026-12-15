@@ -13,10 +13,13 @@
 //! crate's, compiled once, as rust/RULES.md's Regexes rule writes them.
 
 use std::cmp::Ordering;
+use std::fs::File;
+use std::io::Read;
 use std::sync::LazyLock;
 
 use airos_tui_sim_cfgfile::port::{cfg, passwords, sim_hash};
 use airos_tui_sim_data::port::py;
+use airos_tui_sim_data::port::pyrandom::Random;
 use airos_tui_sim_data::port::tables;
 use airos_tui_sim_frames::port::frames::{LLDP_TRUE, ip_bytes};
 use airos_tui_sim_frames::port::{cdp_frame, lldp_frame};
@@ -84,12 +87,12 @@ static PASSWORD_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
 /// `.` takes any other char, `\r` included.
 static BACKUP_PART_RE: LazyLock<Option<Regex>> = LazyLock::new(|| compiled(r"(?m)^### PART.*###$"));
 
-/// `setup_backup_problem`'s `#+\s*([^.]+\.v[^.]+\..*)` (`device.py:185`) for `re.match`, with
+/// `setup_backup_problem`'s `#+\s*([^.]+\.v[^.]+\..*)` (`device.py:196`) for `re.match`, with
 /// Python's `\s` (`str.isspace`, U+001C to U+001F included).
 static FIRMWARE_LINE_RE: LazyLock<Option<Regex>> =
     LazyLock::new(|| compiled(r"\A#+[\s\x1c-\x1f]*([^.]+\.v[^.]+\..*)"));
 
-/// `check_firmware`'s `rb"\b([A-Z0-9]+)\.(v\d+\.\d+\.\d+[0-9A-Za-z.-]*)"` (`device.py:227`), a
+/// `check_firmware`'s `rb"\b([A-Z0-9]+)\.(v\d+\.\d+\.\d+[0-9A-Za-z.-]*)"` (`device.py:238`), a
 /// bytes pattern: ASCII `\b` and `\d`.
 static FIRMWARE_NAME_RE: LazyLock<Option<BytesRegex>> =
     LazyLock::new(|| BytesRegex::new(r"(?-u)\b([A-Z0-9]+)\.(v\d+\.\d+\.\d+[0-9A-Za-z.-]*)").ok());
@@ -395,7 +398,7 @@ pub(crate) fn get_or<'a>(c: &'a Cfg, key: &str, default: &'a str) -> &'a str {
     get(c, key).filter(|v| !v.is_empty()).unwrap_or(default)
 }
 
-/// `_netconf_by_role(c, role)` (`device.py:23`).
+/// `_netconf_by_role(c, role)` (`device.py:25`).
 fn netconf_by_role(c: &Cfg, role: &str) -> Result<Option<i64>, String> {
     let mut items: Vec<(&String, &String)> = c.iter().collect();
     items.sort();
@@ -446,6 +449,8 @@ pub struct Device {
     pub modified: bool,
     /// Each session by its id, in their order.
     pub sessions: IndexMap<String, Session>,
+    /// Where `token` draws from: `None`, at random; `Random::new(N)` with `--seed N`.
+    pub rng: Option<Random>,
     pub down_until: f64,
     pub wizard: bool,
     pub setup_pending: bool,
@@ -503,7 +508,7 @@ pub struct Setup<'a> {
 }
 
 impl Device {
-    /// `Device.__init__` (`device.py:31-109`).
+    /// `Device.__init__` (`device.py:33-113`).
     pub fn new(setup: &Setup<'_>) -> Result<Device, String> {
         let net = if setup.mode == "router" {
             tables::NET_ROUTER
@@ -561,6 +566,7 @@ impl Device {
             running: c,
             modified: false,
             sessions: IndexMap::new(),
+            rng: None,
             down_until: 0.0,
             wizard: false,
             setup_pending: false,
@@ -606,6 +612,20 @@ impl Device {
         })
     }
 
+    /// `token()`: a new session id or token, 32 lowercase hex digits (C5): 16 bytes of
+    /// `/dev/urandom` or, with `--seed`, the next `getrandbits(128)`.
+    pub fn token(&mut self) -> Result<String, String> {
+        if let Some(rng) = &mut self.rng {
+            let words = rng.getrandbits(128); // (the least significant word first)
+            return Ok(words.iter().rev().map(|w| format!("{w:08x}")).collect());
+        }
+        let mut bytes = [0_u8; 16];
+        File::open("/dev/urandom")
+            .and_then(|mut f| f.read_exact(&mut bytes))
+            .map_err(|e| format!("OSError: /dev/urandom: {e}"))?;
+        Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    }
+
     /// `login_name()`: the administrator of the configuration in use.
     pub fn login_name(&self) -> &str {
         get_or(&self.running, "users.1.name", &self.user)
@@ -637,7 +657,7 @@ impl Device {
         Ok(())
     }
 
-    /// `apply_running(new)` (`device.py:111-116`): airOS 6 starts using `new`
+    /// `apply_running(new)` (`device.py:122-127`): airOS 6 starts using `new`
     /// (`rc.softrestart`); until `running_cfg_at`, `pppinfo.cgi` reads the one of before.
     pub fn apply_running(&mut self, new: Cfg) -> Result<(), String> {
         self.prev_running = Some(std::mem::replace(&mut self.running, new));
@@ -665,7 +685,7 @@ impl Device {
         Ok(())
     }
 
-    /// `apply_backup()` (`device.py:208-221`): a backup waiting is used and saved.
+    /// `apply_backup()` (`device.py:219-232`): a backup waiting is used and saved.
     pub fn apply_backup(&mut self) -> Result<(), String> {
         self.running = self.system.clone();
         self.saved = self.system.clone();
@@ -688,7 +708,7 @@ impl Device {
         [&mut self.saved, &mut self.system, &mut self.running]
     }
 
-    /// `factory_reset()` (`device.py:138-157`): the configuration it starts with (bridge,
+    /// `factory_reset()` (`device.py:149-168`): the configuration it starts with (bridge,
     /// access point, user and password ubnt) and a reboot; the address stays.
     pub fn factory_reset(&mut self) -> Result<(), String> {
         let extra = if self.version == 8 {
@@ -725,7 +745,7 @@ impl Device {
         Ok(())
     }
 
-    /// `backup_file()` (`device.py:159-169`): `cfg.cgi`'s backup, as its backupcfg makes it.
+    /// `backup_file()` (`device.py:170-180`): `cfg.cgi`'s backup, as its backupcfg makes it.
     pub fn backup_file(&self) -> Result<String, String> {
         let mut head = vec![
             format!("# {}", int_of_float(clock::now())?),
@@ -750,7 +770,7 @@ impl Device {
         parse_cfg(last_backup_part(text))
     }
 
-    /// `setup_backup_problem(text)` (`device.py:176-191`): the first setup's check of a backup,
+    /// `setup_backup_problem(text)` (`device.py:187-202`): the first setup's check of a backup,
     /// `None` or its error.
     pub fn setup_backup_problem(text: &str) -> Option<&'static str> {
         let new = Self::backup_config(text);
@@ -772,7 +792,7 @@ impl Device {
         None
     }
 
-    /// `upload_backup(data)` (`device.py:193-206`): the file's last part waits to be applied;
+    /// `upload_backup(data)` (`device.py:204-217`): the file's last part waits to be applied;
     /// a password missing from it is kept. `false` without `radio.status=enabled`.
     pub fn upload_backup(&mut self, data: &[u8]) -> bool {
         let mut new = Self::backup_config(&String::from_utf8_lossy(data));
@@ -790,7 +810,7 @@ impl Device {
         true
     }
 
-    /// `check_firmware(data)` (`device.py:223-236`): `/fwupl.cgi`'s answer.
+    /// `check_firmware(data)` (`device.py:234-247`): `/fwupl.cgi`'s answer.
     pub fn check_firmware(&mut self, data: &[u8]) -> Value {
         let head = &data[..data.len().min(512)];
         let name = firmware_name(head);
@@ -807,7 +827,7 @@ impl Device {
         json!({"code": 0, "version": pending, "thirdParty": self.fw_third_party})
     }
 
-    /// `flash_firmware()` (`device.py:238-248`): it writes the pending firmware and reboots
+    /// `flash_firmware()` (`device.py:249-259`): it writes the pending firmware and reboots
     /// with it. Without one, the Python's exception.
     pub fn flash_firmware(&mut self) -> Result<(), String> {
         let pending = self
@@ -841,7 +861,7 @@ impl Device {
                             "version": pending, "uploaded": !pending.is_empty()}})
     }
 
-    /// `support_file()` (`device.py:362-380`): `/support.cgi`'s `.tar.gz`, its folder
+    /// `support_file()` (`device.py:373-391`): `/support.cgi`'s `.tar.gz`, its folder
     /// `support-WA-<mac>` with the uptime, `status.cgi` and the configuration in use (passwords
     /// masked).
     pub fn support_file(&self) -> Result<Vec<u8>, String> {
@@ -899,7 +919,7 @@ impl Device {
         Ok(())
     }
 
-    /// `first_setup(form)` (`device.py:416-467`): airOS 8's `POST /api/auth` with
+    /// `first_setup(form)` (`device.py:427-478`): airOS 8's `POST /api/auth` with
     /// `device_setup`, its checks in the Python's order. The country and language (`first`) and
     /// a new administrator, then its quick restart; or a backup (`new_config`) that waits to be
     /// applied. `None`, or the error it answers. A field missing from the form is `None`, which
@@ -992,7 +1012,7 @@ impl Device {
         Ok(None)
     }
 
-    /// `change_country(cc)` (`device.py:469-481`): both country keys (and the mode of a dual-band
+    /// `change_country(cc)` (`device.py:480-492`): both country keys (and the mode of a dual-band
     /// board in `auto`), saved, and `rc.softrestart save`.
     pub fn change_country(&mut self, cc: i64) -> Result<(), String> {
         let mut c = self.system.clone();
@@ -1053,7 +1073,7 @@ impl Device {
         get_or(c, &format!("netconf.{n}.ip"), "0.0.0.0").to_owned()
     }
 
-    /// `reachable_ips()` (`device.py:518-535`).
+    /// `reachable_ips()` (`device.py:529-546`).
     pub fn reachable_ips(&self) -> Vec<String> {
         let c = &self.running;
         let router = matches!(get(c, "netmode"), Some("router" | "soho"));
@@ -1178,7 +1198,7 @@ impl Device {
         })
     }
 
-    /// `v8_stations()` (`device.py:258-276`).
+    /// `v8_stations()` (`device.py:269-287`).
     pub fn v8_stations(&self) -> Result<Vec<Value>, String> {
         let now = clock::now();
         let kicked = self
@@ -1207,7 +1227,7 @@ impl Device {
         })])
     }
 
-    /// `pppoe_state()` (`device.py:118-136`): `{"error": …}` or the session.
+    /// `pppoe_state()` (`device.py:129-147`): `{"error": …}` or the session.
     pub fn pppoe_state(&self) -> Result<Value, String> {
         let entry = |c: &Cfg| -> Option<i64> {
             let k = (1..9).find(|m| get(c, &format!("ppp.{m}.status")) == Some("enabled"));
@@ -1250,7 +1270,7 @@ impl Device {
         Ok(Value::Object(session))
     }
 
-    /// `interfaces()` (`device.py:763-786`).
+    /// `interfaces()` (`device.py:774-797`).
     pub fn interfaces(&self) -> Result<Vec<Value>, String> {
         let c = &self.running;
         let mut items: Vec<(&String, &String)> = c.iter().collect();
@@ -1356,7 +1376,7 @@ impl Device {
         Ok(out)
     }
 
-    /// `effective_power()` (`device.py:821-837`): capped by the hardware and the country.
+    /// `effective_power()` (`device.py:832-848`): capped by the hardware and the country.
     pub fn effective_power(&self) -> Result<i64, String> {
         let c = &self.running;
         let board = tables::BOARD.iter().find(|(v, _)| *v == self.version);
@@ -1412,7 +1432,7 @@ impl Device {
         get_or(&self.running, "resolv.host.1.name", "airOS")
     }
 
-    /// `discovery_reply()` (`device.py:788-803`): its answer to a v1 query of Ubiquiti
+    /// `discovery_reply()` (`device.py:799-814`): its answer to a v1 query of Ubiquiti
     /// discovery, `01 00`, the length of the rest, and its TLVs.
     pub fn discovery_reply(&self) -> Result<Vec<u8>, String> {
         let (c, mac) = (&self.running, mac_bytes());
@@ -1455,7 +1475,7 @@ impl Device {
         Ok([&[1, 0], &length[..], &body].concat())
     }
 
-    /// `announcements()` (`device.py:805-819`): the CDP and LLDP frames it would send now, as
+    /// `announcements()` (`device.py:816-830`): the CDP and LLDP frames it would send now, as
     /// its configuration says: CDP if `discovery.cdp.status` is enabled; LLDP only on airOS 8,
     /// on unless `discovery.lldp.status` says otherwise.
     pub fn announcements(&self) -> Result<Vec<Vec<u8>>, String> {
@@ -1492,7 +1512,7 @@ impl Device {
         Ok(out)
     }
 
-    /// `status()` (`device.py:841-906`), each web's own.
+    /// `status()` (`device.py:852-917`), each web's own.
     pub fn status(&self) -> Result<Value, String> {
         if self.version == 8 {
             self.status_v8()
@@ -1501,7 +1521,7 @@ impl Device {
         }
     }
 
-    /// airOS 6's (`device.py:889-906`): its model ends in a space, its firmware is a constant,
+    /// airOS 6's (`device.py:900-917`): its model ends in a space, its firmware is a constant,
     /// and its frequency a text (`None MHz` without `radio.1.freq`).
     fn status_v6(&self) -> Result<Value, String> {
         let c = &self.running;
@@ -1530,7 +1550,7 @@ impl Device {
         Ok(json!({"host": host, "wireless": wireless, "interfaces": self.interfaces()?}))
     }
 
-    /// airOS 8's (`device.py:846-888`).
+    /// airOS 8's (`device.py:857-899`).
     fn status_v8(&self) -> Result<Value, String> {
         let c = &self.running;
         let now = clock::now();

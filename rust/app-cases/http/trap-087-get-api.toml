@@ -1,0 +1,14 @@
+[request]
+method = "GET"
+path = "/api/%F0%9F%91%8D%F0%9F%8F%BD%20thumbs"
+
+[request.headers]
+Cookie = "AIROS_68D79A98FBFF=78e510617311d8a3c2ce6f447ed4d57b"
+X-CSRF-ID = "35bf992dc9e9c616612e7696a6cecc1b"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

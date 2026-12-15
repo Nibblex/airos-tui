@@ -1,0 +1,19 @@
+[request]
+method = "POST"
+path = "/reset.cgi"
+body = """
+  spaced   out  
+
+"""
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "AIROS_68D79A98FBFF=e4b06ce60741c7a87ce42c8218072e8c"
+X-CSRF-ID = "9b810e766ec9d28663ca828dd5f4b3b2"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

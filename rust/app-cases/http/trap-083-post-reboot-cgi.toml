@@ -1,0 +1,19 @@
+[request]
+method = "POST"
+path = "/reboot.cgi"
+body = """
+日本語 テキスト\r
+line two\r
+"""
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "AIROS_68D79A98FBFF=cd613e30d8f16adf91b7584a2265b1f5"
+X-CSRF-ID = "1e2feb89414c343c1027c4d1c386bbc4"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

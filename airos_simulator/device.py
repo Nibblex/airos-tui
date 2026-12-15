@@ -7,7 +7,9 @@ import hashlib
 import io
 import json
 import math
+import random
 import re
+import secrets
 import tarfile
 import threading
 import time
@@ -59,6 +61,8 @@ class Device:
         self.running = dict(cfg)    # configuration in use
         self.modified = False       # airOS 6: uploaded changes not applied
         self.sessions: dict[str, dict] = {}
+        # where token() draws from: None, at random; random.Random(N) with --seed N
+        self.rng: random.Random | None = None
         self.down_until = 0.0
         # airOS 8 with its first setup (8.7.x): after a reset it waits for it (the country, its
         # terms and a new administrator) and says so in /api/info/public.
@@ -107,6 +111,13 @@ class Device:
         # after restarting the services: for a while the web answers with the old one.
         self.prev_running: dict | None = None
         self.running_cfg_at = 0.0
+
+    def token(self) -> str:
+        """A new session id or token (32 hex digits): at random or, with --seed, the next
+        draw, so that recorded requests carry sessions that can be sent again."""
+        if self.rng is None:
+            return secrets.token_hex(16)
+        return f"{self.rng.getrandbits(128):032x}"
 
     def apply_running(self, new: dict) -> None:
         """airOS 6: start using new (rc.softrestart test/save)."""

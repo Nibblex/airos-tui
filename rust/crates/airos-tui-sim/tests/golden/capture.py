@@ -6,7 +6,7 @@ Run it with Python 3.15.3 (the version the goldens record; Python 3.12's argpars
 choices differently). Each case runs airos_simulator.cli.main in a process of its own, with
 argparse's prog "airos-tui-simulator", its output on pipes (no colors, no terminal width) and
 only the environment the case gives. The Rust binary's own flags (--journal, --control, --bind,
---sim-passwords) are added to the parser as C1 places them, after --lang, with their texts from
+--sim-passwords) are added to the parser as C1 places them, after --seed, with their texts from
 the Rust catalog, so that the usage and the help are the ones the Rust binary must print. A case
 that would start the simulator fails the capture.
 """
@@ -65,7 +65,7 @@ CASES = (
     + [(args, {}) for args in (
         ["--mode", "brdge"], ["--lang", "esp"], ["--lang", "fr"],
         ["--lang", "es", "--mode", "rooter"],
-        ["--advanced=1"], ["-v=1"], ["-vx"], ["-vh"], ["-hv"], ["-v", "--seed", "1"],
+        ["--advanced=1"], ["-v=1"], ["-vx"], ["-vh"], ["-hv"], ["-v", "--unknown", "1"],
         ["--restart", "abc"], ["--restart", "1e"], ["--test-time", "1.5"], ["--emergency", "7"],
         ["--emergency", "x"], ["--airos", "6", "--fw-update", "v8.7.20"], ["--fw-update", "8.7"],
         ["--fw-update="], ["--lang", "es", "--fw-update", "x"],
@@ -78,7 +78,11 @@ CASES = (
         ["--help", "--bogus"], ["--mgmt-ip", "127.0.0.5", "--fw-update", "x"],
         ["--airos", "6", "--mgmt-ip", "10.1.1.1"], ["--airos", "99999999999999999999999"],
         ["--port", "\u0661\u0662x"], ["--restart", "\u0661_0", "--x"], ["--journal"],
-        ["--control=1"], ["--bind"], ["--sim-passwords"], ["--seed", "1"],
+        ["--control=1"], ["--bind"], ["--sim-passwords"], ["--unknown", "1"],
+        ["--seed"], ["--seed", "x"], ["--lang", "en", "--seed", "x"],
+        ["--lang", "es", "--seed", "x"], ["--lang", "es", "--seed"], ["--seed", "1.5"],
+        ["--seed="], ["--seed", "-5", "--x"],
+        ["--seed", "99999999999999999999999", "--x"], ["--se", "1", "--x"],
         ["--mgmt-ip", "", "--x"],
         ["--sim", "x", "--x"], ["-x"], ["--lang"], ["--lang="], ["-vv", "--x=1"],
         ["--fw-update", " OFFLINE ", "--airos", "6"])]

@@ -8,8 +8,6 @@
 //!
 //! The dispatcher is the Python's tables (`V8_OPEN`, `V8_ANY`, `V8_POST`, `V8_ONLY_IF`).
 
-use std::fs::File;
-use std::io::Read;
 use std::net::SocketAddr;
 
 use airos_tui_sim_data::port::{py, regdomain_v8, tables};
@@ -247,15 +245,6 @@ fn api_info_public(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> 
     ok_json(info)
 }
 
-/// `secrets.token_hex(16)`: 16 bytes of `/dev/urandom`, in lowercase hex (C5, without `--seed`).
-pub(crate) fn token() -> Result<String, String> {
-    let mut bytes = [0_u8; 16];
-    File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut bytes))
-        .map_err(|e| format!("OSError: /dev/urandom: {e}"))?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
-}
-
 fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     let setup = req.form("device_setup").is_some_and(|v| !v.is_empty());
     let setup_error = if setup && dev.wizard {
@@ -267,8 +256,9 @@ fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
         && req.form("password") == dev.password.as_deref()
         && !setup;
     if setup_error.is_none() || credentials {
-        let sid = token()?;
-        let csrf = token()?;
+        // the id first, then the CSRF token (C5's order)
+        let sid = dev.token()?;
+        let csrf = dev.token()?;
         dev.sessions
             .insert(sid.clone(), Session::V8 { csrf: csrf.clone() });
         let board: String = board(8).iter().map(|(k, v)| format!("{k}={v}\n")).collect();

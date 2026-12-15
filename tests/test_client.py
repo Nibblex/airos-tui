@@ -1,13 +1,20 @@
-"""Tests of airos-tui's HTTP client against the simulator (airOS 8 and 6)."""
+"""Tests of airos-tui's HTTP client against the simulator (airOS 8 and 6), and of the
+simulator's --seed."""
+import contextlib
 import glob
+import http.client
 import json
 import os
+import random
+import re
+import socket
+import subprocess
 import sys
 import threading
 import time
 import traceback
 
-from _common import check, fails, FIXTURES, suite  # noqa: E402
+from _common import check, fails, FIXTURES, SIM_CMD, suite  # noqa: E402
 T, S, XDG = suite("client")
 tr = T.tr
 
@@ -374,8 +381,56 @@ def probe_without_session(port, probe_port):
         srv.server_close()
 
 
+def drawn(version, port, *flags):
+    """The session ids and tokens a simulator started from its command line hands out: two
+    sessions', each its id and then its token (airOS 8's X-CSRF-ID, airOS 6's form token)."""
+    def ask(method, path, sid=None):
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn.request(method, path, "username=ubnt&password=ubnt" if method == "POST" else None,
+                     {"Cookie": f"AIROS_{S.MAC}={sid}"} if sid else {})
+        answer = conn.getresponse()
+        return answer, answer.read().decode()
+
+    def session():
+        answer, _ = ask(*(("POST", "/api/auth") if version == 8 else ("GET", "/login.cgi")))
+        sid = re.search(rf"AIROS_{S.MAC}=(\w*)", answer.headers["Set-Cookie"]).group(1)
+        if version == 8:
+            return [sid, answer.headers["X-CSRF-ID"]]
+        ask("POST", "/login.cgi", sid)
+        return [sid, re.search(r'name="token" value="(\w*)"',
+                               ask("GET", "/reboot.cgi", sid)[1]).group(1)]
+
+    proc = subprocess.Popen([*SIM_CMD, "--airos", str(version), "--port", str(port), *flags],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(300):                # (nothing is sent: it could draw a session)
+            with contextlib.suppress(OSError):
+                socket.create_connection(("127.0.0.1", port), 1).close()
+                break
+            time.sleep(0.1)
+        return session() + session()
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def seeded_sessions(port):
+    print("\n=== simulator: --seed ===")
+    rng = random.Random(1)
+    draws = [f"{rng.getrandbits(128):032x}" for _ in range(4)]
+    for version in (8, 6):
+        got = drawn(version, port, "--seed", "1")
+        check(f"airOS {version}, --seed 1: each session's id, then its token, are the seed's "
+              "draws", got == draws, str(got))
+        one, other = drawn(version, port), drawn(version, port)
+        check(f"airOS {version}, without --seed: others in each run",
+              len(set(one + other)) == 8 and all(re.fullmatch("[0-9a-f]{32}", x)
+                                                 for x in one + other), str((one, other)))
+
+
 if __name__ == "__main__":
     offline_tests()
+    seeded_sessions(18092)
     probe_without_session(18090, 18091)
     run_common(8, 18088)
     srv6, dev6 = run_common(6, 18086)

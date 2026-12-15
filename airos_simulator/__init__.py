@@ -22,6 +22,8 @@ With --fw-update v8.7.20, "Check Now" (System → Firmware) finds that firmware,
 license and download the simulator itself serves (nothing goes to Ubiquiti), so the whole
 update can be followed; with --fw-update offline it fails as a device without internet does.
 Its airView (airOS 8) hears a made-up spectrum, a new read every second (--airview-period).
+With --seed N its session ids and tokens are the same ones each time it starts, so recorded
+requests can be sent again (docs/design.md, The simulator's recording).
 
 Its messages follow --lang, AIROS_LANG or the system locale, like airos-tui.
 

@@ -4,8 +4,7 @@
 //! until it is killed (SIGTERM ends it).
 //!
 //! The Rust-only flags (`--journal`, `--control`, `--bind`, `--sim-passwords`) come after the
-//! Python's. `--seed` is story 1.11's; `--control` and `--sim-passwords` are accepted and wait
-//! for story 1.12.
+//! Python's. `--control` and `--sim-passwords` are accepted and wait for story 1.12.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -13,6 +12,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use airos_tui_core_i18n::port::catalog::{Arg, detect_language_from, set_language, tr};
+use airos_tui_sim_data::port::pyrandom::Random;
 use airos_tui_sim_data::port::{py, tables};
 
 use crate::argparse::{Action, Choices, Exit, Kind, Namespace, Parser, PyInt, Type, Value};
@@ -102,6 +102,7 @@ fn option(dest: &'static str) -> &'static str {
         "factory_password" => "--factory-password",
         "airview_period" => "--airview-period",
         "lang" => "--lang",
+        "seed" => "--seed",
         "journal" => "--journal",
         "control" => "--control",
         "bind" => "--bind",
@@ -110,7 +111,7 @@ fn option(dest: &'static str) -> &'static str {
     }
 }
 
-/// The parser of `cli.py:37-93`, then the Rust-only flags; built in the language in use.
+/// The parser of `cli.py:38-97`, then the Rust-only flags; built in the language in use.
 fn parser(prog: &str, columns: Option<String>) -> Parser {
     let mut p = Parser::new(
         prog,
@@ -288,6 +289,16 @@ fn parser(prog: &str, columns: Option<String>) -> Parser {
     );
     lang.kind = Kind::Value(Type::Str, Choices::Strs(vec!["en", "es"]));
     p.add(lang);
+    p.add(value(
+        "seed",
+        Type::Int,
+        Some("N".into()),
+        Some(tr(
+            "draw the session ids and tokens from N: the same ones each time it starts (for the \
+             tests; default: at random)",
+            &[],
+        )),
+    ));
     // C1's Rust-only flags
     p.add(value(
         "journal",
@@ -350,6 +361,7 @@ struct Args {
     airview_period: f64,
     verbose: bool,
     lang: Option<String>,
+    seed: Option<PyInt>,
     journal: Option<String>,
     bind: Option<String>,
 }
@@ -406,6 +418,7 @@ impl Args {
             airview_period: float("airview_period", 1.0),
             verbose: on("verbose"),
             lang: text("lang"),
+            seed: number("seed"),
             journal: text("journal"),
             bind: text("bind"),
         }
@@ -548,6 +561,11 @@ pub fn run(
             }
         }
         dev.airview_period = a.airview_period;
+        // (a seed past i64 draws as i64::MAX)
+        dev.rng = a
+            .seed
+            .as_ref()
+            .map(|seed| Random::new(seed.value.unwrap_or(i64::MAX)));
     }
     let host = a
         .mgmt_ip
