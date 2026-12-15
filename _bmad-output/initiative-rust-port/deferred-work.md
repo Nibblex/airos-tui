@@ -25,3 +25,7 @@
 ## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-login-configuration-and-t-plan (2026-12-14)
 
 - `airos-tui-simulator` reads its raw arguments with lexopt but parses them with a clone of argparse (`rust/crates/airos-tui-sim/src/argparse.rs`), and reads request heads with its own code rather than httparse. AD-16 ("command lines with lexopt", against two argument parsers) and the arch-epic's Stack row for httparse should say so: C1 binds the simulator to argparse's behavior and layout (abbreviations, error order, help), which lexopt's tokenizer and httparse's strictness did not reproduce, while the `airos-tui` binary (E02) has no such contract and can use lexopt as designed. Reason: the maintainer accepted it (story 1.6's review, option a).
+
+## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-live-and-network-pages-plan (2026-12-14)
+
+- `rust/crates/airos-tui-sim/src/tools.rs` holds its own `str.isdigit` (a Unicode 17 digit table and `py_isdigit`), since `rust/RULES.md`'s Text rule sends `isdigit` through `core-config`'s helpers and that unit does not exist until E02. Reason: when E02 builds `core-config`, it moves this helper there (or reuses `sim-data`'s digit table) so the two crates do not hold two copies.

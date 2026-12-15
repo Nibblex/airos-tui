@@ -1,11 +1,12 @@
-//! airOS 8's web and its API (`web8.py`): the dispatcher's order of checks and its paths, as the
-//! Python simulator answers them: login, configuration and test mode (story 1.6), and the
-//! maintenance (story 1.7: backups, firmware and its update check, the first setup, the factory
-//! reset, the passwords, the management radio, the warnings and the support file). Every other
-//! path is unknown for now: without a session 403, with one 404.
+//! airOS 8's web and its API (`web8.py`): the dispatcher's order of checks and every path of the
+//! Python simulator's airOS 8, answered as it answers them: login, configuration and test mode
+//! (story 1.6); the maintenance (story 1.7: backups, firmware and its update check, the first
+//! setup, the factory reset, the passwords, the management radio, the warnings and the support
+//! file); and the live and network pages (story 1.8: the tools, airView, the site survey, the
+//! station kick, the firewall, port forwarding, DHCP and PPPoE listings, the country and UISP).
+//! Any other path is unknown: without a session 403, with one 404.
 //!
-//! The dispatcher is the Python's tables (`V8_OPEN`, `V8_ANY`, `V8_POST`, `V8_ONLY_IF`), so later
-//! stories add their paths as rows.
+//! The dispatcher is the Python's tables (`V8_OPEN`, `V8_ANY`, `V8_POST`, `V8_ONLY_IF`).
 
 use std::fs::File;
 use std::io::Read;
@@ -15,8 +16,11 @@ use airos_tui_sim_data::port::{py, regdomain_v8, tables};
 use serde_json::{Value, json};
 
 use crate::clock;
-use crate::device::{Device, board, cfg_text, int_of_float, is_password_key, masked, parse_cfg};
+use crate::device::{
+    Device, Int, board, cfg_text, int_of_float, is_password_key, masked, parse_cfg,
+};
 use crate::http::{self, Answer, Body, Field, File as Upload, Head};
+use crate::tools::Speedtest;
 
 /// The session cookie's name: `AIROS_` and the device's MAC.
 pub fn cookie_name() -> String {
@@ -93,14 +97,29 @@ const OPEN: &[(&str, Handler)] = &[
 const ANY: &[(&str, Handler)] = &[
     ("/api/warnings", api_warnings),
     ("/status.cgi", status_cgi),
+    ("/airviewdata.cgi", airviewdata_cgi),
     ("/getcfg.cgi", getcfg_cgi),
     ("/cfg.cgi", cfg_cgi),
     ("/test_mode.cgi", test_mode_cgi),
+    ("/api/regdomain", api_regdomain),
+    ("/api/firewall/user-rules", api_firewall_user_rules),
+    ("/api/firewall/port-forward", api_firewall_port_forward),
+    ("/api/dhcp-server/leases", api_dhcp_server_leases),
+    ("/api/pppoe/info", api_pppoe_info),
+    ("/survey.json.cgi", survey_json_cgi),
+    ("/ipscan.cgi", ipscan_cgi),
+    ("/sptest_action.cgi", sptest_action_cgi),
     ("/support.cgi", support_cgi),
 ];
 /// `V8_POST`: with a session, by POST.
 const POST: &[(&str, Handler)] = &[
+    ("/stakick.cgi", stakick_cgi),
+    ("/api/unms/enable", api_unms_enable),
+    ("/pingtest_action.cgi", pingtest_action_cgi),
+    ("/api/traceroute", api_traceroute),
+    ("/discovery.cgi", discovery_cgi),
     ("/api/warnings/dismiss", api_warnings_dismiss),
+    ("/api/unms/disable", api_unms_disable),
     ("/fwupl.cgi", fwupl_cgi),
     ("/fwflash.cgi", fwflash_cgi),
     ("/api/fw/update-check", api_fw_update_check),
@@ -111,6 +130,8 @@ const POST: &[(&str, Handler)] = &[
     ("/reset.cgi", reset_cgi),
     ("/pwd.cgi", pwd_cgi),
     ("/api/provmode", api_provmode),
+    ("/api/pppoe/restart", api_pppoe_restart),
+    ("/api/regdomain/country", api_regdomain_country),
     ("/writecfg.cgi", writecfg_cgi),
     ("/apply.cgi", apply_cgi),
     ("/discard.cgi", discard_cgi),
@@ -560,5 +581,244 @@ fn discard_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
 
 fn reboot_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
     dev.reboot()?;
+    ok_json(json!({"ok": true}))
+}
+
+// -- the live and network pages (story 1.8) ------------------------------------------------------
+
+/// `text.strip()`: without Python's whitespace around it.
+fn strip(text: &str) -> &str {
+    text.trim_matches(py::py_isspace)
+}
+
+/// airView's data: empty while the management radio has it.
+fn airviewdata_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let body = if dev.airview_state() == 3 {
+        Vec::new()
+    } else {
+        dev.airview_data()?
+    };
+    let answer = Answer::new(200, Body::Bytes(body)).ctype("application/json; charset=utf-8");
+    Ok(answer.into())
+}
+
+/// The channels of a country (`cc`), else of the one it has, else 484's.
+fn api_regdomain(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let cc = [
+        req.query("cc"),
+        dev.running.get("radio.countrycode").map(String::as_str),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|cc| !cc.is_empty())
+    .unwrap_or("484");
+    let data = regdomain_v8(tables::cc(&json!(cc))?)?;
+    ok_json(json!({"data": data}))
+}
+
+/// Its main page's device details: the firewall's rules.
+fn api_firewall_user_rules(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let answer =
+        Answer::new(200, Body::Text(dev.firewall_listing()?)).ctype("text/plain; charset=utf-8");
+    Ok(answer.into())
+}
+
+fn api_firewall_port_forward(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let answer =
+        Answer::new(200, Body::Text(dev.portfw_listing()?)).ctype("text/plain; charset=utf-8");
+    Ok(answer.into())
+}
+
+fn api_dhcp_server_leases(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    ok_json(dev.leases())
+}
+
+/// The PPPoE session, with its counters; or pppd's error.
+fn api_pppoe_info(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let ppp = dev.pppoe_state()?;
+    if ppp.get("error").is_some() {
+        return ok_json(ppp);
+    }
+    let mut session = ppp;
+    for (key, value) in [
+        ("in_bytes", 10677),
+        ("in_packets", 173),
+        ("out_bytes", 15628),
+        ("out_packets", 115),
+    ] {
+        session[key] = json!(value);
+    }
+    ok_json(json!({"interfaces": [session]}))
+}
+
+/// The site survey: the scan takes a moment, and the web asks again (`update=last`).
+fn survey_json_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    if req.query("update") != Some("last") || dev.survey_until.is_none() {
+        dev.survey_until = Some(clock::now() + tables::SURVEY_TIME);
+    }
+    let done = dev.survey_until.is_some_and(|until| clock::now() >= until);
+    let aps = &tables::SURVEY_APS;
+    let found = if done { &aps[..] } else { &aps[..1] };
+    let status = if done { "completed" } else { "scanning" };
+    ok_json(json!({"scan_status": status, "scan_data": found}))
+}
+
+/// The destinations the network tools offer.
+fn ipscan_cgi(_: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    let answer =
+        Answer::new(200, Body::Text("192.168.1.1\n192.168.1.21\n".into())).ctype("text/plain");
+    Ok(answer.into())
+}
+
+/// Tools → Speed Test (its web's fallback). The event comes first, whatever the request; a
+/// ticket that `isdigit` takes and `int()` does not (`²`) raises: no answer.
+fn sptest_action_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let action = req.query("action");
+    let ticket = req.query("ticket").unwrap_or("");
+    dev.events
+        .push(format!("sptest:{}", action.unwrap_or("None")));
+    let ticket = if crate::tools::py_isdigit(ticket) {
+        match Int::parse(ticket)? {
+            Int::Small(ticket) if ticket <= 999 => Some(ticket),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let Some(ticket) = ticket else {
+        // (as a real one: HTTP 400)
+        return answer(
+            400,
+            Body::Json(json!({"error": "Invalid \"ticket\" parameter"})),
+        );
+    };
+    match action {
+        Some("remote") => {
+            if req.query("target") != Some(tables::SPEEDTEST_PEER)
+                || req.query("port") != Some("80")
+            {
+                return ok_json(
+                    json!({"status": 1, "message": "Unable to connect to remote device"}),
+                );
+            }
+            if req.query("login") != Some(dev.user.as_str())
+                || req.query("passwd") != dev.password.as_deref()
+            {
+                return ok_json(json!({"status": 1, "message": "Invalid credentials"}));
+            }
+            ok_json(json!({"status": 0, "message": "Success."}))
+        }
+        Some("start") => {
+            let start = clock::now();
+            let duration = match req.query("duration").filter(|d| !d.is_empty()) {
+                Some(text) => Int::parse(text)?,
+                None => Int::Small(30),
+            };
+            let direction = req.query("direction").filter(|d| !d.is_empty());
+            dev.speedtest = Some(Speedtest {
+                ticket,
+                start,
+                duration,
+                direction: direction.unwrap_or("dx").to_owned(),
+            });
+            ok_json(json!({"status": 0, "message": "Success."}))
+        }
+        Some("status") => ok_json(dev.speedtest_status(ticket)?),
+        Some("stop") => {
+            dev.speedtest = None;
+            ok_json(json!({"status": 0}))
+        }
+        _ => ok_json(json!({"status": 1, "message": "Unknown action"})),
+    }
+}
+
+/// "Kick" and "Kick All" of the stations: each comes back 3 s later.
+fn stakick_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let mac = req.form("staid").unwrap_or("").to_uppercase();
+    if req.form("staif") != Some("ath0") || mac.is_empty() {
+        return ok_json(json!({"ok": false, "error": "Invalid request"}));
+    }
+    for sta in dev.v8_stations()? {
+        let station = sta["mac"].as_str().unwrap_or("");
+        if mac == station || mac == "FF:FF:FF:FF:FF:FF" {
+            dev.kicked_until
+                .insert(station.to_owned(), clock::now() + 3.0);
+        }
+    }
+    dev.events.push(format!("kick:{mac}"));
+    ok_json(json!({"ok": true}))
+}
+
+/// The UISP switch of the web's header: a simulated controller is reached at uisp.example.com,
+/// any other never.
+fn api_unms_enable(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let key = req.form("unms_key").unwrap_or("");
+    if key.is_empty() {
+        return ok_json(json!({"ok": false, "error": "Invalid key"}));
+    }
+    for c in [&mut dev.saved, &mut dev.system, &mut dev.running] {
+        c.insert("unms.status".into(), "enabled".into());
+        c.insert("unms.uri".into(), key.into());
+    }
+    dev.unms_state = if key.contains("//uisp.example.com") {
+        2
+    } else {
+        1
+    };
+    dev.events.push("unms-enabled".into());
+    ok_json(json!({"ok": true}))
+}
+
+fn api_unms_disable(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    for c in [&mut dev.saved, &mut dev.system, &mut dev.running] {
+        c.insert("unms.status".into(), "disabled".into());
+    }
+    dev.unms_state = 0;
+    dev.events.push("unms-disabled".into());
+    ok_json(json!({"ok": true}))
+}
+
+/// Tools → Ping: one ping each.
+fn pingtest_action_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let ip = strip(req.form("ip_addr").unwrap_or(""));
+    dev.events.push(format!("ping:{ip}"));
+    let answer = Answer::new(200, Body::Text(dev.ping_answer(ip))).ctype("text/plain");
+    Ok(answer.into())
+}
+
+/// Tools → Traceroute: one hop each (`hop` an int, else no answer).
+fn api_traceroute(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let target = strip(req.form("target").unwrap_or(""));
+    dev.events.push(format!("trace:{target}"));
+    let hop = match req.form("hop").filter(|h| !h.is_empty()) {
+        Some(text) => Int::parse(text)?,
+        None => Int::Small(1),
+    };
+    ok_json(dev.trace_hop(target, &hop, req.form("resolve") == Some("yes")))
+}
+
+/// Tools → Discovery: what the antenna finds.
+fn discovery_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let duration = req.form("duration").unwrap_or("None");
+    dev.events.push(format!("discovery:{duration}"));
+    if req.form("discover") != Some("y") {
+        return ok_json(json!({"devices": []}));
+    }
+    ok_json(json!({"devices": dev.discovered()?}))
+}
+
+fn api_pppoe_restart(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
+    dev.pppoe_restart();
+    ok_json(json!({"ok": true}))
+}
+
+/// The country: one of `COUNTRIES` (as `_cc` reads the form's), saved and applied.
+fn api_regdomain_country(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
+    let ccode = req.form("ccode").map_or(Value::Null, |cc| json!(cc));
+    let cc = tables::cc(&ccode)?;
+    if tables::country(cc).is_none() {
+        return ok_json(json!({"error": "Invalid country code"}));
+    }
+    dev.change_country(cc)?;
     ok_json(json!({"ok": true}))
 }

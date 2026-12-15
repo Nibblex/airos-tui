@@ -1,8 +1,8 @@
 //! What the in-process simulator tests share: starting one on 127.0.0.160 to 127.0.0.199 (INV-3;
-//! no Python suite uses them), raw HTTP exchanges with it, its sessions, multipart bodies, the
-//! journal's lines, a scratch folder, and the repository's `python3 -I` for the comparisons with
-//! the Python simulator. The helpers return errors rather than panic: clippy.toml lets only the
-//! tests themselves unwrap.
+//! no Python suite uses them), in-process or through the command line, raw HTTP exchanges with
+//! it, its sessions, multipart bodies, the journal's lines, a scratch folder, the repository's
+//! `python3 -I` for the comparisons with the Python simulator, and a generator of cases. The
+//! helpers return errors rather than panic: clippy.toml lets only the tests themselves unwrap.
 
 #![allow(dead_code)] // (each test binary uses some of them)
 
@@ -289,4 +289,40 @@ pub fn python(script: &str, input: &str) -> R<String> {
         return Err(format!("python3 ended with {}", output.status));
     }
     String::from_utf8(output.stdout).map_err(|e| format!("python3's output: {e}"))
+}
+
+/// `airos-tui-simulator --bind BIND --port PORT --restart 0.3 FLAGS` through `cli::run`, on a
+/// thread of its own (it serves until the process ends); its address once it answers.
+pub fn command_line(bind: &str, flags: &[&str]) -> R<String> {
+    let port = PORT.to_string();
+    let mut args: Vec<String> = ["--bind", bind, "--port", &port, "--restart", "0.3"]
+        .iter()
+        .map(|a| (*a).to_owned())
+        .collect();
+    args.extend(flags.iter().map(|f| (*f).to_owned()));
+    std::thread::spawn(move || {
+        let env = |name: &str| (name == "AIROS_LANG").then(|| "en".to_owned());
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        airos_tui_sim::cli::run("airos-tui-simulator", &args, &env, &mut out, &mut err)
+    });
+    let at = format!("{bind}:{PORT}");
+    for _ in 0..200 {
+        if request(&at, "GET", "/", "", None).is_ok_and(|r| r.status == 200) {
+            return Ok(at);
+        }
+        sleep(Duration::from_millis(25));
+    }
+    Err(format!("no simulator answers at {at}"))
+}
+
+/// A xorshift generator: the differential tests' cases, the same at every run.
+pub struct Rng(pub u64);
+
+impl Rng {
+    pub fn next(&mut self, below: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % below as u64) as usize
+    }
 }

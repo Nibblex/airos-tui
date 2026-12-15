@@ -4,10 +4,12 @@
 //!
 //! `cli` is the command line (C1), with `argparse`'s layout and rules; `server` the listeners,
 //! one thread per connection and the device under one lock; `http` a request and its answer as
-//! Python's `http.server` reads and writes them; `device` the simulated device; `support` its
-//! support file (a `.tar.gz`); `web8` airOS 8's paths; `journal` the request journal (C2).
-//! `clock` and `pyfloat` hold the wall clock and Python's `float()`, which the units' helpers
-//! lack.
+//! Python's `http.server` reads and writes them; `device` the simulated device, `tools` its
+//! network tools and live data, `listings` its firewall, port forwarding and DHCP listings;
+//! `support` its support file (a `.tar.gz`); `web8` airOS 8's paths; `journal` the request
+//! journal (C2).
+//! `clock` and `pyfloat` hold the wall clock and Python's floats (`float()`, `round`, `sum`),
+//! which the units' helpers lack.
 
 #![forbid(unsafe_code)]
 
@@ -17,7 +19,9 @@ pub mod clock;
 pub mod device;
 pub mod http;
 pub mod journal;
+pub mod listings;
 pub mod pyfloat;
 pub mod server;
 pub mod support;
+pub mod tools;
 pub mod web8;

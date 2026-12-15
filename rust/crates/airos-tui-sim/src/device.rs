@@ -1,15 +1,17 @@
 //! The simulated device (`device.py`): its three configurations (flash, `/tmp/system.cfg` and
 //! the one in use), its restarts and test mode, its sessions, the addresses it answers at, what
 //! `status.cgi` tells, and airOS 8's maintenance: backups, firmware, the first setup, the factory
-//! reset, the passwords, the management radio, the warnings and the support file. The fields of
-//! later stories keep the Python's defaults, so `status()` answers as the Python's does by
-//! default.
+//! reset, the passwords, the management radio, the warnings and the support file. Its tools and
+//! live data (ping, traceroute, the speed test, discovery, airView) are `tools.rs`'s, and its
+//! firewall, port forwarding and DHCP listings `listings.rs`'s: more `impl Device` blocks. The
+//! fields of later stories (airOS 6, discovery) keep the Python's defaults.
 //!
 //! A configuration is an `IndexMap`, as a Python dict: a key set again keeps its place, a new
 //! key goes last. Where the Python raises (an `int()` of a bad value, a listener that cannot
 //! open), a method returns `Err` with the exception's text. The Python's regexes are the `regex`
 //! crate's, compiled once, as rust/RULES.md's Regexes rule writes them.
 
+use std::cmp::Ordering;
 use std::sync::LazyLock;
 
 use airos_tui_sim_cfgfile::port::{cfg, passwords, sim_hash};
@@ -25,6 +27,7 @@ use crate::argparse::int_text;
 use crate::clock;
 use crate::pyfloat::py_float;
 use crate::support;
+use crate::tools::Speedtest;
 
 /// A configuration: `key=value`, in the dict's order.
 pub type Cfg = IndexMap<String, String>;
@@ -64,7 +67,7 @@ pub fn cfg_text(c: &Cfg) -> Result<String, String> {
 
 /// A pattern compiled once (rust/RULES.md, Regexes). The patterns below are constants that
 /// compile (a unit test checks each); were one not to, it would match nothing.
-fn compiled(pattern: &str) -> Option<Regex> {
+pub(crate) fn compiled(pattern: &str) -> Option<Regex> {
     Regex::new(pattern).ok()
 }
 
@@ -165,7 +168,7 @@ fn is_country(cc: Option<i64>) -> bool {
 }
 
 /// `re.fullmatch(rf"{prefix}(\d+){suffix}", key)`'s group: the Unicode decimal digits between.
-fn numbered<'a>(key: &'a str, prefix: &str, suffix: &str) -> Option<&'a str> {
+pub(crate) fn numbered<'a>(key: &'a str, prefix: &str, suffix: &str) -> Option<&'a str> {
     let digits = key.strip_prefix(prefix)?.strip_suffix(suffix)?;
     let decimal = !digits.is_empty() && digits.chars().all(|c| py::py_decimal(c).is_some());
     decimal.then_some(digits)
@@ -233,6 +236,75 @@ impl Int {
             }
         }
     }
+
+    /// `str(self)`.
+    pub fn text(&self) -> String {
+        match self {
+            Int::Small(value) => value.to_string(),
+            Int::Big(text) => text.clone(),
+        }
+    }
+
+    /// `float(self)`, correctly rounded (`as` and `parse` round to nearest, ties to even, as
+    /// CPython does); past the floats, Python's `OverflowError`.
+    pub fn to_f64(&self) -> Result<f64, String> {
+        let x = match self {
+            Int::Small(value) => *value as f64,
+            Int::Big(text) => text.parse::<f64>().unwrap_or(f64::INFINITY),
+        };
+        if x.is_infinite() {
+            return Err("OverflowError: int too large to convert to float".to_owned());
+        }
+        Ok(x)
+    }
+}
+
+/// Two magnitudes' digits, without leading zeros.
+fn cmp_digits(a: &str, b: &str) -> Ordering {
+    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+}
+
+/// Ints by value, as Python orders them (`sorted` of a set of them).
+impl Ord for Int {
+    fn cmp(&self, other: &Int) -> Ordering {
+        if let (Int::Small(a), Int::Small(b)) = (self, other) {
+            return a.cmp(b);
+        }
+        let (a, b) = (self.text(), other.text());
+        match (a.strip_prefix('-'), b.strip_prefix('-')) {
+            (None, None) => cmp_digits(&a, &b),
+            (Some(a), Some(b)) => cmp_digits(b, a),
+            (None, Some(_)) => Ordering::Greater,
+            (Some(_), None) => Ordering::Less,
+        }
+    }
+}
+
+impl PartialOrd for Int {
+    fn partial_cmp(&self, other: &Int) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// `x` against `i` as Python compares a float with an int (`float_richcompare`): exactly, by the
+/// float's whole part and then its fraction; `None` for NaN, which every comparison calls false.
+pub fn cmp_float_int(x: f64, i: &Int) -> Option<Ordering> {
+    if x.is_nan() {
+        return None;
+    }
+    if x.is_infinite() {
+        return Some(if x > 0.0 {
+            Ordering::Greater
+        } else {
+            Ordering::Less
+        });
+    }
+    let whole = x.trunc();
+    // (a whole float's `{:.0}` is its exact digits)
+    let text = format!("{whole:.0}");
+    let int = Int::parse(&text).unwrap_or(Int::Big(text));
+    let fraction = (x - whole).partial_cmp(&0.0).unwrap_or(Ordering::Equal);
+    Some(int.cmp(i).then(fraction))
 }
 
 /// A decimal text plus one.
@@ -278,12 +350,12 @@ pub fn float_json(x: f64) -> Value {
 }
 
 /// `next(m for m in range(1, 9) if …)`-style lookups read `c.get(f"…{m}…")`.
-fn get<'a>(c: &'a Cfg, key: &str) -> Option<&'a str> {
+pub(crate) fn get<'a>(c: &'a Cfg, key: &str) -> Option<&'a str> {
     c.get(key).map(String::as_str)
 }
 
 /// `c.get(key) or default`: the value when it is not empty.
-fn get_or<'a>(c: &'a Cfg, key: &str, default: &'a str) -> &'a str {
+pub(crate) fn get_or<'a>(c: &'a Cfg, key: &str, default: &'a str) -> &'a str {
     get(c, key).filter(|v| !v.is_empty()).unwrap_or(default)
 }
 
@@ -336,10 +408,14 @@ pub struct Device {
     pub emerg_reason: i64,
     pub provmode_until: Option<f64>,
     pub pings: i64,
+    /// The speed test in progress.
+    pub speedtest: Option<Speedtest>,
     pub speedtest_speedup: f64,
     pub airview_period: f64,
     pub airview_frame: i64,
     pub airview_at: f64,
+    /// The last read `/airviewdata.cgi` gave (its payload's `json.dumps`), until a new one.
+    pub airview_cache: Option<Vec<u8>>,
     pub on_vlan: bool,
     pub fw_available: Option<String>,
     pub fw_download_seconds: f64,
@@ -452,10 +528,12 @@ impl Device {
             emerg_reason: -1,
             provmode_until: None,
             pings: 0,
+            speedtest: None,
             speedtest_speedup: 1.0,
             airview_period: 1.0,
             airview_frame: 0,
             airview_at: now,
+            airview_cache: None,
             on_vlan: false,
             fw_available: None,
             fw_download_seconds: 0.0,
@@ -1148,7 +1226,7 @@ impl Device {
     }
 
     /// `_dhcpd_entries()`.
-    fn dhcpd_entries(&self) -> Vec<String> {
+    pub(crate) fn dhcpd_entries(&self) -> Vec<String> {
         let c = &self.running;
         if get(c, "dhcpd.status") == Some("disabled") {
             return Vec::new();

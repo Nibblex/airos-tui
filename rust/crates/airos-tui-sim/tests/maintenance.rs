@@ -625,30 +625,6 @@ fn a_factory_password_device_takes_a_backup_as_its_setup() -> R<()> {
     Ok(())
 }
 
-/// `airos-tui-simulator --bind BIND --port PORT --restart 0.3 FLAGS` through `cli::run`, on a
-/// thread of its own (it serves until the process ends); its address once it answers.
-fn command_line(bind: &str, flags: &[&str]) -> R<String> {
-    let port = PORT.to_string();
-    let mut args: Vec<String> = ["--bind", bind, "--port", &port, "--restart", "0.3"]
-        .iter()
-        .map(|a| (*a).to_owned())
-        .collect();
-    args.extend(flags.iter().map(|f| (*f).to_owned()));
-    spawn(move || {
-        let env = |name: &str| (name == "AIROS_LANG").then(|| "en".to_owned());
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        airos_tui_sim::cli::run("airos-tui-simulator", &args, &env, &mut out, &mut err)
-    });
-    let at = format!("{bind}:{PORT}");
-    for _ in 0..200 {
-        if request(&at, "GET", "/", "", None).is_ok_and(|r| r.status == 200) {
-            return Ok(at);
-        }
-        sleep(ms(25));
-    }
-    Err(format!("no simulator answers at {at}"))
-}
-
 #[test]
 fn the_setup_and_emergency_flags_through_the_command_line() -> R<()> {
     let name = "\"ui_lang\": \"en_US\", \"product_name\": \"LiteBeam 5AC (simulated)\"";
@@ -982,18 +958,6 @@ fn the_support_file_is_the_tar_that_pythons_tarfile_writes() -> R<()> {
     assert_eq!(text(3), config);
     assert!(config.contains("users.1.password=-\n"));
     Ok(())
-}
-
-/// xorshift64: the generated cases below, the same on every run.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self, below: usize) -> usize {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 % below as u64) as usize
-    }
 }
 
 const BACKUPS: &str = r#"

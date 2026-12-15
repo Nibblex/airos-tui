@@ -1,5 +1,6 @@
-//! Python's `float()` of a text, which `sim-data`'s helpers lack: the command line's `type=float`
-//! and `device.py`'s `float(c["system.height"])`.
+//! Python's floats where `sim-data`'s helpers lack them: `float()` of a text (the command line's
+//! `type=float` and `device.py`'s `float(c["system.height"])`), `round(x, ndigits)` and the
+//! built-in `sum()` of floats (the tools' times and the speed test's figures).
 
 use airos_tui_core_i18n::port::repr::repr;
 use airos_tui_sim_data::port::py;
@@ -61,9 +62,59 @@ pub fn py_float(text: &str) -> Result<f64, String> {
     trimmed.parse::<f64>().map_err(|_| error())
 }
 
+/// `round(x, ndigits)` of a float, as CPython's `double_round`: the exact binary value rounded
+/// to `ndigits` decimals, ties to even (`_Py_dg_dtoa`'s mode 3, which `{:.N}` also is), read
+/// back as the nearest float; NaN and the infinities as they are.
+pub fn py_round(x: f64, ndigits: usize) -> f64 {
+    if !x.is_finite() {
+        return x;
+    }
+    format!("{x:.ndigits$}").parse().unwrap_or(x)
+}
+
+/// The built-in `sum(xs)` of floats, as CPython 3.12 and later add them: from the int 0, with
+/// Neumaier's compensation, the compensation added at the end unless it is 0 or not finite.
+pub fn py_sum(xs: &[f64]) -> f64 {
+    let (mut sum, mut compensation) = (0.0_f64, 0.0_f64);
+    for &x in xs {
+        let t = sum + x;
+        compensation += if sum.abs() >= x.abs() {
+            (sum - t) + x
+        } else {
+            (x - t) + sum
+        };
+        sum = t;
+    }
+    if compensation != 0.0 && compensation.is_finite() {
+        sum += compensation;
+    }
+    sum
+}
+
 #[cfg(test)]
 mod tests {
-    use super::py_float;
+    use super::{py_float, py_round, py_sum};
+
+    #[test]
+    fn rounds_and_sums_as_python() {
+        for (x, n, rounded) in [
+            (0.125, 2, 0.12),
+            (0.375, 2, 0.38),
+            (2.675, 2, 2.67),
+            (0.6900000000000001, 3, 0.69),
+            (2.5, 0, 2.0),
+            (1e300, 2, 1e300),
+        ] {
+            assert_eq!(py_round(x, n), rounded, "{x}");
+        }
+        assert!(py_round(-0.04, 1).is_sign_negative());
+        assert!(py_round(f64::NAN, 2).is_nan());
+        assert_eq!(py_round(f64::INFINITY, 1), f64::INFINITY);
+        // CPython 3.12's compensated sum (a plain one gives 0.9999999999999999 and 0.0)
+        assert_eq!(py_sum(&[0.1; 10]), 1.0);
+        assert_eq!(py_sum(&[1e100, 1.0, -1e100]), 1.0);
+        assert_eq!(py_sum(&[]), 0.0);
+    }
 
     #[test]
     fn reads_what_python_reads() {
