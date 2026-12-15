@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::clock;
 use crate::device::{
-    Device, Int, board, cfg_text, int_of_float, is_password_key, masked, parse_cfg,
+    Device, Int, Session, board, cfg_text, int_of_float, is_password_key, masked, parse_cfg,
 };
 use crate::http::{self, Answer, Body, Field, File as Upload, Head};
 use crate::tools::Speedtest;
@@ -51,11 +51,16 @@ impl Request<'_> {
 
     /// `self.files.get(name) or b""`: the last file of that name.
     pub fn file(&self, name: &str) -> &[u8] {
+        self.uploaded(name).unwrap_or(&[])
+    }
+
+    /// `self.files.get(name)`: `None` without a file of that name.
+    pub fn uploaded(&self, name: &str) -> Option<&[u8]> {
         self.files
             .iter()
             .rev()
             .find(|file| file.name.as_deref() == Some(name))
-            .map_or(&[], |file| &file.data)
+            .map(|file| file.data.as_slice())
     }
 
     /// `self.query.get(name)`.
@@ -158,8 +163,11 @@ pub fn handle(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     if let Some(handler) = find(OPEN, req.path).filter(|_| takes(req.path, req)) {
         return handler(dev, req);
     }
-    let csrf = dev.sessions.get(req.sid.unwrap_or(""));
-    if csrf.is_none_or(|csrf| req.head.header("X-CSRF-ID") != Some(csrf.as_str())) {
+    let known = match dev.sessions.get(req.sid.unwrap_or("")) {
+        Some(Session::V8 { csrf }) => req.head.header("X-CSRF-ID") == Some(csrf.as_str()),
+        _ => false,
+    };
+    if !known {
         return answer(403, Body::Json(json!({"error": "unauthorized"})));
     }
     if let Some(handler) = find(ANY, req.path) {
@@ -240,7 +248,7 @@ fn api_info_public(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> 
 }
 
 /// `secrets.token_hex(16)`: 16 bytes of `/dev/urandom`, in lowercase hex (C5, without `--seed`).
-fn token() -> Result<String, String> {
+pub(crate) fn token() -> Result<String, String> {
     let mut bytes = [0_u8; 16];
     File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut bytes))
@@ -261,7 +269,8 @@ fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     if setup_error.is_none() || credentials {
         let sid = token()?;
         let csrf = token()?;
-        dev.sessions.insert(sid.clone(), csrf.clone());
+        dev.sessions
+            .insert(sid.clone(), Session::V8 { csrf: csrf.clone() });
         let board: String = board(8).iter().map(|(k, v)| format!("{k}={v}\n")).collect();
         // `_cc(radio.countrycode) or 484`: an int past i64 is truthy, and no country's
         let country = dev
@@ -510,18 +519,6 @@ fn test_mode_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
     }
 }
 
-/// `time.time() + restart + test_secs`, a float.
-fn test_deadline(dev: &Device) -> Result<f64, String> {
-    let secs = match &dev.test_secs {
-        crate::device::Int::Small(value) => *value as f64,
-        crate::device::Int::Big(text) => text.parse::<f64>().unwrap_or(f64::INFINITY),
-    };
-    if secs.is_infinite() {
-        return Err("OverflowError: int too large to convert to float".into());
-    }
-    Ok(clock::now() + dev.restart + secs)
-}
-
 fn writecfg_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     let mut new = parse_cfg(req.form("cfgData").unwrap_or(""));
     if new.get("radio.status").map(String::as_str) != Some("enabled") {
@@ -536,7 +533,7 @@ fn writecfg_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     dev.system = new.clone();
     dev.running = new.clone();
     if req.form("testmode") == Some("yes") {
-        dev.test_until = Some(test_deadline(dev)?);
+        dev.test_until = Some(dev.test_deadline()?);
         dev.events.push("test-start".into());
     } else {
         dev.saved = new;

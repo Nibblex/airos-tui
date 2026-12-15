@@ -82,7 +82,7 @@ fn every_golden_command_line_answers_as_python() {
     the_rust_only_checks_answer_as_argparse_errors();
 }
 
-/// `--bind`, airOS 6, the journal and the listener, which the Python lacks; in the same test
+/// `--bind`, the journal and the listener, which the Python lacks; in the same test
 /// as the goldens, since the language is process-wide.
 fn the_rust_only_checks_answer_as_argparse_errors() {
     let env = |name: &str| (name == "COLUMNS").then(|| "80".to_owned());
@@ -105,14 +105,6 @@ fn the_rust_only_checks_answer_as_argparse_errors() {
         (
             2,
             "airos-tui-simulator: error: --bind debe estar en 127.0.0.0/8".into()
-        )
-    );
-    assert_eq!(
-        line(&["--lang", "en", "--airos", "6"]),
-        (
-            2,
-            "airos-tui-simulator: error: --airos 6: this simulator does not serve airOS 6 yet"
-                .into()
         )
     );
     assert_eq!(

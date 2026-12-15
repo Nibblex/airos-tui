@@ -3,11 +3,12 @@
 //! Python's order (`Handler.handle_one_request`, `_handle`): the head; a method other than GET
 //! or POST gets `http.server`'s 501 page without the device's lock; else, under the lock for
 //! the whole request, test mode ticks, a request while restarting or at an address the device no
-//! longer has is closed with no answer and its body unread, then the body is read and airOS 8's
-//! web answers. `-v` logs each answer as `http.server` does; the journal (C2) records each
-//! request after its answer is written, or after the connection closed without one. Two things
-//! take the device's lock apart from a request's own: `/api/fw/download`, which releases it
-//! while its download lasts and takes it again to answer, and the flash timer's thread.
+//! longer has is closed with no answer and its body unread, then the body is read and the web of
+//! the device's version answers. `-v` logs each answer as `http.server` does; the journal (C2)
+//! records each request after its answer is written, or after the connection closed without one.
+//! Two things take the device's lock apart from a request's own: `/api/fw/download`, which
+//! releases it while its download lasts and takes it again to answer, and the flash timer's
+//! thread.
 //!
 //! Listeners open only on 127.0.0.0/8 (INV-3): an address outside it is refused, and one that
 //! is not a number is never looked up. No connection goes out: the firmware's update check,
@@ -24,8 +25,9 @@ use indexmap::IndexSet;
 
 use crate::clock;
 use crate::device::{Device, Int, Setup, Task};
-use crate::http::{self, Answer, Head, Read0, Response};
+use crate::http::{self, Answer, Head, Read0, Response, Unsent};
 use crate::journal::{HttpEntry, Journal};
+use crate::web6;
 use crate::web8::{self, Request, Step};
 
 /// What the requests share: the device under its lock, the journal, `-v`, and the listeners.
@@ -157,8 +159,8 @@ fn listen(ip: &str, port: i64) -> Result<TcpListener, String> {
     TcpListener::bind(SocketAddrV4::new(address, port)).map_err(|e| e.to_string())
 }
 
-/// `make_server` (`server.py:168-220`) for airOS 8. airOS 6, discovery and the announcements
-/// are later stories': their arguments are not taken here.
+/// `make_server` (`server.py:168-220`). Discovery and the announcements are later stories': their
+/// arguments are not taken here.
 pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
     let mut dev = Device::new(&Setup {
         version: make.version,
@@ -519,7 +521,7 @@ fn handle(conn: &Conn<'_>, head: &Head, reader: &mut impl io::BufRead, stream: &
     let step = if dev.version == 8 {
         web8::handle(&mut dev, &request)
     } else {
-        Err("NotImplementedError: airOS 6".to_owned())
+        web6::handle(&mut dev, &request)
     };
     let answer: Result<Answer, String> = match step {
         Ok(Step::Answer(answer)) => Ok(answer),
@@ -532,10 +534,16 @@ fn handle(conn: &Conn<'_>, head: &Head, reader: &mut impl io::BufRead, stream: &
         }
         Err(e) => Err(e),
     };
-    let response: Result<Response, String> = answer
+    let response: Result<Response, Unsent> = answer
+        .map_err(Unsent::from)
         .and_then(|answer| http::send(answer, head.http09(), &clock::http_date(clock::now())));
     match response {
-        Err(e) => conn.unanswered(stream, unanswered(), Some(&e)),
+        Err(Unsent { status, error }) => {
+            if let Some(status) = status {
+                conn.log(head, status);
+            }
+            conn.unanswered(stream, unanswered(), Some(&error));
+        }
         Ok(response) => {
             conn.log(head, response.status);
             let _ = stream.write_all(&response.bytes);

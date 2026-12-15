@@ -9,7 +9,7 @@
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
@@ -264,17 +264,23 @@ pub fn scratch(name: &str) -> R<PathBuf> {
 /// `PYTHONPATH`.
 const PRELUDE: &str = "import sys\nsys.path.insert(0, sys.argv[1])\n";
 
-/// What `python3 -I -c script <repository root>` writes on its standard output, given `input`.
-pub fn python(script: &str, input: &str) -> R<String> {
+/// `python3 -I -c script <repository root> args…`, its standard input and output on pipes.
+pub fn python_process(script: &str, args: &[&str]) -> R<Child> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let mut child = Command::new("python3")
+    Command::new("python3")
         .args(["-I", "-c", &format!("{PRELUDE}{script}")])
         .arg(&root)
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
-        .map_err(|e| format!("python3 could not start: {e}"))?;
+        .map_err(|e| format!("python3 could not start: {e}"))
+}
+
+/// What `python3 -I -c script <repository root>` writes on its standard output, given `input`.
+pub fn python(script: &str, input: &str) -> R<String> {
+    let mut child = python_process(script, &[])?;
     let mut stdin = child.stdin.take().ok_or("python3 has no standard input")?;
     let input = input.to_owned();
     let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));

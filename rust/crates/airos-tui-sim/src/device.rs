@@ -3,8 +3,9 @@
 //! `status.cgi` tells, and airOS 8's maintenance: backups, firmware, the first setup, the factory
 //! reset, the passwords, the management radio, the warnings and the support file. Its tools and
 //! live data (ping, traceroute, the speed test, discovery, airView) are `tools.rs`'s, and its
-//! firewall, port forwarding and DHCP listings `listings.rs`'s: more `impl Device` blocks. The
-//! fields of later stories (airOS 6, discovery) keep the Python's defaults.
+//! firewall, port forwarding and DHCP listings `listings.rs`'s: more `impl Device` blocks. airOS 6
+//! shares it, with its own `status.cgi` and `apply_running`. The fields of later stories
+//! (discovery) keep the Python's defaults.
 //!
 //! A configuration is an `IndexMap`, as a Python dict: a key set again keeps its place, a new
 //! key goes last. Where the Python raises (an `int()` of a bad value, a listener that cannot
@@ -374,6 +375,21 @@ fn netconf_by_role(c: &Cfg, role: &str) -> Result<Option<i64>, String> {
     Ok(None)
 }
 
+/// What a session keeps, as each web's dict: airOS 8's `{"csrf": …}`, airOS 6's
+/// `{"auth": …, "token": …}`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Session {
+    V8 {
+        csrf: String,
+    },
+    V6 {
+        /// Whether it has logged in.
+        auth: bool,
+        /// The hidden token its forms carry.
+        token: String,
+    },
+}
+
 /// The simulated device. Each field keeps `Device.__init__`'s name and first value.
 pub struct Device {
     pub version: i64,
@@ -393,8 +409,8 @@ pub struct Device {
     pub system: Cfg,
     pub running: Cfg,
     pub modified: bool,
-    /// Each session's id and its CSRF token, in their order.
-    pub sessions: IndexMap<String, String>,
+    /// Each session by its id, in their order.
+    pub sessions: IndexMap<String, Session>,
     pub down_until: f64,
     pub wizard: bool,
     pub setup_pending: bool,
@@ -584,6 +600,20 @@ impl Device {
             }
         }
         Ok(())
+    }
+
+    /// `apply_running(new)` (`device.py:111-116`): airOS 6 starts using `new`
+    /// (`rc.softrestart`); until `running_cfg_at`, `pppinfo.cgi` reads the one of before.
+    pub fn apply_running(&mut self, new: Cfg) -> Result<(), String> {
+        self.prev_running = Some(std::mem::replace(&mut self.running, new));
+        self.soft_restart(1.0)?;
+        self.running_cfg_at = self.down_until + 2.0;
+        Ok(())
+    }
+
+    /// `time.time() + restart + test_secs`, a float: when a test mode started now ends.
+    pub(crate) fn test_deadline(&self) -> Result<f64, String> {
+        Ok(clock::now() + self.restart + self.test_secs.to_f64()?)
     }
 
     /// `_reboot()` (`server.py:87-94`).
@@ -1340,8 +1370,46 @@ impl Device {
             .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64)
     }
 
-    /// `status()` of airOS 8 (`device.py:841-888`).
+    /// `status()` (`device.py:841-906`), each web's own.
     pub fn status(&self) -> Result<Value, String> {
+        if self.version == 8 {
+            self.status_v8()
+        } else {
+            self.status_v6()
+        }
+    }
+
+    /// airOS 6's (`device.py:889-906`): its model ends in a space, its firmware is a constant,
+    /// and its frequency a text (`None MHz` without `radio.1.freq`).
+    fn status_v6(&self) -> Result<Value, String> {
+        let c = &self.running;
+        let ap = get(c, "radio.1.mode").unwrap_or("").to_lowercase() == "master";
+        let up = int_of_float(clock::now() - self.boot)? + 86400 * 3;
+        let host = json!({"hostname": get_or(c, "resolv.host.1.name", "airOS"),
+                          "devmodel": "NanoStation M5 (simulated) ",
+                          "fwversion": "v6.3.16", "fwprefix": "XW",
+                          "netrole": get_or(c, "netmode", "bridge"), "uptime": up,
+                          "cpuload": 100.0, "cputotal": 195292633, "cpubusy": 11092563,
+                          "totalram": 63627264, "freeram": 42516480});
+        let wireless = json!({
+            "mode": if ap { "ap" } else { "sta" },
+            "essid": get(c, "wireless.1.ssid"),
+            "channel": 149,
+            "frequency": format!("{} MHz", get(c, "radio.1.freq").unwrap_or("None")),
+            "opmode": get_or(c, "radio.1.ieee_mode", "11naht20").to_uppercase(),
+            "signal": -61, "rssi": 35, "noisef": -96, "rx_chainmask": 3,
+            "chainrssi": [33, 31, 0],
+            "txpower": self.effective_power()?, "distance": 750,
+            "ccq": 987, "txrate": "130", "rxrate": "117", "security": "WPA2",
+            "count": i64::from(self.radio_up()),
+            "chanbw": Int::parse(get_or(c, "radio.1.chanbw", "20"))?.json(),
+            "polling": {"quality": 86, "capacity": 62},
+        });
+        Ok(json!({"host": host, "wireless": wireless, "interfaces": self.interfaces()?}))
+    }
+
+    /// airOS 8's (`device.py:846-888`).
+    fn status_v8(&self) -> Result<Value, String> {
         let c = &self.running;
         let now = clock::now();
         let ap = get(c, "radio.1.mode").unwrap_or("").to_lowercase() == "master";

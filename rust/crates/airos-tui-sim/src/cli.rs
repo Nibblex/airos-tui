@@ -5,8 +5,7 @@
 //!
 //! The Rust-only flags (`--journal`, `--control`, `--bind`, `--sim-passwords`) come after the
 //! Python's. `--seed` is story 1.11's; `--control` and `--sim-passwords` are accepted and wait
-//! for story 1.12, `--discovery` and `--announce` for story 1.10; airOS 6 (story 1.9) is
-//! refused.
+//! for story 1.12, `--discovery` and `--announce` for story 1.10.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -462,13 +461,6 @@ pub fn run(
     if bind.is_some_and(|ip| !ip.starts_with("127.")) {
         return fail(tr("--bind must be within 127.0.0.0/8", &[]), out, err);
     }
-    if a.airos.value != Some(8) {
-        return fail(
-            tr("--airos 6: this simulator does not serve airOS 6 yet", &[]),
-            out,
-            err,
-        );
-    }
     let journal = match a.journal.as_deref() {
         None => None,
         Some(path) => match Journal::create(Path::new(path)) {
@@ -490,7 +482,7 @@ pub fn run(
         None => Int::Big(a.test_time.text.clone()),
     };
     let made = make_server(Make {
-        version: 8,
+        version: a.airos.value.unwrap_or(8),
         port: a.port.value.unwrap_or(i64::MAX),
         user: &a.user,
         password: &a.password,

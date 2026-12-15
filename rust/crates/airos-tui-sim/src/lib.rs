@@ -6,8 +6,8 @@
 //! one thread per connection and the device under one lock; `http` a request and its answer as
 //! Python's `http.server` reads and writes them; `device` the simulated device, `tools` its
 //! network tools and live data, `listings` its firewall, port forwarding and DHCP listings;
-//! `support` its support file (a `.tar.gz`); `web8` airOS 8's paths; `journal` the request
-//! journal (C2).
+//! `support` its support file (a `.tar.gz`); `web8` airOS 8's paths and what both webs share of a
+//! request; `web6` airOS 6's paths; `journal` the request journal (C2).
 //! `clock` and `pyfloat` hold the wall clock and Python's floats (`float()`, `round`, `sum`),
 //! which the units' helpers lack.
 
@@ -24,4 +24,5 @@ pub mod pyfloat;
 pub mod server;
 pub mod support;
 pub mod tools;
+pub mod web6;
 pub mod web8;

@@ -902,6 +902,7 @@ pub fn cookie(header: &str, name: &str) -> Result<Option<String>, String> {
 pub fn reason(code: u16) -> (&'static str, &'static str) {
     match code {
         200 => ("OK", "Request fulfilled, document follows"),
+        302 => ("Found", "Object moved temporarily -- see URI list"),
         400 => ("Bad Request", "Bad request syntax or unsupported method"),
         403 => (
             "Forbidden",
@@ -970,9 +971,44 @@ fn status_lines(code: u16, message: &str, date: &str) -> String {
     format!("HTTP/1.0 {code} {message}\r\nServer: {SERVER}\r\nDate: {date}\r\n")
 }
 
+/// `send_header(name, value)`: its line in latin-1 (`encode('latin-1', 'strict')`), a value with
+/// line breaks as it is; `Err` with Python's `UnicodeEncodeError` for a char past latin-1.
+fn header_bytes(name: &str, value: &str) -> Result<Vec<u8>, String> {
+    let line = format!("{name}: {value}\r\n");
+    let past = |c: char| u32::from(c) > 0xFF;
+    let Some((start, first)) = line.chars().enumerate().find(|&(_, c)| past(c)) else {
+        return Ok(latin1_bytes(&line));
+    };
+    let run = line.chars().skip(start).take_while(|&c| past(c)).count();
+    let what = match (run, u32::from(first)) {
+        (1, code @ ..=0xFFFF) => format!("character '\\u{code:04x}' in position {start}"),
+        (1, code) => format!("character '\\U{code:08x}' in position {start}"),
+        _ => format!("characters in position {start}-{}", start + run - 1),
+    };
+    Err(format!(
+        "UnicodeEncodeError: 'latin-1' codec can't encode {what}: ordinal not in range(256)"
+    ))
+}
+
+/// Why a request got no answer: Python's exception, and the answer's status when only its headers
+/// failed, which `send_response` has logged by then.
+pub struct Unsent {
+    pub status: Option<u16>,
+    pub error: String,
+}
+
+impl From<String> for Unsent {
+    fn from(error: String) -> Unsent {
+        Unsent {
+            status: None,
+            error,
+        }
+    }
+}
+
 /// `_send`: the answer's bytes (only the body for an HTTP/0.9 request); `Err` where
-/// `json.dumps` raises.
-pub fn send(answer: Answer, http09: bool, date: &str) -> Result<Response, String> {
+/// `json.dumps` raises, or a header is past latin-1.
+pub fn send(answer: Answer, http09: bool, date: &str) -> Result<Response, Unsent> {
     let (body, ctype) = match answer.body {
         Body::Json(value) => (
             py::dumps(&value, py::DEFAULT_SEPARATORS)?.into_bytes(),
@@ -992,11 +1028,14 @@ pub fn send(answer: Answer, http09: bool, date: &str) -> Result<Response, String
         "Content-Type: {ctype}\r\nContent-Length: {}\r\n",
         body.len()
     ));
-    for (name, value) in &answer.headers {
-        head.push_str(&format!("{name}: {value}\r\n"));
-    }
-    head.push_str("\r\n");
     let mut bytes = latin1_bytes(&head);
+    for (name, value) in &answer.headers {
+        bytes.extend(header_bytes(name, value).map_err(|error| Unsent {
+            status: Some(answer.status),
+            error,
+        })?);
+    }
+    bytes.extend(b"\r\n");
     bytes.extend(body);
     Ok(Response {
         status: answer.status,
@@ -1085,7 +1124,7 @@ pub fn send_error(
 }
 
 /// A text of latin-1 chars as its bytes (`encode('latin-1')`); others as `?`, which the
-/// simulator's own headers never hold.
+/// simulator's own lines never hold (`header_bytes` checks an answer's headers).
 fn latin1_bytes(text: &str) -> Vec<u8> {
     text.chars()
         .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'))
@@ -1182,6 +1221,33 @@ mod tests {
             ]
         );
         assert_eq!(unquote_plus("%C3"), "\u{fffd}");
+    }
+
+    #[test]
+    fn headers_are_written_in_latin_1_or_not_at_all() {
+        let error = |value: &str| header_bytes("Location", value).unwrap_err();
+        let at = |what: &str| {
+            format!(
+                "UnicodeEncodeError: 'latin-1' codec can't encode {what}: ordinal not in range(256)"
+            )
+        };
+        assert_eq!(
+            header_bytes("Location", "/a\u{f1}o").unwrap(),
+            b"Location: /a\xf1o\r\n"
+        );
+        assert_eq!(
+            header_bytes("Location", "/\r\nX: 1").unwrap(),
+            b"Location: /\r\nX: 1\r\n"
+        );
+        assert_eq!(error("/\u{4e2d}"), at("character '\\u4e2d' in position 11"));
+        assert_eq!(
+            error("\u{1f600}/"),
+            at("character '\\U0001f600' in position 10")
+        );
+        assert_eq!(
+            error("/\u{4e2d}\u{6587}x\u{4e2d}"),
+            at("characters in position 11-12")
+        );
     }
 
     #[test]
