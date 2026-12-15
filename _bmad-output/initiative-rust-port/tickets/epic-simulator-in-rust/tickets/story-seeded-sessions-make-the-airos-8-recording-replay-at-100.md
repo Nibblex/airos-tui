@@ -32,7 +32,7 @@ risk: medium
 - **E01-REQ-40.1 — The catalogs:** `--seed`'s help shall have its Spanish entry in `airos_tui/locales/es.json` and in `core-i18n`'s copy.
 - **E01-REQ-40.2 — Gate again:** WHEN `core-i18n`'s `es.json` changes, `rust-anything gate` shall pass on `core-i18n` again.
 - **E01-REQ-41.4 (INV-4) — Test credentials only:** The inputs shall log in only with the simulator's default test credentials.
-- **E01-REQ-41.5 — Server and Date:** The recording shall hold the `Date` header and the version part of the `Server` header as wildcards.
+- **E01-REQ-41.5 — Server and Date:** The replay shall not depend on the `Date` and `Server` headers, which `rust-anything` neither records nor compares; `airos-tui-sim`'s tests shall check both.
 - **E01-REQ-42.1 (INV-7) — Lints:** The code this story adds shall pass the spine's Lints convention.
 - **E01-REQ-41 — The inputs:** `tests/sim-cases/airos8.jsonl` shall hold hand-written request sequences: login, each airOS 8 path that airos-tui uses, writes with test mode, and error answers, without `/support.cgi`.
 - **E01-REQ-41.1 — The recording:** `app record --http` shall run `python3 airos_simulator/__main__.py --airos 8 --port {port} --seed 1 --restart 0 --airview-period 0`, with those inputs, the traps on and `--error-bodies exact`.

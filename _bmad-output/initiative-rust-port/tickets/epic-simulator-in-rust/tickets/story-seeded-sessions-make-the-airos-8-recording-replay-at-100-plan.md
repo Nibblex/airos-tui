@@ -3,7 +3,7 @@ title: 'Seeded sessions make the airOS 8 recording replay at 100 %'
 type: feature
 ticket: '11'
 created: '2026-12-15'
-status: built
+status: done
 baseline_revision: '69e160462f569fbd035fd531c03b5d02a0c3e9b0'
 route: full
 route_source: auto
@@ -83,6 +83,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - **The Code Map's `docs/design.md:184-198`** is `README.md`'s; the new section is in `docs/design.md`.
 - **Left stale:** three comments of the `sim-*` units name lines of `device.py` that moved (`sim-cfgfile/src/port/passwords.rs:2`, its `tests/passwords.rs:2`, `sim-frames/tests/announcements.rs:3`): E01-REQ-40 keeps those units unchanged.
 - Orchestrator (2026-12-15, after the review's patches): workspace fmt, clippy and `cargo test --locked` pass (seed 5, announce 9, discovery 8, web6 7, live 11, maintenance 14, server 7, unit 25, CLI goldens, catalog); `core-i18n`'s gate passed; `diff` whole on `sim-data` (594), `sim-cfgfile` (694) and `sim-frames` (689); the recording: 402 of 402 on the Rust, three times, and on the Python; it fails without `--seed`, with another seed and with another password. `python3 -u tests/run.py --e2e`: 2261 OK, 0 FAIL in 396 s; then `AIROS_SIM=rust` on the same: 2261 OK, 0 FAIL in 392 s. CI waits for the push.
+- Commit `a2c8a50`, pushed to `rust-port` with the maintainer's yes (with `69e1604`). CI run 49480610106: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm`, 402 of 402 against the Rust and the Python simulators on each (the recording was made on aarch64), every unit's `diff` whole; `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
@@ -96,7 +97,7 @@ Quick review (one context-free reviewer), 5 findings: 0 high, 1 medium, 4 low, 0
 |----|---------|---------|----------|-------|
 | Q1 | The wildcards hide keys that no Rust test checks on airOS 8 (`host.uptime`, `time`, `timestamp`, `last_sync`, the byte counters, `time_left`) | medium | no assertion on them in `rust/crates/airos-tui-sim/tests/`; the plan claimed there was | patch: a test against the Python's answers (Plan Change Log) |
 | Q2 | Constants recorded as wildcards: the station's and the Gateway's `uptime`, `time_left` 0 | low | E01-REQ-41.2 names only what the clock decides | patch: narrower normalizers, recorded again |
-| Q3 | E01-REQ-41.5 asks for `Date` and `Server` as wildcards; the recording has neither | low | rust-anything never records nor compares them (its docs, Servers), so the Decision's aim holds: no replay depends on which Python recorded. `tests/server.rs:29-36` checks both headers on the Rust | the maintainer: the requirement's wording |
+| Q3 | E01-REQ-41.5 asks for `Date` and `Server` as wildcards; the recording has neither | low | rust-anything never records nor compares them (its docs, Servers), so the Decision's aim holds: no replay depends on which Python recorded. `tests/server.rs:29-36` checks both headers on the Rust | the maintainer agreed (2026-12-15): E01-REQ-41.5 reworded to what holds |
 | Q4 | `tools.rs:1` updated only one of its three line references | low | `device.py` moved 11 lines | patch |
 | Q5 | C5's comments in `contract.yaml` name the old lines of the draws | low | `web8.py:81`, `web6.py:24-25` | patch |
 
