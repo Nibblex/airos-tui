@@ -3,7 +3,7 @@ title: 'airos-tui-simulator serves airOS 8 login, configuration and test mode'
 type: feature
 ticket: '6'
 created: '2026-12-14'
-status: built
+status: done
 baseline_revision: '1dfd8eddf06dbeba794963f3fa0136a944931990'
 route: full
 route_source: auto
@@ -125,6 +125,7 @@ Implemented 2026-12-14 by a subagent, on top of `1dfd8ed`. What deviates from th
 - Fixed: the 501/400 error page is filled in one pass (a method `EXPLAIN` no longer gets the explanation substituted into its message); the journal entry is written after the answer, or after the close without one (C2's `order`), so the earlier note that it is written before the answer no longer holds; every unanswered entry, a handler's exception included, has `body_size` = the declared `Content-Length` or null, `body_sha256` null and empty `form` and `files`; an I/O error reading the body writes `The request from {peer} failed: …` too; `tests/_common.py` stops on an `AIROS_SIM` other than unset, `python` or `rust`.
 
 - Orchestrator (2026-12-14, after the review's patches): workspace fmt, clippy `--all-targets --locked -D warnings` and `cargo test --locked` pass (the CLI's 93 golden cases, 7 server tests, the catalog test); `cargo build -p airos-tui` builds the binary, `--no-default-features` refuses naming `simulator`; `AIROS_SIM=rust python3 tests/e2e/e2e.py v8 power network access system advnet wireless date vlan signals graphs`: no failure; `AIROS_SIM=Rust` and a missing `AIROS_SIM_BIN` stop the run; `python3 -u tests/run.py --e2e` (Python simulator): 2257 OK, 0 FAIL in 396 s, emu suites ran. CI waits for the push.
+- Commit `72cf186`, pushed to `rust-port` with the maintainer's yes (with `1dfd8ed`). CI run 49424824786: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm` (the workspace's clippy and tests built `airos-tui-sim` and ran `tests/cli.rs` and `tests/server.rs`); `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
