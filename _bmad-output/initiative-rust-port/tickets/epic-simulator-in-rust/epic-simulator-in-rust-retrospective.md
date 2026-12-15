@@ -102,7 +102,7 @@ There was nothing to follow through on: E01 is the initiative's first epic and n
 
 ## Action items
 
-Seven open, one settled. Proposed; nothing here was applied. Each remediation goes through the normal development loop.
+As of 2026-12-15: 1 to 5 are E01's stories 13, 14, 17, 15 and 16; 6 is open; 7 and 8 are settled. Proposed; nothing here was applied. Each remediation goes through the normal development loop.
 
 | # | Action | Findings | Kind | Owner |
 | --- | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ Seven open, one settled. Proposed; nothing here was applied. Each remediation go
 | 4 | **The shim, the battery and the two parsers**: `run.py` names its simulator and counts what it skips, the shim refuses what it cannot carry, the password file, multipart. | F4–F8 | remediation | Amelia |
 | 5 | **rust-anything 6.1.0**: its own story (already noted on story 12): install, retire the patches, refresh, record and gate the four units again. | F14, F24 | remediation | Amelia; Sofia for the ticket |
 | 6 | **E02's architecture starts from what E01 measured**: `core-config`'s budget and where Python's helpers live under AD-19, the command line's parser, the test harness, publishing; and the 18 outdated statements reconciled. | F20–F22 | spec reconciliation | Winston; Sofia for the tickets |
-| 7 | **Four rules for the next epics**: a comparison that proves a story is committed as a test; a plan says how each fact about the code was checked; no test needs a request in under a few seconds; a story of high risk gets the three code lenses. And in `AGENTS.md`: one battery at a time, on the charger; Python named by function, not by line. | F14, F15, F19, F25–F27 | process | the maintainer; `bmad-customize` and `bmad-project-context` |
+| 7 | **Four rules for the next epics**: a comparison that proves a story is committed as a test; a plan says how each fact about the code was checked; no test needs a request in under a few seconds; a story of high risk gets the three code lenses. And in `AGENTS.md`: one battery at a time, on the charger; Python named by function, not by line. Applied on 2026-12-15 in `_bmad/custom/rules.toml` and `AGENTS.md`; the charger, which is this machine's, in the maintainer's personal rules. | F14, F15, F19, F25–F27 | process | the maintainer; `bmad-customize` and `bmad-project-context` |
 | 8 | ~~Say yes or no to the recorded differences with the Python simulator that nobody approved.~~ Settled on 2026-12-15: all accepted. F4's two multipart faults stay in action 4: the build had not recorded them. | F23 | decision | the maintainer |
 
 ## Decision records

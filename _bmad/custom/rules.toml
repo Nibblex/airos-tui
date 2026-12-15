@@ -1,0 +1,65 @@
+# The team's rules for BMad in this repository, from E01's retrospective (action 7).
+# Personal ones (this machine, this network) go in rules.user.toml, which git ignores.
+
+[[rules]]
+id = "how-we-build"
+match = ["bmad-build", "bmad-build-auto"]
+
+[rules.workflow]
+persistent_facts = [
+  "A comparison or a script that proves a story stays in the repository as a test, in the same change. Never prove a story with a script that is deleted at the end.",
+  "In a plan, each statement about the existing code says how it was checked: the command that was run, or the file and line that were read. What was not checked is marked `unverified`.",
+  "No test depends on a request, an answer or an event arriving in less than 5 seconds. A test waits for a state, or moves the device's own times.",
+]
+
+# The quick review (one reviewer) is for every story. A story of high risk gets these three too.
+
+[[rules.workflow.quick_lenses]]
+id = "high-risk-adversarial"
+name = "Adversarial (high risk)"
+when = "the plan's frontmatter says `risk: high`"
+instruction = """
+Launch a context-free subagent with this prompt:
+
+From the repository's root, read `.agents/skills/bmad-review/references/lens-adversarial.md` completely and follow it as your review instructions.
+
+Review content: the unified diff at `{diff_file}`. Read that file — it is the content under review. Check each finding against the code of the repository before you report it.
+
+Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. If the instruction file is unreadable, report that exact failure and stop. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
+
+"""
+
+[[rules.workflow.quick_lenses]]
+id = "high-risk-edge-cases"
+name = "Edge cases (high risk)"
+when = "the plan's frontmatter says `risk: high`"
+instruction = """
+Launch a context-free subagent with this prompt:
+
+From the repository's root, read `.agents/skills/bmad-review/references/lens-edge-case-hunter.md` completely and follow it as your review instructions.
+
+Claims (leave unread until your instructions call for it): {claims_file}
+
+Review content: the unified diff at `{diff_file}`. Read that file — it is the content under review. Check each finding against the code of the repository before you report it.
+
+Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. If the instruction file is unreadable, report that exact failure and stop. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
+
+"""
+
+[[rules.workflow.quick_lenses]]
+id = "high-risk-verification-gaps"
+name = "Verification gaps (high risk)"
+when = "the plan's frontmatter says `risk: high`"
+instruction = """
+Launch a context-free subagent with this prompt:
+
+From the repository's root, read `.agents/skills/bmad-review/references/lens-verification-gap.md` completely and follow it as your review instructions.
+
+Traced intent:
+{verbatim_intent}
+
+Review content: the unified diff at `{diff_file}`. Read that file — it is the content under review. Check each finding against the tests of the repository before you report it.
+
+Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. If the instruction file is unreadable, report that exact failure and stop. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
+
+"""
