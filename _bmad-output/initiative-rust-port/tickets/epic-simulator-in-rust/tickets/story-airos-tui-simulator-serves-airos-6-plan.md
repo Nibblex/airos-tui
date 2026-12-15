@@ -3,7 +3,7 @@ title: 'airos-tui-simulator serves airOS 6'
 type: feature
 ticket: '9'
 created: '2026-12-15'
-status: built
+status: done
 baseline_revision: '4339bd1afd379094f67ddb6950687909f9ddfe8f'
 route: full
 route_source: auto
@@ -88,6 +88,7 @@ Implemented 2026-12-15 by a subagent, on top of `4339bd1`. What deviates from th
 - Not run here, the orchestrator's: `python3 -u tests/run.py --e2e`, git and CI.
 
 - Orchestrator (after the review's patch): the notes above on the `-v` "known difference" no longer hold (Q1 removed it); `tests/web6.rs` has 7 tests, on addresses up to 127.0.0.169. Workspace fmt, clippy and `cargo test --locked` pass (web6 7, live 11, maintenance 14, server 7, unit 24, CLI goldens, catalog); `core-i18n`'s gate passed (247/247); `AIROS_SIM=rust python3 tests/e2e/e2e.py` on v6 and the 22 scenarios of stories 1.6 to 1.8: no failure; `python3 -u tests/run.py --e2e`: 2257 OK, 0 FAIL in 406 s, emu suites ran. CI waits for the push.
+- Commit `17d24c4`, pushed to `rust-port` with the maintainer's yes (with `4339bd1`). CI run 49461109973: `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm`, `tests/web6.rs`'s comparison with the runners' `python3` included, every unit's `diff` whole; `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
