@@ -3,7 +3,7 @@ title: 'The journal tells what happened, in order'
 type: bugfix
 ticket: '13'
 created: '2026-12-15'
-status: built
+status: done
 baseline_revision: '8524807b03e937b4c2cf1eedd0eeff7eeba796d9'
 route: full
 route_source: auto
@@ -110,6 +110,7 @@ Paths are under `rust/crates/airos-tui-sim/`. **[run]**: run on 2026-12-15 again
 **Order tests:** before the fix, 693 late lines and 19 swapped pairs of 3,000 (refused heads), and the datagrams' test read a line half written. With the fix taken away again at the end, 1,089 and 13 (refused heads), 1,188 and 93 (datagrams). With it, none. Both take about 42 s, one after the other.
 
 - Orchestrator (2026-12-15, after the review's patch): workspace fmt and clippy pass; `cargo test --workspace --locked`, 125 passed, 0 failed; the recording, 402 of 402 on the Rust binary, and on the Python simulator before the patch. With the line and the page of a refused head swapped back, its order test fails: 1,159 reads without their line and 6 pairs swapped of 3,000. `tests/multipart.rs` passes with Python 3.12.16, 3.14.10 and 3.15.3. `AIROS_SIM=rust python3 -u tests/run.py --e2e`: 2248 OK, 0 FAIL in 444 s, as before the story, and no process or password file left. CI waits for the push.
+- Commit `ae1da4d`, pushed to `rust-port` with the maintainer's yes (with `8524807`). CI run 49653194093, green: `suites-rust-sim`, 2179 OK, 0 FAIL; `rust` on `ubuntu-24.04` and `ubuntu-24.04-arm`, the recording 402 of 402 on both simulators; `suites` on Python 3.10 and 3.x, 2106 OK each.
 
 ## Plan Change Log
 
