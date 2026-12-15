@@ -451,7 +451,9 @@ fn the_speed_test_answers_as_the_pythons() -> R<()> {
     assert_eq!(dumps(&running["tx_speed"]), "[]");
     assert_eq!(dumps(&running["avg_tx"]), "0");
     assert!(running["duration"].as_f64().unwrap() < 2.0);
-    shared.device().speedtest_speedup = 1000.0;
+    // over at once, as tests/test_tools.py does: at 1000 it needed 2 ms between the two requests,
+    // which a fast machine does not take
+    shared.device().speedtest_speedup = 1e6;
     let over = get("action=status&ticket=7")?;
     let theirs = python(SPEEDTESTS, "[7, 0.0, 1000.0, 1.0, 2, \"rx\"]\n")?;
     assert_eq!(over.body, theirs.trim_end());
