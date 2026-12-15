@@ -13,6 +13,7 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints-plan.md`
   summary: AD-29 and C3/C4 route `BOARD` only as data without a server, but `tests/test_wireless.py:723-735` changes `S.BOARD[8]["radio.1.ieee_modes"]` while a simulator runs (dual band); with `AIROS_SIM=rust` that change would not reach the binary, and the case is not one of the seven `PYTHON_SIM_ONLY` ones. The architect should give it a route (for example a board override through `POST /__sim/state`) or a reasoned eighth Python-only case.
   evidence: second opinion in story 1.4's walkthrough (`walkthrough-sim-data/walkthrough-sim-data-log.md`, entry 2); `arch-epic-simulator-in-rust.md` AD-29's table row "`S.Device(...)` as test data; `cfg_text`, `BOARD`, `MAC`, the frames"; `contract.yaml:168`; `PPPOE_SESSION`'s change (`test_pppoe.py:162`) is inside the Python-only `S.Handler` case, so it needs nothing.
+  resolved: 2026-12-15, story 12 — C3 gained a writable `board` field (each Rust `Device` has its own table) and the shim sends what a test changed in `S.BOARD`; the maintainer approved it at the plan's checkpoint.
 
 ## Deferred from: code review of story-sim-data-passes-gate-airview-proved-by-fingerprints-plan (2026-12-14)
 

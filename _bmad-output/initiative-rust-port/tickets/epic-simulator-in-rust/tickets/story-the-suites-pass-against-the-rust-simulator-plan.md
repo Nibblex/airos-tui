@@ -3,7 +3,7 @@ title: 'The suites pass against the Rust simulator'
 type: feature
 ticket: '12'
 created: '2026-12-15'
-status: built
+status: done
 baseline_revision: '56733c575809d375dc020895cb015707576752db'
 route: full
 route_source: auto
@@ -92,6 +92,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - **A port taken by another simulator.** That one answers the control API while the new process is still finding its port busy, so the shim takes only a simulator whose `boot` is not older than the start.
 - **The password file** is made by the shim, never by the binary: a simulator started as its suite was killed made it again after it was deleted (2 of 50 tries; 0 of 50 since). `run.py` deletes what a killed suite leaves.
 - Orchestrator (2026-12-15, after the review's patches): workspace fmt, clippy and `cargo test --locked` pass (control 13 among them); the recording, before the patches: 402 of 402 on both simulators. `AIROS_SIM=rust python3 -u tests/run.py --e2e`: 2248 OK, 0 FAIL in 380 s; then without it: 2262 OK, 0 FAIL in 395 s. Compared by name, suite by suite: the 14 checks that only the Python one passes are those of the six skipped cases, and none is only the Rust's. No process, listener or password file left. With `AIROS_SIM_BIN=/bin/false`, the 23 suites run that use the simulator fail and the two that do not (`test_layers`, `test_ui`) pass; the QEMU ones were left out of that run (the uConsole was at 23 % of battery). CI waits for the push.
+- Commit `3864b38`, pushed to `rust-port` with the maintainer's yes (with `56733c5`). CI run 49613250874: `suites-rust-sim` green at its first run (2179 OK, 0 FAIL: the 2248 of the uConsole less the 69 of the QEMU suites, which skip themselves there; e2e 87 OK, in CI for the first time); `rust` green on `ubuntu-24.04` and `ubuntu-24.04-arm`; `suites` green on Python 3.10 and 3.x.
 
 ## Plan Change Log
 
@@ -105,7 +106,7 @@ Quick review (one context-free reviewer), 7 findings: 0 high, 1 medium, 6 low, 0
 | Q2 | The password file outlives a killed suite (INV-4, E01-REQ-45.15) | low | `atexit` does not run on SIGKILL, which `run.py` sends past its limit; mode 0600, test passwords | patch: `run.py` deletes what is left |
 | Q3 | `d.running[k] = None` deletes the key | low | C3's null; `update()` refuses it already; no suite does it | patch: `TypeError` |
 | Q4 | `dict(d.running)` is a request per key, not one read | low | `dict()` calls `keys()`, then each item; no suite does it on a live device | documented in the shim |
-| Q5 | `AGENTS.md` says that CI does not run the e2e scenarios | low | `suites-rust-sim` does now | the maintainer: that block is BMad's |
+| Q5 | `AGENTS.md` says that CI does not run the e2e scenarios | low | `suites-rust-sim` does now | the maintainer agreed (2026-12-15): that line corrected |
 | Q6 | C4 calls all seven cases skipped | low | `test_discovery.py`'s is not (Decided 3) | patch: `contract.yaml` |
 | Q7 | Nothing checks that the shim refuses a busy port (E01-REQ-45.2) | low | `control.rs` tests only the binary | patch: a check that holds on both simulators |
 

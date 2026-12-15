@@ -20,7 +20,7 @@ Terminal UI that configures Ubiquiti airMAX antennas (airOS 8 and airOS 6) over 
 
 ## Running and verifying
 
-- CI (`.github/workflows/tests.yml`) runs the suites on Python 3.10 and the latest, not the e2e scenarios: run single suites while iterating (`python3 tests/test_<name>.py`) and the full battery `python3 -u tests/run.py --e2e` (about 7 minutes; needs tmux and dialog) once at the end of each batch of changes.
+- CI (`.github/workflows/tests.yml`) runs the suites on Python 3.10 and the latest and, on the `rust-port` branch, the suites and the e2e scenarios against the Rust simulator (`AIROS_SIM=rust`): run single suites while iterating (`python3 tests/test_<name>.py`) and the full battery `python3 -u tests/run.py --e2e` (about 7 minutes; needs tmux and dialog) once at the end of each batch of changes.
 - Do not edit the working tree while a battery runs: its suites and e2e scenarios import and launch it mid-run, and fail spuriously.
 - `test_emu6`, `test_emu6_pages` and `test_emu8` print `skipped` and pass when QEMU or their firmware is missing: read their output, not just the total.
 - New suite: add it to `SUITES` in `tests/run.py` and give it 127.0.0.x ports no other suite uses; suites run in parallel and a shared port fails both.
