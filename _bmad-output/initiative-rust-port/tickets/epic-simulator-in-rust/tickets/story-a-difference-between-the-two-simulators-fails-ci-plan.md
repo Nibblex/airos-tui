@@ -3,7 +3,7 @@ title: 'A difference between the two simulators fails CI'
 type: chore
 ticket: '14'
 created: '2026-12-16'
-status: built
+status: done
 baseline_revision: 'badfd67ad1f402f209128465c0915d4ad8ac423e'
 route: full
 route_source: auto
@@ -109,6 +109,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - **Not checked:** CI itself. The new steps have not run there, so whether `setup-python` has 3.15.3 for both architectures and how long the comparison takes are still the plan's statement and an unknown.
 
 - Orchestrator (2026-12-16, after the review's patches): fmt and clippy pass; `cargo test --workspace --locked`, 131 passed; `capture.py --check`, as the goldens; `compare_sims.py`, seeds 0 to 199, no difference in 318 s with the digest above, and seeds 5000 to 5059, before the patches, no difference; `--password other`, exit 1; the recording, 402 of 402. Four faults planted again, in the simulator's `src/` and then restored: `tx_bytes` at 450,000 a second, the local time in UTC, a restart of 9 s by default and the country's limit plus 1 dBm. Each made its own test fail and no other of its suite. The run with every request 5.5 s late was not repeated after the patches, which touch none of those tests. CI waits for the push.
+- Commit `dda78f0`, pushed to `rust-port` with the maintainer's yes (with `badfd67`). CI run 49729145437, green in its five jobs. In `rust`, on both architectures: Python 3.15.3 installed, the goldens as `cli.py` says, 13,009 requests with no difference and the uConsole's digest (245 s on x86_64, 249 s on aarch64), and exit 1 with another password. `suites-rust-sim` 2179 OK; `suites` 2106 OK each.
 
 ## Plan Change Log
 
