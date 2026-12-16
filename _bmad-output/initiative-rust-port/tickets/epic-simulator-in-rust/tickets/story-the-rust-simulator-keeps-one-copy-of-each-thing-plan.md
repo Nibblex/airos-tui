@@ -3,7 +3,7 @@ title: 'The Rust simulator keeps one copy of each thing'
 type: refactor
 ticket: '15'
 created: '2026-12-16'
-status: built
+status: done
 baseline_revision: '8669cd9f525ff766d24dbb0b18a19354448eb261'
 route: full
 route_source: auto
@@ -108,6 +108,7 @@ Run or read on 2026-12-16 at `8669cd9`. `S/` is `rust/crates/airos-tui-sim/src/`
 
 - Orchestrator (2026-12-16, after the review's patches; without the charger, as the maintainer said for this run): the bodies of the functions of `S/` compared before and after, 409 the same and the rest read one by one. fmt and clippy pass; `cargo test --workspace --locked`, 138 passed. `compare_sims.py --journals`, seeds 0 to 199: no difference with the Python, the digest of before, 317 s, and `diff -r` with `journals-before-a/` finds nothing (11,735 lines in 200 files). The folder of before came from a scratch wrapper that writes the same format; the committed script gives the same files with the old binary for seeds 0 to 5. The odd ints answer as the old binary. The recording, 402 of 402; `capture.py --check`, as the goldens; `core-i18n`'s fmt, clippy, tests and gate pass again (so `audit.jsonl` has two lines of this story). `announce` and `control` with each request 5.5 s late: 11 and 21 passed, in 23 minutes. `AIROS_SIM=rust python3 -u tests/run.py --e2e`: 2272 OK, 0 FAIL, 6 cases skipped, in 450 s; then without it: 2272 OK, 0 FAIL, 0 skipped, in 395 s: the numbers of before.
 - **Added after those runs, in `T/` only:** the matrix's ints past `i64` had no test that stays, only the scratch script. `T/seed.rs` has one for `--seed` (seen to fail with the nearest `i64` in a copy), and `T/cli.rs` and `T/discovery.rs` a case of each sign for `--port` and `--discovery`. The four suites pass; the binary is the one that the long runs proved.
+- Commit `cfdee84`, pushed to `rust-port` with the maintainer's yes (with `8669cd9`). CI run 49886069230, green in its five jobs. In `rust`, on both architectures: the new tests pass, 13,009 requests with no difference and the uConsole's digest (245 s on x86_64, 242 s on aarch64), the goldens as `cli.py` says, the recording at 402 of 402. `suites-rust-sim` 2203 OK, 0 FAIL, 6 cases skipped; `suites` 2116 OK each.
 
 ## Plan Change Log
 
