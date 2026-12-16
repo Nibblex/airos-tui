@@ -16,7 +16,8 @@ if os.environ.get("AIROS_NETNS") != "1":          # start again inside the isola
     os.environ["AIROS_NETNS"] = "1"
     os.execvp("unshare", ["unshare", "-rn", sys.executable, os.path.abspath(__file__)])
 
-from _common import check, fails, python_sim_only, ROOT, SIM_CMD, suite, TUI  # noqa: E402
+from _common import (check, fails, python_sim_only, ROOT, SIM_CMD, stop_process,  # noqa: E402
+                     suite, TUI)
 T, S, XDG = suite("netns")
 tr = T.tr
 
@@ -125,8 +126,7 @@ try:
           other.get("protocols") == ["lldp"] and other.get("airos") == "8.7.19",
           r.stdout + r.stderr)
 finally:
-    p.terminate()
-    p.wait(timeout=10)
+    stop_process(p)
 
 print("=== the active search through a link of its own: its web, and its MAC by real ARP ===")
 if python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77.0.5"):

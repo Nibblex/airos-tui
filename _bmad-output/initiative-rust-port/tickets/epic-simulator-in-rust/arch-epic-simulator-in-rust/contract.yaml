@@ -180,11 +180,20 @@ control_api:                        # C3 / AD-29
 suites_switch:                      # C4 / AD-29
   env:
     AIROS_SIM: '"rust" runs the suites against the Rust binary; unset or "python" keeps the Python simulator'
-    AIROS_SIM_BIN: "path of the binary; default rust/target/debug/airos-tui-simulator"
+    AIROS_SIM_BIN: "path of the binary, a relative one from the current folder, never looked up in PATH; default rust/target/debug/airos-tui-simulator"
   tests/_common.py:
     S: "airos_simulator (Python), or tests/sim_rust.py (the shim)"
     SIM_CMD: '[sys.executable, airos_simulator/__main__.py], or [AIROS_SIM_BIN]; e2e and test_neighbors_netns.py start it'
     PYTHON_SIM_ONLY: "the names of the cases that need the Python simulator, each with its reason; with AIROS_SIM=rust they are skipped, but for test_discovery.py's, which keeps its one Python device"
+  tests/run.py: >-
+    names the simulator (and the binary) before the first suite; its total counts the skipped cases
+    of PYTHON_SIM_ONLY, and apart the QEMU suites that skip themselves; it fails when the cases
+    skipped are not those of the suites it ran (none, on the Python simulator)
+  refusals: >-
+    with AIROS_SIM=rust a suite fails when it calls the Python simulator's make_server or main
+    outside PYTHON_SIM_ONLY, and when a simulator of its own ended by itself. The shim raises when
+    a suite writes inside a session, and at the next start when it has changed a table of the
+    Python simulator other than BOARD
   tests/bench/bench.py: "reads AIROS_SIM and AIROS_SIM_BIN itself; its default is E03's decision"
   shim: >-
     tests/sim_rust.py. make_server(...) takes the Python's keyword arguments, starts the binary

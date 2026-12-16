@@ -386,7 +386,8 @@ comparison fail, as CI does at each push.
 
 The suites (`tests/test_*.py`) and the e2e scenarios start the Python simulator unless
 `AIROS_SIM=rust` says otherwise: then it is the Rust one, the debug build of `rust/` or the binary
-that `AIROS_SIM_BIN` names. A scenario starts either of them as a process. A suite, though, has the
+that `AIROS_SIM_BIN` names (a relative path, from the current folder; it is never looked up in
+`PATH`). A scenario starts either of them as a process. A suite, though, has the
 Python one inside its own process and reads and changes its device's state directly (its
 configurations, its sessions, what it did), so with the Rust one `tests/_common.py` gives it
 `tests/sim_rust.py` instead, with the same names. It starts the binary with `--control`, and each
@@ -401,6 +402,24 @@ HTTPS, its functions and its page handler called directly, an address out of 127
 `PYTHON_SIM_ONLY`, in `tests/_common.py`, each with its reason: with the Rust one they are skipped,
 and it says so (but the HTTPS device of `test_discovery`, one of four that the same checks look at,
 which stays the Python one).
+
+A battery says which simulator it proved, and is red when that is not so:
+
+- The first line of `tests/run.py` names the simulator and, of the Rust one, the binary and when it
+  was built. Its total counts the cases skipped, and apart from them the QEMU suites that skip
+  themselves. It fails when the cases skipped are not those of `PYTHON_SIM_ONLY` whose suites ran,
+  or when any is skipped on the Python simulator.
+- With `AIROS_SIM=rust`, the Python simulator's `make_server` and `main` refuse: the suite that
+  calls them fails, even if it catches the error. Only `test_discovery`'s device gets the real
+  ones.
+- A simulator that ends by itself once it has started fails its suite, also when that is only seen
+  as the suite ends (the suite then leaves with `os._exit`, so `--coverage` loses its lines). The
+  e2e scenarios are left out: one sees it only if a request of its own fails.
+- What would change a copy and not the simulator is an error: to write inside a session, at that
+  line; to change a table of the Python simulator, at the next start. Only the keys of `BOARD`
+  reach the binary.
+
+`tests/test_harness.py` checks all this, with suites of a few lines.
 
 ```sh
 (cd rust && cargo build -p airos-tui --bin airos-tui-simulator)

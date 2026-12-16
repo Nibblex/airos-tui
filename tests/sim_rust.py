@@ -9,12 +9,15 @@ request, so a suite sees what the Rust simulator has and never a copy of it.
 What needs no server (BOARD, MAC, cfg_text, the frames, a Device as test data) is the Python
 simulator's own. Any other name of it is refused, and so are the device's attributes that C3 does
 not name: nothing here falls back to the Python simulator unseen (PYTHON_SIM_ONLY, in _common.py,
-names the cases that need it).
+names the cases that need it). What would change a copy and not the simulator is an error too: to
+write inside a session, at that line; to change a table of the Python one other than BOARD (which
+goes to the binary), at the next start.
 
 The simulators of a suite share their passwords' hashes in a file (--sim-passwords), as the Python
 ones share SIM_PASSWORDS. The file holds passwords: it is in the run's work folder, with mode
 0600, and goes when the suite ends, as does every simulator still running. One whose suite is
-killed ends too: its standard input, a pipe from here, closes.
+killed ends too: its standard input, a pipe from here, closes. The other way round, a simulator
+that ends by itself once started fails its suite, whatever the suite does with the error.
 """
 import atexit
 import contextlib
@@ -31,6 +34,7 @@ import types
 from collections.abc import Mapping, MutableMapping, Sequence
 
 import airos_simulator as _python
+import airos_simulator.data as _python_data
 from _common import SIM_CMD, WORK              # (complete by now: its suite() imports this one)
 from airos_simulator.cfgfile import SIM_PASSWORDS
 
@@ -41,7 +45,8 @@ _time, _sleep = time.time, time.sleep
 START = 60                     # seconds a simulator has to answer once started,
 ANSWER = 60                    # to answer a request,
 STOP = 20                      # to end once asked to,
-MAIN = 60                      # and main(), to end by itself
+MAIN = 60                      # and main(), to end by itself;
+GONE = 5                       # and for its end to be seen, once its connections are closed
 
 # What comes from the Python simulator: data, and functions that need no server
 _DATA = frozenset((
@@ -49,7 +54,11 @@ _DATA = frozenset((
     "NET_BRIDGE", "NET_ROUTER", "PPPOE_PASSWORD", "PPPOE_SESSION", "PPPOE_USER", "SURVEY_APS",
     "Device", "_checksum", "airview_payload", "cdp_frame", "cfg_text", "lldp_frame", "parse_cfg",
     "regdomain_v6", "regdomain_v8", "sim_hash"))
-_BOARD = copy.deepcopy(_python.BOARD)           # (as the binary has it)
+# (the tables as the binary has them: BOARD, whose changes it takes, and the others)
+_BOARD = copy.deepcopy(_python.BOARD)
+_TABLES = copy.deepcopy({name: value for name, value in vars(_python_data).items()
+                         if name != "BOARD" and not name.startswith("__")
+                         and isinstance(value, (int, float, str, list, tuple, dict))})
 
 
 class SimError(RuntimeError):
@@ -62,6 +71,17 @@ def __getattr__(name):
         return getattr(_python, name)
     raise AttributeError(f"the Rust simulator has no {name!r}: it only makes sense inside the "
                          "Python one's process (a case for PYTHON_SIM_ONLY, in _common.py)")
+
+
+def _check_tables():
+    """Nothing that a suite has changed would stay here, unseen by the binary: a table of the Python
+    simulator, or one of its names given another value in this module."""
+    changed = {name for name, was in _TABLES.items() if getattr(_python_data, name, None) != was}
+    changed |= {name for name in _DATA & globals().keys()
+                if globals()[name] != getattr(_python, name)}
+    if changed:
+        raise SimError(f"changed by the suite, and the Rust simulator would not see it: "
+                       f"{', '.join(sorted(changed))} (only the keys of BOARD reach it)")
 
 
 # -- the processes and their passwords -----------------------------------------------------
@@ -90,7 +110,8 @@ def _share_passwords():
 
 @atexit.register
 def _end():
-    """End the simulators still running, and delete the file of the passwords."""
+    """End the simulators still running, and delete the file of the passwords. The suite fails if
+    one of them, stopped or not, had ended by itself."""
     if os.getpid() != _PID:                    # (a fork of the suite: they are not its own)
         return
     for srv in _servers:
@@ -101,6 +122,14 @@ def _end():
     if _shared["path"] is not None:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(_shared["path"])
+    dead = [srv for srv in _servers if srv.ended is not None]
+    for srv in dead:
+        print("  FAIL the Rust simulator at {}:{} ended by itself".format(*srv.server_address),
+              f"[exit code {srv.ended}]")
+    if dead:                                   # (the exit code is already decided: only so)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
 
 
 def main(argv=None):
@@ -128,6 +157,7 @@ def make_server(version, port, user="ubnt", password="ubnt", restart=8.0, test_s
                 announce_every=60.0, emergency=-1, fw_update=None, web_follow=False,
                 flash_delay=0.0, setup_wizard=True, first_setup=False, factory_password=False):
     """A Rust simulator with the Python's arguments, already answering."""
+    _check_tables()
     values = {"airos": version, "port": port, "user": user, "password": password,
               "restart": restart, "test-time": test_secs, "bind": bind, "mode": mode,
               "mgmt-ip": mgmt_ip, "dhcp-ip": dhcp_ip, "discovery": discovery_port,
@@ -163,12 +193,13 @@ def serve_discovery(dev, bind, port):
 
 class _Server:
     """What the suites use of the Python's server. It serves from the start, in its process."""
-    __slots__ = ("_last", "_lock", "_over", "_proc", "cluster", "dev", "server_address")
+    __slots__ = ("_last", "_lock", "_over", "_proc", "cluster", "dev", "ended", "server_address")
 
     def __init__(self, address, args, cluster):
         self.server_address = address
         self._over, self._last = False, None   # (whether it has ended, and its state then)
-        self._lock = threading.Lock()
+        self.ended = None                      # its exit code, if it ended by itself once started
+        self._lock = threading.RLock()
         started = _time()
         self._proc = _Popen([*SIM_CMD, *args, "--control",
                              f"--sim-passwords={_share_passwords()}"],
@@ -201,7 +232,7 @@ class _Server:
 
     def _ask(self, method, path, body=None):
         """A request to its first listener (which it never closes), and the JSON of its answer."""
-        data = b"" if body is None else json.dumps(body).encode()
+        data = b"" if body is None else json.dumps(body, default=_plain).encode()
         raw = b""
         with _socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(ANSWER)
@@ -225,10 +256,21 @@ class _Server:
             raise SimError(f"{request[1]}: this simulator has ended")
         _share_passwords()
         try:
+            if self._proc.poll() is not None:  # (what answers there now would be another one)
+                raise ConnectionError("its process has ended")
             return self._ask(*request)
         except (OSError, ValueError) as e:
+            self._look()
             raise SimError(f"{request[1]}: the Rust simulator does not answer ({e!r}; its exit "
                            f"code: {self._proc.poll()})") from e
+
+    def _look(self):
+        """A request failed: if its process has ended, and shutdown() has not had its answer to
+        stop, it ended by itself."""
+        with self._lock:                       # (another thread's shutdown(), if any, is over)
+            if not self._over:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    self.ended = self._proc.wait(timeout=GONE)
 
     def state(self):
         """Every field of the device now or, once it has ended, as it was then."""
@@ -282,6 +324,13 @@ class _Server:
 
 
 # -- the device ----------------------------------------------------------------------------
+
+def _plain(value):
+    """For json: what a device gives read only, when it is written to another."""
+    if isinstance(value, Mapping):
+        return dict(value.items())
+    raise TypeError(f"{type(value).__name__} cannot be sent to the Rust simulator")
+
 
 _CALLS = frozenset((
     "tick", "airview_data", "firewall_listing", "portfw_listing", "reachable_ips",
@@ -395,8 +444,13 @@ class _Config(_Dict, MutableMapping):
 
 
 class _Sessions(_Dict):
+    """Its sessions, each one read only."""
+
     def __init__(self, srv):
         super().__init__(srv, "sessions")
+
+    def _read(self):
+        return {sid: types.MappingProxyType(session) for sid, session in super()._read().items()}
 
     def __delitem__(self, sid):
         self._read()[sid]                      # (its KeyError)

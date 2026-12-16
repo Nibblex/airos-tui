@@ -8,13 +8,16 @@ At the start of each suite:
     tr = T.tr                       # what the program shows: tr("Invalid value"), in Spanish
 """
 import ast
+import contextlib
 import glob
 import importlib
 import os
 import pkgutil
 import shutil
+import signal
 import sys
 import time
+import types
 
 from _paths import FIXTURES, HERE, ROOT, WORK  # noqa: F401  (the suites take them from here)
 
@@ -22,14 +25,15 @@ PACKAGE = os.path.join(ROOT, "airos_tui")
 TUI = PACKAGE                                   # python3 TUI …: the program, as it is used
 SIM = os.path.join(ROOT, "airos_simulator", "__main__.py")
 # Which simulator the tests use (E01's C4): the Python one (AIROS_SIM unset or python), or with
-# AIROS_SIM=rust the Rust binary, AIROS_SIM_BIN or the debug build of rust/. SIM_CMD starts it as
-# a process, as the scenarios do; suite() gives it to the suites as S.
+# AIROS_SIM=rust the Rust binary, AIROS_SIM_BIN (a relative one, from the current folder: never
+# looked up in PATH) or the debug build of rust/. SIM_CMD starts it as a process, as the scenarios
+# do; suite() gives it to the suites as S.
 if os.environ.get("AIROS_SIM") not in (None, "python", "rust"):
     sys.exit(f"AIROS_SIM={os.environ['AIROS_SIM']!r}: it is unset, python or rust")
 RUST_SIM = os.environ.get("AIROS_SIM") == "rust"
 if RUST_SIM:
-    SIM_BIN = os.environ.get("AIROS_SIM_BIN") or os.path.join(
-        ROOT, "rust", "target", "debug", "airos-tui-simulator")
+    SIM_BIN = os.path.abspath(os.environ.get("AIROS_SIM_BIN") or os.path.join(
+        ROOT, "rust", "target", "debug", "airos-tui-simulator"))
     if not (os.path.isfile(SIM_BIN) and os.access(SIM_BIN, os.X_OK)):
         sys.exit(f"AIROS_SIM=rust: no simulator binary at {SIM_BIN}: build it (cargo build -p "
                  "airos-tui, in rust/) or point AIROS_SIM_BIN at it")
@@ -40,9 +44,10 @@ SOURCES = sorted(glob.glob(os.path.join(PACKAGE, "**", "*.py"), recursive=True))
 SIM_SOURCES = sorted(glob.glob(os.path.join(ROOT, "airos_simulator", "**", "*.py"),
                                 recursive=True))
 
-# The cases that only the Python simulator can serve, each with its reason. With AIROS_SIM=rust
-# they are skipped (python_sim_only), but for test_discovery's: it is one device of four that the
-# same checks look at, so it stays the Python one (python_sim) and nothing is skipped.
+# The cases that only the Python simulator can serve, each with its reason and named as its suite.
+# With AIROS_SIM=rust they are skipped (python_sim_only), and run.py fails if they are not, but for
+# PYTHON_SIM_KEPT, test_discovery's: it is one device of four that the same checks look at, so it
+# stays the Python one (python_sim) and nothing is skipped.
 PYTHON_SIM_ONLY = {
     "test_app: HTTPS, with srv.socket wrapped in TLS": "the Rust simulator serves HTTP only",
     "test_discovery: an HTTPS simulator, with srv.socket wrapped in TLS":
@@ -58,6 +63,7 @@ PYTHON_SIM_ONLY = {
     "test_neighbors_netns: the simulator as a library, at 10.77.0.5":
         "the command line takes 127.0.0.0/8 only",
 }
+PYTHON_SIM_KEPT = "test_discovery: an HTTPS simulator, with srv.socket wrapped in TLS"
 
 fails = []
 
@@ -78,12 +84,40 @@ def python_sim_only(case):
 
 
 def python_sim(case):
-    """The Python simulator, whatever AIROS_SIM says, for a case of PYTHON_SIM_ONLY that is not
-    skipped; with AIROS_SIM=rust it says so."""
+    """The Python simulator, whatever AIROS_SIM says, for PYTHON_SIM_KEPT; with AIROS_SIM=rust it
+    says so, and gives its make_server and main as they were before suite() took them away. Then
+    any other case is an error."""
     reason = PYTHON_SIM_ONLY[case]
-    if RUST_SIM:
-        print(f"  PYTHON {case} [{reason}]")
-    return importlib.import_module("airos_simulator")
+    module = importlib.import_module("airos_simulator")
+    if not RUST_SIM:
+        return module
+    if case != PYTHON_SIM_KEPT:
+        raise RuntimeError(f"AIROS_SIM=rust: only PYTHON_SIM_KEPT has the Python simulator: {case}")
+    print(f"  PYTHON {case} [{reason}]")
+    return types.SimpleNamespace(**{**vars(module), **_python_starts})
+
+
+_python_starts = {}                             # the Python simulator's own make_server and main
+
+
+def _refuse_python_sim():
+    """With AIROS_SIM=rust, the Python simulator does not start in a suite's process: wherever its
+    make_server and main are reached, calling them fails the suite, even one that catches the
+    error. Its data and its Device stay, for sim_rust.py."""
+    def refusal(name):
+        def refused(*args, **kwargs):
+            with contextlib.redirect_stdout(sys.__stdout__):     # (the suite may be taking it)
+                check(f"with AIROS_SIM=rust, nothing calls the Python simulator's {name}", False)
+            raise RuntimeError(f"AIROS_SIM=rust: the Python simulator's {name} was called, and "
+                               "only PYTHON_SIM_KEPT may (python_sim)")
+        return refused
+
+    package = importlib.import_module("airos_simulator")
+    for name in ("make_server", "main"):
+        _python_starts.setdefault(name, getattr(package, name))
+        for module in (package, package.server, package.cli):
+            if hasattr(module, name):
+                setattr(module, name, refusal(name))
 
 
 def _modules(name="airos_tui"):
@@ -145,7 +179,8 @@ class Package:
 def suite(name, lang="es"):
     """Prepare a suite: its own XDG_DATA_HOME (where the program keeps its backups), the
     program and the simulator speaking lang. Returns (T, S, the XDG folder): S is the Python
-    simulator or, with AIROS_SIM=rust, the Rust one in its place (sim_rust.py)."""
+    simulator or, with AIROS_SIM=rust, the Rust one in its place (sim_rust.py), and then the
+    Python one refuses to start."""
     xdg = os.path.join(WORK, f"xdg-{name}")
     shutil.rmtree(xdg, ignore_errors=True)
     os.environ["XDG_DATA_HOME"] = xdg          # before importing: BACKUP_DIR depends on it
@@ -157,6 +192,8 @@ def suite(name, lang="es"):
     T = Package()
     T.set_language(lang)
     os.environ["AIROS_LANG"] = lang            # main() picks the language again
+    if RUST_SIM:
+        _refuse_python_sim()
     S = importlib.import_module("sim_rust" if RUST_SIM else "airos_simulator")
     return T, S, xdg
 
@@ -165,6 +202,17 @@ def settle(srv):
     """Wait until the simulator has finished restarting its services."""
     while time.time() < srv.dev.down_until + 0.2:
         time.sleep(0.1)
+
+
+def stop_process(proc):
+    """Stop a simulator that the suite started as a process (SIM_CMD). One that had ended by itself
+    fails the suite; of any other it says nothing."""
+    ended = proc.poll() is not None
+    proc.terminate()                           # (nothing, once it has ended)
+    code = proc.wait(timeout=10)
+    # (by this SIGTERM: -15, or 143 with run.py --coverage; any other code, it was ending already)
+    if ended or code not in (-signal.SIGTERM, 128 + signal.SIGTERM):
+        check("the simulator started as a process ended by itself", False, f"exit code {code}")
 
 
 class FakeGauge:

@@ -14,7 +14,7 @@ import threading
 import time
 import traceback
 
-from _common import check, fails, FIXTURES, SIM_CMD, suite  # noqa: E402
+from _common import check, fails, FIXTURES, SIM_CMD, stop_process, suite  # noqa: E402
 T, S, XDG = suite("client")
 tr = T.tr
 
@@ -410,8 +410,7 @@ def drawn(version, port, *flags):
             time.sleep(0.1)
         return session() + session()
     finally:
-        proc.kill()
-        proc.wait()
+        stop_process(proc)
 
 
 def seeded_sessions(port):

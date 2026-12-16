@@ -18,14 +18,18 @@ when they run at the same time.
 
 They all use the simulator on 127.0.0.x, with no traffic to your networks, and leave their
 temporary files in /tmp/airos-tui-tests (or in AIROS_TEST_WORK). It is the Python simulator or,
-with AIROS_SIM=rust, the Rust one (docs/design.md, The suites on the Rust simulator).
+with AIROS_SIM=rust, the Rust one (docs/design.md, The suites on the Rust simulator): the first
+line says which and, of the Rust one, its binary and when it was built. The total counts the cases
+skipped: with the Rust one, those of _common.py's PYTHON_SIM_ONLY whose suites run; with the Python
+one, none. With any other skipped, or one of those not skipped, it fails and says which.
 test_neighbors_netns needs unshare (an isolated network namespace, without privileges), and e2e
 needs tmux and dialog.
 test_emu6 and test_emu6_pages test against the web of a real airOS 6, emulated
 (emu/emu6.py), and test_emu8 against the API of a real airOS 8 (emu/emu8.py, which also
 compares the simulator with it): they need qemu-user and qemu-user-binfmt, unsquashfs and the
 firmware, downloaded once with python3 tests/emu/emu6.py fetch (or emu8.py fetch); test_emu8
-needs gcc too (it links statically). If something is missing, they are skipped.
+needs gcc too (it links statically). If something is missing, they are skipped: their lines say
+what, and the total counts them apart.
 
 The suites run the program in Spanish (the texts they expect come from tr(), so they also check
 the Spanish catalog); test_i18n and an e2e scenario, in English.
@@ -49,14 +53,15 @@ import sys
 import time
 import types
 
-from _common import HERE, ROOT, SIM_SOURCES, SOURCES, WORK
+from _common import (HERE, PYTHON_SIM_KEPT, PYTHON_SIM_ONLY, ROOT, RUST_SIM, SIM_CMD, SIM_SOURCES,
+                     SOURCES, WORK)
 
 SUITES = ["test_client", "test_app", "test_actions", "test_limits", "test_network",
           "test_pppoe", "test_netmode", "test_discovery", "test_i18n", "test_services",
           "test_neighbors", "test_neighbors_netns", "test_wireless", "test_tools",
           "test_firmware", "test_stations", "test_router", "test_access", "test_system",
           "test_graphs", "test_advnet", "test_airview", "test_ui", "test_radio", "test_emu6",
-          "test_emu6_pages", "test_emu8", "test_layers"]
+          "test_emu6_pages", "test_emu8", "test_layers", "test_harness"]
 COVERED = SOURCES + SIM_SOURCES            # the modules of airos_tui/ and the simulator
 HEAVY = {"test_emu6", "test_emu6_pages", "test_emu8"}   # (QEMU: MAX_HEAVY at a time)
 MAX_HEAVY = int(os.environ.get("AIROS_TEST_HEAVY", "2"))
@@ -142,10 +147,30 @@ def run_all(todo, jobs):
             yield name, out, code, time.monotonic() - t0
 
 
+def simulator() -> str:
+    """Which simulator the tests run against; of the Rust one, its binary and when it was built."""
+    if not RUST_SIM:
+        return "the Python one"
+    built = time.localtime(os.path.getmtime(SIM_CMD[0]))
+    return f"the Rust one, {SIM_CMD[0]} (built {time.strftime('%Y-%m-%d %H:%M', built)})"
+
+
+def expected_skips(names) -> set[str]:
+    """The cases that those suites have to skip (python_sim_only, in _common.py): none on the
+    Python simulator."""
+    return {case for case in PYTHON_SIM_ONLY if RUST_SIM and case != PYTHON_SIM_KEPT
+            and case.partition(":")[0] in names}
+
+
+def _count(n, what) -> str:
+    return f"{n} {what}" + ("" if n == 1 else "s")
+
+
 def main(argv) -> int:
     jobs, argv = _jobs(argv)
     names = [a[:-3] if a.endswith(".py") else a for a in argv
              if not a.startswith("--")] or list(SUITES)
+    print(f"simulator: {simulator()}", flush=True)
     env = dict(os.environ)
     data = None
     if "--coverage" in argv:
@@ -162,6 +187,7 @@ def main(argv) -> int:
             env["AIROS_COV_FILES"] = os.pathsep.join(COVERED)
     total_ok = total_bad = 0
     failed, took = [], {}
+    skipped, qemu = set(), 0                   # (the cases, by name; the QEMU suites)
     t_all = time.monotonic()
     # (the e2e ones at the end, by themselves: under the load of the suites, their screens
     # take their time; in one line, all of them)
@@ -173,11 +199,17 @@ def main(argv) -> int:
             ok = len(re.findall(r"^\s+OK ", out, re.M))
             bad = re.findall(r"^\s+FAIL.*$", out, re.M)
             total_ok, total_bad = total_ok + ok, total_bad + len(bad)
+            skipped |= set(re.findall(r"^\s+SKIP (.+?)(?: \[.*)?$", out, re.M))
+            lacks = (re.search(r"^skipped: .*$", out, re.M)
+                     if name in HEAVY and code == 0 and not ok and not bad else None)
             if name.startswith("e2e-"):
                 e2e[0], e2e[1], e2e[2] = e2e[0] + ok, e2e[1] + len(bad), e2e[2] + 1
                 if bad or code != 0:
                     print(f"{name:<22} {ok:4d} OK {len(bad):3d} FAIL  ({secs:.0f} s)"
                           + ("" if code == 0 else f"  exit code {code}"), flush=True)
+            elif lacks:
+                qemu += 1
+                print(f"{name:<22} {lacks[0]}", flush=True)
             else:
                 print(f"{name:<22} {ok:4d} OK {len(bad):3d} FAIL  ({secs:.0f} s)"
                       + ("" if code == 0 else f"  exit code {code}"), flush=True)
@@ -198,7 +230,17 @@ def main(argv) -> int:
         last = {}
     with open(DURATIONS, "w") as f:
         json.dump(dict(last, **took), f)
-    print(f"\ntotal: {total_ok} OK, {total_bad} FAIL"
+    expected = expected_skips(names)
+    if skipped != expected:
+        failed.append("the cases skipped")
+        print()
+        for case in sorted(skipped - expected):
+            print(f"skipped, and it should not be: {case}")
+        for case in sorted(expected - skipped):
+            print(f"not skipped, and it should be: {case}")
+    print(f"\ntotal: {total_ok} OK, {total_bad} FAIL, {_count(len(skipped), 'case')} skipped"
+          + (" (only the Python simulator serves them)" if skipped and skipped == expected else "")
+          + (f", {_count(qemu, 'QEMU suite')} skipped" if qemu else "")
           + (f"; failed: {', '.join(failed)}" if failed else "")
           + f"  (in {time.monotonic() - t_all:.0f} s, up to {jobs} at a time)")
     if data:
