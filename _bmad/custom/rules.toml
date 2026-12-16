@@ -10,6 +10,8 @@ persistent_facts = [
   "A comparison or a script that proves a story stays in the repository as a test, in the same change. Never prove a story with a script that is deleted at the end.",
   "In a plan, each statement about the existing code says how it was checked: the command that was run, or the file and line that were read. What was not checked is marked `unverified`.",
   "No test depends on a request, an answer or an event arriving in less than 5 seconds. A test waits for a state, or moves the device's own times.",
+  "In a plan, each row of the matrix names the test that keeps it. A row that only a script or a look proves says so, and why no test can.",
+  "A migration, or a change of a tool or of what it generates, is tried whole in a scratch clone before its plan is written. A change that must alter nothing keeps the binary of before, outside the repository, and compares the two.",
 ]
 
 # The quick review (one reviewer) is for every story. A story of high risk gets these three too.

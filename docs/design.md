@@ -395,6 +395,29 @@ diff -r /tmp/before /tmp/after                       # nothing: they journal ali
 No datagram is in them: the crate's own tests (`tests/discovery.rs`, `tests/journal.rs`) check the
 entries of Ubiquiti discovery.
 
+## Where the Rust simulator differs from the Python one
+
+It answers as the Python simulator does on Python 3.15.3, but for this list, which the maintainer
+accepted. Any other difference is a fault in one of the two. A new one goes here, with the
+maintainer's yes, in the change that brings it.
+
+- **Integers past 64 bits** that it counts with become the nearest 64-bit one, where Python keeps
+  every digit: `--test-time` (the time left), airView's channel and width, and, with an absurd start
+  time, the uptime and the byte counters. `--seed` takes the largest, whatever its sign, so there the
+  session ids are not Python's. A value that it only gives back keeps its digits.
+- **Uploads:** RFC 2231 parameters (`filename*=`) and encoded words are not decoded.
+- **`Server`** is `lighttpd`, without the Python version that `http.server` adds.
+- **`/support.cgi`:** the compressed bytes differ; the files inside are the same.
+- **The discovery responder and the announcements** go on when a reply or a frame cannot be made (an
+  address such as `999.1.1.1` in the configuration). Python's thread ends there.
+- **`--announce`** does not take an interface's alternative name, nor a longer name whose first 15
+  bytes are an interface's.
+- **It listens only in 127.0.0.0/8**, also when a test asks for another address, and has no HTTPS.
+- **Ctrl+C** ends it by the signal; the Python one exits with 0.
+- **On standard error**, a request that fails leaves one line, not a traceback.
+
+Its own flags (`--journal`, `--control`, `--bind`, `--sim-passwords`) are not in the Python one.
+
 ## The suites on the Rust simulator
 
 The suites (`tests/test_*.py`) and the e2e scenarios start the Python simulator unless
