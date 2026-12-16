@@ -1,10 +1,10 @@
 ---
 title: "airos-tui in Rust: architecture spine"
 template: arch-spine
-version: 1.1.0
+version: 1.2.0
 status: final
 created: "2026-12-12"
-updated: "2026-12-13"
+updated: "2026-12-16"
 sources: [_bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, _bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md, _bmad-output/initiative-rust-port/research/rust-anything-analyze.md, _bmad-output/initiative-rust-port/initiative-rust-port.md, AGENTS.md, docs/design.md, .wiki/pages/sintesis/port-rust.md, airos_tui/device/client.py, airos_tui/core/debuglog.py, tests/emu/emu6.py, tests/emu/emu8.py, tests/_common.py]
 ---
 
@@ -152,6 +152,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** Code that is not a unit's port (I/O edges, flows, the interface, the simulator's server) lives in the product crates. Product crates depend on unit crates, never the reverse.
 - **Why:** gate counts every file of a plain path dependency and leaves a gated unit crate out (verified, see Context). The layout itself asks for no `[[size]]` decision; AD-4 names the units whose budget E01 and E02 measure.
 - **Note (1.1.0):** rust-anything 5.3.1 never recognizes a gated dependency, so `size` counts it whole. E01's AD-21 patches it until a release carries the fix ([E01's design](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md#ad-21--rust-anything-with-the-gated-dependency-fix)).
+- **Note (1.2.0, 2026-12-16):** rust-anything 6.1.0 carries the fix, and the patches are gone (story 16; AD-21's note in E01's design).
 
 ### AD-3 — PyO3 never reaches a binary
 - **Binds:** all
@@ -161,6 +162,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** The binaries keep the system allocator.
 - **Rule:** E09 removes the bindings from every unit crate (the `scaffold` end state) before 3.0.0.
 - **Why:** such a binary links no Python (verified, see Context). Until E09, rust-anything records and diffs through the bindings, also for each fix from `main`. A unit on top of another unit is not verified yet: see [Explicitly deferred decisions](#explicitly-deferred-decisions).
+- **Note (1.2.0, 2026-12-16):** one use of pyo3 is written by hand: `struct_error`, in `sim-frames`' `src/port/frames.rs`, loads Python's `struct` so that the bindings can raise `struct.error`. It is compiled only with `python-module`, and E09 removes it with the bindings.
 
 ### AD-4 — Python-semantics helpers live in the lowest unit
 - **Binds:** E01 to E08
@@ -328,12 +330,13 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 | Clock and random | Units that read the clock or random numbers record with `--pin-clock` and read `src/port/pinned.rs`. `airos-tui-io` defines a `Clock` trait (E02) for product code that tests need to drive; the simulator keeps its own. |
 | Logging and secrets | Only the `airos-tui-io` HTTP client writes request or response text, to `debug.log`, through `core-debuglog`'s redaction (INV-4). |
 | Data folder | `airos-tui-io` owns the Data folder's files and formats (INV-5). It takes the path from one function in `core-config`'s port (`$XDG_DATA_HOME/airos-tui/`, else `~/.local/share/airos-tui/`). It creates the Data folder and the backups folder with mode 0700. It opens backups, `debug.log`, `recent.json` and `last-error.txt` with mode 0600 (`OpenOptionsExt::mode`), then sets 0600 on the open file (`File::set_permissions`), as the Python's `fchmod` does. |
-| Lints | Every product crate has `#![forbid(unsafe_code)]`; every unit's `src/port.rs` keeps the `#![forbid(unsafe_code)]` that rust-anything writes, which also covers `src/port/`. Workspace clippy denies `unwrap_used`, `expect_used`, `panic`, `todo` and `unimplemented` outside tests. CI runs `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo clippy --manifest-path rust/units/<unit>/Cargo.toml --all-targets -- -D warnings` on every unit (INV-7). |
+| Lints | Every product crate has `#![forbid(unsafe_code)]`; every unit's `src/port.rs` keeps the `#![forbid(unsafe_code)]` that rust-anything writes, which also covers `src/port/`. Workspace clippy denies `unwrap_used`, `expect_used`, `panic`, `todo` and `unimplemented` outside tests. CI runs `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo clippy --manifest-path rust/units/<unit>/Cargo.toml --all-targets -- -D warnings` on every unit, as it is and again with `--features python-module`, which covers its Python bindings (INV-7). |
 | Tests | `cargo test` for Rust, including flows against `airos-tui-sim` in-process on 127.0.0.160 to 127.0.0.199, which no Python suite uses. Whole-program scenarios are Python scripts that drive tmux, under `tests/e2e/`, with no third-party Python packages. |
 | Screen markers | A screen that `bench.py` or an e2e scenario drives keeps a stable title and key path. A change to either updates the script in the same commit. |
 | Unit crate code | `src/port.rs` holds only the recorded exports: `refresh` binds every `pub fn` there. Helpers, tables and native code of a unit crate live in modules under `src/port/` (E01's AD-24). |
 | Port parameters | A port keeps the bridge's parameter types: `serde_json::Value` for a `dict` or an unhinted parameter. It answers a value of the wrong shape as the original does, through the helpers; an own typed parameter would turn `AttributeError` into `TypeError` (E01's AD-24). |
 | Language | Code, comments, documents and plans in English. Spanish only in the catalog. |
+| Gated again | A change in a unit (its port, tests, `Cargo.toml`, `Cargo.lock` or recording), a `refresh`, or another version of rust-anything gates that unit again and then every unit that depends on it, in dependency order, before the commit (INV-2). A change of `core-i18n`'s `es.json` alone gates only `core-i18n`, and CI's `diff` covers its dependents; but it makes the gates of all of them stale, so before one of them is gated again, the units that it depends on are. |
 
 ## Stack
 
@@ -341,8 +344,8 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 
 | Name | Version | Use |
 |---|---|---|
-| rust-anything | 5.3.1 | Bridge, record, diff, gate; `app record` and `app replay` for the simulator |
-| pyo3 | 0.30.1 | Unit crates' bindings only, generated by rust-anything; never linked into a binary (AD-3) |
+| rust-anything | 6.1.0, the GitHub release, checked on 2026-12-16 (5.3.1 until then) | Bridge, record, diff, gate; `app record` and `app replay` for the simulator |
+| pyo3 | 0.30.1 | Unit crates' bindings only, generated by rust-anything, but for `struct_error` in `sim-frames` (2026-12-16; E09 removes it with them); never linked into a binary (AD-3) |
 | rustls | 0.23.49 | TLS 1.2 and 1.3, ring provider (AD-13) |
 | ring | 0.17.14 | Crypto provider for rustls; random numbers (multipart boundaries) |
 | webpki-roots | 1.0.12 | Roots for Ubiquiti's servers (AD-13) |

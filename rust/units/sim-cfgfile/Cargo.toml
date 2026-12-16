@@ -20,8 +20,8 @@ airos-tui-sim-data = { path = "../sim-data", default-features = false }
 md-5 = "0.11.0"
 
 [features]
-default = ["python-module", "global-allocator"]
-python-module = []
+default = []
+python-module = ["global-allocator"]
 global-allocator = []
 
 [profile.release]
@@ -36,3 +36,5 @@ trivial_numeric_casts = "warn"
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 mimalloc = { version = "0.1.49", features = ["v2"] }
+
+[workspace]

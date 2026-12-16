@@ -6,10 +6,6 @@ from . import _native
 import json as _json
 import math as _math
 import sys as _sys
-# Added by hand (story 5), not by rust-anything: the bindings raise the port's
-# `Err("struct.error: ...")` as `struct.error` only when `struct` is already loaded, as it is
-# wherever frames.py was imported, but not in `diff`'s driver. `refresh` drops this line.
-import struct as _struct  # noqa: F401
 
 # Structured values cross as JSON text. JSON has no NaN, tuples, sets, bytes, big ints or
 # non-string keys: those travel as markers (see `js.rs`) and come back as Python values.

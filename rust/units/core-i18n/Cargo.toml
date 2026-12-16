@@ -15,8 +15,8 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 
 [features]
-default = ["python-module", "global-allocator"]
-python-module = []
+default = []
+python-module = ["global-allocator"]
 global-allocator = []
 
 [profile.release]
@@ -31,3 +31,5 @@ trivial_numeric_casts = "warn"
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 mimalloc = { version = "0.1.49", features = ["v2"] }
+
+[workspace]

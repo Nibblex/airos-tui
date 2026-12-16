@@ -333,60 +333,6 @@ fn path_bytes(obj: &Bound<'_, PyAny>) -> Option<Vec<u8>> {
     Some(encoded.cast::<PyBytes>().ok()?.as_bytes().to_vec())
 }
 
-fn new_path(py: Python<'_>, text: &str) -> PyResult<Py<PyAny>> {
-    Ok(py
-        .import("pathlib")?
-        .getattr("Path")?
-        .call1((text,))?
-        .unbind())
-}
-
-/// The path a `$path` marker stands for: its text, or `{"$bytes": [...]}` for a name that is
-/// not UTF-8.
-fn marked_path(py: Python<'_>, inner: &Value) -> PyResult<Py<PyAny>> {
-    match inner.get("$bytes").and_then(Value::as_array) {
-        Some(bytes) => {
-            let bytes: Vec<u8> = bytes
-                .iter()
-                .filter_map(|b| b.as_u64())
-                .map(|b| b as u8)
-                .collect();
-            path_to_py(py, &path_from_bytes(bytes))
-        }
-        None => new_path(py, inner.as_str().unwrap_or_default()),
-    }
-}
-
-#[cfg(unix)]
-fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
-    use std::os::unix::ffi::OsStringExt;
-    std::ffi::OsString::from_vec(bytes).into()
-}
-
-#[cfg(not(unix))]
-fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
-    String::from_utf8_lossy(&bytes).into_owned().into()
-}
-
-/// A `pathlib.Path` for a Rust path. On Unix the bytes go through `os.fsdecode`, so a name
-/// that is not UTF-8 comes back as the same file name, not with U+FFFD in it.
-#[cfg(unix)]
-fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
-    use std::os::unix::ffi::OsStrExt;
-    let bytes = PyBytes::new(py, path.as_os_str().as_bytes());
-    let text = py.import("os")?.getattr("fsdecode")?.call1((bytes,))?;
-    Ok(py
-        .import("pathlib")?
-        .getattr("Path")?
-        .call1((text,))?
-        .unbind())
-}
-
-#[cfg(not(unix))]
-fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
-    new_path(py, &path.to_string_lossy())
-}
-
 /// A structured argument, converted to the port's parameter type.
 pub fn arg<T: serde::de::DeserializeOwned>(obj: &Bound<'_, PyAny>) -> Result<T, String> {
     let value = unescaped(from_py(obj)?);
@@ -644,19 +590,6 @@ macro_rules! tuples {
 }
 tuples!((A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3));
 
-/// A tuple element, converted as `PyTuple::new` fills the tuple.
-struct Item<'a>(&'a Value, bool);
-
-impl<'py> IntoPyObject<'py> for Item<'_> {
-    type Target = PyAny;
-    type Output = Bound<'py, PyAny>;
-    type Error = PyErr;
-
-    fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        to_py_with(py, self.0, self.1).map(|o| o.into_bound(py))
-    }
-}
-
 /// An owned tuple element, freed once converted.
 struct Owned(Value);
 
@@ -667,6 +600,73 @@ impl<'py> IntoPyObject<'py> for Owned {
 
     fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         into_py(py, self.0).map(|o| o.into_bound(py))
+    }
+}
+
+fn new_path(py: Python<'_>, text: &str) -> PyResult<Py<PyAny>> {
+    Ok(py
+        .import("pathlib")?
+        .getattr("Path")?
+        .call1((text,))?
+        .unbind())
+}
+
+/// The path a `$path` marker stands for: its text, or `{"$bytes": [...]}` for a name that is
+/// not UTF-8.
+fn marked_path(py: Python<'_>, inner: &Value) -> PyResult<Py<PyAny>> {
+    match inner.get("$bytes").and_then(Value::as_array) {
+        Some(bytes) => {
+            let bytes: Vec<u8> = bytes
+                .iter()
+                .filter_map(|b| b.as_u64())
+                .map(|b| b as u8)
+                .collect();
+            path_to_py(py, &path_from_bytes(bytes))
+        }
+        None => new_path(py, inner.as_str().unwrap_or_default()),
+    }
+}
+
+#[cfg(unix)]
+fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
+    use std::os::unix::ffi::OsStringExt;
+    std::ffi::OsString::from_vec(bytes).into()
+}
+
+#[cfg(not(unix))]
+fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
+    String::from_utf8_lossy(&bytes).into_owned().into()
+}
+
+/// A `pathlib.Path` for a Rust path. On Unix the bytes go through `os.fsdecode`, so a name
+/// that is not UTF-8 comes back as the same file name, not with U+FFFD in it.
+#[cfg(unix)]
+fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
+    use std::os::unix::ffi::OsStrExt;
+    let bytes = PyBytes::new(py, path.as_os_str().as_bytes());
+    let text = py.import("os")?.getattr("fsdecode")?.call1((bytes,))?;
+    Ok(py
+        .import("pathlib")?
+        .getattr("Path")?
+        .call1((text,))?
+        .unbind())
+}
+
+#[cfg(not(unix))]
+fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
+    new_path(py, &path.to_string_lossy())
+}
+
+/// A tuple element, converted as `PyTuple::new` fills the tuple.
+struct Item<'a>(&'a Value, bool);
+
+impl<'py> IntoPyObject<'py> for Item<'_> {
+    type Target = PyAny;
+    type Output = Bound<'py, PyAny>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        to_py_with(py, self.0, self.1).map(|o| o.into_bound(py))
     }
 }
 
@@ -757,6 +757,62 @@ fn entry(py: Python<'_>, key: &str, inner: &Value, hashable: bool) -> PyResult<P
         )
         .into_any()
         .unbind(),
+        // These are the standard_value markers in the Python recorder. A
+        // literal dictionary with one of these names arrives under $object.
+        "$datetime" | "$date" | "$time" if inner.is_string() => py
+            .import("datetime")?
+            .getattr(&key[1..])?
+            .call_method1("fromisoformat", (inner.as_str().expect("string"),))?
+            .unbind(),
+        "$timedelta" if items().len() == 3 => py
+            .import("datetime")?
+            .getattr("timedelta")?
+            .call1(PyTuple::new(py, items().iter().map(|x| Item(x, false)))?)?
+            .unbind(),
+        "$decimal" | "$uuid" if inner.is_string() => {
+            let (module, class) = if key == "$uuid" {
+                ("uuid", "UUID")
+            } else {
+                ("decimal", "Decimal")
+            };
+            py.import(module)?
+                .getattr(class)?
+                .call1((inner.as_str().expect("string"),))?
+                .unbind()
+        }
+        "$fraction" | "$range" if items().len() == if key == "$range" { 3 } else { 2 } => {
+            // Numerators, denominators and range bounds may exceed i64.
+            let builtins = py.import("builtins")?;
+            let int = builtins.getattr("int")?;
+            let args = items()
+                .iter()
+                .map(|n| int.call1((Item(n, false),)))
+                .collect::<PyResult<Vec<_>>>()?;
+            let class = if key == "$range" {
+                builtins.getattr("range")?
+            } else {
+                py.import("fractions")?.getattr("Fraction")?
+            };
+            class.call1(PyTuple::new(py, args)?)?.unbind()
+        }
+        "$complex" if items().len() == 2 => py
+            .import("builtins")?
+            .getattr("complex")?
+            .call1(PyTuple::new(py, items().iter().map(|x| Item(x, false)))?)?
+            .unbind(),
+        "$numpy"
+            if inner.get("dtype").is_some_and(Value::is_string)
+                && inner.get("shape").is_some_and(Value::is_array)
+                && inner.get("values").is_some() =>
+        {
+            let array = py.import("numpy")?.call_method1(
+                "array",
+                (Item(&inner["values"], false), Item(&inner["dtype"], false)),
+            )?;
+            array
+                .call_method1("reshape", (Item(&inner["shape"], false),))?
+                .unbind()
+        }
         "$dict" => {
             let dict = PyDict::new(py);
             for pair in items() {

@@ -8,16 +8,19 @@
 # tests/_common.py). The e2e scenarios against the Python one are run by hand (run.py --e2e).
 #
 # The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy
-# and tests of the workspace and of every unit crate, the replay of the airOS 8 recording
-# (rust/app-cases/) against the Rust simulator and against the Python one it was recorded from
-# (AD-28), rust-anything's `build` and `diff` of every unit crate against its recorded cases (needs
-# the runner's python3), `map --check`, and that no `enable` block of rust-anything is committed
-# (AD-23). It never runs `gate`, whose held-out step draws from the clock (INV-2): the builder runs
-# it locally. At its end, with the Python that the Rust simulator reproduces (3.15.3, the goldens'
-# own; the steps before run on the runner's), it checks that the command line's goldens still match
-# airos_simulator/cli.py, and sends the same random requests to both simulators
-# (tests/compare_sims.py): the same devices at every push, so a red run is the change's doing. Then
-# it sees that comparison fail, with another password in the Rust one.
+# and tests of the workspace and of every unit crate (clippy also with each unit's Python
+# bindings), the replay of the airOS 8 recording (rust/app-cases/) against the Rust simulator and
+# against the Python one it was recorded from (AD-28), rust-anything's `build` and `diff` of every
+# unit crate against its recorded cases (needs the runner's python3), `map --check`, and that no
+# `enable` block of rust-anything is committed (AD-23). Its rust-anything is the released one that
+# rust/install-rust-anything.sh installs, downloaded at each run, with no cache; the job also sees
+# that installer refuse another commit and another sha256. It never runs `gate`, whose held-out
+# step draws from the clock (INV-2): the builder runs it locally. At its end, with the Python that
+# the Rust simulator reproduces (3.15.3, the goldens' own; the steps before run on the runner's),
+# it checks that the command line's goldens still match airos_simulator/cli.py, and sends the same
+# random requests to both simulators (tests/compare_sims.py): the same devices at every push, so a
+# red run is the change's doing. Then it sees that comparison fail, with another password in the
+# Rust one.
 #
 # The actions are pinned to their commits (their version, beside them).
 name: Tests
@@ -131,27 +134,27 @@ jobs:
           channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
           rustc --version | grep -q "^rustc $channel " || { echo "::error::rustc in rust/ is not $channel"; exit 1; }
           echo "RUST_CHANNEL=$channel" >> "$GITHUB_ENV"
-      - name: Restore rust-anything with airos-tui's patches
-        id: rust-anything
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: ~/.local/rust-anything
-          key: rust-anything-5.3.1-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_CHANNEL }}-${{ hashFiles('rust/patches/rust-anything-5.3.1/*.patch', 'rust/patches/rust-anything-5.3.1/install.sh') }}
-      - name: Install rust-anything with the patches, after their tests (only on a cache miss)
-        if: steps.rust-anything.outputs.cache-hit != 'true'
-        env:
-          RUSTUP_TOOLCHAIN: ${{ env.RUST_CHANNEL }}
-        run: sh rust/patches/rust-anything-5.3.1/install.sh --test --root ~/.local/rust-anything
-      - name: Save rust-anything, so a later failing step still keeps it (only on a cache miss)
-        if: steps.rust-anything.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: ~/.local/rust-anything
-          key: rust-anything-5.3.1-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_CHANNEL }}-${{ hashFiles('rust/patches/rust-anything-5.3.1/*.patch', 'rust/patches/rust-anything-5.3.1/install.sh') }}
-      - name: rust-anything on the PATH
+      - name: Install the released rust-anything, checked against the commit and sha256 it records
         run: |
+          sh rust/install-rust-anything.sh --root "$HOME/.local/rust-anything"
           echo "$HOME/.local/rust-anything/bin" >> "$GITHUB_PATH"
           "$HOME/.local/rust-anything/bin/rust-anything" --version
+      - name: The installer refuses another commit and another sha256, and installs nothing
+        run: |
+          refuses() {  # VARIABLE, what its message says between the real value and the other one
+            real=$(sed -n "s/^$1=//p" rust/install-rust-anything.sh)
+            other=$(tr 0-9a-f 0 <<< "$real")
+            copy=$RUNNER_TEMP/$1.sh root=$RUNNER_TEMP/$1-root status=0
+            sed "s/^$1=.*/$1=$other/" rust/install-rust-anything.sh > "$copy"
+            sh "$copy" --root "$root" 2> "$copy.log" || status=$?
+            cat "$copy.log"
+            if [ "$status" -ne 1 ] || ! grep -qF " $real$2 $other" "$copy.log" || [ -e "$root" ]; then
+              echo "::error::the installer with another $1 ended with $status, not with its refusal"
+              exit 1
+            fi
+          }
+          refuses commit " now, not"
+          refuses "sha256_$(uname -m)" ", not"
       - name: cargo fmt (workspace)
         working-directory: rust
         run: cargo fmt --all --check
@@ -180,6 +183,8 @@ jobs:
             echo "::group::${manifest%/Cargo.toml}"
             cargo fmt --manifest-path "$manifest" --check
             cargo clippy --manifest-path "$manifest" --all-targets --locked -- -D warnings
+            # Its Python bindings too: rust-anything leaves their feature off by default.
+            cargo clippy --manifest-path "$manifest" --all-targets --features python-module --locked -- -D warnings
             cargo test --manifest-path "$manifest" --locked
             echo "::endgroup::"
           done

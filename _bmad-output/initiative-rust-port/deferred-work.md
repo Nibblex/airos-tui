@@ -22,6 +22,7 @@
 ## Deferred from: code review of story-sim-cfgfile-and-sim-frames-pass-gate-on-top-of-sim-data-plan (2026-12-14)
 
 - rust-anything's generated Python wrapper raises a port's `Err("struct.error: …")` as `struct.error` only when `struct` is already in `sys.modules`; `diff`'s driver never imports it, so the class came out as `ValueError`. `rust/units/sim-frames/python/airos_tui_sim_frames/__init__.py` imports `struct` by hand (commented); `refresh` would drop the line, and CI's `diff` would then fail on 20 cases. Reason: the maintainer kept the hand edit (story 1.5's review, option c) rather than a third patch by AD-21's route; the bug goes into the upstream report, sent only with the maintainer's yes.
+  resolved: 2026-12-16, story 16 — the port of `sim-frames` (`src/port/frames.rs`, `struct_error`) loads `struct` itself when it is built as a Python module, so `refresh` has nothing to drop; 6.1.0's bindings still look the class up only in `sys.modules`; that bug has not been reported upstream.
 
 ## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-login-configuration-and-t-plan (2026-12-14)
 
@@ -30,3 +31,8 @@
 ## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-live-and-network-pages-plan (2026-12-14)
 
 - `rust/crates/airos-tui-sim/src/pytext.rs` holds its own `str.isdigit` (a Unicode 17 digit table and `py_isdigit`), since `rust/RULES.md`'s Text rule sends `isdigit` through `core-config`'s helpers and that unit does not exist until E02. Reason: when E02 builds `core-config`, it moves this helper there (or reuses `sim-data`'s digit table) so the two crates do not hold two copies.
+
+## Deferred from: code review of story-the-four-units-pass-gate-on-rust-anything-6-1-0-plan (2026-12-16)
+
+- rust-anything 6.1.0's bindings look an error's class up only in `sys.modules`: when a port raises a class of a standard-library module that is not loaded (`Err("struct.error: …")`), Python gets `ValueError`, and `diff` counts a difference. The next unit that raises such a class needs what `struct_error` does in `rust/units/sim-frames/src/port/frames.rs`: load the module where the error is made, only with `python-module`. Reason: the bug is rust-anything's, and it is reported upstream only with the maintainer's yes.
+- E02's epic file (`tickets/epic-binary-and-discovery/epic-binary-and-discovery.md`) still says that it inherits "AD-21 (patched rust-anything)"; since 2026-12-16 it is the released 6.1.0, with no patches (AD-21's note). Reason: a ticket is the product owner's to correct.

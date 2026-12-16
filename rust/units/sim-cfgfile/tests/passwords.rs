@@ -1,6 +1,6 @@
 //! `SIM_PASSWORDS` (E01-REQ-20.4): `sim_hash` gives Python's hash and remembers the password
-//! behind it, which `passwords::password_of` finds again, as `device.py:219` reads it; a hash no
-//! `sim_hash` made has none. The expected hashes are Python's
+//! behind it, which `passwords::password_of` finds again, as `Device.apply_backup` reads it; a
+//! hash no `sim_hash` made has none. The expected hashes are Python's
 //! (`"$1$simulated$" + hashlib.md5(p.encode()).hexdigest()[:22]`).
 
 use airos_tui_sim_cfgfile::port::{cfg, parse_cfg, passwords, sim_hash};

@@ -2,15 +2,11 @@
 //! Regenerate with `rust-anything refresh` after changing them.
 
 #![allow(clippy::too_many_arguments)]
-// A name that ends in `_` (`N_`, `self_`) gives `n__inner`, `n__py` and PyO3's hidden module
-// `n__py`; `mod port` below turns the lint back on for the hand-written port.
-#![allow(non_snake_case)]
 // Without the module (a front door links the crate as a plain library) nothing calls these.
 #![cfg_attr(not(feature = "python-module"), allow(dead_code, unused_imports))]
 
 use pyo3::prelude::*;
 
-#[warn(non_snake_case)]
 pub mod port;
 
 /// mimalloc: faster than the system allocator per call, and batches on all cores do not
@@ -19,62 +15,476 @@ pub mod port;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+mod pyconv {
+    use pyo3::prelude::*;
+    use pyo3::types::{
+        PyBool, PyBytes, PyDict, PyFloat, PyFrozenSet, PyList, PySet, PyString, PyTuple,
+    };
+    use serde_json::Value;
+    fn new_path(py: Python<'_>, text: &str) -> PyResult<Py<PyAny>> {
+        Ok(py
+            .import("pathlib")?
+            .getattr("Path")?
+            .call1((text,))?
+            .unbind())
+    }
+
+    /// The path a `$path` marker stands for: its text, or `{"$bytes": [...]}` for a name that is
+    /// not UTF-8.
+    fn marked_path(py: Python<'_>, inner: &Value) -> PyResult<Py<PyAny>> {
+        match inner.get("$bytes").and_then(Value::as_array) {
+            Some(bytes) => {
+                let bytes: Vec<u8> = bytes
+                    .iter()
+                    .filter_map(|b| b.as_u64())
+                    .map(|b| b as u8)
+                    .collect();
+                path_to_py(py, &path_from_bytes(bytes))
+            }
+            None => new_path(py, inner.as_str().unwrap_or_default()),
+        }
+    }
+
+    #[cfg(unix)]
+    fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec(bytes).into()
+    }
+
+    #[cfg(not(unix))]
+    fn path_from_bytes(bytes: Vec<u8>) -> std::path::PathBuf {
+        String::from_utf8_lossy(&bytes).into_owned().into()
+    }
+
+    /// A `pathlib.Path` for a Rust path. On Unix the bytes go through `os.fsdecode`, so a name
+    /// that is not UTF-8 comes back as the same file name, not with U+FFFD in it.
+    #[cfg(unix)]
+    fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
+        use std::os::unix::ffi::OsStrExt;
+        let bytes = PyBytes::new(py, path.as_os_str().as_bytes());
+        let text = py.import("os")?.getattr("fsdecode")?.call1((bytes,))?;
+        Ok(py
+            .import("pathlib")?
+            .getattr("Path")?
+            .call1((text,))?
+            .unbind())
+    }
+
+    #[cfg(not(unix))]
+    fn path_to_py(py: Python<'_>, path: &std::path::Path) -> PyResult<Py<PyAny>> {
+        new_path(py, &path.to_string_lossy())
+    }
+
+    /// A tuple element, converted as `PyTuple::new` fills the tuple.
+    struct Item<'a>(&'a Value, bool);
+
+    impl<'py> IntoPyObject<'py> for Item<'_> {
+        type Target = PyAny;
+        type Output = Bound<'py, PyAny>;
+        type Error = PyErr;
+
+        fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+            to_py_with(py, self.0, self.1).map(|o| o.into_bound(py))
+        }
+    }
+
+    /// A JSON value as a Python object; markers become the Python types they stand for.
+    pub fn to_py(py: Python<'_>, v: &Value) -> PyResult<Py<PyAny>> {
+        to_py_with(py, v, false)
+    }
+
+    fn to_py_with(py: Python<'_>, v: &Value, hashable: bool) -> PyResult<Py<PyAny>> {
+        let list = |items: &[Value]| -> PyResult<Vec<Py<PyAny>>> {
+            items.iter().map(|x| to_py_with(py, x, false)).collect()
+        };
+        Ok(match v {
+            Value::Null => py.None(),
+            Value::Bool(b) => PyBool::new(py, *b).to_owned().into_any().unbind(),
+            Value::Number(n) => match n.as_i64() {
+                Some(i) if !n.is_f64() => i.into_pyobject(py)?.into_any().unbind(),
+                _ => match n.as_u64() {
+                    Some(u) if !n.is_f64() => u.into_pyobject(py)?.into_any().unbind(),
+                    _ => PyFloat::new(py, n.as_f64().unwrap_or(f64::NAN))
+                        .into_any()
+                        .unbind(),
+                },
+            },
+            Value::String(s) => PyString::new(py, s).into_any().unbind(),
+            Value::Array(items) => PyList::new(py, list(items)?)?.into_any().unbind(),
+            Value::Object(o) if o.len() == 1 => {
+                let (key, inner) = o.iter().next().expect("one entry");
+                entry(py, key, inner, hashable)?
+            }
+            Value::Object(o) => {
+                let dict = PyDict::new(py);
+                for (k, x) in o {
+                    dict.set_item(k, to_py(py, x)?)?;
+                }
+                dict.into_any().unbind()
+            }
+        })
+    }
+
+    /// A one-entry object: a marker's Python value, or a dict with that entry.
+    fn entry(py: Python<'_>, key: &str, inner: &Value, hashable: bool) -> PyResult<Py<PyAny>> {
+        let items = || inner.as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(match key {
+            "$tuple" => PyTuple::new(py, items().iter().map(|x| Item(x, hashable)))?
+                .into_any()
+                .unbind(),
+            "$set" => {
+                let values: PyResult<Vec<Py<PyAny>>> =
+                    items().iter().map(|x| to_py_with(py, x, true)).collect();
+                if hashable {
+                    PyFrozenSet::new(py, values?)?.into_any().unbind()
+                } else {
+                    PySet::new(py, values?)?.into_any().unbind()
+                }
+            }
+            "$bytes" => {
+                let bytes: Vec<u8> = items()
+                    .iter()
+                    .filter_map(|b| b.as_u64())
+                    .map(|b| b as u8)
+                    .collect();
+                PyBytes::new(py, &bytes).into_any().unbind()
+            }
+            "$path" => marked_path(py, inner)?,
+            "$int" => py
+                .import("builtins")?
+                .getattr("int")?
+                .call1((inner.as_str().unwrap_or("0"),))?
+                .unbind(),
+            "$float" => PyFloat::new(
+                py,
+                inner
+                    .as_str()
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(f64::NAN),
+            )
+            .into_any()
+            .unbind(),
+            "$num" => PyFloat::new(
+                py,
+                match inner.as_str() {
+                    Some("Infinity") => f64::INFINITY,
+                    Some("-Infinity") => f64::NEG_INFINITY,
+                    Some("-0") => -0.0,
+                    _ => f64::NAN,
+                },
+            )
+            .into_any()
+            .unbind(),
+            // These are the standard_value markers in the Python recorder. A
+            // literal dictionary with one of these names arrives under $object.
+            "$datetime" | "$date" | "$time" if inner.is_string() => py
+                .import("datetime")?
+                .getattr(&key[1..])?
+                .call_method1("fromisoformat", (inner.as_str().expect("string"),))?
+                .unbind(),
+            "$timedelta" if items().len() == 3 => py
+                .import("datetime")?
+                .getattr("timedelta")?
+                .call1(PyTuple::new(py, items().iter().map(|x| Item(x, false)))?)?
+                .unbind(),
+            "$decimal" | "$uuid" if inner.is_string() => {
+                let (module, class) = if key == "$uuid" {
+                    ("uuid", "UUID")
+                } else {
+                    ("decimal", "Decimal")
+                };
+                py.import(module)?
+                    .getattr(class)?
+                    .call1((inner.as_str().expect("string"),))?
+                    .unbind()
+            }
+            "$fraction" | "$range" if items().len() == if key == "$range" { 3 } else { 2 } => {
+                // Numerators, denominators and range bounds may exceed i64.
+                let builtins = py.import("builtins")?;
+                let int = builtins.getattr("int")?;
+                let args = items()
+                    .iter()
+                    .map(|n| int.call1((Item(n, false),)))
+                    .collect::<PyResult<Vec<_>>>()?;
+                let class = if key == "$range" {
+                    builtins.getattr("range")?
+                } else {
+                    py.import("fractions")?.getattr("Fraction")?
+                };
+                class.call1(PyTuple::new(py, args)?)?.unbind()
+            }
+            "$complex" if items().len() == 2 => py
+                .import("builtins")?
+                .getattr("complex")?
+                .call1(PyTuple::new(py, items().iter().map(|x| Item(x, false)))?)?
+                .unbind(),
+            "$numpy"
+                if inner.get("dtype").is_some_and(Value::is_string)
+                    && inner.get("shape").is_some_and(Value::is_array)
+                    && inner.get("values").is_some() =>
+            {
+                let array = py.import("numpy")?.call_method1(
+                    "array",
+                    (Item(&inner["values"], false), Item(&inner["dtype"], false)),
+                )?;
+                array
+                    .call_method1("reshape", (Item(&inner["shape"], false),))?
+                    .unbind()
+            }
+            "$dict" => {
+                let dict = PyDict::new(py);
+                for pair in items() {
+                    if let Some([k, v]) = pair.as_array().map(Vec::as_slice) {
+                        dict.set_item(to_py_with(py, k, true)?, to_py(py, v)?)?;
+                    }
+                }
+                dict.into_any().unbind()
+            }
+            "$object" if inner.is_object() => {
+                let dict = PyDict::new(py);
+                for (k, x) in inner.as_object().into_iter().flatten() {
+                    dict.set_item(k, to_py(py, x)?)?;
+                }
+                dict.into_any().unbind()
+            }
+            "$utf16" => match inner.as_array() {
+                Some(units)
+                    if units
+                        .iter()
+                        .all(|u| u.as_u64().is_some_and(|u| u <= 0xFFFF)) =>
+                {
+                    let mut raw = Vec::with_capacity(units.len() * 2);
+                    for unit in units {
+                        raw.extend_from_slice(
+                            &(unit.as_u64().expect("checked") as u16).to_le_bytes(),
+                        );
+                    }
+                    PyBytes::new(py, &raw)
+                        .call_method1("decode", ("utf-16-le", "surrogatepass"))?
+                        .unbind()
+                }
+                _ => {
+                    let dict = PyDict::new(py);
+                    dict.set_item(key, to_py(py, inner)?)?;
+                    dict.into_any().unbind()
+                }
+            },
+            "$codepoints" => match inner.as_array() {
+                Some(points)
+                    if points
+                        .iter()
+                        .all(|c| c.as_u64().is_some_and(|c| c <= 0x10FFFF)) =>
+                {
+                    let mut raw = Vec::with_capacity(points.len() * 4);
+                    for point in points {
+                        raw.extend_from_slice(
+                            &(point.as_u64().expect("checked") as u32).to_le_bytes(),
+                        );
+                    }
+                    PyBytes::new(py, &raw)
+                        .call_method1("decode", ("utf-32-le", "surrogatepass"))?
+                        .unbind()
+                }
+                _ => {
+                    let dict = PyDict::new(py);
+                    dict.set_item(key, to_py(py, inner)?)?;
+                    dict.into_any().unbind()
+                }
+            },
+            _ => {
+                let dict = PyDict::new(py);
+                dict.set_item(key, to_py(py, inner)?)?;
+                dict.into_any().unbind()
+            }
+        })
+    }
+}
+
+/// The subclass that prints the message, made once per original class and kept, so every raise
+/// of the class gives the same type. It pickles through `_unpickled_error`, since pickle looks the
+/// name up and finds the original.
+fn printing<'py>(
+    py: Python<'py>,
+    class: &Bound<'py, pyo3::types::PyType>,
+) -> Option<Bound<'py, pyo3::types::PyType>> {
+    static MADE: pyo3::sync::PyOnceLock<Py<pyo3::types::PyDict>> = pyo3::sync::PyOnceLock::new();
+    let made = MADE
+        .get_or_init(py, || pyo3::types::PyDict::new(py).unbind())
+        .bind(py);
+    if let Ok(Some(found)) = made.get_item(class) {
+        return found.cast_into().ok();
+    }
+    let attrs = pyo3::types::PyDict::new(py);
+    for key in ["__module__", "__qualname__", "__doc__"] {
+        attrs.set_item(key, class.getattr(key).ok()?).ok()?;
+    }
+    // A bypassed initializer may leave the original __str__ without
+    // fields it needs. Keep the recorded rendering independent of args.
+    let globals = pyo3::types::PyDict::new(py);
+    globals.set_item("native", NATIVE.get(py)?.bind(py)).ok()?;
+    py.run(
+        cr"
+def render(self):
+    state = BaseException.__dict__['__dict__'].__get__(self)
+    if '_rust_anything_message' in state:
+        return state['_rust_anything_message']
+    return BaseException.__str__(self)
+
+def reduce(self):
+    state = BaseException.__dict__['__dict__'].__get__(self)
+    if '_rust_anything_payload' in state:
+        return (native._replay_error, (state['_rust_anything_payload'],), state)
+    kind = f'{type(self).__module__}.{type(self).__name__}'
+    return (native._unpickled_error, (kind, str(self)), state)
+",
+        Some(&globals),
+        None,
+    )
+    .ok()?;
+    attrs
+        .set_item("__str__", globals.get_item("render").ok()??)
+        .ok()?;
+    attrs
+        .set_item("__reduce__", globals.get_item("reduce").ok()??)
+        .ok()?;
+    let built = py
+        .import("builtins")
+        .ok()?
+        .getattr("type")
+        .ok()?
+        .call1((class.name().ok()?, (class,), attrs))
+        .ok()?;
+    let kept = made
+        .call_method1("setdefault", (class, &built))
+        .unwrap_or(built);
+    kept.cast_into().ok()
+}
+
+/// A `$error` message: `{"$error": {"type": "...", "message": ..., "args": [...]}}`. The
+/// message is plain text or the lone-surrogate markers (`$utf16`, `$codepoints`), and `args`,
+/// when recorded, are the original exception's constructor arguments, so the port raises the
+/// class exactly as the original did (`ValueError("negative", -2)`, not one string).
 fn encoded_error(message: &str) -> Option<PyErr> {
     let value: serde_json::Value = serde_json::from_str(message).ok()?;
     let error = value.get("$error")?;
     let kind = error.get("type")?.as_str()?;
     let encoded = error.get("message")?;
+    let recorded_args = error.get("args").filter(|args| args.is_array());
     Python::attach(|py| {
         use pyo3::types::{PyList, PyString, PyType};
 
         const ORIGINAL_PACKAGES: &[&str] = &["airos_tui"];
-        let (marker, inner) = encoded.as_object()?.iter().next()?;
-        let points = match marker.as_str() {
-            "$utf16" => inner
-                .as_array()?
-                .iter()
-                .map(|unit| {
-                    let unit = unit.as_u64()?;
-                    (unit <= u16::MAX as u64).then_some(unit as u32)
-                })
-                .collect::<Option<Vec<_>>>()?,
-            "$codepoints" => inner
-                .as_array()?
-                .iter()
-                .map(|point| {
-                    let point = point.as_u64()?;
-                    (point <= 0x10FFFF).then_some(point as u32)
-                })
-                .collect::<Option<Vec<_>>>()?,
-            _ => return None,
-        };
         let builtins = py.import("builtins").ok()?;
-        let chr = builtins.getattr("chr").ok()?;
-        let chars = PyList::empty(py);
-        for point in points {
-            chars.append(chr.call1((point,)).ok()?).ok()?;
-        }
-        let text = PyString::new(py, "").call_method1("join", (chars,)).ok()?;
-        let (module, name) = kind.rsplit_once('.').unwrap_or(("builtins", kind));
-        let target = if module == "builtins" {
-            builtins.into_any()
-        } else {
-            let loaded = py.import("sys").ok()?.getattr("modules").ok()?;
-            let top = module.split('.').next().unwrap_or(module);
-            match loaded.get_item(module) {
-                Ok(module) => module,
-                Err(_) if ORIGINAL_PACKAGES.contains(&top) => py.import(module).ok()?.into_any(),
-                Err(_) => return None,
+        let text = pyconv::to_py(py, encoded)
+            .ok()?
+            .into_bound(py)
+            .cast_into::<PyString>()
+            .ok()?;
+        let class = match kind.rsplit_once('.') {
+            Some((module, name)) => {
+                let loaded = py.import("sys").ok()?.getattr("modules").ok()?;
+                let top = module.split('.').next().unwrap_or(module);
+                let target = match loaded.get_item(module) {
+                    Ok(module) => module,
+                    Err(_) if ORIGINAL_PACKAGES.contains(&top) => {
+                        py.import(module).ok()?.into_any()
+                    }
+                    Err(_) => return None,
+                };
+                target.getattr(name).ok()?.cast_into::<PyType>().ok()?
             }
+            // The recorder qualifies every non-builtin class, even if the
+            // source module also defines a TypeError or KeyError.
+            None => builtins.getattr(kind).ok()?.cast_into::<PyType>().ok()?,
         };
-        let class = target.getattr(name).ok()?.cast_into::<PyType>().ok()?;
         if !class
             .is_subclass_of::<pyo3::exceptions::PyException>()
             .ok()?
         {
             return None;
         }
-        let value = if kind == "KeyError" {
+        let value = if let Some(args) = recorded_args {
+            let list = PyList::empty(py);
+            for argument in args.as_array()? {
+                list.append(pyconv::to_py(py, argument).ok()?).ok()?;
+            }
+            let tuple = pyo3::types::PyTuple::new(py, list.iter()).ok()?;
+            // BaseException.args can contain *more* than __init__ accepts.
+            // Preserve normal construction (including any extra fields) when
+            // possible, else allocate the original class without its initializer.
+            let value = match class.call1(&tuple) {
+                Ok(value) if value.get_type().is(&class) => value,
+                _ => {
+                    let base = builtins.getattr("BaseException").ok()?;
+                    let needs_text = !class
+                        .getattr("__str__")
+                        .ok()?
+                        .is(&base.getattr("__str__").ok()?);
+                    let target = if needs_text {
+                        printing(py, &class)?
+                    } else {
+                        class.clone()
+                    };
+                    let value = base
+                        .call_method1("__new__", (&target,))
+                        .or_else(|_| target.call_method1("__new__", (&target,)))
+                        .ok()?;
+                    if !value.get_type().is(&target) {
+                        return None;
+                    }
+                    if needs_text {
+                        let state = base
+                            .getattr("__dict__")
+                            .ok()?
+                            .get_item("__dict__")
+                            .ok()?
+                            .call_method1("__get__", (&value,))
+                            .ok()?;
+                        state.set_item("_rust_anything_message", &text).ok()?;
+                        state.set_item("_rust_anything_payload", message).ok()?;
+                    }
+                    value
+                }
+            };
+            builtins
+                .getattr("BaseException")
+                .ok()?
+                .getattr("args")
+                .ok()?
+                .call_method1("__set__", (&value, &tuple))
+                .ok()?;
+            if value.is_instance_of::<pyo3::exceptions::PyOSError>() {
+                for key in ["filename", "filename2", "winerror"] {
+                    if let Some(v) = error.get(key) {
+                        // Resolve the actual field without running getters or
+                        // __setattr__. A subclass may override a slot with a property.
+                        let lookup = py.import("inspect").ok()?.getattr("getattr_static").ok()?;
+                        let field = lookup.call1((value.get_type(), key, py.None())).ok()?;
+                        let setter = lookup
+                            .call1((field.get_type(), "__set__", py.None()))
+                            .ok()?;
+                        let restored = pyconv::to_py(py, v).ok()?;
+                        if setter.is_none() {
+                            // On Unix, winerror can be an ordinary instance attribute.
+                            builtins
+                                .getattr("BaseException")
+                                .ok()?
+                                .getattr("__dict__")
+                                .ok()?
+                                .get_item("__dict__")
+                                .ok()?
+                                .call_method1("__get__", (&value,))
+                                .ok()?
+                                .set_item(key, restored)
+                                .ok()?;
+                        } else {
+                            setter.call1((&field, &value, restored)).ok()?;
+                        }
+                    }
+                }
+            }
+            value
+        } else if class.is(&builtins.getattr("KeyError").ok()?) {
             let key = py
                 .import("ast")
                 .ok()?
@@ -89,8 +499,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     if !value.is_instance(&class).ok()? {
                         return None;
                     }
-                    py.import("builtins")
-                        .ok()?
+                    builtins
                         .getattr("BaseException")
                         .ok()?
                         .getattr("args")
@@ -111,68 +520,6 @@ fn error(message: String) -> PyErr {
     }
     use pyo3::exceptions as e;
     const ORIGINAL_PACKAGES: &[&str] = &["airos_tui"];
-    /// The subclass that prints the message, made once per original class and kept, so every raise
-    /// of the class gives the same type. It pickles through `_unpickled_error`, since pickle looks the
-    /// name up and finds the original.
-    fn printing<'py>(
-        py: Python<'py>,
-        class: &Bound<'py, pyo3::types::PyType>,
-        base_str: &Bound<'py, PyAny>,
-    ) -> Option<Bound<'py, pyo3::types::PyType>> {
-        static MADE: pyo3::sync::PyOnceLock<Py<pyo3::types::PyDict>> =
-            pyo3::sync::PyOnceLock::new();
-        let made = MADE
-            .get_or_init(py, || pyo3::types::PyDict::new(py).unbind())
-            .bind(py);
-        if let Ok(Some(found)) = made.get_item(class) {
-            return found.cast_into().ok();
-        }
-        let attrs = pyo3::types::PyDict::new(py);
-        attrs.set_item("__str__", base_str).ok()?;
-        for key in ["__module__", "__qualname__", "__doc__"] {
-            attrs.set_item(key, class.getattr(key).ok()?).ok()?;
-        }
-        static REDUCE: pyo3::sync::PyOnceLock<Option<Py<PyAny>>> = pyo3::sync::PyOnceLock::new();
-        let reduce = REDUCE.get_or_init(py, || {
-            let rebuild = NATIVE.get(py)?.bind(py).getattr("_unpickled_error").ok()?;
-            let globals = pyo3::types::PyDict::new(py);
-            py.run(
-                cr"
-def make(rebuild):
-    def __reduce__(self):
-        kind = f'{type(self).__module__}.{type(self).__name__}'
-        state = getattr(self, '__dict__', None)
-        return (rebuild, (kind, str(self)), state) if state else (rebuild, (kind, str(self)))
-    return __reduce__
-",
-                Some(&globals),
-                None,
-            )
-            .ok()?;
-            Some(
-                globals
-                    .get_item("make")
-                    .ok()??
-                    .call1((rebuild,))
-                    .ok()?
-                    .unbind(),
-            )
-        });
-        if let Some(reduce) = reduce {
-            attrs.set_item("__reduce__", reduce.bind(py)).ok()?;
-        }
-        let built = py
-            .import("builtins")
-            .ok()?
-            .getattr("type")
-            .ok()?
-            .call1((class.name().ok()?, (class,), attrs))
-            .ok()?;
-        let kept = made
-            .call_method1("setdefault", (class, &built))
-            .unwrap_or(built);
-        kept.cast_into().ok()
-    }
     /// The class made without running its `__init__`, for a constructor that takes other arguments
     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
@@ -191,7 +538,7 @@ def make(rebuild):
         let target = if class.getattr("__str__").ok()?.is(&base_str) {
             class.clone()
         } else {
-            printing(py, class, &base_str)?
+            printing(py, class)?
         };
         let value = target.call_method1("__new__", (&target, text)).ok()?;
         // A `__new__` of the class's own may hand back another object: leave that one alone.
@@ -316,6 +663,13 @@ class KeyText(str):
     }
 }
 
+/// Batch verification needs the exception the scalar binding actually raises.
+#[pyfunction]
+#[pyo3(name = "_replay_error")]
+fn replay_error(py: Python<'_>, payload: String) -> Py<PyAny> {
+    error(payload).into_value(py).into_any()
+}
+
 /// The native module, kept so `error()` can name `_unpickled_error` for pickle.
 static NATIVE: pyo3::sync::PyOnceLock<Py<PyModule>> = pyo3::sync::PyOnceLock::new();
 
@@ -376,7 +730,7 @@ mod py_str {
     }
 }
 
-fn n__inner(message: String) -> Result<String, String> {
+fn n_0inner(message: String) -> Result<String, String> {
     let out = port::n_(message)?;
     Ok(out)
 }
@@ -384,8 +738,8 @@ fn n__inner(message: String) -> Result<String, String> {
 /// `N_`.
 #[pyfunction]
 #[pyo3(name = "N_", signature = (message))]
-fn n__py(#[pyo3(from_py_with = crate::py_str::one_message)] message: String) -> PyResult<String> {
-    n__inner(message).map_err(crate::error)
+fn n_0py(#[pyo3(from_py_with = crate::py_str::one_message)] message: String) -> PyResult<String> {
+    n_0inner(message).map_err(crate::error)
 }
 
 fn current_language_inner() -> Result<String, String> {
@@ -406,7 +760,8 @@ fn current_language_py() -> PyResult<String> {
 fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::n__py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::n_0py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::current_language_py, m)?)?;
     Ok(())
 }

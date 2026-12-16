@@ -16,13 +16,24 @@ pub const LLDP_TRUE: [&str; 6] = ["on", "enabled", "1", "enable", "active", "tru
 const RANGE: &str = "ValueError: bytes must be in range(0, 256)";
 
 /// `struct.pack("!H", n)`: `n` as two bytes, big-endian, or `struct.error` outside 0 to 65535.
-/// The bindings raise that class only once `struct` is loaded: the wrapper package imports it, a
-/// line added by hand to `python/airos_tui_sim_frames/__init__.py`.
 pub fn pack_h(n: impl TryInto<u16>) -> Result<[u8; 2], String> {
     let n = n
         .try_into()
-        .map_err(|_| "struct.error: 'H' format requires 0 <= number <= 65535".to_owned())?;
+        .map_err(|_| struct_error("'H' format requires 0 <= number <= 65535"))?;
     Ok(n.to_be_bytes())
+}
+
+/// The text of a `struct.error`. The bindings raise that class only when Python's `struct` is
+/// loaded (they look it up in `sys.modules`), as it is wherever `frames.py` was imported, but not
+/// in `diff`'s driver: built as a Python module, the port loads it here, and a frame with no
+/// error never does. That block goes with the bindings, in E09 (AD-3).
+fn struct_error(text: &str) -> String {
+    #[cfg(feature = "python-module")]
+    pyo3::Python::try_attach(|py| {
+        // A failure to load it is ignored: the bindings then raise `ValueError` with this text.
+        let _ = pyo3::types::PyModule::import(py, "struct");
+    });
+    format!("struct.error: {text}")
 }
 
 /// `bytes([n])`'s check of one int: the byte, or `ValueError` outside 0 to 255.

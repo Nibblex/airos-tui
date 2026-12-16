@@ -24,8 +24,8 @@ libm = "0.2.16"
 sha2 = "0.11.3"
 
 [features]
-default = ["python-module", "global-allocator"]
-python-module = []
+default = []
+python-module = ["global-allocator"]
 global-allocator = []
 
 [profile.release]
@@ -40,3 +40,5 @@ trivial_numeric_casts = "warn"
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 mimalloc = { version = "0.1.49", features = ["v2"] }
+
+[workspace]

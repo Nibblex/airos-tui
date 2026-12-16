@@ -1,8 +1,9 @@
 //! C6, the catalog API (E01's arch-epic): airos-tui's messages in the language in use, as
 //! `airos_tui/core/i18n.py` gives them. Messages are written in English, which needs no catalog;
-//! the Spanish one is `locales/es.json`, a byte copy of `airos_tui/locales/es.json` embedded in
-//! the crate, and `rust/airos-tui/tests/catalog.rs` fails when a key of the Python catalog is
-//! missing from the copy or has another value there.
+//! the Spanish one is `locales/es.json`, embedded in the crate. It holds every entry of
+//! `airos_tui/locales/es.json`, with the same value, and the messages that only the Rust code
+//! uses; `rust/airos-tui/tests/catalog.rs` fails when an entry of the Python catalog is missing
+//! from it or has another value there.
 //!
 //! The language is process-wide, as the Python module's globals are.
 

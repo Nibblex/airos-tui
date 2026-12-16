@@ -1,10 +1,10 @@
 ---
 title: "Simulator in Rust: epic technical design"
 template: arch-epic
-version: 1.1.0
+version: 1.2.0
 status: final
 created: "2026-12-13"
-updated: "2026-12-13"
+updated: "2026-12-16"
 sources: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust.md, _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, _bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, AGENTS.md, airos_simulator/, airos_tui/core/i18n.py, tests/_common.py, tests/e2e/e2e.py, tests/bench/bench.py]
 companions: [contract.yaml]
 ---
@@ -20,7 +20,7 @@ companions: [contract.yaml]
 - [Invariants and decisions](#invariants-and-decisions): AD-21 to AD-32, and the invariants each touches
 - [Stack](#stack): new dependencies
 - [Spine impact and deferred](#spine-impact-and-deferred): amendments, the epic's questions settled, what waits
-- [Open questions](#open-questions): the upstream rust-anything fixes
+- [Open questions](#open-questions): the upstream rust-anything fixes (settled)
 
 ## Context and inherited spine
 
@@ -175,7 +175,7 @@ Without `--control`, a `/__sim/` path is an ordinary path: the webs answer it, a
 **Build order** (sequencing only; `bmad-build` plans the tasks):
 
 1. Move `__version__` (AD-7).
-2. Install rust-anything with the patches (AD-21); create the workspace, `rust/RULES.md` and the CI skeleton (AD-32).
+2. Install rust-anything with the patches (AD-21; since 2026-12-16 the released 6.1.0, with no patches: AD-21's note); create the workspace, `rust/RULES.md` and the CI skeleton (AD-32).
 3. `core-i18n`.
 4. `sim-data`, then `sim-cfgfile` and `sim-frames`.
 5. `airos-tui-sim` and the `airos-tui-simulator` binary.
@@ -203,6 +203,7 @@ The local decisions continue above the spine's AD-20. None moves a key result, a
 - **Rule:** The fixes live in `rust/patches/rust-anything-5.3.1/` as patch files. Both the uConsole and CI install rust-anything this way: clone upstream at tag `v5.3.1`, run `git apply`, then run `cargo install --path . --locked`. A release with both fixes replaces the patches.
 - **Rule:** An agent sends the upstream issue and pull request only after the maintainer approves them. The report also names the bridge missing `sim_hash`'s write to `SIM_PASSWORDS`.
 - **Why:** verified (see Context): `size` read 122.1 times with 5.3.1, and 0.9 times once the dependency was recognized.
+- **Superseded on 2026-12-16 (story 16):** rust-anything 6.1.0 carries both fixes, so `rust/patches/` is gone. `rust/install-rust-anything.sh` installs the released 6.1.0 on the uConsole and in CI: it downloads the binary and compiles nothing. It records the commit of tag `v6.1.0` and the sha256 of each architecture's archive, and installs nothing when either differs. The sha256 proves that the archive is the published one, not that it was built from the tag's source; the maintainer accepted that. Anything sent upstream still needs the maintainer's yes.
 
 ### AD-22 — The simulator's device and webs are native code
 - **Binds:** E01
@@ -307,6 +308,7 @@ The local decisions continue above the spine's AD-20. None moves a key result, a
 - **Rule:** A `suites-rust-sim` job runs the suites and the e2e scenarios with `AIROS_SIM=rust` on x86_64.
 - **Rule:** CI does not run `gate`, whose held-out step draws from the clock. The builder runs `gate` locally before marking a unit done (INV-2), and the result goes to `rust/audit.jsonl`.
 - **Rule:** CI installs rust-anything as AD-21 says, and pins each action to its commit, as `.github/workflows/` does today.
+- **Note (2026-12-16, story 16):** CI installs rust-anything with `rust/install-rust-anything.sh` at each push, with no cache (AD-21's note). Its clippy runs twice on each unit, the second time with `--features python-module`: 6.1.0 leaves that feature off by default, and the bindings would go unchecked.
 
 ## Stack
 
@@ -314,7 +316,7 @@ New dependencies of this epic, each the latest stable release on crates.io on 20
 
 | Name | Version | Use |
 |---|---|---|
-| rust-anything | 5.3.1 with AD-21's patches | Bridge, record, diff, gate, `app record` and `app replay` |
+| rust-anything | 6.1.0, the GitHub release, checked on 2026-12-16 (until then, 5.3.1 with AD-21's patches) | Bridge, record, diff, gate, `app record` and `app replay` |
 | pnet_datalink | 0.35.0 | The simulator's CDP and LLDP frames (AD-30) |
 | jiff | 1.1.1 | Local time (AD-31) |
 | libm | 0.2.16 | `erf` for `airview_payload` (AD-26) |
@@ -331,7 +333,7 @@ Random bytes without `--seed` come from `/dev/urandom` through `std::fs`. Bytes 
 
 **Spine impacts.** None of them reopens a decision. The maintainer approved them on 2026-12-13, and the spine carries them from version 1.1.0, except the epic ticket's line, which the product owner updates when slicing the epic:
 
-- **AD-2's Why** holds only with AD-21's patches: rust-anything 5.3.1 never leaves a gated dependency out of `size`.
+- **AD-2's Why** holds only with AD-21's patches: rust-anything 5.3.1 never leaves a gated dependency out of `size`. Since 2026-12-16 it holds with no patches: 6.1.0 carries the fix (AD-21's note).
 - **AD-4:** Python's `repr()` of a text lives in `core-i18n` (C6), the lowest unit, and `core-config` calls it. The other helpers stay where AD-4 puts them.
 - **Stack, nix row:** nix cannot serve the packet sockets. The simulator sends with `pnet_datalink`, and E02 chooses how to receive (AD-30).
 - **Consistency conventions:** add AD-24's two rules (`src/port/`, and the bridge's parameter types), which `rust/RULES.md` then copies.
@@ -342,7 +344,7 @@ Random bytes without `--seed` come from `/dev/urandom` through `std::fs`. Bytes 
 
 | Question in the epic's Notes | Settled by |
 |---|---|
-| A unit on top of another gated unit (AD-3) | Verified; it needs AD-21's patches. In E01: `sim-cfgfile` and `sim-frames` on `sim-data` (AD-25) |
+| A unit on top of another gated unit (AD-3) | Verified; it needs AD-21's patches (since 2026-12-16, only 6.1.0: AD-21's note). In E01: `sim-cfgfile` and `sim-frames` on `sim-data` (AD-25) |
 | The `size` budget of `sim-data` (AD-4) | Measured: about 810 of 1,427 lines; no `[[size]]` decision expected |
 | `record --sandbox` on the uConsole (AD-8) | It works with bubblewrap. `diff` and `gate` stay unsandboxed, so I/O exports stay kept |
 | When to use `enable` and `shadow` | AD-23 |
@@ -369,4 +371,4 @@ Random bytes without `--seed` come from `/dev/urandom` through `std::fs`. Bytes 
 
 ## Open questions
 
-- **Upstream rust-anything fixes:** whether and when a release carries AD-21's two fixes. The maintainer decides on the issue and the pull request; until then the patches serve. Nothing blocks; review at E02's first unit on top of another.
+- **Upstream rust-anything fixes:** whether and when a release carries AD-21's two fixes. The maintainer decides on the issue and the pull request; until then the patches serve. Nothing blocks; review at E02's first unit on top of another. **Settled on 2026-12-16 (story 16):** 6.1.0 carries both, and the patches are gone (AD-21's note).

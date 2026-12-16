@@ -1,7 +1,7 @@
 //! The simulator's own announcements (E01-REQ-20.6): for each configuration, the frames that the
-//! Python `Device.announcements()` sends equal the port's, called with the same arguments
-//! (`device.py:810-822`: the MAC, the host name or `airOS`, the reachable IPs, `eth0`, the
-//! firmware and the model) and choosing them as `announcements()` does, with `LLDP_TRUE`.
+//! Python `Device.announcements()` sends equal the port's, called with the arguments it gives
+//! them (the MAC, the host name or `airOS`, the reachable IPs, `eth0`, the firmware and the
+//! model) and choosing them as it does, with `LLDP_TRUE`.
 //!
 //! The recording holds frames of the same shape with other values: these ones are spelled in
 //! `sim-data`'s `tables.rs`, and the IPs in the catalog, which `gate`'s `literals` and `runtime`

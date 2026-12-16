@@ -1,6 +1,6 @@
 //! `SIM_PASSWORDS`: each hash that `sim_hash` made, with its password, so that a backup of another
-//! simulated device, once applied, logs in with that device's password (`device.py:219`). Story
-//! 1.12 shares it between processes with `--sim-passwords`.
+//! simulated device, once applied, logs in with that device's password (`Device.apply_backup`).
+//! The simulator shares it between processes with `--sim-passwords`.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};
