@@ -3,7 +3,7 @@ title: 'A battery says which simulator it proved'
 type: chore
 ticket: '17'
 created: '2026-12-16'
-status: built
+status: done
 baseline_revision: 'bcffaecd7c970d39dce23cf6205c36d29c4d4275'
 route: full
 route_source: auto
@@ -97,6 +97,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-
 - **The suites without e2e**, `AIROS_SIM=rust`: 2,183 OK, 0 FAIL, 6 skipped. The names of the checks of the nine suites compared (those of `PYTHON_SIM_ONLY`, `test_client`, `test_neighbors`) are those of before in both modes.
 
 - Orchestrator (2026-12-16, after the review's patches): `test_harness` in both modes, with Python 3.10 and with a relative work folder. Six guards taken away one at a time in a copy, before the patches: the refusal of the Python simulator, the absolute path, the tables, the sessions, the exit code of a dead simulator and the comparison of the skips. `test_harness` failed with each. `AIROS_SIM=rust python3 -u tests/run.py --e2e`: 2272 OK, 0 FAIL, 6 cases skipped, in 449 s; then without it: 2272 OK, 0 FAIL, 0 skipped, in 395 s (2,248 and 2,262 before, plus the new suite's 24 and 10). Compared by name, suite by suite: the 14 checks that only the Python one passes are those of the six skipped cases, and the rest differ in `test_harness` alone. No process or password file left. CI waits for the push.
+- Commit `68c9e40`, pushed to `rust-port` with the maintainer's yes (with `bcffaec`). CI run 49745164222, green in its five jobs: `suites-rust-sim` names the binary, 2203 OK, 0 FAIL, 6 cases skipped and 3 QEMU suites apart; `suites` names the Python simulator, 2116 OK each, no case skipped and the same 3 apart; `rust` with the recording at 402 of 402 and the random comparison with no difference, on both architectures.
 
 ## Plan Change Log
 
