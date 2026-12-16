@@ -35,4 +35,5 @@
 ## Deferred from: code review of story-the-four-units-pass-gate-on-rust-anything-6-1-0-plan (2026-12-16)
 
 - rust-anything 6.1.0's bindings look an error's class up only in `sys.modules`: when a port raises a class of a standard-library module that is not loaded (`Err("struct.error: …")`), Python gets `ValueError`, and `diff` counts a difference. The next unit that raises such a class needs what `struct_error` does in `rust/units/sim-frames/src/port/frames.rs`: load the module where the error is made, only with `python-module`. Reason: the bug is rust-anything's, and it is reported upstream only with the maintainer's yes.
+  reported: 2026-12-16, with the maintainer's yes — erkamyaman/rust-anything#2573. 6.2.0's source has the same lookup. Once a release fixes it and the units are refreshed on it, `struct_error`'s block can go.
 - E02's epic file (`tickets/epic-binary-and-discovery/epic-binary-and-discovery.md`) still says that it inherits "AD-21 (patched rust-anything)"; since 2026-12-16 it is the released 6.1.0, with no patches (AD-21's note). Reason: a ticket is the product owner's to correct.
