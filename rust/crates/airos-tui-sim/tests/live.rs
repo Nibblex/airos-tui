@@ -4,21 +4,19 @@
 //! forwarding and DHCP listings, PPPoE, the country and UISP. Each is compared with the Python
 //! simulator's own functions through `python3 -I` on the same configuration; ping, traceroute,
 //! the speed test and the listings also on many generated cases.
+//!
+//! No request needs to arrive soon: a restart, a scan, a kick, a speed test or an airView period
+//! ends when the test moves the device's own times.
 
 mod common;
 
-use std::thread::sleep;
-use std::time::Duration;
-
+use airos_tui_sim::clock;
 use airos_tui_sim::device::{Device, Int, Setup};
+use airos_tui_sim::server::Shared;
 use airos_tui_sim::tools::Speedtest;
 use airos_tui_sim_data::port::py::{self, DEFAULT_SEPARATORS};
 use common::*;
 use serde_json::{Value, json};
-
-fn ms(n: u64) -> Duration {
-    Duration::from_millis(n)
-}
 
 /// `json.dumps(value)` (or the error, which no answer equals).
 fn dumps(value: &Value) -> String {
@@ -54,13 +52,29 @@ fn status_of(at: &str, session: &Session) -> R<Value> {
     request(at, "GET", "/status.cgi", "", Some(session))?.json()
 }
 
-/// `writecfg.cgi` with the changes saved, then the restart waited out.
-fn save(at: &str, session: &Session, changes: &[(&str, &str)]) -> R<()> {
+/// `writecfg.cgi` with the changes saved, then the restart ended.
+fn save(shared: &Shared, at: &str, session: &Session, changes: &[(&str, &str)]) -> R<()> {
     let form = writecfg_form(at, session, changes, false)?;
     let reply = request(at, "POST", "/writecfg.cgi", &form, Some(session))?;
     assert_eq!(reply.status, 200, "{}", reply.body);
-    sleep(ms(600));
-    Ok(())
+    restarted(shared, at, 1.0)
+}
+
+/// What `request` gives, and whether `until`, a time that it has set, is `seconds` after it.
+fn sets<T>(
+    request: impl Fn() -> R<T>,
+    until: impl Fn() -> Option<f64>,
+    seconds: f64,
+) -> R<(T, bool)> {
+    let before = clock::now();
+    let reply = request()?;
+    let times = before + seconds..=clock::now() + seconds;
+    Ok((reply, until().is_some_and(|until| times.contains(&until))))
+}
+
+/// A time that does not come while a test runs.
+fn later() -> f64 {
+    clock::now() + RESTART
 }
 
 // -- the tools ---------------------------------------------------------------------------------
@@ -430,7 +444,7 @@ fn the_speed_test_answers_as_the_pythons() -> R<()> {
     let path = "/sptest_action.cgi?action=status&ticket=%C2%B2";
     assert!(unanswered(&at, "GET", path, "", &session));
     assert_eq!(
-        get("action=start&ticket=7&duration=2&direction=rx")?.body,
+        get("action=start&ticket=7&duration=1000&direction=rx")?.body,
         success
     );
     assert_eq!(
@@ -442,10 +456,15 @@ fn the_speed_test_answers_as_the_pythons() -> R<()> {
     assert_eq!(running["rx_speed"][0], json!(0.0));
     assert_eq!(dumps(&running["tx_speed"]), "[]");
     assert_eq!(dumps(&running["avg_tx"]), "0");
-    assert!(running["duration"].as_f64().unwrap() < 2.0);
-    // over at once, as tests/test_tools.py does: at 1000 it needed 2 ms between the two requests,
-    // which a fast machine does not take
-    shared.device().speedtest_speedup = 1e6;
+    assert!(running["duration"].as_f64().unwrap() < f64::from(MARGIN));
+    // a shorter one, started long ago: over
+    assert_eq!(
+        get("action=start&ticket=7&duration=2&direction=rx")?.body,
+        success
+    );
+    if let Some(test) = &mut shared.device().speedtest {
+        test.start -= 1000.0;
+    }
     let over = get("action=status&ticket=7")?;
     let theirs = python(SPEEDTESTS, "[7, 0.0, 1000.0, 1.0, 2, \"rx\"]\n")?;
     assert_eq!(over.body, theirs.trim_end());
@@ -474,6 +493,7 @@ fn the_speed_test_answers_as_the_pythons() -> R<()> {
         "sptest:start",
         "sptest:status",
         "sptest:status",
+        "sptest:start",
         "sptest:status",
     ]);
     events.extend(["sptest:stop", "sptest:status", "sptest:start"]);
@@ -491,7 +511,14 @@ for line in sys.stdin:
     print(json.dumps(airview_payload(*json.loads(line))))
 "#;
 
-/// Matrix rows E01-REQ-32.8, 32.9 and 28, through the command line's `--airview-period`.
+/// Not a check: the simulator that the next test runs as a process.
+#[test]
+fn a_simulator_of_its_own() {
+    simulator_of_its_own();
+}
+
+/// Matrix rows E01-REQ-32.8, 32.9 and 28, through the command line's `--airview-period`; the
+/// control API moves the time of the last read.
 #[test]
 fn airview_reads_a_new_frame_each_period_and_repeats_it_meanwhile() -> R<()> {
     let frames = python(
@@ -499,10 +526,17 @@ fn airview_reads_a_new_frame_each_period_and_repeats_it_meanwhile() -> R<()> {
         "[1, 5745, 20]\n[2, 5745, 20]\n[3, 5745, 20]\n[4, 5745, 20]\n",
     )?;
     let frames: Vec<&str> = frames.lines().collect();
-    let at = command_line("127.0.0.194", &["--airview-period", "0.5"])?;
-    let session = login(&at)?;
-    let read = || request(&at, "GET", "/airviewdata.cgi", "", Some(&session));
-    sleep(ms(600));
+    let ip = "127.0.0.194";
+    let flags = ["--bind", ip, "--restart", "0", "--airview-period", "1000"];
+    let process = Process::start(&format!("{ip}:{PORT}"), &flags, &[])?;
+    let at = process.at.as_str();
+    let session = login(at)?;
+    let read = || request(at, "GET", "/airviewdata.cgi", "", Some(&session));
+    let last_read = |seconds_ago: f64| -> R<()> {
+        let body = json!({"set": {"airview_at": clock::now() - seconds_ago}});
+        state_text(at, Some(&body.to_string())).map(|_| ())
+    };
+    last_read(1000.0)?;
     let first = read()?;
     let again = read()?;
     assert_eq!(
@@ -511,32 +545,35 @@ fn airview_reads_a_new_frame_each_period_and_repeats_it_meanwhile() -> R<()> {
     );
     assert_eq!(first.body, frames[0]);
     assert_eq!(again.bytes, first.bytes, "within the period: the same read");
-    sleep(ms(600));
+    last_read(1000.0 - f64::from(MARGIN))?;
+    assert_eq!(read()?.body, frames[0], "still within the period");
+    last_read(1000.0)?;
     assert_eq!(read()?.body, frames[1]);
-    sleep(ms(1600));
+    last_read(1e6)?;
     assert_eq!(read()?.body, frames[2], "one step per read, however long");
 
     // the management radio has it: an empty body
     let provmode = |action: &str| {
         let form = format!("action={action}");
-        request(&at, "POST", "/api/provmode", &form, Some(&session))
+        request(at, "POST", "/api/provmode", &form, Some(&session))
     };
+    last_read(1000.0)?;
     assert_eq!(provmode("start")?.body, r#"{"ok": true}"#);
-    sleep(ms(300));
     let empty = read()?;
     assert_eq!(
         (empty.body.as_str(), empty.header("Content-Type")),
         ("", Some("application/json; charset=utf-8"))
     );
     assert_eq!(provmode("stop")?.body, r#"{"ok": true}"#);
-    sleep(ms(300));
     assert_eq!(read()?.body, frames[3]);
 
     // airView off: the last read again, however long
-    save(&at, &session, &[("airview.status", "disabled")])?;
-    sleep(ms(600));
+    let form = writecfg_form(at, &session, &[("airview.status", "disabled")], false)?;
+    let saved = request(at, "POST", "/writecfg.cgi", &form, Some(&session))?;
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    last_read(1e6)?;
     assert_eq!(read()?.body, frames[3]);
-    assert_eq!(status_of(&at, &session)?["services"]["airview"], 0);
+    assert_eq!(status_of(at, &session)?["services"]["airview"], 0);
     Ok(())
 }
 
@@ -612,9 +649,13 @@ fn the_survey_scans_then_completes_and_a_kicked_station_comes_back() -> R<()> {
         let path = format!("/survey.json.cgi?update={update}");
         request(&at, "GET", &path, "", Some(&session))
     };
-    assert_eq!(survey("")?.body, scanning);
+    let scan = || shared.device().survey_until;
+    let (first, a_second) = sets(|| survey(""), scan, 1.0)?;
+    assert!(a_second, "{:?}", scan());
+    assert_eq!(first.body, scanning);
+    shared.device().survey_until = Some(later());
     assert_eq!(survey("last")?.body, scanning);
-    sleep(ms(1100));
+    shared.device().survey_until = Some(clock::now());
     assert_eq!(survey("last")?.body, completed);
     let reply = request(
         &at,
@@ -636,8 +677,8 @@ fn the_survey_scans_then_completes_and_a_kicked_station_comes_back() -> R<()> {
     ] {
         assert_eq!(kick(form)?.body, invalid, "{form}");
     }
-    let station = |at: &str| -> R<i64> {
-        let status = status_of(at, &session)?;
+    let station = || -> R<i64> {
+        let status = status_of(&at, &session)?;
         let count = status["wireless"]["count"].as_i64().unwrap();
         assert_eq!(
             status["wireless"]["sta"].as_array().unwrap().len() as i64,
@@ -645,21 +686,24 @@ fn the_survey_scans_then_completes_and_a_kicked_station_comes_back() -> R<()> {
         );
         Ok(count)
     };
-    assert_eq!(station(&at)?, 1);
-    assert_eq!(
-        kick("staif=ath0&staid=68:d7:9a:11:22:33")?.body,
-        r#"{"ok": true}"#
-    );
-    assert_eq!(station(&at)?, 0);
-    sleep(ms(3100));
-    assert_eq!(station(&at)?, 1, "back 3 s later");
+    const MAC: &str = "68:D7:9A:11:22:33";
+    let away = || shared.device().kicked_until.get(MAC).copied();
+    let back = |time: f64| shared.device().kicked_until.insert(MAC.to_owned(), time);
+    assert_eq!(station()?, 1);
+    for form in [
+        "staif=ath0&staid=68:d7:9a:11:22:33",
+        "staif=ath0&staid=ff:ff:ff:ff:ff:ff",
+    ] {
+        let (kicked, for_3_s) = sets(|| kick(form), away, 3.0)?;
+        assert!(for_3_s, "{:?}", away());
+        assert_eq!(kicked.body, r#"{"ok": true}"#);
+        back(later());
+        assert_eq!(station()?, 0);
+        back(clock::now());
+        assert_eq!(station()?, 1, "back once its time comes");
+    }
     assert_eq!(kick("staif=ath0&staid=AA:BB")?.body, r#"{"ok": true}"#);
-    assert_eq!(station(&at)?, 1);
-    assert_eq!(
-        kick("staif=ath0&staid=ff:ff:ff:ff:ff:ff")?.body,
-        r#"{"ok": true}"#
-    );
-    assert_eq!(station(&at)?, 0);
+    assert_eq!(station()?, 1);
     assert_eq!(
         request(&at, "GET", "/stakick.cgi", "", Some(&session))?.status,
         404
@@ -669,14 +713,11 @@ fn the_survey_scans_then_completes_and_a_kicked_station_comes_back() -> R<()> {
         dev.events,
         [
             "kick:68:D7:9A:11:22:33",
-            "kick:AA:BB",
-            "kick:FF:FF:FF:FF:FF:FF"
+            "kick:FF:FF:FF:FF:FF:FF",
+            "kick:AA:BB"
         ]
     );
-    assert_eq!(
-        dev.kicked_until.keys().collect::<Vec<_>>(),
-        ["68:D7:9A:11:22:33"]
-    );
+    assert_eq!(dev.kicked_until.keys().collect::<Vec<_>>(), [MAC]);
     Ok(())
 }
 
@@ -1058,7 +1099,7 @@ print(json.dumps(d.leases()))
 fn the_listings_over_http_and_a_rule_the_python_cannot_list() -> R<()> {
     let mut m = make("127.0.0.196");
     m.mode = "router";
-    let (_, address) = start(m)?;
+    let (shared, address) = start(m)?;
     let at = address.to_string();
     let session = login(&at)?;
     let get = |path: &str| request(&at, "GET", path, "", Some(&session));
@@ -1087,7 +1128,7 @@ fn the_listings_over_http_and_a_rule_the_python_cannot_list() -> R<()> {
         off,
         "Port forwarding is disabled, unable to show the port forwarding rules."
     );
-    save(&at, &session, ROUTER_RULES)?;
+    save(&shared, &at, &session, ROUTER_RULES)?;
     compare()?;
     assert!(get("/api/firewall/user-rules")?.body.contains("\n    0     0 DROP       tcp  --  eth0   *       0.0.0.0/0            0.0.0.0/0            tcp dpt:22\n"));
     assert!(get("/api/dhcp-server/leases")?.body.contains(
@@ -1095,7 +1136,12 @@ fn the_listings_over_http_and_a_rule_the_python_cannot_list() -> R<()> {
     ));
 
     // a router rule without --protocol: the Python's TypeError, no answer
-    save(&at, &session, &[("iptables.20.cmd", "-A FIREWALL -j DROP")])?;
+    save(
+        &shared,
+        &at,
+        &session,
+        &[("iptables.20.cmd", "-A FIREWALL -j DROP")],
+    )?;
     assert!(unanswered(
         &at,
         "GET",
@@ -1107,7 +1153,7 @@ fn the_listings_over_http_and_a_rule_the_python_cannot_list() -> R<()> {
 
     let mut bridge = vec![("netmode", "bridge"), ("iptables.20.status", "disabled")];
     bridge.extend(BRIDGE_RULES);
-    save(&at, &session, &bridge)?;
+    save(&shared, &at, &session, &bridge)?;
     compare()?;
     let rules = get("/api/firewall/user-rules")?.body;
     assert!(rules.starts_with(
@@ -1136,11 +1182,15 @@ fn pppoe_info_and_its_restart() -> R<()> {
         ("ppp.1.name", "customer"),
         ("ppp.1.password", "wrong"),
     ];
-    save(&at, &session, &ppp)?;
+    save(&shared, &at, &session, &ppp)?;
     assert_eq!(info()?.body, r#"{"error": "Not connected"}"#);
     ppp.push(("ppp.1.password", "secret"));
-    save(&at, &session, &ppp)?;
-    sleep(ms(1100));
+    // it connects a second after the restart
+    let connects = || Some(shared.device().ppp_up_at);
+    let applied = || save(&shared, &at, &session, &ppp);
+    let ((), a_second_later) = sets(applied, connects, RESTART + 1.0)?;
+    assert!(a_second_later, "{:?}", connects());
+    assert_eq!(info()?.body, r#"{"error": "Not connected"}"#);
     let session_of = |duration: i64| {
         dumps(
             &json!({"interfaces": [{"device": "ppp0", "name": "customer",
@@ -1151,15 +1201,23 @@ fn pppoe_info_and_its_restart() -> R<()> {
                                       "out_packets": 115}]}),
         )
     };
-    let up = info()?;
-    let duration = up.json()?["interfaces"][0]["duration"].as_i64().unwrap();
-    assert!((0..3).contains(&duration), "{}", up.body);
-    assert_eq!(up.body, session_of(duration));
-    let restart = request(&at, "POST", "/api/pppoe/restart", "", Some(&session))?;
-    assert_eq!(restart.body, r#"{"ok": true}"#);
+    let connected = || -> R<()> {
+        shared.device().ppp_up_at = clock::now() - 100.0;
+        let up = info()?;
+        let duration = up.json()?["interfaces"][0]["duration"].as_i64().unwrap();
+        let times = 100..100 + i64::from(MARGIN);
+        assert!(times.contains(&duration), "{}", up.body);
+        assert_eq!(up.body, session_of(duration));
+        Ok(())
+    };
+    connected()?;
+    let restart = || request(&at, "POST", "/api/pppoe/restart", "", Some(&session));
+    let (restarting, a_second) = sets(restart, connects, 1.0)?;
+    assert!(a_second, "{:?}", connects());
+    assert_eq!(restarting.body, r#"{"ok": true}"#);
+    shared.device().ppp_up_at = later();
     assert_eq!(info()?.body, r#"{"error": "Not connected"}"#);
-    sleep(ms(1100));
-    assert_eq!(info()?.body, session_of(0));
+    connected()?;
     let reply = request(&at, "GET", "/api/pppoe/restart", "", Some(&session))?;
     assert_eq!(reply.status, 404);
     assert_eq!(shared.device().events, ["saved", "saved", "pppoe-restart"]);
@@ -1221,8 +1279,7 @@ fn the_country_and_uisp_as_the_pythons() -> R<()> {
         post("/api/regdomain/country", "ccode=724")?.body,
         r#"{"ok": true}"#
     );
-    assert!(silent(&at), "it restarts");
-    sleep(ms(500));
+    restarted(&shared, &at, 1.0)?;
     let config = get("/getcfg.cgi")?.body;
     assert!(config.contains("\nradio.countrycode=724\n"));
     assert!(config.contains("\nradio.1.countrycode=724\n"));

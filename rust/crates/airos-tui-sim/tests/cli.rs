@@ -18,10 +18,13 @@ struct Case {
     stderr: String,
 }
 
-fn cases() -> Result<Vec<Case>, String> {
+fn golden() -> Result<Value, String> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/cli.json");
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    let golden: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+fn cases(golden: &Value) -> Result<Vec<Case>, String> {
     let texts = |v: &Value| -> Vec<String> {
         v.as_array()
             .map(|a| {
@@ -53,7 +56,8 @@ fn cases() -> Result<Vec<Case>, String> {
 
 #[test]
 fn every_golden_command_line_answers_as_python() {
-    let cases = cases().unwrap();
+    let golden = golden().unwrap();
+    let cases = cases(&golden).unwrap();
     assert!(cases.len() > 80, "the goldens are missing cases");
     let mut wrong = Vec::new();
     for case in &cases {
@@ -79,12 +83,13 @@ fn every_golden_command_line_answers_as_python() {
         cases.len(),
         wrong.join("\n")
     );
-    the_rust_only_checks_answer_as_argparse_errors();
+    the_rust_only_checks_answer_as_argparse_errors(&golden["defaults"]["port"]);
 }
 
-/// `--bind`, the journal and the listener, which the Python lacks; in the same test
-/// as the goldens, since the language is process-wide.
-fn the_rust_only_checks_answer_as_argparse_errors() {
+/// `--bind`, the journal and the listener, which the Python lacks, and with them the default
+/// `--port`, which must be the Python's (E01-REQ-57.3); in the same test as the goldens, since the
+/// language is process-wide.
+fn the_rust_only_checks_answer_as_argparse_errors(default_port: &Value) {
     let env = |name: &str| (name == "COLUMNS").then(|| "80".to_owned());
     let line = |args: &[&str]| {
         let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
@@ -121,6 +126,16 @@ fn the_rust_only_checks_answer_as_argparse_errors() {
         (
             1,
             "Cannot listen at 127.0.0.170:70000: bind(): port must be 0-65535.".into()
+        )
+    );
+    // (an address that cannot be: it tells its default port, and opens none)
+    assert_eq!(
+        line(&["--lang", "en", "--bind", "127.0.0.256"]),
+        (
+            1,
+            format!(
+                "Cannot listen at 127.0.0.256:{default_port}: [Errno -2] Name or service not known"
+            )
         )
     );
 }

@@ -13,7 +13,11 @@
 # (AD-28), rust-anything's `build` and `diff` of every unit crate against its recorded cases (needs
 # the runner's python3), `map --check`, and that no `enable` block of rust-anything is committed
 # (AD-23). It never runs `gate`, whose held-out step draws from the clock (INV-2): the builder runs
-# it locally.
+# it locally. At its end, with the Python that the Rust simulator reproduces (3.15.3, the goldens'
+# own; the steps before run on the runner's), it checks that the command line's goldens still match
+# airos_simulator/cli.py, and sends the same random requests to both simulators
+# (tests/compare_sims.py): the same devices at every push, so a red run is the change's doing. Then
+# it sees that comparison fail, with another password in the Rust one.
 #
 # The actions are pinned to their commits (their version, beside them).
 name: Tests
@@ -193,3 +197,16 @@ jobs:
           done
       - name: rust-anything map --check
         run: rust-anything map --check
+      - name: The Python that the Rust simulator reproduces, for the steps below
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15.3"
+      - name: The command line's goldens are what airos_simulator/cli.py says
+        run: python rust/crates/airos-tui-sim/tests/golden/capture.py --check
+      - name: Both simulators answer the same random requests alike
+        run: python -u tests/compare_sims.py --seed 0 --devices 200
+      - name: The comparison fails when one of them has another password
+        run: |
+          status=0
+          python -u tests/compare_sims.py --devices 1 --rust-flags "--password other" || status=$?
+          [ "$status" -eq 1 ]  # 0: no difference seen; 2: it could not compare

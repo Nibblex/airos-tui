@@ -1,15 +1,23 @@
 """Captures cli.json, the golden command lines of airos-tui-simulator, from the Python one.
 
-    python3 rust/crates/airos-tui-sim/tests/golden/capture.py
+    python3 rust/crates/airos-tui-sim/tests/golden/capture.py [--check]
 
 Run it with Python 3.15.3 (the version the goldens record; Python 3.12's argparse words its
-choices differently). Each case runs airos_simulator.cli.main in a process of its own, with
-argparse's prog "airos-tui-simulator", its output on pipes (no colors, no terminal width) and
-only the environment the case gives. The Rust binary's own flags (--journal, --control, --bind,
---sim-passwords) are added to the parser as C1 places them, after --seed, with their texts from
-the Rust catalog, so that the usage and the help are the ones the Rust binary must print. A case
-that would start the simulator fails the capture.
+choices differently). With --check it writes nothing: it exits with 1, naming the cases, when
+cli.json is not what it would capture (airos_simulator/cli.py has changed since), and with 2 on
+another Python than the one cli.json records. CI runs it.
+
+"defaults" is what the Python's parser gives with no argument: the help tells some of them, as text
+of its own, so a default could change and every case stay as it was.
+
+Each case runs airos_simulator.cli.main in a process of its own, with argparse's prog
+"airos-tui-simulator", its output on pipes (no colors, no terminal width) and only the environment
+the case gives. The Rust binary's own flags (--journal, --control, --bind, --sim-passwords) are
+added to the parser as C1 places them, after --seed, with their texts from the Rust catalog, so that
+the usage and the help are the ones the Rust binary must print. A case that would start the
+simulator fails the capture.
 """
+import argparse
 import json
 import os
 import subprocess
@@ -35,6 +43,9 @@ def tr(message):
 parse_args = argparse.ArgumentParser.parse_args
 
 def with_rust_flags(self, args=None, namespace=None):
+    if args == ["DEFAULTS"]:                       # (no case: the Python's own flags alone)
+        print(json.dumps(vars(parse_args(self, []))))
+        raise SystemExit
     self.add_argument("--journal", metavar=tr("FILE"), help=tr(
         "write the journal of the requests to FILE: a line of JSON each (for the tests)"))
     self.add_argument("--control", action="store_true",
@@ -108,13 +119,50 @@ def run(args, env):
             "code": r.returncode, "stdout": r.stdout, "stderr": r.stderr}
 
 
+def captured():
+    defaults = json.loads(run(["DEFAULTS"], {})["stdout"])
+    return {"python": sys.version.split()[0], "defaults": defaults,
+            "cases": [run(args, env) for args, env in CASES]}
+
+
+def check():
+    """cli.json against what it would be now: the exit code."""
+    with open(OUT, encoding="utf-8") as f:
+        golden = json.load(f)
+    if golden["python"] != sys.version.split()[0]:
+        print(f"{OUT} is Python {golden['python']}'s, and this is {sys.version.split()[0]}")
+        return 2
+    now = captured()
+    wrong = [f"--{name.replace('_', '-')}: the default is {now['defaults'].get(name)!r}, and the "
+             f"golden one {golden['defaults'].get(name)!r}"
+             for name in {**golden["defaults"], **now["defaults"]}
+             if golden["defaults"].get(name, ...) != now["defaults"].get(name, ...)]
+    for old, new in zip(golden["cases"], now["cases"]):
+        parts = [part for part in old if old[part] != new[part]]
+        if parts:
+            wrong.append(f"{new['args']} {new['env']}: another {', '.join(parts)}")
+    if len(golden["cases"]) != len(now["cases"]):
+        wrong.append(f"{len(golden['cases'])} cases, and {len(now['cases'])} now")
+    for line in wrong:
+        print(line)
+    print(f"{len(now['cases'])} cases and {len(now['defaults'])} defaults: "
+          + (f"{len(wrong)} differ from {OUT}; capture them again, and bring the Rust simulator to "
+             "them" if wrong else "as the goldens"))
+    return 1 if wrong else 0
+
+
 def main():
-    cases = [run(args, env) for args, env in CASES]
-    golden = {"python": sys.version.split()[0], "cases": cases}
+    ap = argparse.ArgumentParser(description="Capture cli.json from the Python simulator.")
+    ap.add_argument("--check", action="store_true",
+                    help="write nothing: exit with 1 if cli.json is not what it would capture")
+    if ap.parse_args().check:
+        return check()
+    golden = captured()
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(json.dumps(golden, indent=1, ensure_ascii=False) + "\n")
-    print(f"{len(cases)} cases from Python {golden['python']} in {OUT}")
+    print(f"{len(golden['cases'])} cases from Python {golden['python']} in {OUT}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

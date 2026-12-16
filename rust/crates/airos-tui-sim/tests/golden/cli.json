@@ -1,5 +1,31 @@
 {
  "python": "3.15.3",
+ "defaults": {
+  "airos": 8,
+  "port": 8080,
+  "user": "ubnt",
+  "password": "ubnt",
+  "restart": 8.0,
+  "test_time": 180,
+  "mode": "bridge",
+  "mgmt_ip": null,
+  "dhcp_ip": "127.0.0.77",
+  "advanced": false,
+  "station": false,
+  "web_follow": false,
+  "discovery": null,
+  "announce": null,
+  "announce_every": 60.0,
+  "emergency": null,
+  "fw_update": null,
+  "no_setup_wizard": false,
+  "first_setup": false,
+  "factory_password": false,
+  "airview_period": 1.0,
+  "verbose": false,
+  "lang": null,
+  "seed": null
+ },
  "cases": [
   {
    "args": [

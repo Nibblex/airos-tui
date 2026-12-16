@@ -10,7 +10,7 @@ mod common;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::thread::sleep;
+use std::thread::{scope, sleep};
 use std::time::Duration;
 
 use airos_tui_sim::clock;
@@ -786,7 +786,12 @@ impl Both {
 
     /// The answer both give to a request; an error when they differ, or their devices after it.
     fn ask(&mut self, ask: Ask) -> R<String> {
-        let (ours, theirs) = (self.ours.ask(&ask)?, self.theirs.ask(&ask)?);
+        let (ours, theirs) = (&mut self.ours, &mut self.theirs);
+        let (ours, theirs) = scope(|both| {
+            let theirs = both.spawn(|| theirs.ask(&ask));
+            (ours.ask(&ask), theirs.join())
+        });
+        let (ours, theirs) = (ours?, theirs.map_err(|_| "a thread panicked")??);
         let body = String::from_utf8_lossy(&ask.body);
         let body: String = body.chars().take(200).collect();
         let what = format!("{} {} {body}", ask.method, ask.path);
@@ -1200,21 +1205,26 @@ fn reboot(both: &mut Both) -> R<()> {
     Ok(())
 }
 
-#[test]
-fn every_request_is_answered_as_the_pythons() -> R<()> {
-    for (ours, theirs, mode, station) in [
-        ("127.0.0.165", "127.0.0.166", "bridge", false),
-        ("127.0.0.167", "127.0.0.168", "router", true),
-    ] {
-        let mut both = Both::start(ours, theirs, mode, station)?;
-        sessions(&mut both)?;
-        pages(&mut both)?;
-        countries(&mut both)?;
-        status(&mut both)?;
-        changes(&mut both)?;
-        pppoe(&mut both)?;
-        reboot(&mut both)?;
-        assert!(both.asked > 300, "{} requests", both.asked);
-    }
+/// Every list above, to a device of each simulator at these addresses.
+fn every_request(ours: &str, theirs: &str, mode: &str, station: bool) -> R<()> {
+    let mut both = Both::start(ours, theirs, mode, station)?;
+    sessions(&mut both)?;
+    pages(&mut both)?;
+    countries(&mut both)?;
+    status(&mut both)?;
+    changes(&mut both)?;
+    pppoe(&mut both)?;
+    reboot(&mut both)?;
+    assert!(both.asked > 300, "{} requests", both.asked);
     Ok(())
+}
+
+#[test]
+fn every_request_to_a_bridge_is_answered_as_the_pythons() -> R<()> {
+    every_request("127.0.0.165", "127.0.0.166", "bridge", false)
+}
+
+#[test]
+fn every_request_to_a_routers_station_is_answered_as_the_pythons() -> R<()> {
+    every_request("127.0.0.167", "127.0.0.168", "router", true)
 }

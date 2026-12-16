@@ -4,9 +4,8 @@
 mod common;
 
 use std::os::unix::fs::PermissionsExt;
-use std::thread::sleep;
-use std::time::Duration;
 
+use airos_tui_sim::clock;
 use airos_tui_sim::device::Int;
 use airos_tui_sim::journal::Journal;
 use common::*;
@@ -154,9 +153,8 @@ fn while_restarting_requests_close_with_no_answer_and_are_journaled() -> R<()> {
     let dir = scratch("restart")?;
     let path = dir.join("journal.jsonl");
     let mut m = make("127.0.0.162");
-    m.restart = 1.5;
     m.journal = Some(Journal::create(&path).unwrap());
-    let (_, address) = start(m)?;
+    let (shared, address) = start(m)?;
     let at = address.to_string();
     let session = login(&at)?;
     let form = writecfg_form(&at, &session, &[("wireless.1.ssid", "South")], false)?;
@@ -178,7 +176,7 @@ fn while_restarting_requests_close_with_no_answer_and_are_journaled() -> R<()> {
     assert_eq!(last[0]["body_sha256"], Value::Null);
     assert_eq!(last[0]["form"], serde_json::json!([]));
     assert_eq!(last[1]["body_size"], Value::Null);
-    sleep(Duration::from_millis(1600));
+    restarted(&shared, &at, 1.0)?;
     assert_eq!(request(&at, "GET", "/", "", None)?.status, 200);
     std::fs::remove_dir_all(dir).unwrap();
     Ok(())
@@ -187,17 +185,24 @@ fn while_restarting_requests_close_with_no_answer_and_are_journaled() -> R<()> {
 #[test]
 fn test_mode_not_confirmed_goes_back_to_the_saved_configuration() -> R<()> {
     let mut m = make("127.0.0.163");
-    m.restart = 0.3;
-    m.test_secs = Int::Small(1);
+    m.test_secs = Int::Small(60);
     let (shared, address) = start(m)?;
     let at = address.to_string();
     let session = login(&at)?;
     let form = writecfg_form(&at, &session, &[("wireless.1.ssid", "South")], true)?;
+    let before = clock::now();
     assert_eq!(
         request(&at, "POST", "/writecfg.cgi", &form, Some(&session))?.status,
         200
     );
-    sleep(Duration::from_millis(400));
+    // the test time counts from the end of the restart
+    let (until, length) = (shared.device().test_until, RESTART + 60.0);
+    let times = before + length..=clock::now() + length;
+    assert!(
+        until.is_some_and(|until| times.contains(&until)),
+        "{until:?}"
+    );
+    restarted(&shared, &at, 1.0)?;
     let config = request(&at, "GET", "/getcfg.cgi", "", Some(&session))?;
     assert!(config.body.contains("wireless.1.ssid=South\n"));
     assert_eq!(config.header("X-Cfg-Modified"), Some("0"));
@@ -206,10 +211,11 @@ fn test_mode_not_confirmed_goes_back_to_the_saved_configuration() -> R<()> {
         (mode["active"].clone(), mode["countdown_started"].clone()),
         (1.into(), 1.into())
     );
-    sleep(Duration::from_millis(1000));
+    assert_eq!(shared.device().events, ["test-start"]);
     // the first request after the test time ends it: no answer while it restarts
+    shared.device().test_until = Some(clock::now());
     assert_eq!(exchange(&at, b"GET / HTTP/1.1\r\n\r\n"), Ok(Vec::new()));
-    sleep(Duration::from_millis(400));
+    restarted(&shared, &at, 1.0)?;
     let config = request(&at, "GET", "/getcfg.cgi", "", Some(&session))?.body;
     assert!(config.contains("wireless.1.ssid=North-Tower\n"), "{config}");
     assert!(config.contains("users.1.password=-\n"));
@@ -221,7 +227,6 @@ fn test_mode_not_confirmed_goes_back_to_the_saved_configuration() -> R<()> {
 #[test]
 fn a_moved_management_ip_gets_a_listener_and_the_old_one_goes_silent() -> R<()> {
     let mut m = make("127.0.0.1");
-    m.restart = 0.3;
     m.mgmt_ip = Some("127.0.0.164");
     let (shared, address) = start(m)?;
     let old = address.to_string();
@@ -232,8 +237,8 @@ fn a_moved_management_ip_gets_a_listener_and_the_old_one_goes_silent() -> R<()> 
         request(&old, "POST", "/writecfg.cgi", &form, Some(&session))?.status,
         200
     );
-    sleep(Duration::from_millis(400));
     let new = format!("127.0.0.165:{PORT}");
+    restarted(&shared, &new, 1.0)?;
     assert_eq!(request(&new, "GET", "/", "", None)?.status, 200);
     assert_eq!(exchange(&old, b"GET / HTTP/1.1\r\n\r\n"), Ok(Vec::new()));
     let form = writecfg_form(&new, &session, &[("netconf.3.ip", "192.0.2.5")], false)?;
@@ -241,7 +246,7 @@ fn a_moved_management_ip_gets_a_listener_and_the_old_one_goes_silent() -> R<()> 
         request(&new, "POST", "/writecfg.cgi", &form, Some(&session))?.status,
         200
     );
-    sleep(Duration::from_millis(400));
+    restarted(&shared, &new, 1.0)?;
     assert_eq!(exchange(&new, b"GET / HTTP/1.1\r\n\r\n"), Ok(Vec::new()));
     let listeners = shared.listeners();
     assert_eq!(

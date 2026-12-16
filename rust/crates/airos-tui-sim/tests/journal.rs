@@ -27,8 +27,9 @@ use serde_json::{Value, json};
 
 /// This suite's port, on addresses that the crate's other suites use with theirs.
 const JOURNAL_PORT: i64 = PORT + 10;
-/// The pairs of each test of the order under load.
-const PAIRS: usize = 3000;
+/// The pairs of each test of the order under load; and the few of a run whose requests go late
+/// (`AIROS_SIM_TEST_LATE`), which would take hours with them all.
+const PAIRS: (usize, usize) = (3000, 6);
 
 /// The simulator of `make` at this suite's port, with its journal at `path`.
 fn journaled(make: Make<'_>, path: &Path) -> R<(Arc<Shared>, SocketAddr)> {
@@ -94,10 +95,15 @@ fn in_order(
     first: impl Fn(usize) -> R<()>,
     told: impl Fn(usize) -> Value,
 ) -> R<()> {
+    let pairs = if lateness()?.is_none() {
+        PAIRS.0
+    } else {
+        PAIRS.1
+    };
     let busy = Busy::start()?;
     let mut journal = Tail::new(path)?;
     let (mut late, mut all) = (0, Vec::new());
-    for n in 0..PAIRS {
+    for n in 0..pairs {
         let before = all.len();
         first(n)?;
         if n % 2 == 0 {
@@ -112,8 +118,8 @@ fn in_order(
     drop(busy);
 
     let all = read_lines(path)?;
-    assert_eq!(all.len(), 2 * PAIRS, "one line each");
-    let swapped = (0..PAIRS)
+    assert_eq!(all.len(), 2 * pairs, "one line each");
+    let swapped = (0..pairs)
         .filter(|&n| {
             let says = |line: &Value, told: &Value| {
                 let told = told.as_object().into_iter().flatten();
@@ -126,7 +132,7 @@ fn in_order(
     assert_eq!(
         (late, swapped),
         (0, 0),
-        "reads that did not find their line, and pairs swapped, of {PAIRS}"
+        "reads that did not find their line, and pairs swapped, of {pairs}"
     );
     let counted = all.iter().zip(1..).all(|(line, seq)| line["seq"] == seq);
     assert!(counted, "`seq` is the order of the lines");

@@ -3,7 +3,8 @@
 //! other ones at each run without it.
 //!
 //! And what the recording in `rust/app-cases/` cannot compare: the keys whose values the clock
-//! decides, which its wildcards hide with their values (E01-REQ-41.2).
+//! decides, which its wildcards hide with their values (E01-REQ-41.2), the local time in two zones
+//! among them (E01-REQ-57.1), and how fast the byte counters grow (E01-REQ-57.2).
 
 mod common;
 
@@ -13,6 +14,8 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
+use airos_tui_sim::clock;
+use airos_tui_sim::server::Make;
 use common::*;
 use jiff::civil::DateTime;
 use serde_json::Value;
@@ -53,13 +56,15 @@ fn listening(ip: &str) -> R<String> {
     Err(format!("no simulator listens at {at}"))
 }
 
-/// `python3 airos_simulator/__main__.py --mgmt-ip IP --port SEED_PORT FLAGS`.
-fn python_simulator(ip: &str, flags: &[&str]) -> R<(Python, String)> {
+/// `python3 airos_simulator/__main__.py --mgmt-ip IP --port SEED_PORT FLAGS`, with these variables
+/// in its environment.
+fn python_simulator(ip: &str, flags: &[&str], env: &[(&str, &str)]) -> R<(Python, String)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let child = Command::new("python3")
         .arg(root.join("airos_simulator/__main__.py"))
         .args(["--mgmt-ip", ip, "--port", &SEED_PORT.to_string()])
         .args(flags)
+        .envs(env.iter().copied())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null()) // (it logs each connection that sends nothing)
@@ -126,7 +131,7 @@ type Drawn = fn(&str) -> R<Vec<String>>;
 /// both started with `flags`.
 fn both(python: &str, rust: &str, flags: &[&str], drawn: Drawn) -> R<(Vec<String>, Vec<String>)> {
     let ours = drawn(&rust_simulator(rust, flags)?)?;
-    let (_process, at) = python_simulator(python, flags)?;
+    let (_process, at) = python_simulator(python, flags, &[])?;
     Ok((drawn(&at)?, ours))
 }
 
@@ -202,9 +207,11 @@ fn any_integer_seed_draws_as_python() -> R<()> {
     Ok(())
 }
 
-/// The most seconds between the two simulators' clocks that the next test takes: no machine is
-/// that slow, and the hour that a change of the local time adds fits too.
-const MARGIN: i64 = 4 * 3600;
+/// Not a check: the simulator that the next test runs as a process, whose `TZ` is its own.
+#[test]
+fn a_simulator_of_its_own() {
+    simulator_of_its_own();
+}
 
 /// `/status.cgi` and `/test_mode.cgi` of an airOS 8 that tests a configuration with NTP on.
 fn testing(at: &str) -> R<[Value; 2]> {
@@ -241,16 +248,23 @@ fn apart(key: &str, a: &Value, b: &Value) -> Option<i64> {
     })
 }
 
-#[test]
-fn the_values_of_the_clock_have_the_pythons_keys_types_and_places() -> R<()> {
+/// The Python's `testing` and the Rust's, both with the local time of `zone`, must be equal but for
+/// the clock's values, and those less than `MARGIN` apart; gives the Python's local time.
+fn clocks(zone: &str) -> R<Value> {
     const IP: &str = "127.0.0.178";
     // (one after the other at the same address, which the status tells; a test that cannot end)
     let flags = ["--restart", "0", "--test-time", "86400"];
-    let python = {
-        let (_process, at) = python_simulator(IP, &flags)?;
-        testing(&at)?
+    let env = [("TZ", zone)];
+    let (python, at) = {
+        let (_process, at) = python_simulator(IP, &flags, &env)?;
+        (testing(&at)?, at)
     };
-    let rust = testing(&rust_simulator(IP, &flags)?)?;
+    let rust = {
+        let flags = [&["--mgmt-ip", IP], &flags[..]].concat();
+        let process = Process::start(&at, &flags, &env)?;
+        testing(&process.at)?
+    };
+    let time = python[0]["host"]["time"].clone();
     let clock: [&[&str]; 2] = [
         &[
             "/host/uptime",
@@ -273,13 +287,69 @@ fn the_values_of_the_clock_have_the_pythons_keys_types_and_places() -> R<()> {
             let ours = ours.ok_or(format!("no {pointer} in the Rust's"))?;
             let key = pointer.rsplit('/').next().unwrap_or_default();
             assert!(
-                apart(key, theirs, ours).is_some_and(|seconds| seconds <= MARGIN),
-                "{pointer}: {ours}, and the Python's {theirs}"
+                apart(key, theirs, ours).is_some_and(|seconds| seconds <= i64::from(MARGIN)),
+                "{zone}, {pointer}: {ours}, and the Python's {theirs}"
             );
             *ours = theirs.clone();
         }
         // everything else is equal, the order of the keys included
         assert_eq!(rust.to_string(), python.to_string());
+    }
+    Ok(time)
+}
+
+#[test]
+fn the_values_of_the_clock_have_the_pythons_keys_types_and_places() -> R<()> {
+    let west = clocks("America/Argentina/Buenos_Aires")?;
+    let east = clocks("Asia/Tokyo")?;
+    // (12 hours apart: without its zones, a machine would compare UTC twice)
+    let between = apart("time", &west, &east).ok_or("no local time")?;
+    let noon = 12 * 3600;
+    assert!(
+        (noon..=noon + i64::from(MARGIN)).contains(&between),
+        "{west} and {east}"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_byte_counters_grow_at_the_pythons_rates() -> R<()> {
+    /// The status of a device that started 1,000 seconds ago.
+    const STATUS: &str = r#"
+import json, time
+from airos_simulator.device import Device
+d = Device(8, "ubnt", "ubnt", 0.0, 180)
+d.boot = time.time() - 1000
+print(json.dumps(d.status()))
+"#;
+    let python: Value =
+        serde_json::from_str(&python(STATUS, "")?).map_err(|e| format!("the Python's: {e}"))?;
+    let (shared, at) = start(Make {
+        port: SEED_PORT,
+        ..make("127.0.0.179")
+    })?;
+    let at = at.to_string();
+    let session = login(&at)?;
+    shared.device().boot = clock::now() - 1000.0;
+    let rust = request(&at, "GET", "/status.cgi", "", Some(&session))?.json()?;
+    for pointer in [
+        "/wireless/sta/0/stats/rx_bytes",
+        "/wireless/sta/0/stats/tx_bytes",
+        "/interfaces/1/status/rx_bytes", // (ath0)
+        "/interfaces/1/status/tx_bytes",
+    ] {
+        // in bytes a second of the same answer's uptime, however late it comes
+        let rate = |status: &Value| -> R<f64> {
+            let up = status["host"]["uptime"].as_i64().ok_or("no uptime")? - 3 * 86400;
+            assert!(up >= 1000, "up for {up} s");
+            let bytes = status.pointer(pointer).and_then(Value::as_i64);
+            Ok(bytes.ok_or(format!("no {pointer}"))? as f64 / up as f64)
+        };
+        let (ours, theirs) = (rate(&rust)?, rate(&python)?);
+        assert!(
+            (ours / theirs - 1.0).abs() < 0.01,
+            "{pointer}: {ours} bytes/s, and the Python's {theirs}"
+        );
     }
     Ok(())
 }

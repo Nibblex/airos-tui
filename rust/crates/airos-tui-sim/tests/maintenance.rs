@@ -4,6 +4,9 @@
 //! factory password), the setup flags and the emergency notice (through the command line too),
 //! the passwords, the management radio, the factory reset and the support file; and the matchers
 //! written by hand against the Python simulator's regexes, through `python3 -I`.
+//!
+//! No request needs to arrive soon: a test ends each restart itself (`restarted`), and what takes
+//! real time, the download and the flash's timer, takes more than its requests may.
 
 mod common;
 
@@ -38,9 +41,7 @@ fn a_backup_goes_to_another_simulator_and_its_password_logs_in() -> R<()> {
     a.user = "admin";
     a.password = "Alpha-Pass-1";
     let (_, a) = start(a)?;
-    let mut b = make("127.0.0.171");
-    b.restart = 0.6;
-    let (shared_b, b) = start(b)?;
+    let (shared_b, b) = start(make("127.0.0.171"))?;
     let (a, b) = (a.to_string(), b.to_string());
     let sa = login_with(&a, "username=admin&password=Alpha-Pass-1")?;
     let backup = request(&a, "GET", "/cfg.cgi", "", Some(&sa))?;
@@ -57,7 +58,8 @@ fn a_backup_goes_to_another_simulator_and_its_password_logs_in() -> R<()> {
     let lines: Vec<&str> = backup.body.lines().collect();
     assert_eq!(lines[0], "### PART ###");
     let stamp: f64 = lines[1].strip_prefix("## ").unwrap().parse().unwrap();
-    assert!((stamp - clock::now()).abs() < 5.0, "{}", lines[1]);
+    let off = (stamp - clock::now()).abs();
+    assert!(off < f64::from(MARGIN), "{}", lines[1]);
     assert_eq!(lines[2], "##WA.v8.7.19");
     assert_eq!(lines[3], "#board.name=LiteBeam 5AC (simulated)");
     let second = 1 + lines[1..]
@@ -92,8 +94,7 @@ fn a_backup_goes_to_another_simulator_and_its_password_logs_in() -> R<()> {
     assert!(config.body.contains("users.1.name=admin\n"));
     let applied = request(&b, "POST", "/apply.cgi", "", Some(&sb))?;
     assert_eq!(applied.body, r#"{"code": 0}"#);
-    assert!(silent(&b));
-    sleep(ms(800));
+    restarted(&shared_b, &b, 1.0)?;
     let factory = request(&b, "POST", "/api/auth", "username=ubnt&password=ubnt", None)?;
     assert_eq!(factory.status, 403);
     let again = login_with(&b, "username=admin&password=Alpha-Pass-1")?;
@@ -183,17 +184,27 @@ fn a_download_releases_the_lock_while_it_lasts() -> R<()> {
     m.fw_update = Some("WA.v8.7.20");
     let (shared, address) = start(m)?;
     let at = address.to_string();
-    shared.device().fw_download_seconds = 1.5;
+    // (time for the two requests that come meanwhile)
+    shared.device().fw_download_seconds = 15.0;
     let session = login(&at)?;
     let (at2, sid, csrf) = (at.clone(), session.0.clone(), session.1.clone());
     let download = spawn(move || {
         let session = Session(sid, csrf);
         request(&at2, "POST", "/api/fw/download", "", Some(&session))
     });
-    sleep(ms(500));
+    let mut started = None;
+    for _ in 0..1200 {
+        started = shared.device().fw_download_started;
+        if started.is_some() {
+            break;
+        }
+        sleep(ms(25));
+    }
+    // half of it told as done already
+    shared.device().fw_download_started = started.map(|since| since - 7.5);
     let progress = request(&at, "POST", "/api/fw/download-progress", "", Some(&session))?;
     let done = progress.json()?["progress"].as_i64().unwrap();
-    assert!((1..=99).contains(&done), "{}", progress.body);
+    assert!((50..=99).contains(&done), "{}", progress.body);
     assert_eq!(status_of(&at, &session)?["host"]["fwversion"], "v8.7.19");
     let downloaded = download.join().unwrap()?;
     assert_eq!(downloaded.body, r#"{"ok": true}"#);
@@ -220,9 +231,7 @@ fn firmware(version: &[u8], third_party: bool) -> Vec<u8> {
 
 #[test]
 fn a_firmware_is_checked_flashed_and_runs_after_its_reboot() -> R<()> {
-    let mut m = make("127.0.0.176");
-    m.restart = 0.5;
-    let (shared, address) = start(m)?;
+    let (shared, address) = start(make("127.0.0.176"))?;
     let at = address.to_string();
     let session = login(&at)?;
     let none = r#"{"code": 1, "message": "No firmware to update"}"#;
@@ -265,9 +274,7 @@ fn a_firmware_is_checked_flashed_and_runs_after_its_reboot() -> R<()> {
     let flash = request(&at, "POST", "/fwflash.cgi", "do_update=1", Some(&session))?;
     assert_eq!(flash.body, r#"{"code": 0}"#);
     // no answer for restart × 3, then the new firmware, and the sessions gone
-    sleep(ms(600));
-    assert!(silent(&at));
-    sleep(ms(1100));
+    restarted(&shared, &at, 3.0)?;
     let old = request(&at, "GET", "/status.cgi", "", Some(&session))?;
     assert_eq!(old.status, 403);
     let session = login(&at)?;
@@ -282,11 +289,10 @@ fn a_firmware_is_checked_flashed_and_runs_after_its_reboot() -> R<()> {
 
 #[test]
 fn with_a_flash_delay_the_web_answers_until_the_timer_flashes() -> R<()> {
-    let mut m = make("127.0.0.177");
-    m.restart = 0.5;
-    let (shared, address) = start(m)?;
+    let (shared, address) = start(make("127.0.0.177"))?;
     let at = address.to_string();
-    shared.device().flash_delay = 0.5;
+    // (time for the request that comes meanwhile)
+    shared.device().flash_delay = 10.0;
     let session = login(&at)?;
     upload(
         &at,
@@ -298,28 +304,38 @@ fn with_a_flash_delay_the_web_answers_until_the_timer_flashes() -> R<()> {
     let flash = request(&at, "POST", "/fwflash.cgi", "do_update=1", Some(&session))?;
     assert_eq!(flash.body, r#"{"code": 0}"#);
     assert_eq!(status_of(&at, &session)?["host"]["fwversion"], "v8.7.19");
-    sleep(ms(900));
-    assert!(silent(&at));
-    sleep(ms(1500));
+    assert_eq!(shared.device().events, ["fw-uploaded"]);
+    for _ in 0..2400 {
+        if shared.device().events.len() > 1 {
+            break;
+        }
+        sleep(ms(25));
+    }
+    restarted(&shared, &at, 3.0)?;
     let session = login(&at)?;
     assert_eq!(status_of(&at, &session)?["host"]["fwversion"], "v8.7.20");
-    // the timer with no firmware left (discarded meanwhile) changes nothing
-    upload(
-        &at,
-        "/fwupl.cgi",
-        "fwfile",
-        &firmware(b"WA.v8.7.21", false),
-        &session,
-    )?;
+    assert_eq!(shared.device().events, ["fw-uploaded", "fw-flashed"]);
+    Ok(())
+}
+
+#[test]
+fn the_flash_timer_with_its_firmware_discarded_changes_nothing() -> R<()> {
+    let (shared, address) = start(make("127.0.0.168"))?;
+    let at = address.to_string();
+    // (time for the request that comes meanwhile)
+    shared.device().flash_delay = 10.0;
+    let session = login(&at)?;
+    let fw = firmware(b"WA.v8.7.21", false);
+    upload(&at, "/fwupl.cgi", "fwfile", &fw, &session)?;
     request(&at, "POST", "/fwflash.cgi", "do_update=1", Some(&session))?;
+    let flashes = clock::now() + 10.0;
     request(&at, "POST", "/fwflash.cgi", "discard=1", Some(&session))?;
-    sleep(ms(800));
-    assert_eq!(status_of(&at, &session)?["host"]["fwversion"], "v8.7.20");
-    let events = shared.device().events.clone();
-    assert_eq!(
-        events,
-        ["fw-uploaded", "fw-flashed", "fw-uploaded", "fw-discarded"]
-    );
+    assert!(clock::now() < flashes, "discarded too late to tell");
+    while clock::now() < flashes + 1.0 {
+        sleep(ms(100));
+    }
+    assert_eq!(status_of(&at, &session)?["host"]["fwversion"], "v8.7.19");
+    assert_eq!(shared.device().events, ["fw-uploaded", "fw-discarded"]);
     Ok(())
 }
 
@@ -342,7 +358,6 @@ fn countries() -> Value {
 #[test]
 fn the_first_setup_checks_its_form_in_the_pythons_order() -> R<()> {
     let mut m = make("127.0.0.178");
-    m.restart = 1.0;
     m.first_setup = true;
     let (shared, address) = start(m)?;
     let at = address.to_string();
@@ -426,8 +441,7 @@ fn the_first_setup_checks_its_form_in_the_pythons_order() -> R<()> {
     assert_eq!(setup.status, 200, "{}", setup.body);
     assert_eq!(setup.json()?["ccode"], 840);
     assert!(setup.header("Set-Cookie").is_some());
-    assert!(silent(&at));
-    sleep(ms(700));
+    restarted(&shared, &at, 0.5)?;
     let session = login_with(&at, "username=Operator&password=Secure-Key-2026x")?;
     let config = request(&at, "GET", "/getcfg.cgi", "", Some(&session))?.body;
     for line in [
@@ -472,7 +486,6 @@ fn a_first_setup_from_a_backup_waits_to_be_applied_or_discarded() -> R<()> {
     let sd = login_with(&donor, "username=keeper&password=Keeper-Pass-9")?;
     let backup = request(&donor, "GET", "/cfg.cgi", "", Some(&sd))?.body;
     let mut m = make("127.0.0.180");
-    m.restart = 0.6;
     m.first_setup = true;
     let (shared, address) = start(m)?;
     let at = address.to_string();
@@ -504,8 +517,7 @@ fn a_first_setup_from_a_backup_waits_to_be_applied_or_discarded() -> R<()> {
     let session = login_with(&at, &form)?;
     let applied = request(&at, "POST", "/apply.cgi", "", Some(&session))?;
     assert_eq!(applied.body, r#"{"code": 0}"#);
-    assert!(silent(&at));
-    sleep(ms(800));
+    restarted(&shared, &at, 1.0)?;
     let factory = request(
         &at,
         "POST",
@@ -542,7 +554,6 @@ fn a_factory_password_device_takes_a_backup_as_its_setup() -> R<()> {
     let sd = login_with(&donor, "username=owner&password=Owner-Pass-7")?;
     let backup = request(&donor, "GET", "/cfg.cgi", "", Some(&sd))?.body;
     let mut m = make("127.0.0.188");
-    m.restart = 0.6;
     m.factory_password = true;
     let (shared, address) = start(m)?;
     let at = address.to_string();
@@ -602,8 +613,7 @@ fn a_factory_password_device_takes_a_backup_as_its_setup() -> R<()> {
     setup(&at)?;
     let applied = request(&at, "POST", "/apply.cgi", "", Some(&session))?;
     assert_eq!(applied.body, r#"{"code": 0}"#);
-    assert!(silent(&at));
-    sleep(ms(800));
+    restarted(&shared, &at, 1.0)?;
     {
         let dev = shared.device();
         assert!(!dev.backup_loaded);
@@ -671,9 +681,8 @@ fn the_setup_flags_and_the_emergency_notice_as_make_server_sets_them() -> R<()> 
     let name = "\"ui_lang\": \"en_US\", \"product_name\": \"LiteBeam 5AC (simulated)\"";
     // --factory-password: set up, its web asks for a new administrator
     let mut m = make("127.0.0.181");
-    m.restart = 0.3;
     m.factory_password = true;
-    let (_, address) = start(m)?;
+    let (shared, address) = start(m)?;
     let at = address.to_string();
     let info = request(&at, "GET", "/api/info/public", "", None)?;
     assert_eq!(
@@ -689,16 +698,15 @@ fn the_setup_flags_and_the_emergency_notice_as_make_server_sets_them() -> R<()> 
     );
     let form = format!("device_setup=user&{creds}&new_username=Boss&new_password=Boss-Pass-1");
     login_with(&at, &form)?;
-    sleep(ms(300));
+    restarted(&shared, &at, 0.5)?;
     login_with(&at, "username=Boss&password=Boss-Pass-1")?;
     let info = request(&at, "GET", "/api/info/public", "", None)?;
     assert_eq!(info.body, format!("{{{name}, \"setup_complete\": true}}"));
 
     // --no-setup-wizard: no setup, and none after a reset
     let mut m = make("127.0.0.182");
-    m.restart = 0.3;
     m.setup_wizard = false;
-    let (_, address) = start(m)?;
+    let (shared, address) = start(m)?;
     let at = address.to_string();
     let plain = format!("{{{name}}}");
     assert_eq!(
@@ -713,7 +721,7 @@ fn the_setup_flags_and_the_emergency_notice_as_make_server_sets_them() -> R<()> 
     let session = login(&at)?;
     let reset = request(&at, "POST", "/reset.cgi", "reset=yes", Some(&session))?;
     assert_eq!(reset.body, r#"{"ok": true}"#);
-    sleep(ms(800));
+    restarted(&shared, &at, 2.0)?;
     assert_eq!(
         request(&at, "GET", "/api/info/public", "", None)?.body,
         plain
@@ -731,9 +739,8 @@ fn the_setup_flags_and_the_emergency_notice_as_make_server_sets_them() -> R<()> 
 
     // --emergency 0: the ping watchdog's notice, kept across a reboot until dismissed
     let mut m = make("127.0.0.184");
-    m.restart = 0.3;
     m.emergency = 0;
-    let (_, address) = start(m)?;
+    let (shared, address) = start(m)?;
     let at = address.to_string();
     let session = login(&at)?;
     let warnings = request(&at, "GET", "/api/warnings", "", Some(&session))?;
@@ -745,7 +752,7 @@ fn the_setup_flags_and_the_emergency_notice_as_make_server_sets_them() -> R<()> 
          false}}"
     );
     request(&at, "POST", "/reboot.cgi", "reboot=yes", Some(&session))?;
-    sleep(ms(800));
+    restarted(&shared, &at, 2.0)?;
     let session = login(&at)?;
     let warnings = request(&at, "GET", "/api/warnings", "", Some(&session))?.json()?;
     assert_eq!(warnings["emergReasonCode"], 0);
@@ -761,7 +768,6 @@ fn the_setup_flags_and_the_emergency_notice_as_make_server_sets_them() -> R<()> 
 #[test]
 fn passwords_the_management_radio_and_the_factory_reset() -> R<()> {
     let mut m = make("127.0.0.185");
-    m.restart = 1.0;
     m.password = "Start-Pass-1";
     let (shared, address) = start(m)?;
     let at = address.to_string();
@@ -799,15 +805,14 @@ fn passwords_the_management_radio_and_the_factory_reset() -> R<()> {
     let provmode = |form: &str| request(&at, "POST", "/api/provmode", form, Some(&session));
     assert_eq!(provmode("action=on")?.status, 404);
     assert_eq!(provmode("action=start")?.body, r#"{"ok": true}"#);
-    assert!(silent(&at));
-    sleep(ms(700));
+    restarted(&shared, &at, 0.5)?;
     let status = status_of(&at, &session)?;
     assert_eq!(status["provmode"]["status"], 2);
     let left = status["provmode"]["timeout"].as_i64().unwrap();
-    assert!((890..=900).contains(&left), "{left}");
+    assert!((900 - i64::from(MARGIN)..=900).contains(&left), "{left}");
     assert_eq!(status["services"]["airview"], 3);
     assert_eq!(provmode("action=stop")?.body, r#"{"ok": true}"#);
-    sleep(ms(700));
+    restarted(&shared, &at, 0.5)?;
     let status = status_of(&at, &session)?;
     assert_eq!(status["provmode"], json!({}));
     assert_eq!(status["services"]["airview"], 2);
@@ -817,8 +822,7 @@ fn passwords_the_management_radio_and_the_factory_reset() -> R<()> {
     assert_eq!(reset.status, 404);
     let reset = request(&at, "POST", "/reset.cgi", "reset=yes", Some(&session))?;
     assert_eq!(reset.body, r#"{"ok": true}"#);
-    assert!(silent(&at));
-    sleep(ms(2300));
+    restarted(&shared, &at, 2.0)?;
     assert_eq!(
         request(&at, "GET", "/status.cgi", "", Some(&session))?.status,
         403
@@ -908,7 +912,7 @@ fn the_support_file_is_the_tar_that_pythons_tarfile_writes() -> R<()> {
     let gz = &reply.bytes;
     assert_eq!(&gz[..4], b"\x1f\x8b\x08\x00"); // deflate, no name
     let mtime = u32::from_le_bytes([gz[4], gz[5], gz[6], gz[7]]);
-    assert!((f64::from(mtime) - clock::now()).abs() < 5.0);
+    assert!((f64::from(mtime) - clock::now()).abs() < f64::from(MARGIN));
     assert_eq!(&gz[8..10], &[0, 255]); // level 6, the system unknown
     let mut tar = Vec::new();
     flate2::read::GzDecoder::new(&gz[..])
@@ -945,8 +949,8 @@ fn the_support_file_is_the_tar_that_pythons_tarfile_writes() -> R<()> {
     // what each holds: the uptime, status.cgi as json.dumps(indent=1) writes it, the
     // configuration in use with its passwords masked
     let text = |i: usize| String::from_utf8(members[i].4.clone()).unwrap();
-    let uptime: i64 = text(1).strip_suffix('\n').unwrap().parse().unwrap();
-    assert!((0..10).contains(&uptime));
+    let uptime: i32 = text(1).strip_suffix('\n').unwrap().parse().unwrap();
+    assert!((0..MARGIN).contains(&uptime));
     let status = text(2);
     let redumped = python(
         "import json\nprint(json.dumps(json.loads(sys.stdin.read()), indent=1), end='')",

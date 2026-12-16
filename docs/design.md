@@ -355,6 +355,33 @@ rust-anything app replay . --build "$PWD/rust/target/debug/airos-tui-simulator -
 
 CI replays it against both.
 
+## Random requests to both simulators
+
+The recording holds one airOS 8 and the requests somebody thought of. `tests/compare_sims.py` covers
+the rest: it starts the Python simulator and the Rust one with the same random flags, sends both the
+same random requests and fails at the first answer that differs. A seed is a device, airOS 8 or
+airOS 6, with up to 80 requests: logins, every page, configurations with keys taken away or given
+odd values, firewall rules, uploads with odd boundaries and file names, test mode, resets, PPPoE,
+changes of address and port (and requests to the old and the new ones), and malformed HTTP. All the
+flags that change an answer are drawn but `--restart` and `--airview-period`, which are 0. Every
+byte is compared, with the exceptions that the script's docstring lists: above all, a value that the
+clock writes may be 5 minutes apart, and a `Content-Length` must be its own body's. Each simulator
+runs in a network namespace of its own (`unshare -rn`), so a configuration may ask for any address
+or port and nothing leaves the computer. It needs Python 3.15, which the Rust one reproduces: on
+another, the error pages of `http.server` differ.
+
+```sh
+(cd rust && cargo build -p airos-tui --bin airos-tui-simulator)
+python3 tests/compare_sims.py                        # what CI runs: seeds 0 to 199
+python3 tests/compare_sims.py --seed 1000 --devices 50
+python3 tests/compare_sims.py --seed 17 --devices 1  # one seed again: the same requests
+```
+
+A difference is told with its seed, its flags, the request, both answers and the command that
+repeats it. It is not corrected until the maintainer knows of it: the Python simulator may be the
+one to change. `--rust-flags "--password other"` gives a flag to the Rust one alone, to see the
+comparison fail, as CI does at each push.
+
 ## The suites on the Rust simulator
 
 The suites (`tests/test_*.py`) and the e2e scenarios start the Python simulator unless

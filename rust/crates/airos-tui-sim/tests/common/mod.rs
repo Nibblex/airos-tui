@@ -1,8 +1,14 @@
 //! What the in-process simulator tests share: starting one on 127.0.0.160 to 127.0.0.199 (INV-3;
-//! no Python suite uses them), in-process or through the command line, raw HTTP exchanges with
-//! it, its sessions, multipart bodies, the journal's lines, a scratch folder, the repository's
-//! `python3 -I` for the comparisons with the Python simulator, and a generator of cases. The
-//! helpers return errors rather than panic: clippy.toml lets only the tests themselves unwrap.
+//! no Python suite uses them), in-process, through the command line or as a process of its own, raw
+//! HTTP exchanges with it, its sessions, its restarts, multipart bodies, the journal's lines, a
+//! scratch folder, the repository's `python3 -I` for the comparisons with the Python simulator, and
+//! a generator of cases. The helpers return errors rather than panic: clippy.toml lets only the
+//! tests themselves unwrap.
+//!
+//! No test needs a request to arrive soon (E01-REQ-61): a restart takes `RESTART` seconds, which a
+//! test ends by moving the device's own times (`restarted`), and a value of the clock may be
+//! `MARGIN` seconds away. `AIROS_SIM_TEST_LATE=5.5 cargo test -p airos-tui-sim -- --test-threads=24`
+//! shows it: each request waits that many seconds before it goes.
 
 #![allow(dead_code)] // (each test binary uses some of them)
 
@@ -10,28 +16,35 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
+use airos_tui_sim::clock;
 use airos_tui_sim::device::{Cfg, Device, Int, Setup};
 use airos_tui_sim::server::{Make, Shared, make_server};
 use serde_json::{Map, Value, json};
 
 pub const PORT: i64 = 18761;
 
+/// The seconds that a restart takes: no test waits for one to end.
+pub const RESTART: f64 = 1000.0;
+
+/// The seconds that a value of the clock may be away from the one expected.
+pub const MARGIN: i32 = 300;
+
 pub type R<T> = Result<T, String>;
 
-/// `make_server`'s arguments as the command line's defaults give them, at `bind`, restarting
-/// in 0.4 s.
+/// `make_server`'s arguments as the command line's defaults give them, at `bind`, but for its
+/// restart.
 pub fn make(bind: &str) -> Make<'_> {
     Make {
         version: 8,
         port: PORT,
         user: "ubnt",
         password: "ubnt",
-        restart: 0.4,
+        restart: RESTART,
         test_secs: Int::Small(180),
         bind,
         verbose: false,
@@ -58,12 +71,31 @@ pub fn start(make: Make<'_>) -> R<(Arc<Shared>, SocketAddr)> {
     Ok(simulator.spawn())
 }
 
+/// How long each request waits before it goes: `AIROS_SIM_TEST_LATE`'s seconds, if it is set.
+pub fn lateness() -> R<Option<Duration>> {
+    let Ok(text) = std::env::var("AIROS_SIM_TEST_LATE") else {
+        return Ok(None);
+    };
+    let seconds = text.parse().ok();
+    let wait = seconds.and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
+    wait.map(Some)
+        .ok_or_else(|| format!("AIROS_SIM_TEST_LATE={text}: no seconds"))
+}
+
+fn late() -> R<()> {
+    if let Some(wait) = lateness()? {
+        sleep(wait);
+    }
+    Ok(())
+}
+
 /// The bytes a request gets, or what reading them failed with (a reset, when the server
 /// closed with the request's body unread).
 pub fn exchange(at: &str, raw: &[u8]) -> R<Vec<u8>> {
+    late()?;
     let mut stream = TcpStream::connect(at).map_err(|e| e.to_string())?;
     stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
+        .set_read_timeout(Some(Duration::from_secs(60)))
         .map_err(|e| e.to_string())?;
     stream.write_all(raw).map_err(|e| e.to_string())?;
     let mut out = Vec::new();
@@ -74,6 +106,7 @@ pub fn exchange(at: &str, raw: &[u8]) -> R<Vec<u8>> {
 /// A request's answer, read by its `Content-Length` and not to the end of the connection: as soon
 /// as a client can have it. `exchange` has it once the server has closed, which is later.
 pub fn answered(at: &str, raw: &[u8]) -> R<Reply> {
+    late()?;
     let mut stream = TcpStream::connect(at).map_err(|e| e.to_string())?;
     stream
         .set_read_timeout(Some(Duration::from_secs(60)))
@@ -100,6 +133,20 @@ pub fn answered(at: &str, raw: &[u8]) -> R<Reply> {
 /// Whether a request to `at` gets no answer (the device restarting).
 pub fn silent(at: &str) -> bool {
     exchange(at, b"GET / HTTP/1.1\r\n\r\n").map_or(true, |bytes| bytes.is_empty())
+}
+
+/// Ends the restart that a request has begun, once it is seen to be one of `factor * RESTART`
+/// seconds in which nothing is answered at `at`.
+pub fn restarted(shared: &Shared, at: &str, factor: f64) -> R<()> {
+    let (whole, left) = (factor * RESTART, shared.device().down_until - clock::now());
+    if !(whole - f64::from(MARGIN)..=whole).contains(&left) {
+        return Err(format!("a restart with {left} s left, not {whole}"));
+    }
+    if !silent(at) {
+        return Err(format!("{at} answers while the device restarts"));
+    }
+    shared.device().down_until = 0.0;
+    Ok(())
 }
 
 pub struct Reply {
@@ -369,13 +416,102 @@ pub fn command_line(bind: &str, flags: &[&str]) -> R<String> {
         airos_tui_sim::cli::run("airos-tui-simulator", &args, &env, &mut out, &mut err)
     });
     let at = format!("{bind}:{PORT}");
-    for _ in 0..200 {
+    for _ in 0..1200 {
         if request(&at, "GET", "/", "", None).is_ok_and(|r| r.status == 200) {
             return Ok(at);
         }
         sleep(Duration::from_millis(25));
     }
     Err(format!("no simulator answers at {at}"))
+}
+
+/// The state that the control API gives, after the change of `body` if there is one: its text, as
+/// a JSON reader that is not Python's takes no bare float.
+pub fn state_text(at: &str, body: Option<&str>) -> R<String> {
+    let method = if body.is_some() { "POST" } else { "GET" };
+    let reply = request(at, method, "/__sim/state", body.unwrap_or_default(), None)?;
+    match reply.status {
+        200 => Ok(reply.body),
+        status => Err(format!("{status}: {}", reply.body)),
+    }
+}
+
+/// The environment variable that makes `simulator_of_its_own` one: its command line, an argument
+/// per line.
+const COMMAND_LINE: &str = "AIROS_TUI_SIM_COMMAND_LINE";
+
+/// The simulator that a `Process` runs: the whole of the test `a_simulator_of_its_own`, which each
+/// suite with a `Process` has.
+pub fn simulator_of_its_own() {
+    let Ok(args) = std::env::var(COMMAND_LINE) else {
+        return;
+    };
+    let args: Vec<String> = args.split('\n').map(str::to_owned).collect();
+    let env = |name: &str| (name == "AIROS_LANG").then(|| "en".to_owned());
+    let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
+    let code = airos_tui_sim::cli::run("airos-tui-simulator", &args, &env, &mut out, &mut err);
+    std::process::exit(code.into());
+}
+
+/// A simulator's process, killed at the end of its test, however it ends.
+pub struct Process {
+    pub child: Child,
+    pub stdin: Option<ChildStdin>,
+    pub at: String,
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Process {
+    /// `airos-tui-simulator --control --port PORT FLAGS`, with these variables in its environment,
+    /// once it answers at `at`, an address with that port.
+    pub fn start(at: &str, flags: &[&str], env: &[(&str, &str)]) -> R<Process> {
+        let (_, port) = at.rsplit_once(':').ok_or("no port")?;
+        let args = [&["--control", "--port", port], flags].concat();
+        let this = std::env::current_exe().map_err(|e| e.to_string())?;
+        let mut child = Command::new(this)
+            .args(["--exact", "a_simulator_of_its_own", "--nocapture"])
+            .env(COMMAND_LINE, args.join("\n"))
+            .envs(env.iter().copied())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let stdin = child.stdin.take();
+        let at = at.to_owned();
+        let mut process = Process { child, stdin, at };
+        for _ in 0..1200 {
+            if state_text(&process.at, None).is_ok() {
+                return Ok(process);
+            }
+            if let Ok(Some(status)) = process.child.try_wait() {
+                return Err(format!("it ended with {status}"));
+            }
+            sleep(Duration::from_millis(25));
+        }
+        Err(format!("no simulator answers at {}", process.at))
+    }
+
+    /// Its exit code, once it has ended by itself, and its standard error.
+    pub fn ended(mut self) -> R<(Option<i32>, String)> {
+        for _ in 0..1200 {
+            let status = self.child.try_wait().map_err(|e| e.to_string())?;
+            if let Some(status) = status {
+                let mut text = String::new();
+                let mut err = self.child.stderr.take().ok_or("no standard error")?;
+                err.read_to_string(&mut text).map_err(|e| e.to_string())?;
+                return Ok((status.code(), text));
+            }
+            sleep(Duration::from_millis(25));
+        }
+        Err("it goes on".to_owned())
+    }
 }
 
 /// The exit code and the standard error of a command line that does not start the simulator.

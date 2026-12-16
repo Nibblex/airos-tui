@@ -14,7 +14,6 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
@@ -26,6 +25,7 @@ use airos_tui_sim::control::Stop;
 use airos_tui_sim::journal::Journal;
 use airos_tui_sim::server::{Make, Shared};
 use common::*;
+use regex::Regex;
 use serde_json::{Value, json};
 
 /// This suite's port, on addresses that the crate's other suites use with theirs.
@@ -179,8 +179,8 @@ import json
 from airos_simulator.device import Device
 from airos_simulator.data import BOARD
 for line in sys.stdin:
-    version, at, names = json.loads(line)
-    d = Device(version, "ubnt", "ubnt", 0.4, 180)
+    version, at, restart, names = json.loads(line)
+    d = Device(version, "ubnt", "ubnt", restart, 180)
     d.at = tuple(at)
     d.wizard = version == 8                       # (as make_server leaves it)
     print(json.dumps({**{name: getattr(d, name) for name in names}, "board": BOARD[version]}))
@@ -200,7 +200,7 @@ for line in sys.stdin:
 
         let own = |name: &&str| !matches!(*name, "now" | "board");
         let names: Vec<&str> = found.into_iter().filter(own).collect();
-        let line = json!([version, [bind, CONTROL_PORT], names]).to_string();
+        let line = json!([version, [bind, CONTROL_PORT], RESTART, names]).to_string();
         let mut theirs: Value =
             serde_json::from_str(&python(DEVICES, &line)?).map_err(|e| e.to_string())?;
         for side in [&mut ours, &mut theirs] {
@@ -275,16 +275,6 @@ fn a_session_of_the_other_version_is_refused() -> R<()> {
         assert_eq!(still(state(&at)?), before);
     }
     Ok(())
-}
-
-/// The state's text: a JSON reader that is not Python's takes no bare float.
-fn state_text(at: &str, body: Option<&str>) -> R<String> {
-    let method = if body.is_some() { "POST" } else { "GET" };
-    let reply = request(at, method, "/__sim/state", body.unwrap_or_default(), None)?;
-    match reply.status {
-        200 => Ok(reply.body),
-        status => Err(format!("{status}: {}", reply.body)),
-    }
 }
 
 #[test]
@@ -631,14 +621,15 @@ fn the_calls_answer_as_the_pythons_methods() -> R<()> {
         "ebtables.1.cmd": "-A FIREWALL -p 0x0800 --ip-src ! 10.0.0.1 --ip-protocol 6 -j DROP"});
     for (version, bind) in [(8, "127.0.0.165"), (6, "127.0.0.166")] {
         let (shared, at) = controlled(version, bind)?;
-        for (cfg, power) in [(&router, "99"), (&bridge, "5"), (&json!({}), "20")] {
+        // over the country's limit, under it, and over the radio's with no country to obey
+        let free = json!({"radio.1.reg_obey": "disabled"});
+        let mut powers = Vec::new();
+        for (cfg, power) in [(&router, "99"), (&bridge, "5"), (&free, "99")] {
             let mut set = json!({"airview_period": 0, "airview_frame": 4, "ui_lang": "es",
                                  "ip_follow": true});
-            let extra = json!({"radio.1.txpower": power});
-            let now = change(
-                &at,
-                &json!({"set": set, "cfg": {"running": cfg, "saved": extra}}),
-            )?;
+            let mut running = cfg.clone();
+            running["radio.1.txpower"] = json!(power);
+            let now = change(&at, &json!({"set": set, "cfg": {"running": running}}))?;
             for field in ["running", "saved", "system", "at"] {
                 set[field] = now[field].clone();
             }
@@ -658,9 +649,15 @@ fn the_calls_answer_as_the_pythons_methods() -> R<()> {
             let read_before = now["airview_frame"].clone();
             for ((name, args), theirs) in calls.iter().zip(&theirs) {
                 assert_eq!(&call(&at, name, args)?, theirs, "{version} {name}");
+                if *name == "effective_power" {
+                    powers.push(theirs.clone());
+                }
             }
             assert_ne!(state(&at)?["airview_frame"], read_before);
         }
+        // (the limits are the country's 20 dBm and each radio's own)
+        let most = if version == 8 { 25 } else { 27 };
+        assert_eq!(powers, [json!(20), json!(5), json!(most)]);
         // the password, with its hash in every configuration
         let calls = [("set_password", json!(["north-tower-ñ"]))];
         assert_eq!(call(&at, calls[0].0, &calls[0].1)?, json!(null));
@@ -670,16 +667,20 @@ fn the_calls_answer_as_the_pythons_methods() -> R<()> {
         for cfg in ["running", "saved", "system"] {
             assert_eq!(after[cfg]["users.1.password"], after["pw_hash"]);
         }
-        // what the clock changes: the method's own answer, just before or just after
-        let same = |name: &str, own: &dyn Fn() -> R<Value>| -> R<()> {
-            let (before, ours, after) = (own()?, call(&at, name, &json!([]))?, own()?);
-            assert!(ours == before || ours == after, "{name}: {ours}");
+        // the method's own answer, but for what the clock changes: the uptime (its TLV, and the next
+        // one's kind); the time, and the md5 that follows it
+        let same = |name: &str, own: Value, clocked: &str| -> R<()> {
+            let clocked = Regex::new(clocked).map_err(|e| e.to_string())?;
+            let ours = call(&at, name, &json!([]))?.to_string();
+            assert!(clocked.is_match(&ours), "{name}: {ours}");
+            let still = |text: &str| clocked.replace_all(text, "<clock>").into_owned();
+            assert_eq!(still(&ours), still(&own.to_string()), "{name}");
             Ok(())
         };
-        same("discovery_reply", &|| {
-            Ok(json!({"$hex": hex(&shared.device().discovery_reply()?)}))
-        })?;
-        same("backup_file", &|| Ok(json!(shared.device().backup_file()?)))?;
+        let own = json!({"$hex": hex(&shared.device().discovery_reply()?)});
+        same("discovery_reply", own, "0a0004[0-9a-f]{8}0b")?;
+        let own = json!(shared.device().backup_file()?);
+        same("backup_file", own, "## [0-9]{10}|#[0-9a-f]{32}")?;
         let status = call(&at, "status", &json!([]))?;
         let own = shared.device().status()?;
         for part in ["wireless", "host"] {
@@ -897,99 +898,82 @@ fn it_answers_where_the_device_no_longer_is_and_at_each_of_its_addresses() -> R<
     assert_eq!(call(&second, "reachable_ips", &json!([]))?, ips);
     // the stop answers first
     assert_eq!(done(ask(&first, "POST", "stop", "")?)?, json!({"ok": true}));
-    for _ in 0..1000 {
+    for _ in 0..1200 {
         if stops.load(Ordering::SeqCst) == 1 {
             return Ok(());
         }
-        sleep(Duration::from_millis(5));
+        sleep(Duration::from_millis(25));
     }
     Err("it did not stop".to_owned())
 }
 
 // -- on processes ----------------------------------------------------------------------------
 
-/// The environment variable that makes `a_simulator_of_its_own` one: its command line, an argument
-/// per line.
-const COMMAND_LINE: &str = "AIROS_TUI_SIM_COMMAND_LINE";
-
 /// Not a check: the simulator that the tests below run as a process.
 #[test]
 fn a_simulator_of_its_own() {
-    let Ok(args) = std::env::var(COMMAND_LINE) else {
-        return;
+    simulator_of_its_own();
+}
+
+/// `airos-tui-simulator --bind IP --restart 0 FLAGS` as a process, at this suite's port.
+fn launch(ip: &str, flags: &[&str]) -> R<Process> {
+    let at = format!("{ip}:{CONTROL_PORT}");
+    let flags = [&["--bind", ip, "--restart", "0"], flags].concat();
+    Process::start(&at, &flags, &[])
+}
+
+/// E01-REQ-57.3: a default that changes on either side makes another device, where a device tells
+/// it. None tells `--port`, which is given here and compared in `tests/cli.rs`, nor
+/// `--announce-every`, which nothing compares.
+#[test]
+fn with_no_flag_but_its_port_it_starts_the_pythons_device() -> R<()> {
+    /// The device that the Python's command line serves: its last line.
+    const STARTED: &str = r#"
+import json
+import airos_simulator.cli as C
+port, names = json.loads(sys.stdin.read())
+real = C.make_server
+def made(*args, **kwargs):
+    srv = real(*args, **kwargs)
+    def serve_forever():
+        srv.server_close()
+        print(json.dumps({name: getattr(srv.dev, name) for name in names}))
+    srv.serve_forever = serve_forever
+    return srv
+C.make_server = made
+C.main(["--port", port])
+"#;
+    let (at, port) = (
+        format!("127.0.0.1:{CONTROL_PORT}"),
+        CONTROL_PORT.to_string(),
+    );
+    let mut ours = {
+        let process = Process::start(&at, &[], &[])?;
+        still(state(&process.at)?)
     };
-    let args: Vec<String> = args.split('\n').map(str::to_owned).collect();
-    let env = |name: &str| (name == "AIROS_LANG").then(|| "en".to_owned());
-    let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
-    let code = airos_tui_sim::cli::run("airos-tui-simulator", &args, &env, &mut out, &mut err);
-    std::process::exit(code.into());
-}
-
-/// A simulator's process, killed at the end of its test, however it ends.
-struct Process {
-    child: Child,
-    stdin: Option<ChildStdin>,
-    at: String,
-}
-
-impl Drop for Process {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+    let fields = ours.as_object_mut().ok_or("no state")?;
+    for other in ["board", "boot", "airview_at", "ppp_up_at"] {
+        assert!(fields.shift_remove(other).is_some(), "{other}");
     }
-}
-
-impl Process {
-    /// `airos-tui-simulator --control --bind IP --port CONTROL_PORT FLAGS`, once it answers.
-    fn start(ip: &str, flags: &[&str]) -> R<Process> {
-        let port = CONTROL_PORT.to_string();
-        let mut args = vec!["--control", "--bind", ip, "--port", &port, "--restart", "0"];
-        args.extend(flags);
-        let this = std::env::current_exe().map_err(|e| e.to_string())?;
-        let mut child = Command::new(this)
-            .args(["--exact", "a_simulator_of_its_own", "--nocapture"])
-            .env(COMMAND_LINE, args.join("\n"))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        let stdin = child.stdin.take();
-        let at = format!("{ip}:{CONTROL_PORT}");
-        let mut process = Process { child, stdin, at };
-        for _ in 0..1200 {
-            if state_text(&process.at, None).is_ok() {
-                return Ok(process);
-            }
-            if let Ok(Some(status)) = process.child.try_wait() {
-                return Err(format!("it ended with {status}"));
-            }
-            sleep(Duration::from_millis(25));
-        }
-        Err(format!("no simulator answers at {}", process.at))
+    let names: Vec<String> = fields.keys().cloned().collect();
+    for named in ["restart", "test_secs", "at", "dhcp_ip", "airview_period"] {
+        assert!(names.iter().any(|name| name == named), "{named}");
     }
-
-    /// Its exit code, once it has ended by itself, and its standard error.
-    fn ended(mut self) -> R<(Option<i32>, String)> {
-        for _ in 0..1200 {
-            let status = self.child.try_wait().map_err(|e| e.to_string())?;
-            if let Some(status) = status {
-                let mut text = String::new();
-                let mut err = self.child.stderr.take().ok_or("no standard error")?;
-                err.read_to_string(&mut text).map_err(|e| e.to_string())?;
-                return Ok((status.code(), text));
-            }
-            sleep(Duration::from_millis(25));
-        }
-        Err("it goes on".to_owned())
+    // (at the same address, which the Rust one has left)
+    let printed = python(STARTED, &json!([port, names]).to_string())?;
+    let theirs = printed.lines().last().ok_or("the Python's says nothing")?;
+    let theirs: Value = serde_json::from_str(theirs).map_err(|e| format!("{e}: {theirs}"))?;
+    for name in names {
+        assert_eq!(ours[&name], theirs[&name], "{name}");
     }
+    Ok(())
 }
 
 #[test]
 fn it_ends_when_asked_to_and_when_its_standard_input_does() -> R<()> {
     let ip = "127.0.0.175";
     for stop in [true, false] {
-        let mut process = Process::start(ip, &["-v"])?;
+        let mut process = launch(ip, &["-v"])?;
         request(&process.at, "GET", "/poll.cgi", "", None)?;
         change(&process.at, &json!({"events": {"clear": true}}))?;
         if stop {
@@ -1033,7 +1017,7 @@ fn apply_backup(at: &str, session: &Session, hash: &str) -> R<Value> {
 #[test]
 fn a_restart_of_any_float_is_read_and_written_back() -> R<()> {
     for (flag, bare) in [("inf", "Infinity"), ("nan", "NaN")] {
-        let process = Process::start("127.0.0.185", &["--restart", flag])?;
+        let process = launch("127.0.0.185", &["--restart", flag])?;
         let pair = format!("\"restart\": {bare}");
         assert!(state_text(&process.at, None)?.contains(&pair), "{flag}");
         state_text(&process.at, Some("{\"set\": {\"restart\": 1}}"))?;
@@ -1058,7 +1042,7 @@ for head in (b"", b"GET / HT", b"GET / HTTP/1.1\r\n", b"GET / HTTP/1.1\r\nHost: 
     let dir = scratch("reset")?;
     let path = dir.join("journal.jsonl");
     let ip = "127.0.0.186";
-    let mut process = Process::start(ip, &["--journal", path.to_str().ok_or("no path")?])?;
+    let mut process = launch(ip, &["--journal", path.to_str().ok_or("no path")?])?;
     let client = python_process(RESETS, &[ip, &CONTROL_PORT.to_string()])?;
     let client = client.wait_with_output().map_err(|e| e.to_string())?;
     assert!(client.status.success());
@@ -1104,7 +1088,7 @@ fn the_last_password_of_a_hash_is_the_one_that_logs_in() -> R<()> {
     // (a hash that another simulator gave two passwords, and nothing this one made)
     let other = "$1$simulated$other";
     std::fs::write(&path, format!("{other}\tfirst\n{other}\tlast\n")).map_err(|e| e.to_string())?;
-    let mut process = Process::start("127.0.0.187", &["--sim-passwords", file])?;
+    let mut process = launch("127.0.0.187", &["--sim-passwords", file])?;
     let at = process.at.clone();
     let own = state(&at)?["pw_hash"].clone();
     let own = own.as_str().ok_or("no hash")?;
@@ -1168,7 +1152,7 @@ fn simulators_share_the_passwords_behind_their_hashes() -> R<()> {
     std::fs::write(&path, "").map_err(|e| e.to_string())?; // (whoever runs the tests makes it)
 
     // one that makes three hashes, and is gone when they are needed
-    let mut gone = Process::start(
+    let mut gone = launch(
         "127.0.0.176",
         &["--sim-passwords", file, "--password", "Torre\tñ 9"],
     )?;
@@ -1187,7 +1171,7 @@ fn simulators_share_the_passwords_behind_their_hashes() -> R<()> {
         [format!("{first}\tTorre\tñ 9"), format!("{second}\tsecond")]
     );
 
-    let process = Process::start("127.0.0.177", &shared)?;
+    let process = launch("127.0.0.177", &shared)?;
     let at = &process.at;
     let after = apply_backup(at, &login(at)?, first)?;
     assert_eq!(after["password"], json!("Torre\tñ 9"));
@@ -1209,7 +1193,7 @@ fn simulators_share_the_passwords_behind_their_hashes() -> R<()> {
     assert_eq!(after["password"], json!("a line\nbreak"));
 
     // without the file, only its own
-    let alone = Process::start("127.0.0.178", &[])?;
+    let alone = launch("127.0.0.178", &[])?;
     let after = apply_backup(&alone.at, &login(&alone.at)?, second)?;
     assert_eq!(after["password"], json!(null));
 

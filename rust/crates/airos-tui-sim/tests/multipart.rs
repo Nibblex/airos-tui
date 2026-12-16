@@ -451,21 +451,10 @@ fn a_backup_with_its_name_in_utf_8_is_journaled_with_it() -> R<()> {
     let lines = read_lines(&path)?;
     let line = lines.last().ok_or("no line")?;
     assert_eq!(line["form"], json!([["ñ", "sí"], ["\u{fffd}", "1"]]));
-    let file = &line["files"][0];
-    assert_eq!(
-        [
-            &file["name"],
-            &file["filename"],
-            &file["content_type"],
-            &file["size"]
-        ],
-        [
-            &json!("cfgfile"),
-            &json!("copia-ñ.cfg"),
-            &json!("application/octet-stream"),
-            &json!(21)
-        ]
-    );
-    assert_eq!(line["files"].as_array().map(Vec::len), Some(1));
+    // (`printf 'radio.status=enabled\n' | sha256sum`)
+    let sha256 = "6e17acdb18679ec23bb6aa3858d024a83e9ed7b573f25152bddce59150b7f247";
+    let file = json!({"name": "cfgfile", "filename": "copia-ñ.cfg",
+                      "content_type": "application/octet-stream", "size": 21, "sha256": sha256});
+    assert_eq!(line["files"], json!([file]));
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
 }

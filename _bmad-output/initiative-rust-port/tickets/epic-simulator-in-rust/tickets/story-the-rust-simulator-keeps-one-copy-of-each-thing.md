@@ -68,3 +68,4 @@ Verify: the comparison, the recording, the goldens and both batteries pass with 
 - The seams are measured in the retrospective (F9): Python's integers, life cycle, backups and firmware, first setup, addresses, the status page, discovery. How to cut them is the builder's.
 - Decision: 2026-12-15 — 900 lines is this story's limit and not a rule for later crates; the next largest file today is `web8.rs`, with 807.
 - The six `.ok()` regexes that F13 names stay: `unwrap` is denied, and a unit test checks that each one compiles.
+- From story 14's review (2026-12-16): nothing compares the Rust's default of --announce-every with the Python's, because no device state shows it. When this story opens src/cli.rs, a unit test there can compare every parsed default with tests/golden/cli.json's "defaults".
