@@ -116,7 +116,7 @@ The suites against the Rust simulator (AD-29; C3, C4):
 - **E01-REQ-48 — Suites in CI:** CI's `suites-rust-sim` job shall run the suites and the e2e scenarios with `AIROS_SIM=rust` on x86_64.
 - **E01-REQ-49 — Process switch:** WHEN `AIROS_SIM=rust`, `tests/_common.py` shall give the e2e scenarios `SIM_CMD` as the binary that `AIROS_SIM_BIN` names.
 
-The closing stories ([retrospective](epic-simulator-in-rust-retrospective.md), actions 1 to 5):
+The closing stories ([retrospective](epic-simulator-in-rust-retrospective.md), actions 1 to 5, and 9):
 
 - **E01-REQ-50 — Journal in order:** WHEN a client sends a request after it has read the previous answer, `airos-tui-simulator` shall journal both in that order.
 - **E01-REQ-51 — Journal kept:** IF `airos-tui-simulator` cannot start, THEN it shall leave an existing journal file unchanged.
@@ -139,6 +139,15 @@ The closing stories ([retrospective](epic-simulator-in-rust-retrospective.md), a
 - **E01-REQ-68 — Gated again:** Each of the four units shall pass `gate` of rust-anything 6.1.0 after every unit it depends on (INV-2).
 - **E01-REQ-69 — CI on the release:** CI's `rust` job shall run `diff`, `app replay` and `map --check` with rust-anything 6.1.0.
 - **E01-REQ-70 — Names, not lines:** The hand-written comments of `airos-tui-sim` and the four units shall name the Python function they mirror, not its line.
+- **E01-REQ-71 — Pages reached:** IF a random comparison as long as CI's gets no 200 for a page of either airOS version, THEN `tests/compare_sims.py` shall fail.
+- **E01-REQ-72 — Panics seen:** IF `airos-tui-simulator` panics during a random comparison, THEN `tests/compare_sims.py` shall count a difference.
+- **E01-REQ-73 — The binary compared:** `tests/compare_sims.py` shall print the Rust binary that it compares and when it was built.
+- **E01-REQ-74 — Tolerances tested:** The battery shall test that each tolerance of the random comparison passes what it allows and fails what it does not.
+- **E01-REQ-75 — A FAIL is a failure:** IF a suite or an e2e group prints a `FAIL`, THEN `tests/run.py` shall fail, whatever that suite's exit code.
+- **E01-REQ-76 — An old binary:** IF `AIROS_SIM=rust` and the binary is older than a source it is built from, THEN `tests/run.py` shall exit with an error before the first suite.
+- **E01-REQ-77 — Nothing checked:** IF a suite or an e2e group checks nothing, THEN `tests/run.py` shall fail, unless it is a QEMU suite that skips itself.
+- **E01-REQ-78 — One line splitter:** `airos-tui-sim` shall split text and bytes into lines with one function.
+- **E01-REQ-79 — The journal's missing tests:** `airos-tui-sim`'s tests shall check the journal with unanswered requests, with a refused `--announce` and when it cannot be emptied.
 
 ## Story Coverage Matrix
 
@@ -161,6 +170,7 @@ The closing stories ([retrospective](epic-simulator-in-rust-retrospective.md), a
 | **17** | A battery says which simulator it proved | E01-REQ-58 to E01-REQ-60 | INV-1 | — |
 | **15** | The Rust simulator keeps one copy of each thing | E01-REQ-62 to E01-REQ-66, E01-REQ-70 | INV-1, INV-2, INV-7, INV-9 | — |
 | **16** | The four units pass gate on rust-anything 6.1.0 | E01-REQ-19, E01-REQ-20, E01-REQ-67 to E01-REQ-70 | INV-2, INV-7 | — |
+| **18** | The tests fail when they prove nothing | E01-REQ-71 to E01-REQ-79 | INV-1, INV-3, INV-4, INV-7 | — |
 
 ## Done when
 
@@ -174,6 +184,7 @@ The closing stories ([retrospective](epic-simulator-in-rust-retrospective.md), a
 - A battery names the simulator it ran against, and a suite on the wrong one fails (story 17).
 - `airos-tui-sim` holds each helper once, with no module cycle and no file under `src/` over 900 lines but `http.rs` and `argparse.rs`, and every recording passes as before (story 15).
 - The four units pass `gate` on the released rust-anything 6.1.0, with no patch of ours (story 16).
+- The random comparison fails when it misses a page or the Rust simulator panics, and a battery fails on a `FAIL`, on an old binary and on a suite that checks nothing (story 18).
 
 ## Boundaries
 
@@ -220,3 +231,5 @@ The closing stories ([retrospective](epic-simulator-in-rust-retrospective.md), a
 - Decision: 2026-12-15 — The maintainer accepted the epic with open items (retrospective) and asked for closing stories: 13, 14, 17 and 15 for the retrospective's actions 1 to 4, and 16 for action 5, in that order. 14 comes before 15 because it is the net under it; 17 touches only `tests/` and waits for nobody. The twelve finished stories stay as they are.
 - Decision: 2026-12-15 — The retrospective's action 4 is split between stories 13 (what the simulator reads and shares) and 17 (what a battery proves), where each half can be verified end to end.
 - Decision: 2026-12-15 — Outside these stories: the architecture's corrections (but for the convention that E01-REQ-68.2 adds to the spine) and `core-config`'s budget (action 6, Winston with E02's design) and the working rules (action 7, the maintainer).
+- Decision: 2026-12-16 — The maintainer accepted the epic again with open items (retrospective, second pass) and asked for one more closing story, 18, for its action 9, before E02's first story: every later epic leans on these tests. The seventeen finished stories stay as they are.
+- Decision: 2026-12-16 — Story 18 takes from finding F35 the tests that cost a row or a short test (the order of unanswered requests, the journal after a refused `--announce`, the one that cannot be emptied). The late run (`AIROS_SIM_TEST_LATE`, about 36 minutes on the uConsole) stays by hand, when the crate's tests change.
