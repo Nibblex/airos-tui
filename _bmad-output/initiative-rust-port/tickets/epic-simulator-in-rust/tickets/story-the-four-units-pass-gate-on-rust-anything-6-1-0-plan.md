@@ -3,7 +3,7 @@ title: 'The four units pass gate on rust-anything 6.1.0'
 type: chore
 ticket: '16'
 created: '2026-12-16'
-status: built
+status: done
 baseline_revision: 'dc7259366dd3b79fb85c0d53ca9b8b8ce20829db'
 route: full
 route_source: auto
@@ -98,6 +98,7 @@ Tried on 2026-12-16 in a scratch clone of `dc72593`, with the released aarch64 b
 
 - Orchestrator (2026-12-16, after the review's patches; without the charger, as the maintainer said for this run): the files that `refresh` and `record` wrote are the trial's, byte for byte. In order, `build`, `diff` and `gate` of 6.1.0: `core-i18n` 247 of 247, `sim-data` 594, `sim-cfgfile` 694, `sim-frames` 689, each `Gate passed.` with 19 checks; `size` 151, 1,127, 89 and 105 lines, each dependency named as gated. `sim-frames` refreshed again after its gate: nothing changes, 689 of 689. The installer refuses another commit and another sha256. fmt, both clippys and the tests of each unit, `map --check`; the workspace's fmt, clippy and tests, 139 passed. The recording, 402 of 402 on both simulators. `compare_sims.py`, seeds 0 to 199, with the binary of before and the new one: no difference, the digest of always, and the same journals (11,735 lines). `AIROS_SIM=rust python3 -u tests/run.py --e2e`: 2272 OK, 0 FAIL, 6 cases skipped, in 402 s; then without it: 2272 OK, 0 FAIL, 0 skipped, in 394 s.
 - **Two notes that the checkpoint did not name,** told to the maintainer while they were being written, with no objection: the "Lints" convention says that clippy runs twice on each unit, and AD-3 and the pyo3 row name `struct_error`.
+- Commit `461551a`, pushed to `rust-port` with the maintainer's yes (with `dc72593`). CI run 49911813500, green in its five jobs. In `rust`, on both architectures: the installer puts 6.1.0 in place and refuses another commit and another sha256; every case of each unit (247, 594, 694, 689), 402 of 402 on both simulators, `map --check`, and 13,009 random requests with no difference (246 s on x86_64, 250 s on aarch64). `suites-rust-sim` 2203 OK, 0 FAIL, 6 cases skipped; `suites` 2116 OK each.
 
 ## Plan Change Log
 
