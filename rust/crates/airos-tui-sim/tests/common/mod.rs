@@ -18,12 +18,16 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
-use std::thread::sleep;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use airos_tui_sim::clock;
-use airos_tui_sim::device::{Cfg, Device, Int, Setup};
-use airos_tui_sim::server::{Make, Shared, make_server};
+use airos_tui_sim::config::Cfg;
+use airos_tui_sim::device::{Device, Setup};
+use airos_tui_sim::pyint::Int;
+use airos_tui_sim::server::{Make, make_server};
+use airos_tui_sim::shared::Shared;
 use serde_json::{Map, Value, json};
 
 pub const PORT: i64 = 18761;
@@ -460,6 +464,20 @@ pub struct Process {
     pub at: String,
 }
 
+/// What a `Process` writes on its standard error.
+pub struct Said(Receiver<String>);
+
+impl Said {
+    /// The next line, however long it takes (a minute: none will come); `None` once it has ended.
+    pub fn line(&self) -> R<Option<String>> {
+        match self.0.recv_timeout(Duration::from_secs(60)) {
+            Ok(line) => Ok(Some(line)),
+            Err(RecvTimeoutError::Disconnected) => Ok(None),
+            Err(RecvTimeoutError::Timeout) => Err("it says nothing more, and goes on".into()),
+        }
+    }
+}
+
 impl Drop for Process {
     fn drop(&mut self) {
         let _ = self.child.kill();
@@ -496,6 +514,22 @@ impl Process {
             sleep(Duration::from_millis(25));
         }
         Err(format!("no simulator answers at {}", process.at))
+    }
+
+    /// The lines of its standard error, as it writes them, and their end when it ends. It takes the
+    /// standard error, so `ended` fails after it.
+    pub fn said(&mut self) -> R<Said> {
+        let err = self.child.stderr.take().ok_or("no standard error")?;
+        let (sender, lines) = channel();
+        spawn(move || {
+            let lines = BufReader::new(err).lines().map_while(Result::ok);
+            for line in lines {
+                if sender.send(line).is_err() {
+                    return;
+                }
+            }
+        });
+        Ok(Said(lines))
     }
 
     /// Its exit code, once it has ended by itself, and its standard error.

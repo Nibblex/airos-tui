@@ -19,7 +19,7 @@ use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_sim_cfgfile::port;
 use airos_tui_sim_cfgfile::port::passwords as own;
 
-use crate::server::say;
+use crate::stderr::say;
 
 /// The shared file, if the command line gave one: one per process, as the registry.
 static SHARED: Mutex<Option<(PathBuf, File)>> = Mutex::new(None);

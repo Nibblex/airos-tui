@@ -14,8 +14,10 @@ use std::thread::{scope, sleep};
 use std::time::Duration;
 
 use airos_tui_sim::clock;
-use airos_tui_sim::device::{Cfg, Device, Session as Kept};
-use airos_tui_sim::server::{Make, Shared};
+use airos_tui_sim::config::Cfg;
+use airos_tui_sim::device::{Device, Session as Kept};
+use airos_tui_sim::server::Make;
+use airos_tui_sim::shared::Shared;
 use common::*;
 use regex::Regex;
 use serde_json::{Value, json};

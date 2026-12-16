@@ -319,6 +319,56 @@ fn a_round_at_once_then_one_per_period() -> R<()> {
     Ok(())
 }
 
+/// Not a check: the simulator that the test below runs as a process.
+#[test]
+fn a_simulator_of_its_own() {
+    simulator_of_its_own();
+}
+
+/// E01-REQ-66: a round that cannot be made says that an announcement failed, in the language in
+/// use, and the next ones come; so does a period that cannot be slept, which ends them.
+#[test]
+fn a_failed_announcement_says_so() -> R<()> {
+    if outside("a_failed_announcement_says_so")? {
+        return Ok(());
+    }
+    let listener = Listener::start()?;
+    let at = format!("{BIND}:{PORT}");
+    for (lang, message) in [("en", "An announcement failed"), ("es", "Falló un anuncio")] {
+        let start = |every: &str| {
+            let flags = ["--bind", BIND, "--lang", lang, "--announce", "v1"];
+            Process::start(
+                &at,
+                &[&flags[..], &["--announce-every", every]].concat(),
+                &[],
+            )
+        };
+        let mut process = start("0.1")?;
+        let said = process.said()?;
+        let running = |keys: Value| {
+            let body = json!({"cfg": {"running": keys}}).to_string();
+            state_text(&at, Some(&body))
+        };
+        running(json!({"netconf.3.ip": "999.1.1.1"}))?;
+        for _ in 0..3 {
+            let line = format!("{message}: ValueError: bytes must be in range(0, 256)");
+            assert_eq!(said.line()?, Some(line));
+        }
+        let name = format!("mended-{lang}");
+        running(json!({"netconf.3.ip": BIND, "resolv.host.1.name": name}))?;
+        listener.next_of(&name)?;
+        drop(process);
+
+        let mut process = start("nan")?;
+        let said = process.said()?;
+        let line = format!("{message}: ValueError: Invalid value NaN (not a number)");
+        assert_eq!(said.line()?, Some(line));
+        drop(process.stdin.take());
+        assert_eq!(said.line()?, None); // (once: no round came after it)
+    }
+    Ok(())
+}
+
 #[test]
 fn no_frame_while_it_restarts() -> R<()> {
     if outside("no_frame_while_it_restarts")? {

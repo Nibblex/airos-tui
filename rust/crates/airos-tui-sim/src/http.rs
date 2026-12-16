@@ -1,8 +1,8 @@
-//! A request and its answer as Python's `http.server` (3.15) and the simulator's `Handler` read
-//! and write them (`server.py:21-84`): the request head (`parse_request`, `http.client`'s header
-//! lines and `email`'s compat32 parsing), the path and query (`urlsplit`, `parse_qsl`), the
-//! session cookie (`SimpleCookie`), the body (`multipart/form-data` or a query string, whatever
-//! its type), and the answers of `_send` and `send_error`.
+//! A request and its answer as Python's `http.server` (3.15) and `server.py`'s `Handler` read and
+//! write them: the request head (`parse_request`, `http.client`'s header lines and `email`'s
+//! compat32 parsing), the path and query (`urlsplit`, `parse_qsl`), the session cookie
+//! (`SimpleCookie`), the body (`multipart/form-data` or a query string, whatever its type), and the
+//! answers of `_send` and `send_error`.
 //!
 //! The head is parsed here rather than with httparse: `http.server` answers request lines that
 //! httparse rejects (HTTP/0.9, extra words, other versions) with its own errors, and keeps the
@@ -14,6 +14,8 @@ use std::io::{self, BufRead, Read};
 use airos_tui_core_i18n::port::repr::repr;
 use airos_tui_sim_data::port::py;
 use serde_json::Value;
+
+use crate::pytext::{ascii_space, strip, words};
 
 /// `http.client._MAXLINE`: the longest request or header line.
 const MAXLINE: u64 = 65536;
@@ -88,10 +90,7 @@ pub fn read_head(reader: &mut impl BufRead) -> io::Result<Read0> {
         version: "HTTP/0.9".to_owned(),
         ..Head::default()
     };
-    let words: Vec<&str> = requestline
-        .split(py::py_isspace)
-        .filter(|w| !w.is_empty())
-        .collect();
+    let words: Vec<&str> = words(&requestline).collect();
     if words.is_empty() {
         return Ok(Read0::Nothing);
     }
@@ -683,11 +682,6 @@ fn params(value: &str) -> Vec<String> {
     list
 }
 
-/// `str.strip()`.
-fn strip(text: &str) -> &str {
-    text.trim_matches(py::py_isspace)
-}
-
 /// `Message.get_param(name, header=...)`: the first parameter of that name (the main value
 /// counts as one, with no value), unquoted.
 fn param(value: &str, name: &str) -> Option<String> {
@@ -872,10 +866,6 @@ const RESERVED: [&str; 10] = [
     "partitioned",
 ];
 const FLAGS: [&str; 3] = ["secure", "httponly", "partitioned"];
-
-fn ascii_space(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')
-}
 
 fn ascii_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'

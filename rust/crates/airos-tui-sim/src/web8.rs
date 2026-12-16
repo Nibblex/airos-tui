@@ -14,11 +14,11 @@ use airos_tui_sim_data::port::{py, regdomain_v8, tables};
 use serde_json::{Value, json};
 
 use crate::clock;
-use crate::device::{
-    Device, Int, Session, cfg_text, int_of_float, is_password_key, masked, parse_cfg,
-};
+use crate::config::{cfg_text, keep_passwords, masked, parse_cfg};
+use crate::device::{Device, Session, Speedtest};
 use crate::http::{self, Answer, Body, Field, File as Upload, Head};
-use crate::tools::Speedtest;
+use crate::pyint::{Int, int_of_float};
+use crate::pytext::{py_isdigit, strip};
 
 /// The session cookie's name: `AIROS_` and the device's MAC.
 pub fn cookie_name() -> String {
@@ -266,8 +266,8 @@ fn api_auth(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
         let (ccode, rd) = match py::py_int_of(&country) {
             Ok(cc) if cc != 0 => (json!(cc), regdomain_v8(cc)?),
             Err(e) if e == py::INT_TOO_LARGE => {
-                let digits = crate::argparse::int_text(country.as_str().unwrap_or(""));
-                (json!({"$int": digits}), Vec::new())
+                let cc = Int::parse(country.as_str().unwrap_or(""))?;
+                (cc.json(), Vec::new())
             }
             _ => (json!(484), regdomain_v8(484)?),
         };
@@ -496,7 +496,7 @@ fn api_provmode(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
 }
 
 fn test_mode_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
-    match dev.test_until.filter(|&until| until != 0.0) {
+    match dev.testing() {
         Some(until) => {
             let left = int_of_float(until - clock::now())?;
             ok_json(json!({"active": 1, "countdown_started": 1, "time_left": left}))
@@ -511,11 +511,7 @@ fn writecfg_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
         return ok_json(json!({"code": 1, "error": "Invalid configuration"}));
     }
     // like the web: a password missing from it is kept
-    for (k, v) in &dev.system {
-        if is_password_key(k) && !new.contains_key(k) {
-            new.insert(k.clone(), v.clone());
-        }
-    }
+    keep_passwords(&mut new, &dev.system);
     dev.system = new.clone();
     dev.running = new.clone();
     if req.form("testmode") == Some("yes") {
@@ -531,7 +527,7 @@ fn writecfg_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
 }
 
 fn apply_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
-    if dev.test_until.is_some_and(|until| until != 0.0) {
+    if dev.testing().is_some() {
         dev.saved = dev.running.clone();
         dev.test_until = None;
         dev.events.push("test-confirmed".into());
@@ -543,7 +539,7 @@ fn apply_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
 
 fn discard_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> {
     let testmode = req.form("testmode") == Some("yes");
-    if testmode && dev.test_until.is_some_and(|until| until != 0.0) {
+    if testmode && dev.testing().is_some() {
         dev.system = dev.saved.clone();
         dev.running = dev.saved.clone();
         dev.test_until = None;
@@ -568,11 +564,6 @@ fn reboot_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
 }
 
 // -- the live and network pages (story 1.8) ------------------------------------------------------
-
-/// `text.strip()`: without Python's whitespace around it.
-fn strip(text: &str) -> &str {
-    text.trim_matches(py::py_isspace)
-}
 
 /// airView's data: empty while the management radio has it.
 fn airviewdata_cgi(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
@@ -660,7 +651,7 @@ fn sptest_action_cgi(dev: &mut Device, req: &Request<'_>) -> Result<Step, String
     let ticket = req.query("ticket").unwrap_or("");
     dev.events
         .push(format!("sptest:{}", action.unwrap_or("None")));
-    let ticket = if crate::tools::py_isdigit(ticket) {
+    let ticket = if py_isdigit(ticket) {
         match Int::parse(ticket)? {
             Int::Small(ticket) if ticket <= 999 => Some(ticket),
             _ => None,
@@ -739,7 +730,7 @@ fn api_unms_enable(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> 
     if key.is_empty() {
         return ok_json(json!({"ok": false, "error": "Invalid key"}));
     }
-    for c in [&mut dev.saved, &mut dev.system, &mut dev.running] {
+    for c in dev.configs() {
         c.insert("unms.status".into(), "enabled".into());
         c.insert("unms.uri".into(), key.into());
     }
@@ -753,7 +744,7 @@ fn api_unms_enable(dev: &mut Device, req: &Request<'_>) -> Result<Step, String> 
 }
 
 fn api_unms_disable(dev: &mut Device, _: &Request<'_>) -> Result<Step, String> {
-    for c in [&mut dev.saved, &mut dev.system, &mut dev.running] {
+    for c in dev.configs() {
         c.insert("unms.status".into(), "disabled".into());
     }
     dev.unms_state = 0;

@@ -382,6 +382,19 @@ repeats it. It is not corrected until the maintainer knows of it: the Python sim
 one to change. `--rust-flags "--password other"` gives a flag to the Rust one alone, to see the
 comparison fail, as CI does at each push.
 
+What a change of the Rust simulator must leave alone beyond its answers is its journal.
+`--journals DIR` keeps each seed's, without the fields that no two runs share (`seq`, `t` and
+`peer`), so the folders of two binaries are compared as they are:
+
+```sh
+AIROS_SIM_BIN=/path/to/the/old/one python3 tests/compare_sims.py --journals /tmp/before
+python3 tests/compare_sims.py --journals /tmp/after
+diff -r /tmp/before /tmp/after                       # nothing: they journal alike
+```
+
+No datagram is in them: the crate's own tests (`tests/discovery.rs`, `tests/journal.rs`) check the
+entries of Ubiquiti discovery.
+
 ## The suites on the Rust simulator
 
 The suites (`tests/test_*.py`) and the e2e scenarios start the Python simulator unless

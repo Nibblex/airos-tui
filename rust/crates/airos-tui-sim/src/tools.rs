@@ -1,7 +1,7 @@
-//! airOS 8's tools and live data (`device.py:289-362`, `:423-425`, `:718-739`): ping,
-//! traceroute, the speed test, discovery, the PPPoE restart and airView's reads. Every answer
-//! comes from `sim-data`'s tables (`NEIGHBORS`, `SPEEDTEST_PEER`) and the device's state:
-//! nothing is sent to the addresses the tools name (INV-3).
+//! airOS 8's tools and live data, more of `device.py`'s `Device`: ping, traceroute, the speed
+//! test, discovery, the PPPoE restart and airView's reads. Every answer comes from `sim-data`'s
+//! tables (`NEIGHBORS`, `SPEEDTEST_PEER`) and the device's state: nothing is sent to the
+//! addresses the tools name (INV-3).
 
 use std::cmp::Ordering;
 use std::sync::LazyLock;
@@ -13,17 +13,11 @@ use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::clock;
-use crate::device::{Device, Int, cmp_float_int, compiled, float_json, get, get_or, int_of_float};
-use crate::pyfloat::{py_round, py_sum};
-
-/// `Device.speedtest`: the speed test `start` began (its dict's four keys).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Speedtest {
-    pub ticket: i64,
-    pub start: f64,
-    pub duration: Int,
-    pub direction: String,
-}
+use crate::config::{get, get_or, numbered};
+use crate::device::Device;
+use crate::pyfloat::{float_json, py_round, py_sum};
+use crate::pyint::{Int, cmp_float_int, int_of_float, nearest_i64};
+use crate::pytext::compiled;
 
 /// `ping_answer`'s `[0-9.]+|[0-9A-Fa-f:]+`, for `re.fullmatch`.
 static ADDRESS_RE: LazyLock<Option<Regex>> =
@@ -43,43 +37,6 @@ fn neighbor(ip: &str) -> Option<(&'static str, f64, i64)> {
         .iter()
         .find(|(address, _)| *address == ip)
         .map(|(_, found)| *found)
-}
-
-/// The chars whose `str.isdigit()` is true beyond the decimal digits (`Numeric_Type=Digit`:
-/// superscripts, circled digits…), Unicode 17.0 as CPython 3.15's (`py::UNICODE_VERSION`).
-const DIGITS: [(u32, u32); 20] = [
-    (0xb2, 0xb3),
-    (0xb9, 0xb9),
-    (0x1369, 0x1371),
-    (0x19da, 0x19da),
-    (0x2070, 0x2070),
-    (0x2074, 0x2079),
-    (0x2080, 0x2089),
-    (0x2460, 0x2468),
-    (0x2474, 0x247c),
-    (0x2488, 0x2490),
-    (0x24ea, 0x24ea),
-    (0x24f5, 0x24fd),
-    (0x24ff, 0x24ff),
-    (0x2776, 0x277e),
-    (0x2780, 0x2788),
-    (0x278a, 0x2792),
-    (0x10a40, 0x10a43),
-    (0x10e60, 0x10e68),
-    (0x11052, 0x1105a),
-    (0x1f100, 0x1f10a),
-];
-
-/// `text.isdigit()`: not empty, and every char a decimal digit or one of `DIGITS`, which
-/// `int()` then refuses.
-pub fn py_isdigit(text: &str) -> bool {
-    let digit = |c: char| {
-        py::py_decimal(c).is_some()
-            || DIGITS
-                .iter()
-                .any(|&(low, high)| (low..=high).contains(&u32::from(c)))
-    };
-    !text.is_empty() && text.chars().all(digit)
 }
 
 /// `min(xs)` or `max(xs)` of floats (`default=0`): the first item, replaced only by a strictly
@@ -122,14 +79,13 @@ impl Device {
     pub fn own_ips(&self) -> Vec<&str> {
         self.running
             .iter()
-            .filter(|(k, _)| crate::device::numbered(k, "netconf.", ".ip").is_some())
+            .filter(|(k, _)| numbered(k, "netconf.", ".ip").is_some())
             .map(|(_, v)| v.as_str())
             .collect()
     }
 
-    /// `ping_answer(ip)` (`device.py:316-322`): `/pingtest_action.cgi`'s `code|host|time|ttl`,
-    /// each ping a little slower than the last; `-4|` (no answer) for an address it does not
-    /// know, `-1|` for a name.
+    /// `ping_answer(ip)`: `/pingtest_action.cgi`'s `code|host|time|ttl`, each ping a little slower
+    /// than the last; `-4|` (no answer) for an address it does not know, `-1|` for a name.
     pub fn ping_answer(&mut self, ip: &str) -> String {
         let known = neighbor(ip);
         if known.is_some() || self.own_ips().contains(&ip) {
@@ -146,10 +102,9 @@ impl Device {
         .to_owned()
     }
 
-    /// `trace_hop(target, hop, resolve)` (`device.py:324-343`): `/api/traceroute`'s hop toward
-    /// the target (a name it knows too): its own network in one hop, a neighbour in four
-    /// (`100.64.0.1` leaving a probe unanswered), any other address timing out past the
-    /// provider.
+    /// `trace_hop(target, hop, resolve)`: `/api/traceroute`'s hop toward the target (a name it
+    /// knows too): its own network in one hop, a neighbour in four (`100.64.0.1` leaving a probe
+    /// unanswered), any other address timing out past the provider.
     pub fn trace_hop(&self, target: &str, hop: &Int, resolve: bool) -> Value {
         let by_name = tables::NEIGHBORS
             .iter()
@@ -189,10 +144,10 @@ impl Device {
                "timeout": false, "rtts": rtts, "last_hop": here == ip, "target_ip": ip})
     }
 
-    /// `speedtest_status(ticket)` (`device.py:345-362`): the speed test in progress, as a real
-    /// 8.7.25 answers it: state 5 while it runs and 9 at the end, about three figures a second of
-    /// each direction, the first one 0. `elapsed` is Python's `min(elapsed, duration)`, which
-    /// keeps the int duration once the test is over (and `round` keeps an int as it is).
+    /// `speedtest_status(ticket)`: the speed test in progress, as a real 8.7.25 answers it: state 5
+    /// while it runs and 9 at the end, about three figures a second of each direction, the first
+    /// one 0. `elapsed` is Python's `min(elapsed, duration)`, which keeps the int duration once the
+    /// test is over (and `round` keeps an int as it is).
     pub fn speedtest_status(&self, ticket: i64) -> Result<Value, String> {
         self.speedtest_status_at(ticket, clock::now())
     }
@@ -245,9 +200,8 @@ impl Device {
         Ok(out)
     }
 
-    /// `discovered()` (`device.py:289-311`): what the antenna finds with Ubiquiti discovery, in
-    /// the fields of the web's DiscoveryResultModel: the other end of the link and a router, at
-    /// 127.0.0.x addresses.
+    /// `discovered()`: what the antenna finds with Ubiquiti discovery, in the fields of the web's
+    /// DiscoveryResultModel: the other end of the link and a router, at 127.0.0.x addresses.
     pub fn discovered(&self) -> Result<Vec<Value>, String> {
         let c = &self.running;
         let sta = get(c, "wireless.1.mode").unwrap_or("").starts_with("sta");
@@ -281,9 +235,9 @@ impl Device {
         self.events.push("pppoe-restart".into());
     }
 
-    /// `airview_data()` (`device.py:727-739`): while airView runs, a new read every
-    /// `airview_period` seconds (one step per read, however long the gap); disabled, the last one
-    /// again. Its bytes are `json.dumps` of `airview_payload(frame, freq or 5745, chanbw)`.
+    /// `airview_data()`: while airView runs, a new read every `airview_period` seconds (one step
+    /// per read, however long the gap); disabled, the last one again. Its bytes are `json.dumps` of
+    /// `airview_payload(frame, freq or 5745, chanbw)`.
     pub fn airview_data(&mut self) -> Result<Vec<u8>, String> {
         let now = clock::now();
         if self.airview_state() == 2 && now - self.airview_at >= self.airview_period {
@@ -315,7 +269,7 @@ fn own_mhz(own: &Int) -> Result<i64, String> {
         Int::Small(value) => Ok(*value),
         Int::Big(_) => {
             own.to_f64()?;
-            Ok(saturated(own))
+            Ok(nearest_i64(own.saturated()))
         }
     }
 }
@@ -328,16 +282,8 @@ fn width(bw: &Int) -> Result<i64, String> {
             if half(text).parse::<f64>().is_ok_and(f64::is_infinite) {
                 return Err("OverflowError: integer division result too large for a float".into());
             }
-            Ok(saturated(bw))
+            Ok(nearest_i64(bw.saturated()))
         }
-    }
-}
-
-fn saturated(value: &Int) -> i64 {
-    match value {
-        Int::Small(value) => *value,
-        Int::Big(text) if text.starts_with('-') => i64::MIN,
-        Int::Big(_) => i64::MAX,
     }
 }
 
@@ -366,17 +312,6 @@ mod tests {
     fn every_pattern_compiles() {
         assert!(ADDRESS_RE.is_some());
         assert!(IPV4_RE.is_some());
-    }
-
-    #[test]
-    fn isdigit_as_python() {
-        assert!(py_isdigit("123"));
-        assert!(py_isdigit("\u{b2}"));
-        assert!(py_isdigit("\u{661}\u{662}"));
-        assert!(!py_isdigit(""));
-        assert!(!py_isdigit("1 "));
-        assert!(!py_isdigit("-1"));
-        assert!(!py_isdigit("\u{bd}"));
     }
 
     #[test]

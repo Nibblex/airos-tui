@@ -1,5 +1,5 @@
-//! The Ubiquiti discovery responder (`serve_discovery`, `server.py:124-140`): a UDP socket and a
-//! thread that answers each v1 query (`01 00 …`) with the device's `discovery_reply`, while its
+//! The Ubiquiti discovery responder (`server.py`'s `serve_discovery`): a UDP socket and a thread
+//! that answers each v1 query (`01 00 …`) with the device's `discovery_reply`, while its
 //! configuration has discovery on. As the Python's, it takes the device's lock only to build the
 //! reply, never ticks test mode, and answers while the device restarts. Each datagram is an entry
 //! of the journal (C2), answered or not, written before its reply goes.
@@ -16,7 +16,9 @@ use std::thread;
 
 use crate::clock;
 use crate::journal::UdpEntry;
-use crate::server::{Shared, loopback, request_failed};
+use crate::loopback::loopback;
+use crate::shared::Shared;
+use crate::stderr::request_failed;
 
 /// `recvfrom`'s size: what a longer datagram has past it is lost.
 const SIZE: usize = 2048;

@@ -1,7 +1,7 @@
-//! The CDP and LLDP announcements (`serve_announcements`, `server.py:147-165`): every so many
-//! seconds, the frames the device would send (`Device::announcements`), through a
-//! `pnet_datalink` channel (AD-30) on the interface it is given. It needs root or `CAP_NET_RAW`,
-//! and the tests use it only inside a network namespace (INV-3).
+//! The CDP and LLDP announcements (`server.py`'s `serve_announcements`): every so many seconds, the
+//! frames the device would send (`Device::announcements`), through a `pnet_datalink` channel
+//! (AD-30) on the interface it is given. It needs root or `CAP_NET_RAW`, and the tests use it only
+//! inside a network namespace (INV-3).
 //!
 //! The channel is not promiscuous, and nothing reads what its socket receives: what does not fit
 //! in the socket's buffer is dropped by the kernel.
@@ -17,8 +17,9 @@ use std::thread;
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use pnet_datalink::{Channel, Config, DataLinkSender, NetworkInterface};
 
-use crate::clock;
-use crate::server::{Shared, say, sleep};
+use crate::clock::{self, sleep};
+use crate::shared::Shared;
+use crate::stderr::say;
 
 /// `errno.ENODEV`, what Python's `bind` gives for an interface that does not exist.
 const ENODEV: i32 = 19;
@@ -68,7 +69,7 @@ fn frames(shared: &Shared) -> Result<Vec<Vec<u8>>, String> {
 
 fn failed(error: &str) {
     say(&tr(
-        "The timer failed: {error}",
+        "An announcement failed: {error}",
         &[("error", Arg::Str(error))],
     ));
 }

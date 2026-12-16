@@ -121,13 +121,15 @@ fn the_rust_only_checks_answer_as_argparse_errors(default_port: &Value) {
                 .into()
         )
     );
-    assert_eq!(
-        line(&["--lang", "en", "--port", "70000", "--bind", "127.0.0.170"]),
-        (
-            1,
-            "Cannot listen at 127.0.0.170:70000: bind(): port must be 0-65535.".into()
-        )
-    );
+    for port in ["70000", "99999999999999999999", "-99999999999999999999"] {
+        assert_eq!(
+            line(&["--lang", "en", "--port", port, "--bind", "127.0.0.170"]),
+            (
+                1,
+                format!("Cannot listen at 127.0.0.170:{port}: bind(): port must be 0-65535.")
+            )
+        );
+    }
     // (an address that cannot be: it tells its default port, and opens none)
     assert_eq!(
         line(&["--lang", "en", "--bind", "127.0.0.256"]),

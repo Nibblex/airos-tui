@@ -11,9 +11,9 @@
 mod common;
 
 use airos_tui_sim::clock;
-use airos_tui_sim::device::{Device, Int, Setup};
-use airos_tui_sim::server::Shared;
-use airos_tui_sim::tools::Speedtest;
+use airos_tui_sim::device::{Device, Setup, Speedtest};
+use airos_tui_sim::pyint::Int;
+use airos_tui_sim::shared::Shared;
 use airos_tui_sim_data::port::py::{self, DEFAULT_SEPARATORS};
 use common::*;
 use serde_json::{Value, json};

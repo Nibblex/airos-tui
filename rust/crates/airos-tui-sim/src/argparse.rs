@@ -15,6 +15,10 @@ use airos_tui_core_i18n::port::catalog::tr;
 use airos_tui_core_i18n::port::repr::repr;
 use airos_tui_sim_data::port::py;
 
+use crate::pyfloat::py_float;
+use crate::pyint::Int;
+use crate::pytext::{ascii_space, strip};
+
 /// What an option takes: nothing (`store_true`, `help`) or one value of a type.
 #[derive(Clone, Debug)]
 pub enum Kind {
@@ -74,19 +78,12 @@ pub struct Action {
     pub help: Option<String>,
 }
 
-/// An int as Python holds it: its `str()`, and its value when it fits an `i64`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PyInt {
-    pub text: String,
-    pub value: Option<i64>,
-}
-
 /// A parsed value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Bool(bool),
     Str(String),
-    Int(PyInt),
+    Int(Int),
     Float(f64),
 }
 
@@ -613,36 +610,8 @@ fn ignored(action: &Action, arg: &str) -> Stop {
 fn convert(ty: Type, text: &str) -> Option<Value> {
     match ty {
         Type::Str => Some(Value::Str(text.to_owned())),
-        Type::Int => match py::py_int(text) {
-            Ok(value) => Some(Value::Int(PyInt {
-                text: value.to_string(),
-                value: Some(value),
-            })),
-            Err(error) if error == py::INT_TOO_LARGE => Some(Value::Int(PyInt {
-                text: int_text(text),
-                value: None,
-            })),
-            Err(_) => None,
-        },
-        Type::Float => crate::pyfloat::py_float(text).ok().map(Value::Float),
-    }
-}
-
-/// `str(int(text))` of a valid int literal that does not fit an `i64`: its sign and its digits,
-/// as ASCII, without `_` or leading zeros.
-pub fn int_text(text: &str) -> String {
-    let body = text.trim_matches(char::is_whitespace);
-    let negative = body.starts_with('-');
-    let digits: String = body
-        .chars()
-        .filter_map(|c| py::py_decimal(c).and_then(|d| char::from_digit(d, 10)))
-        .collect();
-    let digits = digits.trim_start_matches('0');
-    let digits = if digits.is_empty() { "0" } else { digits };
-    if negative && digits != "0" {
-        format!("-{digits}")
-    } else {
-        digits.to_owned()
+        Type::Int => Int::parse(text).ok().map(Value::Int),
+        Type::Float => py_float(text).ok().map(Value::Float),
     }
 }
 
@@ -651,10 +620,9 @@ pub fn int_text(text: &str) -> String {
 fn check_choice(action: &Action, choices: &Choices, value: &Value) -> Result<(), ArgumentError> {
     let (found, text) = match (choices, value) {
         (Choices::None, _) => return Ok(()),
-        (Choices::Ints(values), Value::Int(int)) => (
-            int.value.is_some_and(|v| values.contains(&v)),
-            int.text.clone(),
-        ),
+        (Choices::Ints(values), Value::Int(int)) => {
+            (int.small().is_some_and(|v| values.contains(&v)), int.text())
+        }
         (Choices::Strs(values), Value::Str(text)) => {
             (values.contains(&text.as_str()), text.clone())
         }
@@ -809,7 +777,7 @@ fn collapse(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut space = false;
     for c in text.chars() {
-        if matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c') {
+        if ascii_space(c) {
             space = true;
         } else {
             if space {
@@ -822,7 +790,7 @@ fn collapse(text: &str) -> String {
     if space {
         out.push(' ');
     }
-    out.trim_matches(py::py_isspace).to_owned()
+    strip(&out).to_owned()
 }
 
 /// `\w` of Python's `re` (Unicode): letters, digits and numbers, and `_`.
@@ -840,11 +808,6 @@ fn is_word_punct(c: char) -> bool {
     is_word(c) || "!\"'&.,?".contains(c)
 }
 
-/// textwrap's whitespace (`'\t\n\x0b\x0c\r '`).
-fn is_wrap_space(c: char) -> bool {
-    matches!(c, '\t' | '\n' | '\x0b' | '\x0c' | '\r' | ' ')
-}
-
 /// `TextWrapper._split`: the chunks of `wordsep_re` (whitespace runs, words split after their
 /// hyphens as textwrap allows, em-dashes), in order.
 fn chunks(text: &[char]) -> Vec<String> {
@@ -860,8 +823,8 @@ fn chunks(text: &[char]) -> Vec<String> {
     let mut pos = 0;
     while pos < n {
         let start = pos;
-        if is_wrap_space(text[pos]) {
-            while pos < n && is_wrap_space(text[pos]) {
+        if ascii_space(text[pos]) {
+            while pos < n && ascii_space(text[pos]) {
                 pos += 1;
             }
         } else if pos > 0 && is_word_punct(text[pos - 1]) && dashes_then_word(pos) {
@@ -885,7 +848,7 @@ fn chunks(text: &[char]) -> Vec<String> {
                         break;
                     }
                 }
-                if end >= n || is_wrap_space(text[end]) {
+                if end >= n || ascii_space(text[end]) {
                     break;
                 }
                 if is_word_punct(text[end - 1]) && dashes_then_word(end) {
@@ -929,7 +892,7 @@ fn expand_tabs(text: &str) -> String {
 pub fn wrap(text: &str, width: i64) -> Vec<String> {
     let text: Vec<char> = expand_tabs(text)
         .chars()
-        .map(|c| if is_wrap_space(c) { ' ' } else { c })
+        .map(|c| if ascii_space(c) { ' ' } else { c })
         .collect();
     let mut chunks = chunks(&text);
     chunks.reverse();
@@ -1165,12 +1128,5 @@ mod tests {
         assert_eq!(close_match("esp", &["en", "es"]), Some("es"));
         assert_eq!(close_match("foo", &["bridge", "router"]), None);
         assert_eq!(close_match("e", &["en", "es"]), Some("es"));
-    }
-
-    #[test]
-    fn int_text_is_python_str_of_int() {
-        assert_eq!(int_text(" -000_123 "), "-123");
-        assert_eq!(int_text("\u{661}\u{662}"), "12");
-        assert_eq!(int_text("-0"), "0");
     }
 }

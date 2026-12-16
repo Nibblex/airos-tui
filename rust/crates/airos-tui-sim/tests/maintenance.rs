@@ -2,8 +2,8 @@
 //! backup from one simulator applied on another, the update check, download and release notes,
 //! the flash (at once and on a timer), the first setup (a backup's too, on a device with the
 //! factory password), the setup flags and the emergency notice (through the command line too),
-//! the passwords, the management radio, the factory reset and the support file; and the matchers
-//! written by hand against the Python simulator's regexes, through `python3 -I`.
+//! the passwords, the management radio, the factory reset and the support file; and the matchers,
+//! the `regex` crate's, against the Python simulator's regexes, through `python3 -I`.
 //!
 //! No request needs to arrive soon: a test ends each restart itself (`restarted`), and what takes
 //! real time, the download and the flash's timer, takes more than its requests may.
@@ -15,7 +15,8 @@ use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use airos_tui_sim::clock;
-use airos_tui_sim::device::{Device, Int, Setup};
+use airos_tui_sim::device::{Device, Setup};
+use airos_tui_sim::pyint::Int;
 use airos_tui_sim_data::port::py::{self, DEFAULT_SEPARATORS};
 use common::*;
 use md5::{Digest, Md5};
@@ -545,7 +546,7 @@ fn a_first_setup_from_a_backup_waits_to_be_applied_or_discarded() -> R<()> {
 #[test]
 fn a_factory_password_device_takes_a_backup_as_its_setup() -> R<()> {
     // the backup: another simulator's, sent with `device_setup=cfg` as airos-tui sends it to a
-    // device with the factory password (airos_tui/cli.py:250-253)
+    // device with the factory password (`airos_tui/cli.py`'s `first_setup_screens`)
     let mut donor = make("127.0.0.187");
     donor.user = "owner";
     donor.password = "Owner-Pass-7";

@@ -2,7 +2,7 @@
 """Compare the Python simulator with the Rust one on random requests (E01-REQ-56).
 
 usage: python3 tests/compare_sims.py [--seed N] [--devices N] [--steps N] [--jobs N]
-                                     [--rust-flags "FLAGS"]
+                                     [--rust-flags "FLAGS"] [--journals DIR]
 
 Each seed is a device: it draws the flags of both simulators and the requests that both get, one
 after another. What a request needs to know (the session, the token, the configuration) comes from
@@ -28,6 +28,12 @@ The Python simulator runs on this script's Python, 3.10 or newer, and the Rust o
 
 The Rust one is rust/'s debug build, or AIROS_SIM_BIN. --rust-flags are given to it alone: with
 "--password other" the comparison must fail.
+
+--journals DIR keeps in DIR, a folder that is new or empty, the Rust one's journal of each seed
+(SEED.jsonl) without the fields that the contract says to ignore (IGNORED): a seed leaves the same
+file each time, so after two runs, each with its own AIROS_SIM_BIN, `diff -r` of their folders says
+whether the two binaries journal alike. The passwords in it are made up, but DIR is no part of the
+repository (INV-4).
 
 Exit code: 0, no difference; 1, a difference, with the command that repeats it (an answer that
 cannot be read, such as a broken archive, is one); 2, it could not compare (a simulator ended, or
@@ -67,6 +73,7 @@ PORT = 8080
 MARGIN = 300                          # seconds between the two clocks' values
 PATIENCE = 60                         # seconds that a simulator has to start, or to answer
 LOST = 12                             # a device that leaves these many in a row is over
+IGNORED = ("seq", "t", "peer")        # a journal's fields that no two runs share (contract C2)
 # (an answer's status otherwise)
 NO_ANSWER, REFUSED, UNREADABLE = "no answer", "refused", "unreadable"
 
@@ -742,10 +749,13 @@ class Result:
         self.difference = self.failed = None
 
 
-def run_device(seed: int, steps: int, rust_flags: list[str]) -> Result:
+def run_device(seed: int, steps: int, rust_flags: list[str], journals: str | None) -> Result:
     client = Client(seed)
     result = Result(seed, client)
     sims = []
+    journal = os.path.join(journals, f"{seed}.jsonl") if journals else None
+    if journal:
+        rust_flags = [*rust_flags, "--journal", journal]
     try:
         for name, command in (("Python", [*PYTHON_SIM, *client.flags]),
                               ("Rust", [RUST_SIM, *client.flags, *rust_flags])):
@@ -758,7 +768,26 @@ def run_device(seed: int, steps: int, rust_flags: list[str]) -> Result:
     finally:
         for sim in sims:
             sim.end()
+    if journal and not result.failed:
+        result.failed = without_ignored(journal)
     return result
+
+
+def without_ignored(journal: str) -> str | None:
+    """Take the IGNORED fields out of a journal; what is wrong with it, if it cannot be read or its
+    lines are not numbered from 1."""
+    try:
+        with open(journal, encoding="utf-8") as f:
+            entries = [json.loads(line) for line in f]
+        if [entry["seq"] for entry in entries] != list(range(1, len(entries) + 1)):
+            return f"the numbers of {journal} are not 1 to {len(entries)}"
+        with open(journal, "w", encoding="utf-8") as f:
+            for entry in entries:
+                kept = {name: value for name, value in entry.items() if name not in IGNORED}
+                f.write(json.dumps(kept) + "\n")
+    except (OSError, ValueError, KeyError, TypeError) as e:  # (no file, a broken line, no seq)
+        return f"its journal {journal} cannot be read: {type(e).__name__}: {e}"
+    return None
 
 
 def compare(client: Client, sims, steps: int, result: Result) -> None:
@@ -854,9 +883,17 @@ def main() -> int:
                     help="how many devices at a time (default: the computer's cores)")
     ap.add_argument("--rust-flags", default="", metavar="FLAGS",
                     help="more flags for the Rust simulator alone, to see the comparison fail")
+    ap.add_argument("--journals", metavar="DIR",
+                    help="keep there the Rust simulator's journal of each seed, without what no "
+                    "two runs share: `diff -r` compares the folders of two binaries")
     args = ap.parse_args()
     if min(args.devices, args.steps, args.jobs) < 1:
         ap.error("--devices, --steps and --jobs are 1 or more")
+    if args.journals:
+        args.journals = os.path.abspath(args.journals)
+        os.makedirs(args.journals, exist_ok=True)
+        if os.listdir(args.journals):             # (another run's would pass for this one's)
+            ap.error(f"--journals: {args.journals} is not empty")
     missing = [tool for tool in ("unshare", "ip") if not shutil.which(tool)]
     if missing or not os.access(RUST_SIM, os.X_OK):
         print(f"cannot compare: there is no {missing[0] if missing else RUST_SIM}",
@@ -865,8 +902,9 @@ def main() -> int:
     started, rust_flags = time.monotonic(), shlex.split(args.rust_flags)
     pool = ThreadPoolExecutor(args.jobs)
     try:
-        results = list(pool.map(lambda seed: run_device(seed, args.steps, rust_flags),
-                                range(args.seed, args.seed + args.devices)))
+        results = list(pool.map(
+            lambda seed: run_device(seed, args.steps, rust_flags, args.journals),
+            range(args.seed, args.seed + args.devices)))
     finally:
         pool.shutdown(cancel_futures=True)        # (Ctrl+C: no more devices)
     report(results, time.monotonic() - started)

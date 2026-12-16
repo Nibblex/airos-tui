@@ -1,9 +1,12 @@
 //! Python's floats where `sim-data`'s helpers lack them: `float()` of a text (the command line's
-//! `type=float` and `device.py`'s `float(c["system.height"])`), `round(x, ndigits)` and the
-//! built-in `sum()` of floats (the tools' times and the speed test's figures).
+//! `type=float` and `device.py`'s `float(c["system.height"])`), a float in JSON, `round(x,
+//! ndigits)` and the built-in `sum()` of floats (the tools' times and the speed test's figures).
 
 use airos_tui_core_i18n::port::repr::repr;
 use airos_tui_sim_data::port::py;
+use serde_json::{Value, json};
+
+use crate::pytext::ascii_space;
 
 /// `float(text)`, as CPython 3.15 reads it: non-ASCII whitespace as a space and non-ASCII
 /// decimal digits as their ASCII digit (any other non-ASCII char makes it invalid), `_` only
@@ -49,7 +52,7 @@ pub fn py_float(text: &str) -> Result<f64, String> {
         }
         ascii = kept;
     }
-    let trimmed = ascii.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r'));
+    let trimmed = ascii.trim_matches(ascii_space);
     // Rust's grammar is Python's for these texts (sign, inf, infinity, nan, decimal literals),
     // but for the chars Python never lets through to it.
     if trimmed.is_empty()
@@ -60,6 +63,16 @@ pub fn py_float(text: &str) -> Result<f64, String> {
         return Err(error());
     }
     trimmed.parse::<f64>().map_err(|_| error())
+}
+
+/// A float in JSON: a number, or `sim-data`'s `$num` marker for what JSON lacks.
+pub fn float_json(x: f64) -> Value {
+    match x {
+        _ if x.is_nan() => json!({"$num": "NaN"}),
+        f64::INFINITY => json!({"$num": "Infinity"}),
+        f64::NEG_INFINITY => json!({"$num": "-Infinity"}),
+        _ => json!(x),
+    }
 }
 
 /// `round(x, ndigits)` of a float, as CPython's `double_round`: the exact binary value rounded

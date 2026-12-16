@@ -29,4 +29,4 @@
 
 ## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-live-and-network-pages-plan (2026-12-14)
 
-- `rust/crates/airos-tui-sim/src/tools.rs` holds its own `str.isdigit` (a Unicode 17 digit table and `py_isdigit`), since `rust/RULES.md`'s Text rule sends `isdigit` through `core-config`'s helpers and that unit does not exist until E02. Reason: when E02 builds `core-config`, it moves this helper there (or reuses `sim-data`'s digit table) so the two crates do not hold two copies.
+- `rust/crates/airos-tui-sim/src/pytext.rs` holds its own `str.isdigit` (a Unicode 17 digit table and `py_isdigit`), since `rust/RULES.md`'s Text rule sends `isdigit` through `core-config`'s helpers and that unit does not exist until E02. Reason: when E02 builds `core-config`, it moves this helper there (or reuses `sim-data`'s digit table) so the two crates do not hold two copies.

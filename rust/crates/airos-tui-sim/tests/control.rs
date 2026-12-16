@@ -21,9 +21,9 @@ use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use airos_tui_sim::clock;
-use airos_tui_sim::control::Stop;
 use airos_tui_sim::journal::Journal;
-use airos_tui_sim::server::{Make, Shared};
+use airos_tui_sim::server::Make;
+use airos_tui_sim::shared::{Shared, Stop};
 use common::*;
 use regex::Regex;
 use serde_json::{Value, json};
@@ -923,8 +923,8 @@ fn launch(ip: &str, flags: &[&str]) -> R<Process> {
 }
 
 /// E01-REQ-57.3: a default that changes on either side makes another device, where a device tells
-/// it. None tells `--port`, which is given here and compared in `tests/cli.rs`, nor
-/// `--announce-every`, which nothing compares.
+/// it. None tells `--port`, which is given here, nor `--announce-every`: a unit test of
+/// `src/cli.rs` compares them with the others.
 #[test]
 fn with_no_flag_but_its_port_it_starts_the_pythons_device() -> R<()> {
     /// The device that the Python's command line serves: its last line.
@@ -1138,6 +1138,36 @@ fn the_last_password_of_a_hash_is_the_one_that_logs_in() -> R<()> {
     std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
 }
 
+/// A flash on a timer that fails says that a timer did, on standard error, and the device goes on
+/// as it was. Only the control API gives it a firmware whose name has no version.
+#[test]
+fn a_failed_timer_says_so() -> R<()> {
+    for (ip, lang, message) in [
+        ("127.0.0.188", "en", "The timer failed"),
+        ("127.0.0.189", "es", "Falló el temporizador"),
+    ] {
+        let mut process = launch(ip, &["--lang", lang])?;
+        let said = process.said()?;
+        let session = login(&process.at)?;
+        let set = json!({"set": {"fw_pending": "x", "flash_delay": 0.01}});
+        change(&process.at, &set)?;
+        let reply = request(
+            &process.at,
+            "POST",
+            "/fwflash.cgi",
+            "do_update=1",
+            Some(&session),
+        )?;
+        assert_eq!(reply.json()?, json!({"code": 0}));
+        let line = format!("{message}: IndexError: list index out of range");
+        assert_eq!(said.line()?, Some(line));
+        assert_eq!(state(&process.at)?["fw_pending"], json!("x"));
+        drop(process.stdin.take());
+        assert_eq!(said.line()?, None);
+    }
+    Ok(())
+}
+
 fn lines(path: &Path) -> R<Vec<String>> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     Ok(text.lines().map(str::to_owned).collect())
@@ -1200,15 +1230,17 @@ fn simulators_share_the_passwords_behind_their_hashes() -> R<()> {
     // a file that is not there: it does not start, nor makes it
     let missing = dir.join("missing");
     let file = missing.to_str().ok_or("no path")?;
-    let (code, error) = ended(&["--lang", "en", "--sim-passwords", file]);
-    let said = format!(
-        "airos-tui-simulator: error: --sim-passwords: Could not save {file}: No such file or \
-         directory (os error 2)"
-    );
-    assert_eq!(
-        (code, error.lines().last().unwrap_or_default()),
-        (2, said.as_str())
-    );
+    for (lang, message) in [("es", "No se pudo abrir"), ("en", "Could not open")] {
+        let (code, error) = ended(&["--lang", lang, "--sim-passwords", file]);
+        let said = format!(
+            "airos-tui-simulator: error: --sim-passwords: {message} {file}: No such file or \
+             directory (os error 2)"
+        );
+        assert_eq!(
+            (code, error.lines().last().unwrap_or_default()),
+            (2, said.as_str())
+        );
+    }
     assert!(!missing.exists());
     std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
 }

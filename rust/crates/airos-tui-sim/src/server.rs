@@ -18,8 +18,8 @@
 //! download and release notes are answered by the simulator itself.
 
 use std::io::{self, BufReader, Write};
-use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpListener, TcpStream};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread;
 use std::time::Duration;
 
@@ -27,58 +27,18 @@ use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use indexmap::IndexSet;
 
 use crate::announce::Announcer;
-use crate::clock;
-use crate::control::{self, Stop};
-use crate::device::{Device, Int, Setup, Task};
+use crate::clock::{self, sleep};
+use crate::control;
+use crate::device::{Device, Setup, Task};
 use crate::discovery::Responder;
 use crate::http::{self, Answer, Head, Read0, Response, Unsent};
 use crate::journal::{Cause, HttpEntry, Journal};
+use crate::loopback::loopback;
+use crate::pyint::Int;
+use crate::shared::{Shared, Stop};
+use crate::stderr::{request_failed, say};
 use crate::web6;
 use crate::web8::{self, Request, Step};
-
-/// What the requests share: the device under its lock, the journal, `-v`, the control API and the
-/// listeners.
-pub struct Shared {
-    pub device: Mutex<Device>,
-    pub journal: Option<Journal>,
-    pub verbose: bool,
-    /// The control API's stop; none, and there is no control API.
-    control: Option<Stop>,
-    /// `Cluster.servers`: every `(ip, port)` with a listener; `None` without a cluster.
-    servers: Option<Mutex<IndexSet<(String, i64)>>>,
-    /// `Cluster.port`: the port of an address given without one.
-    port: i64,
-}
-
-impl Shared {
-    /// The device, locked; a lock a panic left poisoned still holds a whole device.
-    pub fn device(&self) -> MutexGuard<'_, Device> {
-        self.device.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// The listeners the device has, in the order they opened.
-    pub fn listeners(&self) -> Vec<(String, i64)> {
-        match &self.servers {
-            Some(servers) => {
-                let servers = servers.lock().unwrap_or_else(PoisonError::into_inner);
-                servers.iter().cloned().collect()
-            }
-            None => Vec::new(),
-        }
-    }
-
-    /// Writes an entry in the journal, if there is one; a failure is a line on standard error.
-    pub(crate) fn record(&self, write: impl FnOnce(&Journal) -> Result<(), String>) {
-        if let Some(journal) = &self.journal
-            && let Err(e) = write(journal)
-        {
-            say(&tr(
-                "The journal cannot be written: {error}",
-                &[("error", Arg::Str(&e))],
-            ));
-        }
-    }
-}
 
 /// `make_server(...)`'s arguments that the command line gives.
 pub struct Make<'a> {
@@ -146,53 +106,6 @@ impl Simulator {
     }
 }
 
-/// `inet_aton`'s reading of an IPv4 address (`127.1`, `0x7f.0.0.1`), as `bind` resolves a
-/// numeric host; `None` for anything else, which is never looked up.
-fn inet_aton(text: &str) -> Option<Ipv4Addr> {
-    let parts: Vec<u64> = text
-        .split('.')
-        .map(|part| {
-            let (digits, radix) =
-                if let Some(hex) = part.strip_prefix("0x").or(part.strip_prefix("0X")) {
-                    (hex, 16)
-                } else if part.len() > 1 && part.starts_with('0') {
-                    (&part[1..], 8)
-                } else {
-                    (part, 10)
-                };
-            if digits.is_empty() && radix != 8 {
-                return None;
-            }
-            if digits.is_empty() {
-                return Some(0);
-            }
-            u64::from_str_radix(digits, radix)
-                .ok()
-                .filter(|_| digits.chars().all(|c| c.is_ascii_hexdigit()))
-        })
-        .collect::<Option<_>>()?;
-    let (head, last) = parts.split_at(parts.len().checked_sub(1)?);
-    if head.len() > 3 || head.iter().any(|&p| p > 255) {
-        return None;
-    }
-    let bits = 8 * (4 - head.len() as u32);
-    if last[0] >= 1_u64 << bits {
-        return None;
-    }
-    let value = head.iter().fold(0_u64, |acc, &p| acc << 8 | p) << bits | last[0];
-    u32::try_from(value).ok().map(Ipv4Addr::from)
-}
-
-/// The address `(ip, port)`, within 127.0.0.0/8 only.
-pub(crate) fn loopback(ip: &str, port: i64) -> Result<SocketAddrV4, String> {
-    let port = u16::try_from(port).map_err(|_| "bind(): port must be 0-65535.".to_owned())?;
-    let address = inet_aton(ip).ok_or_else(|| "[Errno -2] Name or service not known".to_owned())?;
-    if address.octets()[0] != 127 {
-        return Err("not within 127.0.0.0/8".to_owned());
-    }
-    Ok(SocketAddrV4::new(address, port))
-}
-
 /// A listener at `(ip, port)`, within 127.0.0.0/8 only.
 fn listen(ip: &str, port: i64) -> Result<TcpListener, String> {
     TcpListener::bind(loopback(ip, port)?).map_err(|e| e.to_string())
@@ -234,7 +147,7 @@ pub fn make_server(make: Make<'_>) -> Result<Simulator, MakeError> {
         .map_err(|e| MakeError::Listen(host.clone(), e.to_string()))?;
     dev.at = (host.clone(), make.port);
     if make.web_follow {
-        for cfg in [&mut dev.running, &mut dev.saved, &mut dev.system] {
+        for cfg in dev.configs() {
             cfg.insert("httpd.port".into(), make.port.to_string());
         }
         dev.web_follow = true;
@@ -311,23 +224,6 @@ fn timer(weak: &Weak<Shared>, delay: f64, task: Task) -> Result<(), String> {
         .map_err(|e| format!("RuntimeError: can't start new thread ({e})"))
 }
 
-/// `time.sleep(seconds)`, or the Python's exception for a time it cannot sleep.
-pub(crate) fn sleep(seconds: f64) -> Result<(), String> {
-    if seconds.is_nan() {
-        return Err("ValueError: Invalid value NaN (not a number)".into());
-    }
-    if seconds < 0.0 {
-        return Err("ValueError: sleep length must be non-negative".into());
-    }
-    // (Python counts the time in nanoseconds of an i64)
-    let wait = Duration::try_from_secs_f64(seconds)
-        .ok()
-        .filter(|_| seconds * 1e9 < 9.223_372_036_854_775e18)
-        .ok_or_else(|| "OverflowError: timestamp out of range for C PyTime_t".to_owned())?;
-    thread::sleep(wait);
-    Ok(())
-}
-
 /// `Cluster.ensure(ip, port)`: a listener there if the device has none yet (127.* only).
 fn ensure(weak: &Weak<Shared>, ip: &str, port: i64) -> Result<(), String> {
     let Some(shared) = weak.upgrade() else {
@@ -366,19 +262,6 @@ fn serve(listener: TcpListener, shared: &Arc<Shared>) {
         let shared = Arc::clone(shared);
         let _ = thread::Builder::new().spawn(move || connection(&shared, stream, local, peer));
     }
-}
-
-/// A line on standard error (`[sim] …` and the failures), ignoring a closed one.
-pub(crate) fn say(line: &str) {
-    let _ = writeln!(io::stderr(), "{line}");
-}
-
-/// The line on standard error of a request, or a datagram, that could not be handled.
-pub(crate) fn request_failed(peer: &str, error: &str) {
-    say(&tr(
-        "The request from {peer} failed: {error}",
-        &[("peer", Arg::Str(peer)), ("error", Arg::Str(error))],
-    ));
 }
 
 /// The path and the query of a request target, for the journal, also where Python never splits
@@ -608,29 +491,4 @@ fn handle(conn: &Conn<'_>, head: &Head, reader: &mut impl io::BufRead, stream: &
         }
     }
     drop(dev);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::inet_aton;
-    use std::net::Ipv4Addr;
-
-    #[test]
-    fn numeric_hosts_as_inet_aton_reads_them() {
-        assert_eq!(inet_aton("127.0.0.1"), Some(Ipv4Addr::new(127, 0, 0, 1)));
-        assert_eq!(inet_aton("127.1"), Some(Ipv4Addr::new(127, 0, 0, 1)));
-        assert_eq!(inet_aton("127.256"), Some(Ipv4Addr::new(127, 0, 1, 0)));
-        assert_eq!(inet_aton("0x7f.0.0.010"), Some(Ipv4Addr::new(127, 0, 0, 8)));
-        for bad in [
-            "",
-            "127.0.0.1.1",
-            "127.x",
-            "localhost",
-            "127.0.0.256",
-            "127..1",
-            "09.1",
-        ] {
-            assert_eq!(inet_aton(bad), None, "{bad}");
-        }
-    }
 }

@@ -21,7 +21,8 @@ use std::time::Duration;
 
 use airos_tui_sim::discovery::serve_discovery;
 use airos_tui_sim::journal::Journal;
-use airos_tui_sim::server::{Make, Shared};
+use airos_tui_sim::server::Make;
+use airos_tui_sim::shared::Shared;
 use common::*;
 use serde_json::{Value, json};
 

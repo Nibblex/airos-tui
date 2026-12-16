@@ -3,8 +3,7 @@
 # Product crates are members: the `airos-tui` package and those under `crates/`. Unit crates
 # (`units/<package>-<module>/`, made by `rust-anything bridge`) stay outside, each with its own
 # Cargo.lock (AD-1). Cargo reads `exclude` as a path prefix, not a glob, so `units` keeps out
-# every crate under `units/`; and `crates/*` needs the folder, which `crates/.gitkeep` keeps in git
-# until the first crate lands there.
+# every crate under `units/`.
 [workspace]
 resolver = "3"
 members = ["airos-tui", "crates/*"]

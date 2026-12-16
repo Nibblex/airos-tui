@@ -1,8 +1,9 @@
 //! The wall clock, as the Python simulator reads it: `time.time()`, `time.strftime` of local time
 //! in the system's zone (jiff, AD-31: `TZ`, then `/etc/localtime`, no bundled database), and the
-//! `Date` header of `http.server`.
+//! `Date` header of `http.server`; and `time.sleep`.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -37,6 +38,23 @@ pub fn http_date(t: f64) -> String {
         .to_zoned_datetime(TimeZone::UTC)
         .strftime("%a, %d %b %Y %H:%M:%S GMT")
         .to_string()
+}
+
+/// `time.sleep(seconds)`, or the Python's exception for a time it cannot sleep.
+pub(crate) fn sleep(seconds: f64) -> Result<(), String> {
+    if seconds.is_nan() {
+        return Err("ValueError: Invalid value NaN (not a number)".into());
+    }
+    if seconds < 0.0 {
+        return Err("ValueError: sleep length must be non-negative".into());
+    }
+    // (Python counts the time in nanoseconds of an i64)
+    let wait = Duration::try_from_secs_f64(seconds)
+        .ok()
+        .filter(|_| seconds * 1e9 < 9.223_372_036_854_775e18)
+        .ok_or_else(|| "OverflowError: timestamp out of range for C PyTime_t".to_owned())?;
+    thread::sleep(wait);
+    Ok(())
 }
 
 #[cfg(test)]

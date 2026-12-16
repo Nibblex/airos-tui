@@ -9,8 +9,10 @@
 use airos_tui_sim_data::port::{country_options, regdomain_v6, tables};
 use serde_json::{Value, json};
 
-use crate::device::{Cfg, Device, Int, Session, cfg_text, parse_cfg};
+use crate::config::{Cfg, cfg_text, parse_cfg};
+use crate::device::{Device, Session};
 use crate::http::{Answer, Body};
+use crate::pyint::Int;
 use crate::web8::{Request, Step, cookie_name};
 
 /// `LOGIN_V6` up to its message, and after it.
@@ -184,11 +186,6 @@ fn upload(dev: &mut Device, req: &Request<'_>) -> &'static str {
     ""
 }
 
-/// Whether a test mode is on (`if dev.test_until`).
-fn testing(dev: &Device) -> bool {
-    dev.test_until.is_some_and(|until| until != 0.0)
-}
-
 /// `/apply.cgi`: the uploaded configuration in test mode (`testmode`); or the test confirmed; or
 /// it is used, if it is another one, and saved.
 fn apply(dev: &mut Device, req: &Request<'_>) -> Result<(), String> {
@@ -196,7 +193,7 @@ fn apply(dev: &mut Device, req: &Request<'_>) -> Result<(), String> {
         dev.test_until = Some(dev.test_deadline()?);
         dev.apply_running(dev.system.clone())?;
         "test-start"
-    } else if testing(dev) {
+    } else if dev.testing().is_some() {
         dev.saved = dev.running.clone();
         dev.test_until = None;
         dev.modified = false;
@@ -288,8 +285,8 @@ fn pppinfo_page(dev: &Device, token: &str) -> Result<String, String> {
 /// `_system_page`: the radio's capabilities, the test mode while something waits (its whole
 /// time, not what is left of it), the upload's error and the form's token.
 fn system_page(dev: &Device, token: &str, error: &str) -> String {
-    let pending = if dev.modified || testing(dev) {
-        let (testmode, left) = if testing(dev) {
+    let pending = if dev.modified || dev.testing().is_some() {
+        let (testmode, left) = if dev.testing().is_some() {
             ("on", dev.test_secs.text())
         } else {
             ("", "0".to_owned())

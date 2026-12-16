@@ -207,6 +207,25 @@ fn any_integer_seed_draws_as_python() -> R<()> {
     Ok(())
 }
 
+/// A seed past 64 bits, of either sign, draws as the largest `i64`: there the ids are not the
+/// Python's, a known difference, but they are the same at each run.
+#[test]
+fn a_seed_past_64_bits_draws_as_the_largest_integer() -> R<()> {
+    let largest = i64::MAX.to_string();
+    let mut drawn = Vec::new();
+    for (seed, ip) in [
+        (largest.as_str(), "127.0.0.180"),
+        ("99999999999999999999", "127.0.0.181"),
+        ("-99999999999999999999", "127.0.0.182"),
+    ] {
+        drawn.push(logins(&rust_simulator(ip, &["--seed", seed])?)?);
+    }
+    assert_eq!(drawn[0][0], "21f7a760a19a35cba81394c8510fa39f");
+    assert_eq!(drawn[1], drawn[0]);
+    assert_eq!(drawn[2], drawn[0]);
+    Ok(())
+}
+
 /// Not a check: the simulator that the next test runs as a process, whose `TZ` is its own.
 #[test]
 fn a_simulator_of_its_own() {

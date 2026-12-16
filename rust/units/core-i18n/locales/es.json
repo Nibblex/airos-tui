@@ -1825,6 +1825,8 @@
  "The request from {peer} failed: {error}": "Falló la petición de {peer}: {error}",
  "The journal cannot be written: {error}": "No se puede escribir el diario: {error}",
  "The timer failed: {error}": "Falló el temporizador: {error}",
+ "An announcement failed: {error}": "Falló un anuncio: {error}",
+ "Could not open {path}: {error}": "No se pudo abrir {path}: {error}",
  "%(heading)s:": "%(heading)s:",
  "%(prog)s: error: %(message)s\n": "%(prog)s: error: %(message)s\n",
  "ambiguous option: %(option)s could match %(matches)s": "ambiguous option: %(option)s could match %(matches)s",

@@ -15,14 +15,15 @@ use std::thread;
 
 use airos_tui_core_i18n::port::catalog::{Arg, detect_language_from, set_language, tr};
 use airos_tui_sim_data::port::pyrandom::Random;
-use airos_tui_sim_data::port::{py, tables};
+use airos_tui_sim_data::port::tables;
 
-use crate::argparse::{Action, Choices, Exit, Kind, Namespace, Parser, PyInt, Type, Value};
-use crate::control::Stop;
-use crate::device::Int;
+use crate::argparse::{Action, Choices, Exit, Kind, Namespace, Parser, Type, Value};
 use crate::journal::Journal;
 use crate::passwords;
+use crate::pyint::Int;
+use crate::pytext::strip;
 use crate::server::{Make, MakeError, make_server};
+use crate::shared::Stop;
 
 /// The program's name when the process gives none.
 const PROG: &str = "airos-tui-simulator";
@@ -44,7 +45,7 @@ fn lang_arg(args: &[String]) -> Option<&str> {
 /// `fw_update_arg`: `offline`, or the firmware the update check finds (`WA.v8.7.20`, from
 /// `v8.7.20`, `8.7.20` or `WA.v8.7.20`, in any case); `None` if it is neither.
 pub fn fw_update_arg(value: &str) -> Option<String> {
-    let text = value.trim_matches(py::py_isspace);
+    let text = strip(value);
     if text.to_lowercase() == "offline" {
         return Some("offline".into());
     }
@@ -115,7 +116,7 @@ fn option(dest: &'static str) -> &'static str {
     }
 }
 
-/// The parser of `cli.py:38-97`, then the Rust-only flags; built in the language in use.
+/// The parser of `cli.py`'s `main`, then the Rust-only flags; built in the language in use.
 fn parser(prog: &str, columns: Option<String>) -> Parser {
     let mut p = Parser::new(
         prog,
@@ -342,22 +343,22 @@ fn parser(prog: &str, columns: Option<String>) -> Parser {
 
 /// The parsed options, with `cli.py`'s defaults.
 struct Args {
-    airos: PyInt,
-    port: PyInt,
+    airos: Int,
+    port: Int,
     user: String,
     password: String,
     restart: f64,
-    test_time: PyInt,
+    test_time: Int,
     mode: String,
     mgmt_ip: Option<String>,
     dhcp_ip: String,
     advanced: bool,
     station: bool,
     web_follow: bool,
-    discovery: Option<PyInt>,
+    discovery: Option<Int>,
     announce: Option<String>,
     announce_every: f64,
-    emergency: Option<PyInt>,
+    emergency: Option<Int>,
     fw_update: Option<String>,
     no_setup_wizard: bool,
     first_setup: bool,
@@ -365,18 +366,11 @@ struct Args {
     airview_period: f64,
     verbose: bool,
     lang: Option<String>,
-    seed: Option<PyInt>,
+    seed: Option<Int>,
     journal: Option<String>,
     control: bool,
     bind: Option<String>,
     sim_passwords: Option<String>,
-}
-
-fn int(value: i64) -> PyInt {
-    PyInt {
-        text: value.to_string(),
-        value: Some(value),
-    }
 }
 
 impl Args {
@@ -401,12 +395,12 @@ impl Args {
         };
         let on = |dest: &str| matches!(get(dest), Some(Value::Bool(true)));
         Args {
-            airos: number("airos").unwrap_or_else(|| int(8)),
-            port: number("port").unwrap_or_else(|| int(8080)),
+            airos: number("airos").unwrap_or(Int::Small(8)),
+            port: number("port").unwrap_or(Int::Small(8080)),
             user: text("user").unwrap_or_else(|| "ubnt".into()),
             password: text("password").unwrap_or_else(|| "ubnt".into()),
             restart: float("restart", 8.0),
-            test_time: number("test_time").unwrap_or_else(|| int(180)),
+            test_time: number("test_time").unwrap_or(Int::Small(180)),
             mode: text("mode").unwrap_or_else(|| "bridge".into()),
             mgmt_ip: text("mgmt_ip"),
             dhcp_ip: text("dhcp_ip").unwrap_or_else(|| "127.0.0.77".into()),
@@ -470,7 +464,7 @@ pub fn run(
     }
     let mut fw_update = None;
     if let Some(value) = &a.fw_update {
-        if a.airos.value != Some(8) {
+        if a.airos.small() != Some(8) {
             return fail(tr("--fw-update only applies to airOS 8", &[]), out, err);
         }
         match fw_update_arg(value) {
@@ -505,7 +499,7 @@ pub fn run(
         && let Err(e) = passwords::share(Path::new(path))
     {
         let message = tr(
-            "Could not save {path}: {error}",
+            "Could not open {path}: {error}",
             &[
                 ("path", Arg::Str(path)),
                 ("error", Arg::Str(&e.to_string())),
@@ -513,27 +507,23 @@ pub fn run(
         );
         return fail(format!("--sim-passwords: {message}"), out, err);
     }
-    let test_secs = match a.test_time.value {
-        Some(value) => Int::Small(value),
-        None => Int::Big(a.test_time.text.clone()),
-    };
     let made = make_server(Make {
-        version: a.airos.value.unwrap_or(8),
-        port: a.port.value.unwrap_or(i64::MAX),
+        version: a.airos.small().unwrap_or(8),
+        port: a.port.small().unwrap_or(i64::MAX),
         user: &a.user,
         password: &a.password,
         restart: a.restart,
-        test_secs,
+        test_secs: a.test_time,
         bind: bind.unwrap_or("127.0.0.1"),
         verbose: a.verbose,
         mode: &a.mode,
         mgmt_ip: a.mgmt_ip.as_deref(),
         dhcp_ip: &a.dhcp_ip,
-        discovery_port: a.discovery.as_ref().map(|p| p.value.unwrap_or(i64::MAX)),
+        discovery_port: a.discovery.as_ref().map(|p| p.small().unwrap_or(i64::MAX)),
         station: a.station,
         announce: a.announce.as_deref(),
         announce_every: a.announce_every,
-        emergency: a.emergency.as_ref().and_then(|e| e.value).unwrap_or(-1),
+        emergency: a.emergency.as_ref().and_then(Int::small).unwrap_or(-1),
         fw_update: fw_update.as_deref(),
         web_follow: a.web_follow,
         setup_wizard: !a.no_setup_wizard,
@@ -544,8 +534,8 @@ pub fn run(
             .control
             .then(|| -> Stop { Box::new(|| std::process::exit(0)) }),
     });
-    let cannot_listen = |host: &str, port: &PyInt, error: &str, err: &mut dyn Write| {
-        let address = format!("{host}:{}", port.text);
+    let cannot_listen = |host: &str, port: &Int, error: &str, err: &mut dyn Write| {
+        let address = format!("{host}:{}", port.text());
         let line = tr(
             "Cannot listen at {address}: {error}",
             &[("address", Arg::Str(&address)), ("error", Arg::Str(error))],
@@ -557,7 +547,7 @@ pub fn run(
         Ok(simulator) => simulator,
         Err(MakeError::Listen(host, error)) => return cannot_listen(&host, &a.port, &error, err),
         Err(MakeError::Discovery(error)) => {
-            let port = a.discovery.unwrap_or_else(|| int(0));
+            let port = a.discovery.unwrap_or(Int::Small(0));
             return cannot_listen("127.0.0.1", &port, &error, err);
         }
         Err(MakeError::Announce(error)) => {
@@ -579,8 +569,7 @@ pub fn run(
     {
         let mut dev = simulator.shared.device();
         if a.advanced {
-            let dev = &mut *dev;
-            for cfg in [&mut dev.running, &mut dev.saved, &mut dev.system] {
+            for cfg in dev.configs() {
                 cfg.insert("gui.network.advanced.status".into(), "enabled".into());
             }
         }
@@ -589,7 +578,7 @@ pub fn run(
         dev.rng = a
             .seed
             .as_ref()
-            .map(|seed| Random::new(seed.value.unwrap_or(i64::MAX)));
+            .map(|seed| Random::new(seed.small().unwrap_or(i64::MAX)));
     }
     let host = a
         .mgmt_ip
@@ -601,10 +590,10 @@ pub fn run(
         "airOS {version} simulator ({mode}) at http://{host}:{port} (user {user}, password \
          {password}). Ctrl+C to exit.",
         &[
-            ("version", Arg::Num(a.airos.text.clone())),
+            ("version", Arg::Num(a.airos.text())),
             ("mode", Arg::Str(&a.mode)),
             ("host", Arg::Str(host)),
-            ("port", Arg::Num(a.port.text.clone())),
+            ("port", Arg::Num(a.port.text())),
             ("user", Arg::Str(&a.user)),
             ("password", Arg::Str(&a.password)),
         ],
@@ -679,7 +668,80 @@ pub fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::fw_update_arg;
+    use serde_json::{Value as Json, json};
+
+    use super::{Args, PROG, fw_update_arg, parser};
+
+    /// With no flag, every option that the Python has is its default (`defaults`, which
+    /// `golden/capture.py` takes from `cli.py`'s parser), and the Rust-only ones are off.
+    #[test]
+    fn the_defaults_are_cli_pys() {
+        let golden = include_str!("../tests/golden/cli.json");
+        let golden: Json = serde_json::from_str(golden).unwrap();
+        let namespace = parser(PROG, None).parse_args(&[]).unwrap();
+        // (each field by its name: a new one does not compile until it is here)
+        let Args {
+            airos,
+            port,
+            user,
+            password,
+            restart,
+            test_time,
+            mode,
+            mgmt_ip,
+            dhcp_ip,
+            advanced,
+            station,
+            web_follow,
+            discovery,
+            announce,
+            announce_every,
+            emergency,
+            fw_update,
+            no_setup_wizard,
+            first_setup,
+            factory_password,
+            airview_period,
+            verbose,
+            lang,
+            seed,
+            journal,
+            control,
+            bind,
+            sim_passwords,
+        } = Args::new(&namespace);
+        let ours = json!({
+            "airos": airos.json(),
+            "port": port.json(),
+            "user": user,
+            "password": password,
+            "restart": restart,
+            "test_time": test_time.json(),
+            "mode": mode,
+            "mgmt_ip": mgmt_ip,
+            "dhcp_ip": dhcp_ip,
+            "advanced": advanced,
+            "station": station,
+            "web_follow": web_follow,
+            "discovery": discovery.map(|port| port.json()),
+            "announce": announce,
+            "announce_every": announce_every,
+            "emergency": emergency.map(|code| code.json()),
+            "fw_update": fw_update,
+            "no_setup_wizard": no_setup_wizard,
+            "first_setup": first_setup,
+            "factory_password": factory_password,
+            "airview_period": airview_period,
+            "verbose": verbose,
+            "lang": lang,
+            "seed": seed.map(|seed| seed.json()),
+        });
+        assert_eq!(ours, golden["defaults"]);
+        assert_eq!(
+            (journal, control, bind, sim_passwords),
+            (None, false, None, None)
+        );
+    }
 
     #[test]
     fn fw_update_arg_as_cli_py() {

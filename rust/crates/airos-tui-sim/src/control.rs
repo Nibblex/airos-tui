@@ -20,15 +20,15 @@ use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 
 use crate::clock;
-use crate::device::{Cfg, Device, Int, Session, float_json};
+use crate::config::Cfg;
+use crate::device::{Device, Session, Speedtest};
 use crate::discovery::serve_discovery;
 use crate::http::{self, Answer, Body, Head};
 use crate::passwords;
-use crate::server::Shared;
-use crate::tools::Speedtest;
-
-/// What `/__sim/stop` does once it has answered: the command line ends the process.
-pub type Stop = Box<dyn Fn() + Send + Sync>;
+use crate::pyfloat::float_json;
+use crate::pyint::Int;
+use crate::pytext::hex;
+use crate::shared::{Shared, Stop};
 
 /// Why a request is refused: its status and its text.
 struct Refused(u16, String);
@@ -583,9 +583,8 @@ const CALLS: [&str; 13] = [
 ];
 
 /// Bytes, as C3 writes them.
-fn hex(bytes: &[u8]) -> Value {
-    let digits: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    json!({ "$hex": digits })
+fn hex_json(bytes: &[u8]) -> Value {
+    json!({ "$hex": hex(bytes) })
 }
 
 fn call(shared: &Arc<Shared>, dev: &mut Device, body: &[u8]) -> Done<Value> {
@@ -600,11 +599,11 @@ fn call(shared: &Arc<Shared>, dev: &mut Device, body: &[u8]) -> Done<Value> {
     };
     match (name.as_str(), args) {
         ("tick", []) => dev.tick().map(|()| Value::Null),
-        ("airview_data", []) => dev.airview_data().map(|bytes| hex(&bytes)),
+        ("airview_data", []) => dev.airview_data().map(|bytes| hex_json(&bytes)),
         ("firewall_listing", []) => dev.firewall_listing().map(Value::String),
         ("portfw_listing", []) => dev.portfw_listing().map(Value::String),
         ("reachable_ips", []) => Ok(json!(dev.reachable_ips())),
-        ("discovery_reply", []) => dev.discovery_reply().map(|bytes| hex(&bytes)),
+        ("discovery_reply", []) => dev.discovery_reply().map(|bytes| hex_json(&bytes)),
         ("status", []) => dev.status(),
         ("effective_power", []) => dev.effective_power().map(|power| json!(power)),
         ("endpoints", []) => dev.endpoints().map(|at| json!(at)),

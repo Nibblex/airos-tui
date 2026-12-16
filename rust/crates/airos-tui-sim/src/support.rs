@@ -1,16 +1,16 @@
-//! `/support.cgi`'s file (`device.py:373-391`): a folder and its text files in a tar, gzipped, as
+//! `/support.cgi`'s file (`Device.support_file`): a folder and its text files in a tar, gzipped, as
 //! Python's `tarfile.open(fileobj=buf, mode="w:gz")` writes them. The tar is written by hand (the
-//! `tar` crate is not in the offline cache): Python's default format, PAX, writes these short
-//! ASCII names and small numbers as plain ustar headers. The gzip stream is flate2's with the
-//! header Python writes (no name, the time, level 6, the system unknown); Python 3.15 links
-//! zlib-ng, so the compressed bytes differ while the tar inside is the same.
+//! `tar` crate is not in the offline cache): Python's default format, PAX, writes these short ASCII
+//! names and small numbers as plain ustar headers. The gzip stream is flate2's with the header
+//! Python writes (no name, the time, level 6, the system unknown); Python 3.15 links zlib-ng, so
+//! the compressed bytes differ while the tar inside is the same.
 
 use std::io::Write as _;
 
 use flate2::{Compression, GzBuilder};
 
 use crate::clock;
-use crate::device::int_of_float;
+use crate::pyint::int_of_float;
 
 /// `tarfile.BLOCKSIZE` and `tarfile.RECORDSIZE`.
 const BLOCK: usize = 512;

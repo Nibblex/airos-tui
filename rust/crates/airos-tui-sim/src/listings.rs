@@ -1,6 +1,6 @@
-//! What airOS 8's main page lists in its device details (`device.py:583-716`): the firewall's
-//! rules as `ebtables -L` (bridge) or `iptables -L -v -n` (router) print them, port forwarding's
-//! NAT rules, and the DHCP server's leases.
+//! What airOS 8's main page lists in its device details, more of `device.py`'s `Device`: the
+//! firewall's rules as `ebtables -L` (bridge) or `iptables -L -v -n` (router) print them, port
+//! forwarding's NAT rules, and the DHCP server's leases.
 //!
 //! As in the Python: a rule's indexes are rebuilt from `int(n)` (so `t.01.cmd` alone is a
 //! `KeyError`), its words are split on Python's whitespace, a router rule without `--protocol`
@@ -10,21 +10,18 @@
 use std::collections::BTreeSet;
 
 use airos_tui_core_i18n::port::repr::repr;
-use airos_tui_sim_data::port::py::py_isspace;
 use airos_tui_sim_data::port::tables;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 
-use crate::device::{Device, Int, get, get_or, numbered};
+use crate::config::{Cfg, get, get_or, numbered};
+use crate::device::Device;
+use crate::pyint::Int;
+use crate::pytext::words;
 
 /// `table.get(key)` of one of `sim-data`'s pairs.
 fn lookup(table: &[(&'static str, &'static str)], key: &str) -> Option<&'static str> {
     table.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
-}
-
-/// `cmd.split()`: the words between runs of Python's whitespace.
-fn words(cmd: &str) -> impl Iterator<Item = &str> {
-    cmd.split(py_isspace).filter(|w| !w.is_empty())
 }
 
 /// `_rule_fields(cmd)`: `{option: (value, negated)}`, with `!` before the option or after it.
@@ -133,7 +130,7 @@ fn ebtables_listed(cmd: &str) -> String {
 }
 
 /// `sorted({int(n) for k in c if re.fullmatch(rf"{prefix}(\d+){suffix}", k)})`.
-fn indexes(c: &crate::device::Cfg, prefix: &str, suffix: &str) -> Result<BTreeSet<Int>, String> {
+fn indexes(c: &Cfg, prefix: &str, suffix: &str) -> Result<BTreeSet<Int>, String> {
     let mut out = BTreeSet::new();
     for key in c.keys() {
         if let Some(n) = numbered(key, prefix, suffix) {
@@ -160,10 +157,10 @@ impl Device {
         Ok(out)
     }
 
-    /// `firewall_listing()` (`device.py:622-651`): `/api/firewall/user-rules`, as a real 8.7.14
-    /// and 8.7.25 list it: in bridge mode the ebtables chain FIREWALL (the jump to FIREWALL6
-    /// first if the IPv6 firewall is on), in router mode the iptables chain FIREWALL; P2P rules
-    /// are left out, as the device does not apply them.
+    /// `firewall_listing()`: `/api/firewall/user-rules`, as a real 8.7.14 and 8.7.25 list it: in
+    /// bridge mode the ebtables chain FIREWALL (the jump to FIREWALL6 first if the IPv6 firewall is
+    /// on), in router mode the iptables chain FIREWALL; P2P rules are left out, as the device does
+    /// not apply them.
     pub fn firewall_listing(&self) -> Result<String, String> {
         let c = &self.running;
         let bridge = get_or(c, "netmode", "bridge") == "bridge";
@@ -243,10 +240,9 @@ impl Device {
         Ok(lines.join("\n") + "\n")
     }
 
-    /// `portfw_listing()` (`device.py:671-698`): `/api/firewall/port-forward`, its notice while
-    /// port forwarding is off (in the web's language); on, its NAT rules as a real 8.7.14 lists
-    /// them: a DNAT for each rule and, for those open to any source, a SNAT to the LAN's
-    /// address.
+    /// `portfw_listing()`: `/api/firewall/port-forward`, its notice while port forwarding is off
+    /// (in the web's language); on, its NAT rules as a real 8.7.14 lists them: a DNAT for each rule
+    /// and, for those open to any source, a SNAT to the LAN's address.
     pub fn portfw_listing(&self) -> Result<String, String> {
         let c = &self.running;
         if get(c, "iptables.sys.portfw.status") != Some("enabled") {
@@ -308,8 +304,8 @@ impl Device {
         Ok(dnat.join("\n") + "\n\n\n" + &snat.join("\n") + "\n")
     }
 
-    /// `leases()` (`device.py:707-716`): `/api/dhcp-server/leases`, `{"ok": true}` with no DHCP
-    /// server (as a real 8.7.25 in bridge mode); with one, `LEASES` in its range.
+    /// `leases()`: `/api/dhcp-server/leases`, `{"ok": true}` with no DHCP server (as a real 8.7.25
+    /// in bridge mode); with one, `LEASES` in its range.
     pub fn leases(&self) -> Value {
         let entries = self.dhcpd_entries();
         let Some(first) = entries.first() else {

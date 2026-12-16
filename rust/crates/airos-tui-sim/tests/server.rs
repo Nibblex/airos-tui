@@ -6,8 +6,8 @@ mod common;
 use std::os::unix::fs::PermissionsExt;
 
 use airos_tui_sim::clock;
-use airos_tui_sim::device::Int;
 use airos_tui_sim::journal::Journal;
+use airos_tui_sim::pyint::Int;
 use common::*;
 use serde_json::Value;
 use sha2::{Digest, Sha256};

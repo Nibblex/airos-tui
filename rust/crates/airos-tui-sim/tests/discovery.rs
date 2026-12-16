@@ -13,10 +13,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use airos_tui_sim::clock;
-use airos_tui_sim::device::Cfg;
+use airos_tui_sim::config::Cfg;
 use airos_tui_sim::discovery::serve_discovery;
 use airos_tui_sim::journal::Journal;
-use airos_tui_sim::server::{Make, Shared};
+use airos_tui_sim::server::Make;
+use airos_tui_sim::shared::Shared;
 use common::*;
 use serde_json::{Value, json};
 
@@ -381,6 +382,8 @@ fn the_command_line_starts_it_or_says_why_not() -> R<()> {
         (taken.as_str(), "Address already in use (os error 98)"),
         ("70000", "bind(): port must be 0-65535."),
         ("-1", "bind(): port must be 0-65535."),
+        ("99999999999999999999", "bind(): port must be 0-65535."),
+        ("-99999999999999999999", "bind(): port must be 0-65535."),
     ] {
         let flags = ["--lang", "en", "--bind", "127.0.0.166", "--port", "18761"];
         let line = format!("Cannot listen at 127.0.0.1:{port}: {error}\n");

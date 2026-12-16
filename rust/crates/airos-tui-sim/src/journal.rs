@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::http::{Field, File as Upload};
+use crate::pytext::hex;
 
 /// The journal's file and its last `seq`.
 pub struct Journal {
@@ -83,11 +84,6 @@ pub struct UdpEntry<'a> {
     pub peer: String,
     pub data: &'a [u8],
     pub answered: bool,
-}
-
-/// `data.hex()`.
-fn hex(data: &[u8]) -> String {
-    data.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn sha256(data: &[u8]) -> String {
