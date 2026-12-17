@@ -44,7 +44,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["--list"]:
     sys.exit(0)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from _common import check, fails, SIM_CMD, suite, TUI, WORK  # noqa: E402
+from _common import check, E2E_CLOSING, fails, SIM_CMD, suite, TUI, WORK  # noqa: E402
 T, S, XDG = suite("e2e")
 tr = T.tr                    # (Spanish, as the TUI of the scenarios: Session(lang="es"))
 
@@ -125,6 +125,8 @@ def tmux(*args):
 
 
 class Session:
+    came = missing = 0                   # the screens waited for, of every session
+
     def __init__(self, name, port, host="127.0.0.1", tui_args=None, lang="es", program=TUI,
                  size=SIZE):
         self.name = name
@@ -172,10 +174,12 @@ class Session:
                     self.started = True
                 if shot:
                     self.shot(shot, s)
+                Session.came += 1
                 return s
             time.sleep(0.4)
         s = self.screen()
         self.shot((shot or "timeout") + "-FAILED", s)
+        Session.missing += 1
         fails.append(f"{self.name}: {text!r} did not show up")
         print(f"  FAIL expected {text!r}. Screen:\n{s}")
         return s
@@ -2198,7 +2202,12 @@ def main():
     if unknown:
         sys.exit(f"e2e: no such scenario: {', '.join(unknown)}  (they are: {' '.join(ORDER)})")
     for name in wanted:
+        Session.came = Session.missing = 0
         scenarios[name]()
+        # (some have no other check: what they look at are their screens)
+        check(f"{name} e2e: it waited for its screens, and they came",
+              Session.came and not Session.missing,
+              f"{Session.came} came, {Session.missing} did not")
 
 
 def socket_file() -> str:
@@ -2218,7 +2227,6 @@ if __name__ == "__main__":
     end = time.time() + 5                        # (each screen still open ends on its SIGHUP)
     while screen_files() and time.time() < end:
         time.sleep(0.2)
-    check("e2e: no screen left its dialog file behind", not screen_files(),
-          str(screen_files()))
+    check(E2E_CLOSING, not screen_files(), str(screen_files()))
     print("FAILURES:", fails if fails else "none")
     sys.exit(1 if fails else 0)

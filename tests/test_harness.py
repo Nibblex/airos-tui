@@ -1,11 +1,11 @@
 """Tests of the tests' own harness: a battery says which simulator it proved, and it is red when
-that is not so (E01-REQ-58 to 60). Each case is a suite of a few lines, or a battery of them, that
-runs as a process in a folder of its own (AIROS_TEST_WORK/harness): copies of run.py, _common.py,
-_paths.py and sim_rust.py, with this project's airos_tui and airos_simulator.
+that is not so (E01-REQ-58 to 60) and when it proved nothing (E01-REQ-75 to 77). Each case is a
+suite of a few lines, or a battery of them, that runs as a process in a folder of its own
+(AIROS_TEST_WORK/harness): copies of run.py, _common.py, _binary.py, _paths.py and sim_rust.py, with
+this project's airos_tui and airos_simulator.
 
-run.py's counting is checked with either simulator, as no suite of those batteries starts one; the
-rest, what _common.py and sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust). Ports: 19800 to
-19819."""
+run.py is checked with either simulator, as no suite of those batteries starts one; the rest, what
+_common.py and sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust). Ports: 19800 to 19819."""
 import os
 import re
 import shutil
@@ -20,15 +20,22 @@ from run import HEAVY, SUITES
 BOX = os.path.join(os.path.realpath(WORK), "harness")   # (the box runs in other folders)
 NAME = "airos-tui-simulator"
 MISSING = "skipped: missing qemu-arm-static"            # (as the QEMU suites say it)
+BUILT = "2026-01-02 03:04"                              # when the box's binaries were
+PYTHON = {"AIROS_SIM": "python"}
+# (a relative binary, with no list of its sources beside it: it has the debug build's)
+RUST = {"AIROS_SIM": "rust", "AIROS_SIM_BIN": os.path.join("fake", NAME)}
 
 
-def write(path, text, mode=0o644):
-    """A file of the box; returns its path."""
+def write(path, text, mode=0o644, when=None):
+    """A file of the box, as old as `when` says, if it does; returns its path."""
     path = os.path.join(BOX, path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     os.chmod(path, mode)
+    if when:
+        seconds = time.mktime(time.strptime(when, "%Y-%m-%d %H:%M"))
+        os.utime(path, (seconds, seconds))
     return path
 
 
@@ -49,7 +56,7 @@ def flat(code, out):
 
 def battery(sims, bodies, *names):
     """run.py with suites that only say OK, but for those in bodies (their code)."""
-    for name in names or SUITES:
+    for name in [name for name in names if name != "--e2e"] or SUITES:
         write(f"tests/{name}.py", "from _common import check, python_sim_only\n"
               + bodies.get(name, f"check({name!r}, True)\n"))
     return run("run.py", *names, **sims)
@@ -59,18 +66,27 @@ def total(out):
     return next((line for line in out.splitlines() if line.startswith("total: ")), "")
 
 
+def binaries():
+    """A debug build in the box, with the list of its sources as cargo writes it, and a copy of it
+    elsewhere. Nobody starts them. Returns the copy, the debug build and its two sources."""
+    fake, debug = (write(f"{where}/{NAME}", "#!/bin/sh\nexit 3\n", 0o755, BUILT)
+                   for where in ("fake", "rust/target/debug"))
+    sources = [write(f"rust/crates/{name}", "", when="2026-01-01 00:00")
+               for name in ("sim/src/lib.rs", "a name/es.json")]
+    listed = " ".join(path.replace(" ", "\\ ") for path in [f"{debug}:", *sources])
+    write(f"rust/target/debug/{NAME}.d", listed + "\n")
+    return fake, debug, sources
+
+
 def counting():
-    built = "2026-01-02 03:04"
-    fake = write(f"fake/{NAME}", "#!/bin/sh\nexit 3\n", 0o755)      # (nobody starts it)
-    when = time.mktime(time.strptime(built, "%Y-%m-%d %H:%M"))
-    os.utime(fake, (when, when))
-    python = {"AIROS_SIM": "python"}
-    rust = {"AIROS_SIM": "rust", "AIROS_SIM_BIN": os.path.join("fake", NAME)}
+    fake, _, _ = binaries()
+    python, rust, built = PYTHON, RUST, BUILT
 
     whole = {name: f"print({MISSING!r})\nprint('FAILURES: none')\n" for name in HEAVY}
     for case in PYTHON_SIM_ONLY:
         if case != PYTHON_SIM_KEPT:             # (test_limits asks twice, once per version)
             whole[case.partition(":")[0]] = (
+                "check('it ran', True)\n"
                 f"for _ in range({2 if case.startswith('test_limits') else 1}):\n"
                 f"    if python_sim_only({case!r}):\n        check({case!r}, True)\n")
 
@@ -91,7 +107,8 @@ def counting():
 
     print("=== run.py: other skips than those ===")
     for which, sims in (("the Python simulator", python), ("the Rust one", rust)):
-        code, out = battery(sims, {"test_ui": "print('  SKIP test_ui: one more [just so]')\n"},
+        code, out = battery(sims, {"test_ui": "check('it ran', True)\n"
+                                        "print('  SKIP test_ui: one more [just so]')\n"},
                             "test_ui", "test_radio")
         check(f"{which}, one more case skipped: it fails and says which", code == 1
               and "skipped, and it should not be: test_ui: one more" in out.splitlines()
@@ -105,6 +122,118 @@ def counting():
     check("the Rust one, some suites only: the cases of those", code == 0
           and "1 case skipped (only the Python simulator serves them)  (in" in total(out),
           flat(code, out))
+
+
+# -- run.py: what proves nothing is red ------------------------------------------------------
+
+def red(what, expected, code, out, *said):
+    """check() that a battery failed, with this in its total and these lines in its output."""
+    lines = [line.strip() for line in out.splitlines()]
+    check(what, code == 1 and total(out).partition("; failed: ")[2].startswith(f"{expected}  (in")
+          and all(any(text in line for line in lines) for text in said), flat(code, out))
+
+
+def groups(*bodies):
+    """The box's e2e.py: a group of scenarios for each body (its code), then the closing check."""
+    cases = "".join(f"if sys.argv[1] == 'g{n}':\n    {body}\n" for n, body in enumerate(bodies))
+    write("tests/e2e/e2e.py", f"""import os, sys
+if sys.argv[1:] == ["--list"]:
+    print({chr(10).join(f"g{n}" for n in range(len(bodies)))!r})
+    sys.exit(0)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from _common import check, E2E_CLOSING
+{cases}check(E2E_CLOSING, True)
+""")
+
+
+def nothing_proved():
+    print("=== run.py: a FAIL is a failure, whatever the exit code ===")
+    good = "check('it works', True)"
+    for which, sims in (("the Python simulator", PYTHON), ("the Rust one", RUST)):
+        code, out = battery(sims, {"test_ui": f"{good}\ncheck('it does not', False)\n"},
+                            "test_ui", "test_radio")
+        red(f"{which}, a suite with a FAIL and exit code 0: it fails and names it", "test_ui", code,
+            out, "FAIL it does not")
+    groups(good, f"{good}; check('it does not', False)")
+    code, out = battery(PYTHON, {}, "test_radio", "--e2e")
+    red("an e2e group with a FAIL and exit code 0: it fails and names it", "e2e-g1", code, out,
+        "FAIL it does not")
+
+    print("=== run.py: a suite or a group that checks nothing ===")
+    for which, name, body in (
+            ("a suite with no check", "test_ui", "print('FAILURES: none')\n"),
+            ("a QEMU suite with no check that does not say why", "test_emu8",
+             "print('FAILURES: none')\n"),
+            ("a suite that says it is skipped and is no QEMU one", "test_ui",
+             f"print({MISSING!r})\n")):
+        code, out = battery(PYTHON, {name: body}, name, "test_radio")
+        red(f"{which}: it fails and names it", name, code, out, "checked nothing")
+    code, out = battery(PYTHON, {"test_emu8": f"print({MISSING!r})\n"}, "test_emu8", "test_radio")
+    check("a QEMU suite that says what is missing: it passes", code == 0
+          and "1 QEMU suite skipped  (in" in total(out), flat(code, out))
+    groups(good, "pass")
+    code, out = battery(PYTHON, {}, "test_radio", "--e2e")
+    red("an e2e group with only its closing check: it fails and names it", "e2e-g1", code, out,
+        "checked nothing")
+    groups(good, good)
+    code, out = battery(PYTHON, {}, "test_radio", "--e2e")
+    check("two e2e groups that check something: it passes", code == 0
+          and "5 OK, 0 FAIL" in total(out) and "2 groups of scenarios" in out, flat(code, out))
+    groups()
+    code, out = battery(PYTHON, {}, "test_radio", "--e2e")
+    red("--e2e with no groups: it fails and says so", "e2e", code, out, "no groups of scenarios")
+
+    print("=== run.py: a suite that is not in its list ===")
+    path = write("tests/test_forgotten.py", f"from _common import check\n{good}\n")
+    code, out = battery(PYTHON, {})
+    red("a whole run: it fails and names it", "the list of suites", code, out,
+        "not in SUITES, so it did not run: test_forgotten")
+    code, out = battery(PYTHON, {}, "test_radio")
+    check("a run of some suites: it passes", code == 0, flat(code, out))
+    os.unlink(path)
+
+
+def old_binary():
+    print("=== run.py: a binary that is not today's code ===")
+    fake, debug, (first, last) = binaries()
+    named, unnamed = (RUST, fake), ({"AIROS_SIM": "rust", "AIROS_SIM_BIN": ""}, debug)
+    build = "cargo build -p airos-tui --bin airos-tui-simulator"
+    ran = os.path.join(BOX, "ran")
+    body = {"test_radio": f"open({ran!r}, 'w').close()\ncheck('it works', True)\n"}
+
+    def refused(what, sims, *said):
+        code, out = battery(sims, body, "test_radio")
+        check(f"{what}: an error that says so and how to build it, and no suite starts", code == 1
+              and all(text in out for text in (*said, build)) and not os.path.exists(ran),
+              flat(code, out))
+
+    def runs(what, sims):
+        code, out = battery(sims, body, "test_radio")
+        check(f"{what}: it runs", code == 0 and os.path.exists(ran), flat(code, out))
+        os.unlink(ran)
+
+    for which, (sims, binary) in (("AIROS_SIM_BIN's", named), ("the debug build", unnamed)):
+        runs(f"{which}, newer than its sources", sims)
+        write(last, "", when="2026-01-02 03:05")
+        refused(f"{which}, older than a source", sims, f"{binary} is older than {last}:")
+        runs("  and the Python simulator, with that binary", {**sims, **PYTHON})
+        write(last, "", when="2026-01-01 00:00")
+        os.unlink(first)
+        refused(f"{which}, with a source that is gone", sims, f"from {first}, which is gone")
+        write(first, "", when="2026-01-01 00:00")
+        for empty in (False, True):
+            if empty:
+                write(f"rust/target/debug/{NAME}.d", f"{debug}:\n")
+            else:
+                os.unlink(f"{debug}.d")
+            refused(f"{which}, with {'an empty' if empty else 'no'} list of sources", sims,
+                    f"nothing says what {binary} was built from")
+        binaries()
+    newer = write("fake/newer.rs", "")
+    write(f"fake/{NAME}.d", f"{fake}: {newer}\n")
+    refused("AIROS_SIM_BIN's, with a list of its own beside it: that one counts", RUST,
+            f"{fake} is older than {newer}:")
+    os.unlink(f"{fake}.d")
 
 
 # -- _common.py and sim_rust.py: what a suite is refused ------------------------------------
@@ -301,12 +430,14 @@ check("its board", S.make_server(8, 19809).dev.board["board.name"] == "Another a
 if __name__ == "__main__":
     shutil.rmtree(BOX, ignore_errors=True)             # (of a run cut half way)
     try:
-        for name in ("_common.py", "_paths.py", "run.py", "sim_rust.py"):
+        for name in ("_binary.py", "_common.py", "_paths.py", "run.py", "sim_rust.py"):
             os.makedirs(os.path.join(BOX, "tests"), exist_ok=True)
             shutil.copy(os.path.join(HERE, name), os.path.join(BOX, "tests"))
         for name in ("airos_simulator", "airos_tui"):
             os.symlink(os.path.join(ROOT, name), os.path.join(BOX, name))
         counting()
+        nothing_proved()
+        old_binary()
         if RUST_SIM:
             os.environ["AIROS_SIM_BIN"] = SIM_CMD[0]   # (absolute: the box has another folder)
             wrong_simulator()

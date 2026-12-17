@@ -10,6 +10,7 @@
 //! sees.
 
 use std::io::{self, BufRead, Read};
+use std::ops::Range;
 
 use airos_tui_core_i18n::port::repr::repr;
 use airos_tui_sim_data::port::py;
@@ -175,31 +176,21 @@ fn version_number(version: &str) -> Option<(u64, u64)> {
     Some((number(major)?, number(minor)?))
 }
 
-/// Lines with universal newlines (`\r\n`, `\r`, `\n`), each with its ending.
-fn split_lines(text: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let bytes = text.as_bytes();
+/// Where each line is, its ending included, with universal newlines (`\r\n`, `\r`, `\n`). Of a
+/// text, its bytes: none of a longer char's is an ending.
+fn line_ranges(bytes: &[u8]) -> impl Iterator<Item = Range<usize>> {
     let mut start = 0;
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'\r' if bytes.get(i + 1) == Some(&b'\n') => {
-                lines.push(&text[start..i + 2]);
-                i += 2;
-                start = i;
-            }
-            b'\r' | b'\n' => {
-                lines.push(&text[start..=i]);
-                i += 1;
-                start = i;
-            }
-            _ => i += 1,
-        }
-    }
-    if start < bytes.len() {
-        lines.push(&text[start..]);
-    }
-    lines
+    std::iter::from_fn(move || {
+        let rest = bytes.get(start..).filter(|rest| !rest.is_empty())?;
+        let length = match rest.iter().position(|c| matches!(c, b'\r' | b'\n')) {
+            Some(at) if rest[at..].starts_with(b"\r\n") => at + 2,
+            Some(at) => at + 1,
+            None => rest.len(),
+        };
+        let line = start..start + length;
+        start = line.end;
+        Some(line)
+    })
 }
 
 /// `headerRE`: `From `, a field name (chars `!` to `~` but `:`) and `:`, or a continuation.
@@ -218,7 +209,7 @@ fn header_line(line: &str) -> bool {
 /// joined as they came. Parsing stops at the first line that is not a header.
 pub fn parse_headers(text: &str) -> Vec<(String, String)> {
     let mut lines = Vec::new();
-    for line in split_lines(text) {
+    for line in line_ranges(text.as_bytes()).map(|at| &text[at]) {
         if !header_line(line) {
             break;
         }
@@ -720,29 +711,6 @@ fn content_type(value: Option<&str>) -> String {
     }
 }
 
-/// The bytes' lines with universal newlines, each with its ending.
-fn byte_lines(bytes: &[u8]) -> Vec<&[u8]> {
-    let mut lines = Vec::new();
-    let (mut start, mut i) = (0, 0);
-    while i < bytes.len() {
-        let end = match bytes[i] {
-            b'\r' if bytes.get(i + 1) == Some(&b'\n') => i + 2,
-            b'\r' | b'\n' => i + 1,
-            _ => {
-                i += 1;
-                continue;
-            }
-        };
-        lines.push(&bytes[start..end]);
-        start = end;
-        i = end;
-    }
-    if start < bytes.len() {
-        lines.push(&bytes[start..]);
-    }
-    lines
-}
-
 /// Whether a line is the boundary (`--B`, `--B--` when `close`), with spaces or tabs and a line
 /// ending after it.
 fn boundary_line(line: &[u8], boundary: &[u8]) -> Option<bool> {
@@ -780,7 +748,7 @@ fn multipart(ctype: &str, raw: &[u8]) -> (Vec<Field>, Vec<File>) {
         return (fields, files);
     };
     let boundary = boundary.as_bytes();
-    let lines = byte_lines(raw);
+    let lines: Vec<&[u8]> = line_ranges(raw).map(|at| &raw[at]).collect();
     let mut parts: Vec<&[&[u8]]> = Vec::new();
     let mut i = 0;
     // feedparser: the preamble; then at each separator, the boundary lines right after it
@@ -1392,6 +1360,24 @@ mod tests {
             panic!()
         };
         assert!(h.http09());
+    }
+
+    #[test]
+    fn lines_end_with_any_newline() {
+        for (text, lines) in [
+            ("", &[][..]),
+            ("a", &["a"]),
+            ("a\r\nb\rc\nd", &["a\r\n", "b\r", "c\n", "d"]),
+            ("\n\r\r\n\n\r", &["\n", "\r", "\r\n", "\n", "\r"]),
+            // (not lines of their own, though `str.splitlines()` cuts at them)
+            (
+                "\u{f1}\u{2028}\u{85}\x0b\n\u{10d}",
+                &["\u{f1}\u{2028}\u{85}\x0b\n", "\u{10d}"],
+            ),
+        ] {
+            let found: Vec<&str> = line_ranges(text.as_bytes()).map(|at| &text[at]).collect();
+            assert_eq!(found, lines, "{text:?}");
+        }
     }
 
     #[test]

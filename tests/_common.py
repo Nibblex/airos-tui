@@ -19,21 +19,20 @@ import sys
 import time
 import types
 
+import _binary
 from _paths import FIXTURES, HERE, ROOT, WORK  # noqa: F401  (the suites take them from here)
 
 PACKAGE = os.path.join(ROOT, "airos_tui")
 TUI = PACKAGE                                   # python3 TUI …: the program, as it is used
 SIM = os.path.join(ROOT, "airos_simulator", "__main__.py")
 # Which simulator the tests use (E01's C4): the Python one (AIROS_SIM unset or python), or with
-# AIROS_SIM=rust the Rust binary, AIROS_SIM_BIN (a relative one, from the current folder: never
-# looked up in PATH) or the debug build of rust/. SIM_CMD starts it as a process, as the scenarios
-# do; suite() gives it to the suites as S.
+# AIROS_SIM=rust the Rust binary, AIROS_SIM_BIN or the debug build of rust/ (_binary.py). SIM_CMD
+# starts it as a process, as the scenarios do; suite() gives it to the suites as S.
 if os.environ.get("AIROS_SIM") not in (None, "python", "rust"):
     sys.exit(f"AIROS_SIM={os.environ['AIROS_SIM']!r}: it is unset, python or rust")
 RUST_SIM = os.environ.get("AIROS_SIM") == "rust"
 if RUST_SIM:
-    SIM_BIN = os.path.abspath(os.environ.get("AIROS_SIM_BIN") or os.path.join(
-        ROOT, "rust", "target", "debug", "airos-tui-simulator"))
+    SIM_BIN = _binary.path()
     if not (os.path.isfile(SIM_BIN) and os.access(SIM_BIN, os.X_OK)):
         sys.exit(f"AIROS_SIM=rust: no simulator binary at {SIM_BIN}: build it (cargo build -p "
                  "airos-tui, in rust/) or point AIROS_SIM_BIN at it")
@@ -64,6 +63,10 @@ PYTHON_SIM_ONLY = {
         "the command line takes 127.0.0.0/8 only",
 }
 PYTHON_SIM_KEPT = "test_discovery: an HTTPS simulator, with srv.socket wrapped in TLS"
+
+# The check that closes each group of e2e scenarios, whatever it ran: run.py does not count it as
+# something checked.
+E2E_CLOSING = "e2e: no screen left its dialog file behind"
 
 fails = []
 

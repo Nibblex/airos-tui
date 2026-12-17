@@ -18,6 +18,15 @@ Every byte of the two answers must be the same, but for:
   and their names) and contents of its files are compared.
 Whether a connection with no answer was closed or reset is not told apart: TCP decides it.
 
+A panic of the Rust one is a difference too, also in a request that neither answers: its standard
+error is read after each request, and once more when it has had the last one. A panic that comes
+late is told with the request after which it was seen.
+
+A run as long as CI's (SEEDS devices and STEPS requests, or more) must get somewhere: a 200 for each
+page of both versions (PAGES), and in each version a device that gives back a configuration it was
+sent and did not have. On airOS 6 a 200 alone proves little: its pages give it, and do nothing, when
+the token or the button is missing. A shorter run says that it required none of this.
+
 Each simulator runs in a network namespace of its own (unshare -rn), with only 127.0.0.0/8: both
 take the same addresses and ports, whatever a configuration asks for, and nothing leaves this
 computer (INV-3). The users and passwords are made up (INV-4). An integer past 64 bits in
@@ -26,8 +35,10 @@ computer (INV-3). The users and passwords are made up (INV-4). An integer past 6
 The Python simulator runs on this script's Python, 3.10 or newer, and the Rust one reproduces it on
 3.15 (PYTHON): on another, the pages of http.server's errors differ.
 
-The Rust one is rust/'s debug build, or AIROS_SIM_BIN. --rust-flags are given to it alone: with
-"--password other" the comparison must fail.
+The Rust one is rust/'s debug build, or AIROS_SIM_BIN; the first line says which, and when it was
+built. The debug build must be today's code (_binary.py): with a source newer than it, nothing is
+compared. One that AIROS_SIM_BIN names may be as old as it is. --rust-flags are given to it alone:
+with "--password other" the comparison must fail.
 
 --journals DIR keeps in DIR, a folder that is new or empty, the Rust one's journal of each seed
 (SEED.jsonl) without the fields that the contract says to ignore (IGNORED): a seed leaves the same
@@ -36,8 +47,11 @@ whether the two binaries journal alike. The passwords in it are made up, but DIR
 repository (INV-4).
 
 Exit code: 0, no difference; 1, a difference, with the command that repeats it (an answer that
-cannot be read, such as a broken archive, is one); 2, it could not compare (a simulator ended, or
-unshare or ip is missing or not allowed).
+cannot be read, such as a broken archive, is one, and so is a panic); 2, it could not compare (a
+simulator ended with no panic, unshare or ip is missing or not allowed, or the debug build is old),
+or it did not get where a run as long as CI's must. With several of them, a device that could not be
+compared goes first, and then a difference: a device stops at its first one, so a page may be
+missing because of it.
 """
 from __future__ import annotations
 
@@ -53,6 +67,7 @@ import random
 import re
 import shlex
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -61,12 +76,14 @@ import tempfile
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
+from typing import NamedTuple
 from urllib.parse import quote, urlencode
+
+import _binary
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PYTHON_SIM = [sys.executable, os.path.join(ROOT, "airos_simulator", "__main__.py")]
-RUST_SIM = os.path.abspath(os.environ.get("AIROS_SIM_BIN") or os.path.join(
-    ROOT, "rust", "target", "debug", "airos-tui-simulator"))
+RUST_SIM = _binary.path()
 PYTHON = (3, 15)                      # the one whose http.server and email the Rust one follows
 SEEDS, STEPS = 200, 80                # what CI runs
 PORT = 8080
@@ -74,6 +91,24 @@ MARGIN = 300                          # seconds between the two clocks' values
 PATIENCE = 60                         # seconds that a simulator has to start, or to answer
 LOST = 12                             # a device that leaves these many in a row is over
 IGNORED = ("seq", "t", "peer")        # a journal's fields that no two runs share (contract C2)
+PF_EXITING = 4                        # in /proc/PID/stat's flags (Linux's sched.h)
+# What Rust writes of a panic: this line, and its message below
+PANIC = re.compile(r"^thread .* panicked at ", re.M)
+# The pages of each version, which a run as long as CI's must reach. They are written here, and not
+# taken from the simulators: test_compare_sims.py checks that they are the ones these serve.
+PAGES = {
+    8: """/ /airviewdata.cgi /api/auth /api/dhcp-server/leases /api/firewall/port-forward
+        /api/firewall/user-rules /api/fw/download /api/fw/download-eula /api/fw/download-progress
+        /api/fw/update-check /api/info/public /api/pppoe/info /api/pppoe/restart /api/provmode
+        /api/regdomain /api/regdomain/country /api/traceroute /api/unms/disable /api/unms/enable
+        /api/warnings /api/warnings/dismiss /apply.cgi /cfg.cgi /cfgupl.cgi /changelog.md
+        /discard.cgi /discovery.cgi /fwflash.cgi /fwupl.cgi /getcfg.cgi /ipscan.cgi
+        /pingtest_action.cgi /poll.cgi /pwd.cgi /reboot.cgi /reset.cgi /sptest_action.cgi
+        /stakick.cgi /status.cgi /support.cgi /survey.json.cgi /test_mode.cgi
+        /writecfg.cgi""".split(),
+    6: """/ /apply.cgi /cc_change.cgi /cfg.cgi /discard.cgi /getboardinfo.sh /index.cgi /login.cgi
+        /poll.cgi /pppinfo.cgi /reboot.cgi /regdomain_by_country.cgi /status.cgi
+        /system.cgi""".split()}
 # (an answer's status otherwise)
 NO_ANSWER, REFUSED, UNREADABLE = "no answer", "refused", "unreadable"
 
@@ -143,6 +178,11 @@ def config_text(cfg: dict) -> str:
     return "".join(f"{k}={v}\n" for k, v in cfg.items())
 
 
+def without_passwords(cfg: dict) -> dict:
+    """(which a device gives back masked)"""
+    return {k: v for k, v in cfg.items() if not k.endswith(".password")}
+
+
 class Client:
     """A seed's client: the flags of its device, its requests, and what it has learned."""
 
@@ -159,6 +199,8 @@ class Client:
         self.logged_in = False                        # (airOS 6: a session starts without login)
         self.token = ""                               # airOS 6's, of its forms
         self.cfg: dict[str, str] = {}
+        self.sent: dict[str, str] | None = None       # the last one of changed(), if it is another
+        self.given_back = 0                           # how many of those the device has given back
         self.then: list = []                          # what shows what it has just changed
 
     def _flags(self, seed) -> list[str]:
@@ -235,6 +277,8 @@ class Client:
             cfg["httpd.port"] = "8099"
         if r.random() < 0.85:
             cfg["radio.status"] = "enabled"
+        sent = without_passwords(cfg)
+        self.sent = sent if sent != without_passwords(self.cfg) else None
         return config_text(cfg)
 
     # -- the requests --
@@ -460,6 +504,9 @@ class Client:
             # (a password that it masks is left out: the device keeps it, and the client gets in)
             self.cfg = dict(line.split("=", 1) for line in text.split("\n")
                             if "=" in line and not line.endswith(".password=-"))
+            if self.sent is not None and without_passwords(self.cfg) == self.sent:
+                self.sent = None
+                self.given_back += 1
 
 
 class Windows:
@@ -509,8 +556,10 @@ class CannotCompare(Exception):
 
 def serve_requests(ip, port, command) -> None:
     """Inside the namespace: start one simulator, and send it each request of the standard input,
-    [address, port, request]; a line [answer, what went wrong] for each, after a first one that
-    says it is ready. It ends with {"failed": why} when the simulator does."""
+    [address, port, request]. Each line it writes is [answer, what went wrong, what the simulator
+    has said of a panic], or {"failed": why}, and then there are no more: the first one says that
+    the simulator is ready, then there is one for each request, and the last one comes when there
+    are no more requests and the simulator has been ended. A panic ends it too."""
     def say(what):
         print(json.dumps(what), flush=True)
     try:
@@ -523,10 +572,47 @@ def serve_requests(ip, port, command) -> None:
         simulator = subprocess.Popen(command, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=errors)
 
-        def ended() -> dict:
-            errors.seek(0)
-            last = errors.read().decode("utf-8", "replace").strip()[-2000:]
-            return {"failed": f"the simulator ended with {simulator.returncode}: {last}"}
+        def end() -> bool:
+            """End it; whether it had ended by itself."""
+            simulator.kill()
+            return simulator.wait() != -signal.SIGKILL
+
+        def written() -> str:
+            # (not with seek and read: the simulator writes where this file is at)
+            size = os.fstat(errors.fileno()).st_size
+            return os.pread(errors.fileno(), size, 0).decode("utf-8", "replace")
+
+        def panic() -> str:
+            """The first one that it has written, if any: whole, as it is ended first."""
+            if not PANIC.search(written()):
+                return ""
+            end()
+            text = written()
+            return text[PANIC.search(text).start():].strip()[:2000]
+
+        def has_ended() -> bool:
+            """Whether it has ended, or is ending: its sockets close, and so its client has no
+            answer, a moment before it can be waited for."""
+            if simulator.poll() is None:
+                with open(f"/proc/{simulator.pid}/stat", encoding="latin-1") as f:
+                    flags = int(f.read().rpartition(")")[2].split()[6])
+                if not flags & PF_EXITING:
+                    return False
+                simulator.wait()
+            return True
+
+        def tell(answer=b"", wrong="", last=False) -> bool:
+            """Say a line; whether the simulator goes on."""
+            ended = has_ended()
+            if last:
+                ended = end() or ended
+            panicked = panic()
+            if ended and not panicked:
+                said = written().strip()[-2000:]
+                say({"failed": f"the simulator ended with {simulator.returncode}: {said}"})
+            else:
+                say([answer.decode("latin-1"), wrong, panicked])
+            return not (ended or panicked)
         try:
             late = time.monotonic() + PATIENCE
             while True:
@@ -534,21 +620,20 @@ def serve_requests(ip, port, command) -> None:
                     socket.create_connection((ip, port), PATIENCE).close()
                     break
                 except OSError as e:
-                    if simulator.poll() is not None:
-                        return say(ended())
+                    if has_ended() or panic():
+                        tell()
+                        return
                     if time.monotonic() > late:
                         return say({"failed": f"the simulator does not listen: {e}"})
                     time.sleep(0.02)
-            say("ready")
-            for line in sys.stdin:
+            goes_on = tell()
+            while goes_on and (line := sys.stdin.readline()):
                 address, to_port, raw = json.loads(line)
-                answer = exchange(address, to_port, raw.encode("latin-1"))
-                if simulator.poll() is not None:
-                    return say(ended())
-                say([answer[0].decode("latin-1"), answer[1]])
+                goes_on = tell(*exchange(address, to_port, raw.encode("latin-1")))
+            if goes_on:
+                tell(last=True)
         finally:
-            simulator.kill()
-            simulator.wait()
+            end()
 
 
 def exchange(ip, port, raw: bytes) -> tuple[bytes, str]:
@@ -574,12 +659,20 @@ def exchange(ip, port, raw: bytes) -> tuple[bytes, str]:
     return out, ""
 
 
+class Told(NamedTuple):
+    """A line of serve_requests()."""
+    answer: bytes
+    wrong: str
+    panic: str
+
+
 class Simulator:
     """One of the two, in its namespace, from outside."""
 
     def __init__(self, name: str, command: list[str], ip: str):
         self.name = name
-        inside = [sys.executable, "-I", os.path.abspath(__file__), "--inside", ip, str(PORT)]
+        # (-E -s, and not -I, which would not find _binary.py beside this script)
+        inside = [sys.executable, "-E", "-s", os.path.abspath(__file__), "--inside", ip, str(PORT)]
         self.process = subprocess.Popen(["unshare", "-rn", *inside, *command], text=True,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE)
@@ -591,13 +684,22 @@ class Simulator:
         except OSError:
             pass                                  # (it has ended: take() says why)
 
-    def take(self):
+    def take(self) -> Told:
         line = self.process.stdout.readline()
         told = json.loads(line) if line else {"failed": self.process.stderr.read().strip()
                                               or "its namespace ended"}
         if isinstance(told, dict):
             raise CannotCompare(f"the {self.name} one: {told['failed']}")
-        return told
+        answer, wrong, panic = told
+        return Told(answer.encode("latin-1"), wrong, panic)
+
+    def finish(self) -> Told:
+        """What it tells once it has no more requests and its simulator has ended."""
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass
+        return self.take()
 
     def end(self) -> None:
         try:
@@ -741,12 +843,23 @@ def difference(theirs, ours) -> str | None:
 
 # -- a device -----------------------------------------------------------------------------------
 
+class Sent(NamedTuple):
+    """A request, and what came of it."""
+    step: int
+    at: tuple[str, int]
+    raw: bytes
+    told: list[Told]                              # (the Python's and the Rust's)
+
+
 class Result:
     def __init__(self, seed, client):
         self.seed, self.client = seed, client
-        self.counts = collections.Counter()       # by path and status
+        self.counts = collections.Counter()       # by path (or MALFORMED) and status
+        self.pages = collections.Counter()        # the 200s of both, by the path that was asked for
         self.digest = hashlib.sha256()
-        self.difference = self.failed = None
+        self.last: Sent | None = None             # the last request, if there was any
+        self.difference: str | None = None        # (after the last request)
+        self.failed: str | None = None
 
 
 def run_device(seed: int, steps: int, rust_flags: list[str], journals: str | None) -> Result:
@@ -760,8 +873,6 @@ def run_device(seed: int, steps: int, rust_flags: list[str], journals: str | Non
         for name, command in (("Python", [*PYTHON_SIM, *client.flags]),
                               ("Rust", [RUST_SIM, *client.flags, *rust_flags])):
             sims.append(Simulator(name, command, client.ip))
-        for sim in sims:
-            sim.take()                            # (ready)
         compare(client, sims, steps, result)
     except CannotCompare as e:
         result.failed = str(e)
@@ -769,7 +880,9 @@ def run_device(seed: int, steps: int, rust_flags: list[str], journals: str | Non
         for sim in sims:
             sim.end()
     if journal and not result.failed:
-        result.failed = without_ignored(journal)
+        wrong = without_ignored(journal)
+        # (one that panicked before its first request may have left none: the panic's doing)
+        result.failed = None if result.difference and not result.last else wrong
     return result
 
 
@@ -790,10 +903,24 @@ def without_ignored(journal: str) -> str | None:
     return None
 
 
+def asked(raw: bytes) -> str:
+    """The path of a request's first line, with no query."""
+    words = raw.split(b"\r\n", 1)[0].split(b" ")
+    return words[1].split(b"?", 1)[0].decode("latin-1") if len(words) > 1 else ""
+
+
+def panicked(told: list[Told]) -> str | None:
+    """The Rust one's panic, as a difference."""
+    return f"the Rust simulator panicked:\n{told[1].panic}" if told[1].panic else None
+
+
 def compare(client: Client, sims, steps: int, result: Result) -> None:
     r, windows = client.r, Windows(client.version)
     here, silent = (client.ip, PORT), 0
+    result.difference = panicked([sim.take() for sim in sims])      # (they are ready)
     for step in range(steps):
+        if result.difference or silent == LOST:   # (after a difference, it would only be repeated)
+            break
         path, raw = client.next()
         # now and then, more often once it is lost, somewhere it may have been or have gone
         at = here
@@ -804,23 +931,24 @@ def compare(client: Client, sims, steps: int, result: Result) -> None:
         windows.wait(raw)
         for sim in sims:
             sim.put(at, raw)
-        answers = [sim.take() for sim in sims]
-        answers = [(out.encode("latin-1"), wrong) for out, wrong in answers]
-        theirs, ours = (read(*answer, raw.startswith(b"HEAD")) for answer in answers)
+        told = [sim.take() for sim in sims]
+        result.last = Sent(step, at, raw, told)
+        theirs, ours = (read(t.answer, t.wrong, raw.startswith(b"HEAD")) for t in told)
         result.counts[path, theirs[0]] += 1
-        found = difference(theirs, ours)
-        if found:
-            result.difference = (step, at, raw, answers, found)
-            return                                # (what follows would only repeat it)
+        result.difference = panicked(told) or difference(theirs, ours)
+        if result.difference:
+            continue
+        if theirs[0] == "200":
+            result.pages[asked(raw)] += 1
         answered = theirs[0] not in (NO_ANSWER, REFUSED)
         windows.opened(path, raw, answered and path != MALFORMED)
         if answered:
             here, silent = at, 0
-            client.learn(path, answers[0][0])
+            client.learn(path, told[0].answer)
         else:
             silent += 1
-            if silent == LOST:
-                return
+    if not result.difference:
+        result.difference = panicked([sim.finish() for sim in sims])
 
 
 # -- the command line ------------------------------------------------------------------------------
@@ -833,18 +961,44 @@ def shown(data: bytes, limit=3000) -> str:
 
 
 def report_difference(result: Result, args) -> None:
-    step, at, raw, answers, found = result.difference
     again = ["python3", "tests/compare_sims.py", "--seed", str(result.seed), "--devices", "1"]
     again += ["--steps", str(args.steps)] if args.steps != STEPS else []
     again += [f"--rust-flags={args.rust_flags}"] if args.rust_flags else []
     binary = os.environ.get("AIROS_SIM_BIN")
-    print(f"\nDIFFERENCE: seed {result.seed}, request {step + 1}, to {at[0]}:{at[1]}")
+    sent = result.last
+    print(f"\nDIFFERENCE: seed {result.seed}, " + (
+        f"request {sent.step + 1}, to {sent.at[0]}:{sent.at[1]}" if sent
+        else "before the first request"))
     print("flags:", shlex.join(result.client.flags))
-    print(f"request:\n{shown(raw)}")
-    for name, (answer, wrong) in zip(("Python", "Rust"), answers):
-        print(f"the {name} answer:\n{shown(answer) if answer else f'    ({wrong or NO_ANSWER})'}")
-    print(found)
+    if sent:
+        print(f"request:\n{shown(sent.raw)}")
+        for name, (answer, wrong, _) in zip(("Python", "Rust"), sent.told):
+            print(f"the {name} answer:\n"
+                  + (shown(answer) if answer else f"    ({wrong or NO_ANSWER})"))
+    print(result.difference)
     print("again:", (f"AIROS_SIM_BIN={shlex.quote(binary)} " if binary else "") + shlex.join(again))
+
+
+def pages(devices: list[Result]) -> set[str]:
+    """What has given a 200 in any of them."""
+    return {path for result in devices for path, count in result.pages.items() if count}
+
+
+def given_back(devices: list[Result]) -> int:
+    """How many of them gave back a configuration that they were sent."""
+    return sum(result.client.given_back > 0 for result in devices)
+
+
+def not_reached(results: list[Result]) -> list[str]:
+    """What a run as long as CI's had to reach, and did not."""
+    out = []
+    for version, wanted in PAGES.items():
+        devices = [result for result in results if result.client.version == version]
+        got = pages(devices)
+        out += [f"airOS {version}: no 200 for {path}" for path in wanted if path not in got]
+        if not given_back(devices):
+            out.append(f"airOS {version}: no device gave back a configuration that it was sent")
+    return out
 
 
 def report(results: list[Result], seconds: float) -> None:
@@ -858,7 +1012,10 @@ def report(results: list[Result], seconds: float) -> None:
                 counts[path][status] += count
             flags.update(flag for flag in result.client.flags if flag.startswith("--"))
         total = sum(sum(statuses.values()) for statuses in counts.values())
-        print(f"airOS {version}: {len(devices)} devices, {total} requests")
+        reached = len(pages(devices) & set(PAGES[version]))
+        print(f"airOS {version}: {len(devices)} devices, {total} requests; a 200 from {reached} of "
+              f"its {len(PAGES[version])} pages, and {given_back(devices)} devices that gave back "
+              "a configuration they were sent")
         for path, statuses in sorted(counts.items()):
             print(f"  {path:<30}", ", ".join(f"{status}: {count}"
                                               for status, count in sorted(statuses.items())))
@@ -866,6 +1023,40 @@ def report(results: list[Result], seconds: float) -> None:
     digest = hashlib.sha256(b"".join(result.digest.digest() for result in results)).hexdigest()
     total = sum(sum(result.counts.values()) for result in results)
     print(f"{total} requests to {len(results)} devices in {seconds:.0f} s; their digest: {digest}")
+
+
+def verdict(results: list[Result], args) -> int:
+    """Say what differs, what could not be compared and what was not reached; the exit code."""
+    different = [result for result in results if result.difference]
+    failed = [result for result in results if result.failed]
+    for result in different[:5]:
+        report_difference(result, args)
+    if different:
+        seeds = ", ".join(str(result.seed) for result in different)
+        print(f"\n{len(different)} of {len(results)} devices differ: seeds {seeds}")
+    for result in failed[:5]:
+        print(f"cannot compare: seed {result.seed}, {result.failed}\n  flags: "
+              + shlex.join(result.client.flags), file=sys.stderr)
+    if different and sys.version_info[:2] != PYTHON:
+        print("(this is Python {}.{}, and the Rust simulator follows {}.{}: http.server's error "
+              "pages differ)".format(*sys.version_info[:2], *PYTHON))
+    missing = []
+    if args.devices >= SEEDS and args.steps >= STEPS:
+        missing = not_reached(results)
+    else:
+        print(f"(shorter than CI's run, of {SEEDS} devices and {STEPS} requests: no page was "
+              "required, nor a configuration given back)")
+    if failed:
+        print(f"{len(failed)} of {len(results)} devices could not be compared", file=sys.stderr)
+        return 2
+    if different:
+        return 1
+    if missing:
+        print("no difference, but it did not get where it must:\n  " + "\n  ".join(missing),
+              file=sys.stderr)
+        return 2
+    print("no difference")
+    return 0
 
 
 def main() -> int:
@@ -899,6 +1090,11 @@ def main() -> int:
         print(f"cannot compare: there is no {missing[0] if missing else RUST_SIM}",
               file=sys.stderr)
         return 2
+    print(f"the Rust simulator: {_binary.described(RUST_SIM)}", flush=True)
+    old = None if os.environ.get("AIROS_SIM_BIN") else _binary.outdated(RUST_SIM)
+    if old:
+        print(f"cannot compare: {old}", file=sys.stderr)
+        return 2
     started, rust_flags = time.monotonic(), shlex.split(args.rust_flags)
     pool = ThreadPoolExecutor(args.jobs)
     try:
@@ -908,26 +1104,7 @@ def main() -> int:
     finally:
         pool.shutdown(cancel_futures=True)        # (Ctrl+C: no more devices)
     report(results, time.monotonic() - started)
-    different = [result for result in results if result.difference]
-    failed = [result for result in results if result.failed]
-    for result in different[:5]:
-        report_difference(result, args)
-    if different:
-        seeds = ", ".join(str(result.seed) for result in different)
-        print(f"\n{len(different)} of {len(results)} devices differ: seeds {seeds}")
-    for result in failed[:5]:
-        print(f"cannot compare: seed {result.seed}, {result.failed}\n  flags: "
-              + shlex.join(result.client.flags), file=sys.stderr)
-    if different and sys.version_info[:2] != PYTHON:
-        print("(this is Python {}.{}, and the Rust simulator follows {}.{}: http.server's error "
-              "pages differ)".format(*sys.version_info[:2], *PYTHON))
-    if failed:
-        print(f"{len(failed)} of {len(results)} devices could not be compared", file=sys.stderr)
-        return 2
-    if different:
-        return 1
-    print("no difference")
-    return 0
+    return verdict(results, args)
 
 
 if __name__ == "__main__":

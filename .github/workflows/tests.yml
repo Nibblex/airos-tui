@@ -5,7 +5,9 @@
 # The `suites-rust-sim` job runs them again, and the e2e scenarios (which need tmux and dialog),
 # against the Rust simulator (AIROS_SIM=rust; AD-29, AD-32): every check but those of the cases
 # that only the Python simulator can serve, which it names as skipped (PYTHON_SIM_ONLY, in
-# tests/_common.py). The e2e scenarios against the Python one are run by hand (run.py --e2e).
+# tests/_common.py). The e2e scenarios against the Python one are run by hand (run.py --e2e). Both
+# jobs are red also when a suite prints a FAIL and exits with 0, or checks nothing, and this one
+# when the binary is older than its sources.
 #
 # The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy
 # and tests of the workspace and of every unit crate (clippy also with each unit's Python
@@ -19,8 +21,9 @@
 # the Rust simulator reproduces (3.15.3, the goldens' own; the steps before run on the runner's),
 # it checks that the command line's goldens still match airos_simulator/cli.py, and sends the same
 # random requests to both simulators (tests/compare_sims.py): the same devices at every push, so a
-# red run is the change's doing. Then it sees that comparison fail, with another password in the
-# Rust one.
+# red run is the change's doing. It is red too when the Rust one panics, when a page of either
+# version gives no 200 in the whole run, or when no device of one gives back a configuration it was
+# sent. Then it sees that comparison fail, with another password in the Rust one.
 #
 # The actions are pinned to their commits (their version, beside them).
 name: Tests
@@ -48,7 +51,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - name: Allow unprivileged user namespaces (test_neighbors_netns runs in one)
+      - name: Allow unprivileged user namespaces (test_neighbors_netns and test_compare_sims run in them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run the suites
         env:
@@ -83,7 +86,7 @@ jobs:
         run: cargo build -p airos-tui --bin airos-tui-simulator --locked
       - name: Install tmux and dialog (the e2e scenarios)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tmux dialog
-      - name: Allow unprivileged user namespaces (test_neighbors_netns runs in one)
+      - name: Allow unprivileged user namespaces (test_neighbors_netns and test_compare_sims run in them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run the suites and the e2e scenarios
         env:

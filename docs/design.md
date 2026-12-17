@@ -370,6 +370,25 @@ runs in a network namespace of its own (`unshare -rn`), so a configuration may a
 or port and nothing leaves the computer. It needs Python 3.15, which the Rust one reproduces: on
 another, the error pages of `http.server` differ.
 
+It also fails when it proves nothing:
+
+- A panic of the Rust simulator is a difference, also in a request that neither of them answers: its
+  standard error is read after each request, and once more after the last one. It is told with the
+  request after which it was seen.
+- A run as long as CI's, of 200 devices and 80 requests or more, must get a 200 from every page of
+  both versions (`PAGES`, in the script), and in each version a device must give back a
+  configuration that it was sent and did not have: on airOS 6 a page gives a 200 and does nothing
+  when the token or the button is missing. Otherwise its exit code is 2, and it names what was not
+  reached. A shorter run says that it required none of this.
+- Its first line names the Rust binary and when it was built. The debug build must not be older than
+  a source it was built from (exit code 2); one that `AIROS_SIM_BIN` names may be, as comparing with
+  the binary of before is what `--journals` is for.
+
+`tests/test_compare_sims.py`, a suite of the battery, checks the comparison itself, with no Rust
+binary: each thing that may differ, on both sides of its limit, with answers written by hand; that
+`PAGES` are the pages that the Python simulator serves, so a page added there goes in that list too;
+and the panics, with a Python simulator that writes them in the place of the Rust one.
+
 ```sh
 (cd rust && cargo build -p airos-tui --bin airos-tui-simulator)
 python3 tests/compare_sims.py                        # what CI runs: seeds 0 to 199
@@ -445,6 +464,16 @@ A battery says which simulator it proved, and is red when that is not so:
   was built. Its total counts the cases skipped, and apart from them the QEMU suites that skip
   themselves. It fails when the cases skipped are not those of `PYTHON_SIM_ONLY` whose suites ran,
   or when any is skipped on the Python simulator.
+- With `AIROS_SIM=rust`, no suite starts when the binary, the debug build or `AIROS_SIM_BIN`'s, is
+  older than a source it was built from, when one of them is gone, or when nothing says which they
+  are. They are the ones that cargo lists in the `.d` file beside the binary or, if it has none, in
+  the debug build's. Two things go unseen: a dependency changed in `Cargo.toml` or `Cargo.lock` with
+  no build after it, and an old binary copied without its date (`cp` without `-p`).
+- It fails, and its total says why, when a suite or a group of scenarios prints a `FAIL`, whatever
+  its exit code; when one checks nothing, but for a QEMU suite that says what it is missing (the
+  check that closes each group of scenarios does not count, and each scenario has one that fails if
+  it waited for no screen); when `--e2e` finds no groups; and, in a whole run, when a
+  `tests/test_*.py` is not in its list (`SUITES`).
 - With `AIROS_SIM=rust`, the Python simulator's `make_server` and `main` refuse: the suite that
   calls them fails, even if it catches the error. Only `test_discovery`'s device gets the real
   ones.

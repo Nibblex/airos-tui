@@ -19,11 +19,19 @@ when they run at the same time.
 They all use the simulator on 127.0.0.x, with no traffic to your networks, and leave their
 temporary files in /tmp/airos-tui-tests (or in AIROS_TEST_WORK). It is the Python simulator or,
 with AIROS_SIM=rust, the Rust one (docs/design.md, The suites on the Rust simulator): the first
-line says which and, of the Rust one, its binary and when it was built. The total counts the cases
-skipped: with the Rust one, those of _common.py's PYTHON_SIM_ONLY whose suites run; with the Python
-one, none. With any other skipped, or one of those not skipped, it fails and says which.
-test_neighbors_netns needs unshare (an isolated network namespace, without privileges), and e2e
-needs tmux and dialog.
+line says which and, of the Rust one, its binary and when it was built. With a binary older than a
+source it was built from, or whose sources are not known (_binary.py), no suite starts. The total
+counts the cases skipped: with the Rust one, those of _common.py's PYTHON_SIM_ONLY whose suites
+run; with the Python one, none. With any other skipped, or one of those not skipped, it fails and
+says which.
+
+It also fails, and its total names what did, when a suite or a group of scenarios prints a FAIL,
+whatever its exit code; when one checks nothing (no OK; of a group, none but its closing check),
+but for a QEMU suite that says why it is skipped; when --e2e finds no groups; and, in a whole run
+(no SUITE named), when a tests/test_*.py is not in SUITES.
+
+test_neighbors_netns and test_compare_sims need unshare (isolated network namespaces, without
+privileges), and e2e needs tmux and dialog.
 test_emu6 and test_emu6_pages test against the web of a real airOS 6, emulated
 (emu/emu6.py), and test_emu8 against the API of a real airOS 8 (emu/emu8.py, which also
 compares the simulator with it): they need qemu-user and qemu-user-binfmt, unsquashfs and the
@@ -53,15 +61,16 @@ import sys
 import time
 import types
 
-from _common import (HERE, PYTHON_SIM_KEPT, PYTHON_SIM_ONLY, ROOT, RUST_SIM, SIM_CMD, SIM_SOURCES,
-                     SOURCES, WORK)
+import _binary
+from _common import (E2E_CLOSING, HERE, PYTHON_SIM_KEPT, PYTHON_SIM_ONLY, ROOT, RUST_SIM, SIM_CMD,
+                     SIM_SOURCES, SOURCES, WORK)
 
 SUITES = ["test_client", "test_app", "test_actions", "test_limits", "test_network",
           "test_pppoe", "test_netmode", "test_discovery", "test_i18n", "test_services",
           "test_neighbors", "test_neighbors_netns", "test_wireless", "test_tools",
           "test_firmware", "test_stations", "test_router", "test_access", "test_system",
           "test_graphs", "test_advnet", "test_airview", "test_ui", "test_radio", "test_emu6",
-          "test_emu6_pages", "test_emu8", "test_layers", "test_harness"]
+          "test_emu6_pages", "test_emu8", "test_layers", "test_harness", "test_compare_sims"]
 COVERED = SOURCES + SIM_SOURCES            # the modules of airos_tui/ and the simulator
 HEAVY = {"test_emu6", "test_emu6_pages", "test_emu8"}   # (QEMU: MAX_HEAVY at a time)
 MAX_HEAVY = int(os.environ.get("AIROS_TEST_HEAVY", "2"))
@@ -151,8 +160,7 @@ def simulator() -> str:
     """Which simulator the tests run against; of the Rust one, its binary and when it was built."""
     if not RUST_SIM:
         return "the Python one"
-    built = time.localtime(os.path.getmtime(SIM_CMD[0]))
-    return f"the Rust one, {SIM_CMD[0]} (built {time.strftime('%Y-%m-%d %H:%M', built)})"
+    return f"the Rust one, {_binary.described(SIM_CMD[0])}"
 
 
 def expected_skips(names) -> set[str]:
@@ -162,15 +170,25 @@ def expected_skips(names) -> set[str]:
             and case.partition(":")[0] in names}
 
 
+def forgotten() -> list[str]:
+    """The suites of this folder that SUITES does not have: nobody would run them."""
+    found = glob.glob(os.path.join(glob.escape(HERE), "test_*.py"))
+    return sorted({os.path.basename(path)[:-3] for path in found} - set(SUITES))
+
+
 def _count(n, what) -> str:
     return f"{n} {what}" + ("" if n == 1 else "s")
 
 
 def main(argv) -> int:
     jobs, argv = _jobs(argv)
-    names = [a[:-3] if a.endswith(".py") else a for a in argv
-             if not a.startswith("--")] or list(SUITES)
+    named = [a[:-3] if a.endswith(".py") else a for a in argv if not a.startswith("--")]
+    names = named or list(SUITES)
     print(f"simulator: {simulator()}", flush=True)
+    old = _binary.outdated(SIM_CMD[0]) if RUST_SIM else None
+    if old:
+        print(f"no suite has run: {old}")
+        return 1
     env = dict(os.environ)
     data = None
     if "--coverage" in argv:
@@ -196,26 +214,26 @@ def main(argv) -> int:
         t_round, e2e = time.monotonic(), [0, 0, 0]          # (e2e: OK, FAIL, groups)
         for name, out, code, secs in run_all(todo, jobs):
             took[name] = round(secs)
-            ok = len(re.findall(r"^\s+OK ", out, re.M))
-            bad = re.findall(r"^\s+FAIL.*$", out, re.M)
+            oks = re.findall(r"^\s+OK +(.*)$", out, re.M)
+            ok, bad = len(oks), re.findall(r"^\s+FAIL.*$", out, re.M)
             total_ok, total_bad = total_ok + ok, total_bad + len(bad)
             skipped |= set(re.findall(r"^\s+SKIP (.+?)(?: \[.*)?$", out, re.M))
             lacks = (re.search(r"^skipped: .*$", out, re.M)
                      if name in HEAVY and code == 0 and not ok and not bad else None)
+            nothing = not (bad or lacks or any(check != E2E_CLOSING for check in oks))
+            wrong = bool(bad or nothing or code != 0)
             if name.startswith("e2e-"):
                 e2e[0], e2e[1], e2e[2] = e2e[0] + ok, e2e[1] + len(bad), e2e[2] + 1
-                if bad or code != 0:
-                    print(f"{name:<22} {ok:4d} OK {len(bad):3d} FAIL  ({secs:.0f} s)"
-                          + ("" if code == 0 else f"  exit code {code}"), flush=True)
-            elif lacks:
+            if lacks:
                 qemu += 1
                 print(f"{name:<22} {lacks[0]}", flush=True)
-            else:
+            elif wrong or not name.startswith("e2e-"):     # (a group that passes, in their line)
                 print(f"{name:<22} {ok:4d} OK {len(bad):3d} FAIL  ({secs:.0f} s)"
-                      + ("" if code == 0 else f"  exit code {code}"), flush=True)
+                      + ("" if code == 0 else f"  exit code {code}")
+                      + ("  checked nothing" if nothing else ""), flush=True)
             for line in bad[:10]:
                 print("    " + line.strip()[:200])
-            if code != 0:
+            if wrong:
                 failed.append(name)
                 if not bad:
                     print("    " + out[-1500:].replace("\n", "\n    "))
@@ -224,6 +242,13 @@ def main(argv) -> int:
         if e2e[2]:
             print(f"{'e2e':<22} {e2e[0]:4d} OK {e2e[1]:3d} FAIL  ({time.monotonic() - t_round:.0f}"
                   f" s; {e2e[2]} groups of scenarios)", flush=True)
+    if "--e2e" in argv and not rounds[1]:
+        failed.append("e2e")
+        print(f"{'e2e':<22} no groups of scenarios")
+    lost = [] if named else forgotten()
+    if lost:
+        failed.append("the list of suites")
+        print(f"\nnot in SUITES, so it did not run: {', '.join(lost)}")
     try:
         last = json.load(open(DURATIONS))
     except (OSError, ValueError):

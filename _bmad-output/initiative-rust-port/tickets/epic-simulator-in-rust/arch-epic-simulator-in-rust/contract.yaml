@@ -186,9 +186,12 @@ suites_switch:                      # C4 / AD-29
     SIM_CMD: '[sys.executable, airos_simulator/__main__.py], or [AIROS_SIM_BIN]; e2e and test_neighbors_netns.py start it'
     PYTHON_SIM_ONLY: "the names of the cases that need the Python simulator, each with its reason; with AIROS_SIM=rust they are skipped, but for test_discovery.py's, which keeps its one Python device"
   tests/run.py: >-
-    names the simulator (and the binary) before the first suite; its total counts the skipped cases
-    of PYTHON_SIM_ONLY, and apart the QEMU suites that skip themselves; it fails when the cases
-    skipped are not those of the suites it ran (none, on the Python simulator)
+    names the simulator (and the binary) before the first suite, and with AIROS_SIM=rust starts none
+    when the binary is older than a source it was built from, or its sources are not known; its total
+    counts the skipped cases of PYTHON_SIM_ONLY, and apart the QEMU suites that skip themselves; it
+    fails when a suite prints a FAIL, whatever its exit code, when one checks nothing, when a
+    tests/test_*.py is not in its list, and when the cases skipped are not those of the suites it ran
+    (none, on the Python simulator)
   refusals: >-
     with AIROS_SIM=rust a suite fails when it calls the Python simulator's make_server or main
     outside PYTHON_SIM_ONLY, and when a simulator of its own ended by itself. The shim raises when

@@ -1,6 +1,7 @@
-//! The journal tells what happened, in order (C2; E01-REQ-37, 50 to 52): the line of each request
-//! and datagram is in the file before its client can see the outcome, also with every core busy; a
-//! start that fails leaves the file as it was; and each request with no answer says why.
+//! The journal tells what happened, in order (C2; E01-REQ-37, 50 to 52, 79): the line of each
+//! request and datagram is in the file before its client can see the outcome, an answer or a close
+//! without one, also with every core busy; a start that fails leaves the file as it was; and each
+//! request with no answer says why.
 //!
 //! The fields of an entry are `server.rs`'s and `discovery.rs`'s; a head cut short, which leaves
 //! no line, is `control.rs`'s.
@@ -195,6 +196,50 @@ fn a_datagram_comes_before_the_request_that_follows_its_reply() -> R<()> {
 }
 
 #[test]
+fn a_simulator_of_its_own() {
+    simulator_of_its_own();
+}
+
+/// (In a process of its own, as each of them leaves a line on its standard error.)
+#[test]
+fn a_request_with_no_answer_comes_before_the_one_that_follows_its_close() -> R<()> {
+    // a handler that fails before it reads the body, and one after
+    const FAILED: [(&str, &str, Option<u32>); 2] = [
+        ("/unread", "Content-Length: x", None),
+        ("/read", "Cookie: a,b=1\r\nContent-Length: 3", Some(3)),
+    ];
+    let dir = scratch("unanswered")?;
+    let path = dir.join("journal.jsonl");
+    let file = path.to_str().ok_or("no path")?;
+    let bind = "127.0.0.169";
+    let at = format!("{bind}:{JOURNAL_PORT}");
+    let mut process = Process::start(&at, &["--bind", bind, "--journal", file], &[])?;
+    let said = process.said()?;
+    in_order(
+        &path,
+        &at,
+        |n| {
+            let (path, headers, _) = FAILED[n % FAILED.len()];
+            let request = format!("POST {path}?first={n} HTTP/1.1\r\n{headers}\r\n\r\na=1");
+            // (one closed with its body unread is reset: an error instead of the end)
+            let answer = exchange(&at, request.as_bytes());
+            assert!(answer.map_or(true, |bytes| bytes.is_empty()), "{request:?}");
+            Ok(())
+        },
+        |n| {
+            let (path, _, size) = FAILED[n % FAILED.len()];
+            json!({"kind": "http", "answered": false, "cause": "failed", "status": null,
+                   "path": path, "query": [["first", n.to_string()]], "body_size": size})
+        },
+    )?;
+    drop(process);
+    while let Some(line) = said.line()? {
+        assert!(line.contains(" failed: "), "{line}");
+    }
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
+}
+
+#[test]
 fn a_start_that_fails_leaves_the_journal_as_it_was() -> R<()> {
     let dir = scratch("failed-start")?;
     let path = dir.join("journal.jsonl");
@@ -220,6 +265,13 @@ fn a_start_that_fails_leaves_the_journal_as_it_was() -> R<()> {
             (bind, &[][..], 1, "Address already in use"),
             (free, &["--discovery", &taken], 1, "Address already in use"),
             (free, &["--sim-passwords", missing], 2, "No such file"),
+            // (an interface that does not exist: refused to anybody, root too)
+            (
+                free,
+                &["--announce", "airos-none"],
+                2,
+                "--announce needs root or CAP_NET_RAW ([Errno ",
+            ),
         ] {
             let args = ["--lang", "en", "--bind", ip, "--port", &port];
             let (ended, err) = ended(&[&args[..], &["--journal", journal], flags].concat());
@@ -248,6 +300,18 @@ fn a_start_that_fails_leaves_the_journal_as_it_was() -> R<()> {
     assert_eq!(code, 2);
     assert!(err.contains(&said), "{err}");
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
+}
+
+#[test]
+fn a_journal_that_cannot_be_emptied_is_an_error_that_names_it() {
+    // it opens, and its mode cannot be changed, not even by root (never /dev/null: root's would be)
+    const REFUSED: &str = "/proc/self/comm";
+    let port = JOURNAL_PORT.to_string();
+    let args = ["--lang", "en", "--bind", "127.0.0.170", "--port", &port];
+    let (code, err) = ended(&[&args[..], &["--journal", REFUSED]].concat());
+    assert_eq!(code, 2, "{err}");
+    let said = format!("--journal: cannot write {REFUSED} (Operation not permitted (os error 1))");
+    assert!(err.contains(&said), "{err}");
 }
 
 #[test]
