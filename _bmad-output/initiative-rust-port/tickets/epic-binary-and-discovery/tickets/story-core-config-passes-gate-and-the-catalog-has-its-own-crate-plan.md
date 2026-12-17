@@ -3,7 +3,7 @@ title: 'core-config passes gate and the catalog has its own crate'
 type: feature
 ticket: '1'
 created: '2026-12-17'
-status: built
+status: done
 baseline_revision: '888ab2a75c64ef06db54bdb480b11647a3d713c0'
 route: full
 route_source: auto
@@ -113,6 +113,7 @@ Tried on 2026-12-17 in a scratch clone of `888ab2a`: `/var/tmp/airos-tui-story2-
   - **The rest:** fmt and both clippys of the workspace and of the five units; 144 tests in the workspace; the recording, 402 of 402 on both simulators; seeds 0 to 199 with the binary of before and the new one, no difference, the digest of always and the same journals (11,735 lines); with another password, the comparison fails.
   - **The batteries with `--e2e`:** 2419 OK, 0 FAIL in both; 6 cases skipped with the Rust simulator, none with the Python one. They were 2401: the 18 more are `test_layers.py`'s 13 and `test_harness.py`'s 5, and no check of before is gone, by name, in those two; no other suite changed.
 - **One run broke a rule:** while planning, three gates in a row ran in the scratch clone with no charger, some 11 minutes. The maintainer was told.
+- Commit `d638563`, pushed to `rust-port` with the maintainer's yes. CI run 50163712970, green in its five jobs. In `rust`, on both architectures (501 s on x86_64, 437 s on aarch64): one unit's `target/` at a time, 373 to 558 MB each; every case of each unit (247, 594, 694, 689 and 4,400); `core-config`'s live tests on the runners' Python 3.12.3; 402 of 402 on both simulators; 13,009 random requests with no difference and the digest of always. `suites-rust-sim` 2350 OK, 0 FAIL, 6 cases skipped; `suites` 2234 OK each.
 
 ## Plan Change Log
 
