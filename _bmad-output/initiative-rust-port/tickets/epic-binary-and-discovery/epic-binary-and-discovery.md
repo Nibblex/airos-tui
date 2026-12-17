@@ -6,9 +6,9 @@ covers: [E02, CAP-2, CAP-3]
 okrs: [OKR-1, OKR-4]
 invariants: [INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-7, INV-8, INV-9]
 sources: [_bmad-output/initiative-rust-port/initiative-rust-port.md]
-companions: []
+companions: [_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md, _bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml]
 after: []
-refined: false
+refined: true
 risk: high
 ---
 
@@ -16,7 +16,7 @@ risk: high
 
 ## Description
 
-The `airos-tui` binary arrives with `--version`, English and Spanish, the Data folder, the debug log and `--discover`: Ubiquiti discovery, CDP, LLDP and the active scan ([PRD, E02](../../prd-rust-port/prd-rust-port.md#e02-binary-and-discovery)). It gates `core-config`, `core-debuglog`, `core-validation`, `device-network`, `device-limits`, `device-client` and `device-discovery`. It builds `airos-tui-io`: the HTTP client on rustls with ring, the discovery sockets, the Data folder, the debug log and the error enum ([spine, Capability map](../../arch-spine-rust-port/arch-spine-rust-port.md#capability-map)). It ships as the first 0.x on GitHub and crates.io.
+The `airos-tui` binary arrives with `--version`, English and Spanish, the Data folder, the debug log and `--discover`: Ubiquiti discovery, CDP, LLDP and the active search ([PRD, E02](../../prd-rust-port/prd-rust-port.md#e02-binary-and-discovery)). It gates `core-config`, `core-debuglog`, `core-validation`, `device-network`, `device-limits`, `device-client` and `device-discovery`. It moves the message catalog to `airos-tui-catalog`, and builds `airos-tui-io`: the HTTP client on rustls with ring, the discovery sockets, the Data folder, the debug log and the error enum ([E02's design](arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md), [contract.yaml](arch-epic-binary-and-discovery/contract.yaml)). It ships as the first 0.x, on GitHub only.
 
 ## Outcome
 
@@ -26,8 +26,8 @@ The maintainer runs the Rust `airos-tui --discover` in the field (UJ-1's first s
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 — Start | `airos-tui --version`, median of 20 runs | 593 ms (490 ms on 2026-11-16) | < 50 ms | < 20 ms | < 10 ms | `bench.py` on the uConsole, at each 0.x release and at 3.0.0 | — |
-| OKR-4 — Size | The stripped aarch64 `airos-tui` binary (the simulator's binary not counted), against Python 3.10+, `dialog` and the 2.9 MB package | Python 3.10+, `dialog` and the package | ≤ 15 MB | ≤ 8 MB | ≤ 4 MB | `bench.py`, at each release | — |
+| OKR-1 — Start | `airos-tui --version`, median of 20 runs | 593 ms (490 ms on 2026-11-16) | < 50 ms | < 20 ms | < 10 ms | `bench.py` on the uConsole, at each 0.x release and at 3.0.0 | 7, 10 |
+| OKR-4 — Size | The stripped aarch64 `airos-tui` binary (the simulator's binary not counted), against Python 3.10+, `dialog` and the 2.9 MB package | Python 3.10+, `dialog` and the package | ≤ 15 MB | ≤ 8 MB | ≤ 4 MB | `bench.py`, at each release | 10 |
 
 ## Invariants
 
@@ -47,13 +47,113 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - **INV-8 — Nothing leaves the user's networks unasked:** IF the user has not asked for a firmware check, download or release notes, THEN the Rust version shall send nothing beyond the user's networks.
 - **INV-9 — Two languages:** The Rust version shall show every user-facing text in the language the user chose, English or Spanish.
 
+## Requirements
+
+The ground that every unit stands on (AD-33, AD-35, AD-37; C13, C15):
+
+- **E02-REQ-01 — Own target folder:** `rust/unit.sh UNIT COMMAND…` shall run each command with a target folder that no other unit uses.
+- **E02-REQ-02 — First failure:** IF a command of `rust/unit.sh` fails, THEN the script shall exit with an error before the next command.
+- **E02-REQ-03 — CI's builds:** CI's `rust` job shall build and diff every unit through `rust/unit.sh`.
+- **E02-REQ-04 — One catalog:** `airos-tui-catalog` shall hold the only `es.json` under `rust/`.
+- **E02-REQ-05 — Installed, not embedded:** `airos-tui-core-i18n` shall translate only with the catalog that its `install` was given.
+- **E02-REQ-06 — No catalog:** IF no catalog is installed, THEN `tr` shall return the English msgid.
+- **E02-REQ-07 — Simulator's texts:** `airos-tui-simulator` shall keep every text that it shows today, in English and in Spanish.
+- **E02-REQ-08 — Public names:** Each Python module that this epic ports shall list in `__all__` its public names and those that C15 gives it.
+- **E02-REQ-09 — Rules for the next units:** `rust/RULES.md` shall hold the rules of AD-33, AD-35, AD-36 and AD-37.
+
+The units (AD-34, AD-36, AD-37; C15):
+
+- **E02-REQ-10 — Gated units:** Each of this epic's seven units shall pass `rust-anything gate` of 6.1.0 locally, recorded in `rust/audit.jsonl` (INV-2).
+- **E02-REQ-11 — One signed size:** `core-config` shall pass gate's `size` with a `[[size]]` decision of `max = 4` that the maintainer confirms at its first gate.
+- **E02-REQ-12 — Over the budget:** IF a unit's port exceeds its `size` budget, THEN the builder shall stop and ask the maintainer.
+- **E02-REQ-13 — Configurations recorded:** Each recording of a unit that takes `Config` shall hold every configuration as a plain `dict` from a `domain`.
+- **E02-REQ-14 — What the bridge drops:** The plan of each unit's story shall list every function and class that `bridge` left out.
+- **E02-REQ-15 — Compared with the Python:** Each ported function or class that `bridge` left out shall have a test that compares it with the Python module.
+- **E02-REQ-16 — No Python, no pass:** IF `python3` is missing, THEN each test that compares with the Python shall fail.
+- **E02-REQ-17 — Two assumptions:** WHEN `device-limits` and `device-client` are first bridged, the builder shall check the design's table against what `bridge` exports.
+- **E02-REQ-18 — No I/O in a unit:** The Rust port of each unit shall open no socket, file or process.
+- **E02-REQ-19 — Discovery's seam:** The units shall give `airos-tui-io` the functions and the network type that C15 lists, with their I/O as a parameter.
+
+`airos-tui-io` (AD-38, AD-39, AD-42, AD-44; C8 to C11):
+
+- **E02-REQ-20 — Same requests:** `airos-tui-io` shall send each request with the Python's headers, header order and `Host` (INV-1).
+- **E02-REQ-21 — End of a body:** `airos-tui-io` shall end a body at its `Content-Length`, at its last chunk or, with neither, where the stream ends.
+- **E02-REQ-22 — Failures told apart:** IF a request fails, THEN `airos-tui-io` shall return the error of C8 that names the cause.
+- **E02-REQ-23 — Any certificate:** `airos-tui-io` shall connect over TLS 1.2 and 1.3 to an antenna with any certificate, RSA 1024 included.
+- **E02-REQ-24 — Old TLS:** IF an antenna's web answers only over a TLS that rustls does not support, THEN `AirOS::probe` shall return AD-39's first text.
+- **E02-REQ-25 — The client:** `airos-tui-io` shall give the later epics the `AirOS` client of C9, with `new`, `raw`, `probe` and `base`.
+- **E02-REQ-26 — One error type:** `airos-tui-io` shall turn each `Err` text of a unit into the variant that C10 gives its class.
+- **E02-REQ-27 — Clock and stop flag:** `airos-tui-io` shall give discovery and the later epics the `Clock` and the stop flag of C11.
+- **E02-REQ-28 — Private files:** `airos-tui-io` shall create the Data folder and the backups folder with mode 0700, and its private files with mode 0600 (INV-4).
+- **E02-REQ-29 — Same files:** `airos-tui-io` shall read and write `recent.json` in the Python's format (INV-5).
+- **E02-REQ-30 — Debug log:** WHILE `--debug` is on, `airos-tui-io` shall write each exchange to `debug.log` through `core-debuglog`'s redaction (INV-4).
+- **E02-REQ-31 — Panic report:** IF the program panics, THEN its panic hook shall write `last-error.txt` in the Data folder.
+- **E02-REQ-32 — OpenSSL in the tests:** `tests/tls_front.py` shall end TLS with OpenSSL before a plain simulator, with the versions, ciphers and key that a test asks for.
+
+`airos-tui --discover` (AD-39 to AD-41, AD-44; C14):
+
+- **E02-REQ-33 — Ubiquiti discovery:** WHEN run with `--discover`, `airos-tui` shall list the airOS antennas that answer Ubiquiti discovery, as the Python does.
+- **E02-REQ-34 — CDP and LLDP:** WHILE it listens with raw sockets, `airos-tui` shall add to its list the airOS antennas that announce themselves by CDP or LLDP.
+- **E02-REQ-35 — No promiscuous mode:** `airos-tui` shall hear CDP and LLDP by joining their four multicast groups on every interface but `lo`.
+- **E02-REQ-36 — No privilege:** IF the raw sockets cannot be opened, THEN `airos-tui` shall say so and go on with the other searches.
+- **E02-REQ-37 — Active search:** WHEN run with `--active-scan`, `airos-tui` shall list the airOS antennas whose web answers, told apart as AD-41 says.
+- **E02-REQ-38 — Spaced connections:** The active search shall open at most 40 new connections a second.
+- **E02-REQ-39 — Old TLS noted:** IF addresses answer with a TLS that rustls does not support, THEN `airos-tui` shall name them in one note after its list.
+- **E02-REQ-40 — Ctrl+C:** WHEN the first Ctrl+C arrives, `airos-tui` shall show within 0.5 s what it has found.
+- **E02-REQ-41 — Second Ctrl+C:** WHEN a second Ctrl+C arrives, `airos-tui` shall exit with status 130.
+- **E02-REQ-42 — Command line:** `airos-tui` shall take C14's options, with their values and defaults.
+- **E02-REQ-43 — Outputs:** `airos-tui` shall write the list or the JSON to standard output, and everything else to standard error.
+- **E02-REQ-44 — Exit codes:** `airos-tui` shall end with the exit codes of C14.
+- **E02-REQ-45 — Two languages:** `airos-tui` shall show its help, errors and results in the language that the user chose (INV-9).
+- **E02-REQ-46 (OKR-1) — Version first:** `airos-tui --version` shall print its version before it reads a file or installs the catalog.
+- **E02-REQ-47 — Only searches:** IF run with neither `--discover` nor `--active-scan`, THEN `airos-tui` shall say that this version only searches.
+- **E02-REQ-48 — Known limit:** `docs/design.md` shall say that the static binary resolves names only with `/etc/hosts` and DNS.
+- **E02-REQ-49 — Namespace suite in CI:** CI's `rust` job shall run `tests/test_neighbors_netns.py` with the Rust program.
+
+The journal comparison (AD-43; C12):
+
+- **E02-REQ-50 — Same traffic:** The Python and the Rust `airos-tui` shall leave matching journals in every case that AD-43 lists (INV-1).
+- **E02-REQ-51 — A difference:** IF two journals differ, THEN `tests/compare_journals.py` shall exit with 1 and show the case, the entry and both lines.
+- **E02-REQ-52 — Nothing compared:** IF a case lacks its named entry, its exit code or its simulator, THEN `tests/compare_journals.py` shall exit with 2.
+- **E02-REQ-53 — The script tested:** The battery shall test that the script passes two equal journals and fails a header that was changed, moved or removed.
+- **E02-REQ-54 — Comparison in CI:** CI's `rust` job shall run `tests/compare_journals.py`.
+
+The first 0.x (AD-45):
+
+- **E02-REQ-55 — Release build:** WHEN the maintainer pushes a `rust-v<version>` tag, the release workflow shall build static musl binaries of both programs for aarch64 and x86_64.
+- **E02-REQ-56 — Draft:** The release workflow shall leave the binaries and their `SHA256SUMS` in a draft release.
+- **E02-REQ-57 — Wrong tag:** IF the tag's version is not that of `rust/airos-tui/Cargo.toml`, THEN the release workflow shall fail before it builds.
+- **E02-REQ-58 — Bad binary:** IF a binary is not static, or `airos-tui --version` prints another version, THEN the release workflow shall fail.
+- **E02-REQ-59 — PyPI untouched:** IF a release's tag does not start with `v`, THEN `publish.yml` shall build nothing.
+- **E02-REQ-60 — Python stays the latest:** WHEN a 0.x is published, GitHub shall still show the Python's last release as the latest.
+- **E02-REQ-61 — Not on crates.io:** Every crate under `rust/` shall keep `publish = false` until 3.0.0.
+- **E02-REQ-62 (OKR-1) — Start measured:** `bench.py --only start,size` shall measure Start on the released aarch64 binary, on the uConsole.
+- **E02-REQ-63 (OKR-4) — Size measured:** `bench.py --only start,size` shall measure Size on the released aarch64 binary.
+- **E02-REQ-64 — Measures published:** The first 0.x's release notes shall give both measures.
+- **E02-REQ-65 — How to install:** README.md shall tell how to install the binary with its checksum, and how to install with `cargo install --git`.
+
+## Story Coverage Matrix
+
+| Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
+| --- | --- | --- | --- | --- |
+| **1** | core-config passes gate and the catalog has its own crate | E02-REQ-01 to E02-REQ-16, E02-REQ-18 | INV-2, INV-3, INV-4, INV-7, INV-9 | — |
+| **2** | core-debuglog, core-validation and device-network pass gate | E02-REQ-10, E02-REQ-12 to E02-REQ-16, E02-REQ-18, E02-REQ-19 | INV-2, INV-3, INV-4, INV-7 | — |
+| **3** | device-limits and device-client pass gate and confirm the design | E02-REQ-10, E02-REQ-12 to E02-REQ-18 | INV-2, INV-3, INV-4, INV-7 | — |
+| **4** | device-discovery passes gate with its I/O as a parameter | E02-REQ-10, E02-REQ-12 to E02-REQ-16, E02-REQ-18, E02-REQ-19 | INV-2, INV-3, INV-7 | — |
+| **5** | airos-tui-io keeps the Data folder and the debug log as the Python does | E02-REQ-26 to E02-REQ-31 | INV-3, INV-4, INV-5, INV-7 | — |
+| **6** | airos-tui-io asks an antenna's web as the Python does | E02-REQ-20 to E02-REQ-25, E02-REQ-30, E02-REQ-32 | INV-1, INV-3, INV-4, INV-7, INV-9 | — |
+| **7** | airos-tui --discover lists the antennas that answer or announce themselves | E02-REQ-30, E02-REQ-31, E02-REQ-33 to E02-REQ-36, E02-REQ-40 to E02-REQ-49 | INV-1, INV-3, INV-4, INV-6, INV-7, INV-8, INV-9 | OKR-1 |
+| **8** | The active search finds the antennas that stay silent | E02-REQ-20, E02-REQ-30, E02-REQ-37 to E02-REQ-40, E02-REQ-42, E02-REQ-49 | INV-1, INV-3, INV-4, INV-7, INV-8, INV-9 | — |
+| **9** | A request that differs from the Python's fails CI | E02-REQ-50 to E02-REQ-54 | INV-1, INV-3 | — |
+| **10** | The first 0.x is on GitHub | E02-REQ-55 to E02-REQ-65 | INV-3, INV-4, INV-6, INV-7 | OKR-1, OKR-4 |
+
 ## Done when
 
-- The first 0.x is on GitHub releases as static musl binaries of `airos-tui` and `airos-tui-simulator` for aarch64 and x86_64 with checksums, and on crates.io with every crate it depends on, in dependency order, so that `cargo install airos-tui` installs both binaries (AD-19, AD-20).
+- The first 0.x is a GitHub release with the tag `rust-v<version>`: static musl binaries of `airos-tui` and `airos-tui-simulator` for aarch64 and x86_64, with their checksums. `cargo install --git` installs both programs too, and nothing is on crates.io (AD-19, AD-45).
 - `airos-tui --discover --target 127.0.0.1` lists the simulator's antenna.
-- The journals of `--discover --active-scan --target 127.0.0.x` run by the Python and by the Rust version match through this epic's comparison script (AD-12, INV-1).
-- Ubiquiti discovery, CDP and LLDP find the simulator's announcements inside a network namespace, with no traffic on the host's networks (INV-3).
-- `core-config`, `core-debuglog`, `core-validation`, `device-network`, `device-limits`, `device-client` and `device-discovery` pass `rust-anything gate` (INV-2).
+- The journals of `--discover --active-scan` run by the Python and by the Rust version match in every case of `tests/compare_journals.py`, locally and in CI (AD-12, AD-43, INV-1).
+- Ubiquiti discovery finds the simulator with `--target 127.0.0.1`, and CDP and LLDP hear its announcements inside a network namespace, with no traffic on the host's networks (AD-40, INV-3).
+- `core-config`, `core-debuglog`, `core-validation`, `device-network`, `device-limits`, `device-client` and `device-discovery` pass `gate` of the released rust-anything 6.1.0, and what gate does not see has a test against the Python (AD-37, INV-2).
 - `bench.py` on the released aarch64 binary measures Start (OKR-1, Passable under 50 ms) and Size (OKR-4, Passable 15 MB or less) and records them with the 0.x; a result below Passable does not hold this epic (OQ-1 decides at 3.0.0).
 - `airos-tui-io` creates the Data folder and the backups folder with mode 0700 and its private files with mode 0600, in the Python's formats; every exchange it writes to `debug.log` goes through `core-debuglog`'s redaction; a panic hook writes `last-error.txt` with mode 0600 (INV-4, INV-5, AD-18).
 
@@ -62,27 +162,39 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Non-goal: the interface, the connection screen, login and the antenna's own Device Discovery (E03).
 - Non-goal: the Ubiquiti client and the firmware download (E08).
 - Non-goal: a contract for the command line and `--json` with scripts.
+- Non-goal: crates.io, before 3.0.0 (AD-45; E09).
+- Non-goal: logging in, and the requests of each page (`AirOS`'s `login` and `connect`: E03, then each epic).
 - Touch point: `airos-tui-simulator` and its `--journal` — every test of this epic runs against it; owner: epic-simulator-in-rust.
-- Touch point: GitHub releases and crates.io — the maintainer publishes the first 0.x.
+- Touch point: GitHub releases — the maintainer pushes the `rust-v<version>` tag and publishes the draft (AD-45).
 - Touch point: `.github/workflows/publish.yml` — fails on every Rust release tag, because it checks the tag against the Python's `__version__`; owner: this epic, with the musl release workflow (AD-20).
-- Touch point: README.md — its install instructions gain the binary and `cargo install`; owner: this epic.
+- Touch point: README.md — its install instructions gain the binary and `cargo install --git`; owner: this epic.
+- Touch point: the seven modules of `airos_tui/` that this epic ports — each gains an `__all__`, only on `rust-port` (AD-37); owner: this epic.
+- Touch point: `rust/units/core-i18n/` and `airos-tui-sim` — they take the catalog from `airos-tui-catalog` (AD-35); owner: this epic.
+- Touch point: `tests/test_neighbors_netns.py` and `tests/bench/bench.py` — they take the Rust program; owner: this epic.
+- Touch point: docs/design.md — has the Data folder's files, which this epic keeps as they are (INV-5), and gains the names that the static binary does not resolve; owner: this epic.
+- Touch point: epic-3-0-0-and-the-python-retired — turns the live tests into fixtures (AD-37) and decides what replaces the ARP case of `tests/test_neighbors_netns.py` (AD-40).
 - Touch point: `airos-tui-io` (the `AirOS` client, the error enum, `Clock`, the Data folder), the journal comparison script and this epic's gated units — consumed by every later epic, first epic-read-only-connection.
 
 ## References
 
 - parent — _bmad-output/initiative-rust-port/initiative-rust-port.md, sections OKRs, Capabilities, Invariants
 - prd — _bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, section Epic map, E02
-- architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, sections Capability map, Contract index, Explicitly deferred decisions (AD-10, AD-12, AD-13, AD-14, AD-16, AD-18, AD-20)
+- architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, sections Consistency conventions, Capability map, Contract index (AD-10, AD-12, AD-13, AD-14, AD-16 to AD-20)
+- architecture — _bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md, sections Codebase grounding, Component and state flows, Invariants and decisions (AD-33 to AD-45)
+- contract — _bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml (C8 to C15)
+- contract — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml (C1, C2)
 - project rules — AGENTS.md
 
 ## Notes
 
-- Open question: The release profile's values (`opt-level`, `lto`, `codegen-units`) after `bench.py`; `panic` stays `unwind` (AD-20). Owner: E02's `arch-epic`; at the first 0.x.
-- Open question: The message for an antenna whose TLS rustls does not support, which offers its HTTP address (AD-13); OQ-9 informs its wording. Owner: E02's `arch-epic`; at the HTTPS client.
-- Open question: Whether a unit that takes another unit's type in its signature (`Config`) records, diffs and gates (AD-3). Owner: E02's `arch-epic`; at the first such unit.
-- Open question: `core-config`'s `size` budget (AD-4), about 995 lines; IF a port with its helpers exceeds it, THEN the builder stops and the maintainer decides a `[[size]]` decision. Owner: the maintainer; at `core-config`'s first gate.
-- Open question: The contracts this epic defines (Contract index): the journal comparison script, and `airos-tui-io`'s `AirOS` client, error enum and `Clock`. Owner: E02's `arch-epic`.
-- Open question: How many CPython-only error texts `--messages` brings on units that take `Config` (AD-5). Owner: E02's `arch-epic`; at `core-config`'s first recording.
-- Open question: How this epic receives CDP and LLDP with no `unsafe` in the project's code, with the maintainer's yes; `pnet_datalink`'s promiscuous capture is one choice, and the user sees it (E01's AD-30). Owner: E02's `arch-epic`; at discovery.
-- Open question: Whether the simulator serves HTTPS for this epic's TLS tests. Owner: E02's `arch-epic`; at the HTTPS client.
-- Waits on epic-simulator-in-rust because: this epic tests against `airos-tui-simulator` and its journal, and inherits E01's AD-21 (patched rust-anything), AD-23 (no `enable` committed), AD-30 (raw frames) and AD-31 (jiff for local time). `record --sandbox` works on the uConsole with bubblewrap.
+- Waits on epic-simulator-in-rust because: this epic tests against `airos-tui-simulator` and its journal, and inherits E01's AD-21 (rust-anything, since 2026-12-16 the released 6.1.0 with no patches), AD-23 (no `enable` committed), AD-30 (raw frames, to send) and AD-31 (jiff for local time). `record --sandbox` works on the uConsole with bubblewrap.
+- Decision: 2026-12-17 — The first 0.x goes to GitHub only, with a `rust-v` tag, and nothing goes to crates.io before 3.0.0 (the maintainer; AD-45). The PRD still says crates.io too: the decision rules, and John corrects the PRD.
+- Decision: 2026-12-17 — Ubiquiti discovery is tested with `--target 127.0.0.1`: a broadcast does not reach the simulator (finding F36 of E01's retrospective).
+- Decision: 2026-12-17 — E02's `arch-epic` settled every open question of this epic (its table "The epic's open questions, settled here"): the release profile, the messages for an old TLS, units that take `Config`, `core-config`'s budget, C8 to C15, how CDP and LLDP are received, and HTTPS in the tests.
+- Decision: 2026-12-17 — No `prd-epic`: what `--discover` does is what the Python does, proved by gate, the live tests and the journals. No UX design: this epic has no screens.
+- Decision: 2026-12-17 — The stories follow the build order of the `arch-epic`. Story 1 joins its steps 1 and 2: the ground has no result of its own, and `core-config` is the riskiest path. Every other unit stands on it, gate does not see `Config`, and its `size` needs the maintainer.
+- Decision: 2026-12-17 — Step 3 is stories 2 to 4, step 4 is stories 5 and 6, and steps 5 and 6 are stories 7 to 9. The command line grows with each search, so stories 7 and 8 each end in a command that a person runs, and AD-40's suite needs the program.
+- Decision: 2026-12-17 — The release is a story of its own (10): it fails for other reasons than the program, and the maintainer does part of it.
+- Decision: 2026-12-17 — Story 5 waits only for story 2, so it can go beside 3 and 4, with which it shares no code; the others go in one lane. On the uConsole, long runs go one at a time.
+- Decision: 2026-12-17 — The release workflow asks `airos-tui` for its version, and only that `airos-tui-simulator --help` ends with status 0 (the maintainer). AD-45 asks each binary for its version, and the simulator has no `--version` (C1; `airos_simulator/cli.py`).
+- Decision: 2026-12-17 — The maintainer approved the ten stories, their order and their risks.

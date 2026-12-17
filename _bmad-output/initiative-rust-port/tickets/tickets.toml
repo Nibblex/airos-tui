@@ -13,7 +13,7 @@ okrs = []
 id = 2
 slug = "epic-binary-and-discovery"
 title = "Binary and discovery"
-description = "The airos-tui binary answers --version, speaks English and Spanish, keeps the Data folder and lists antennas with --discover, shipped as the first 0.x on GitHub and crates.io."
+description = "The airos-tui binary answers --version, speaks English and Spanish, keeps the Data folder and lists antennas with --discover, shipped as the first 0.x on GitHub."
 covers = ["E02", "CAP-2", "CAP-3"]
 okrs = ["OKR-1", "OKR-4"]
 after = [{ epic = 1, needs = "the Rust simulator with --journal and its line format, the workspace with rust/RULES.md, the gated core-i18n, and E01's choices on packet sockets and local time" }]

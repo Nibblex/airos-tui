@@ -1,0 +1,144 @@
+# The stories of epic-binary-and-discovery (E02), in the build order of its arch-epic.
+# Table order is build order. `id` is permanent, never reused.
+
+[[entry]]
+id = 1
+type = "story"
+title = "core-config passes gate and the catalog has its own crate"
+description = "`core-config`, the unit that every other one of the program stands on, passes gate with the size that the maintainer signs, and `Config` is compared with the Python where gate does not look. It lays the ground of stories 2 to 4: a target folder per unit, the catalog in `airos-tui-catalog`, and `__all__` in the seven modules."
+verify = "`rust-anything gate` passes on `core-config` after the maintainer's yes, and on E01's four units again; the simulator speaks Spanish as before; both batteries and CI's `rust` job are green."
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05", "E02-REQ-06", "E02-REQ-07", "E02-REQ-08", "E02-REQ-09", "E02-REQ-10", "E02-REQ-11", "E02-REQ-12", "E02-REQ-13", "E02-REQ-14", "E02-REQ-15", "E02-REQ-16", "E02-REQ-18"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "rust/RULES.md", "airos_tui/core/config.py", "tests/_common.py", ".github/workflows/tests.yml", "AGENTS.md"]
+after = ["1.16", "1.18"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "core-debuglog, core-validation and device-network pass gate"
+description = "The debug log's redaction, the validation of values and the network page's model pass gate on top of `core-config`. `device-network` is the first unit that takes whole configurations, and it gives story 4 the type of a network."
+verify = "`rust-anything gate` passes on the three units, and the recording of `device-network` says `router` for a router's configuration."
+covers = ["E02-REQ-10", "E02-REQ-12", "E02-REQ-13", "E02-REQ-14", "E02-REQ-15", "E02-REQ-16", "E02-REQ-18", "E02-REQ-19"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "rust/RULES.md", "airos_tui/core/debuglog.py", "airos_tui/core/validation.py", "airos_tui/device/network.py"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "device-limits and device-client pass gate and confirm the design"
+description = "The device's limits and the client's parsers pass gate, and the two rows that the design only read, never bridged, are confirmed or corrected before anything is ported. Stories 4 and 6 use `device-client`."
+verify = "`rust-anything gate` passes on both units, and the design's table says what `bridge` gave, with no assumption left in it."
+covers = ["E02-REQ-10", "E02-REQ-12", "E02-REQ-13", "E02-REQ-14", "E02-REQ-15", "E02-REQ-16", "E02-REQ-17", "E02-REQ-18"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "rust/RULES.md", "airos_tui/device/limits.py", "airos_tui/device/client.py"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "device-discovery passes gate with its I/O as a parameter"
+description = "Everything discovery decides without a socket passes gate: reading the answers and the announcements, what to ask, merging what was found, the list and its JSON. Stories 7 and 8 open the sockets and call it."
+verify = "`rust-anything gate` passes on `device-discovery`, and its live tests match the Python on targets, ranges, ARP tables and airOS 6's cookie."
+covers = ["E02-REQ-10", "E02-REQ-12", "E02-REQ-13", "E02-REQ-14", "E02-REQ-15", "E02-REQ-16", "E02-REQ-18", "E02-REQ-19"]
+invariants = ["INV-2", "INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "rust/RULES.md", "airos_tui/device/discovery.py"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "airos-tui-io keeps the Data folder and the debug log as the Python does"
+description = "The Rust version reads and writes the Data folder's files as the Python does, only for their user, and hides the same secrets in the debug log. `airos-tui-io` starts here, with the error type, the clock and the stop flag that stories 6 to 8 and every later epic use."
+verify = "The Python program shows the recent devices that the Rust wrote, and the Rust reads the Python's; every file that the Rust creates in the Data folder is only for its user."
+covers = ["E02-REQ-26", "E02-REQ-27", "E02-REQ-28", "E02-REQ-29", "E02-REQ-30", "E02-REQ-31"]
+invariants = ["INV-3", "INV-4", "INV-5", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "airos_tui/core/debuglog.py", "airos_tui/core/errors.py", "airos_tui/cli.py", "airos_tui/screens/app.py", "docs/design.md"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "airos-tui-io asks an antenna's web as the Python does"
+description = "`airos-tui-io` finds out where an antenna's web answers, over HTTP or HTTPS, with the Python's requests, and says so when its TLS is too old. Story 8 and every later epic send through it."
+verify = "`cargo test -p airos-tui-io` passes against the simulator over HTTP and behind OpenSSL, for airOS 8 and 6; an antenna with TLS 1.0 only gets the message of AD-39 in both languages."
+covers = ["E02-REQ-20", "E02-REQ-21", "E02-REQ-22", "E02-REQ-23", "E02-REQ-24", "E02-REQ-25", "E02-REQ-30", "E02-REQ-32"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "airos_tui/device/client.py"]
+after = [3, 5]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "airos-tui --discover lists the antennas that answer or announce themselves"
+description = "The Rust `airos-tui` runs for the first time: it lists the antennas that answer Ubiquiti discovery or announce themselves by CDP and LLDP, as the Python does, in English and Spanish. Story 8 adds `--active-scan` and `--ports` to its command line."
+verify = "`airos-tui --discover --target 127.0.0.1` prints the same table as the Python for the simulator's antenna, and `tests/test_neighbors_netns.py` passes with the Rust program, locally and in CI."
+covers = ["E02-REQ-30", "E02-REQ-31", "E02-REQ-33", "E02-REQ-34", "E02-REQ-35", "E02-REQ-36", "E02-REQ-40", "E02-REQ-41", "E02-REQ-42", "E02-REQ-43", "E02-REQ-44", "E02-REQ-45", "E02-REQ-46", "E02-REQ-47", "E02-REQ-48", "E02-REQ-49"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-6", "INV-7", "INV-8", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "airos_tui/cli.py", "airos_tui/device/discovery.py", "airos_tui/screens/discovery.py", "tests/test_neighbors_netns.py", "docs/design.md", ".github/workflows/tests.yml", "AGENTS.md"]
+after = [4, 6]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "The active search finds the antennas that stay silent"
+description = "With `--active-scan`, `airos-tui` asks each address for its web and lists the airOS antennas that have discovery, CDP and LLDP off, at the Python's pace and with its requests. It names the addresses whose TLS is too old, which the Python could open."
+verify = "`airos-tui --active-scan --target 127.0.0.20 --ports 8080` lists the simulator's antenna as the Python does, and an address with TLS 1.0 only is named in the note after the list."
+covers = ["E02-REQ-20", "E02-REQ-30", "E02-REQ-37", "E02-REQ-38", "E02-REQ-39", "E02-REQ-40", "E02-REQ-42", "E02-REQ-49"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-7", "INV-8", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "airos_tui/device/discovery.py", "airos_tui/cli.py", "tests/test_neighbors_netns.py"]
+after = [7]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "A request that differs from the Python's fails CI"
+description = "One script runs the Python and the Rust program against the same simulated antenna and compares what each one sent, so a request, a header or a datagram that differs turns CI red. Every later epic adds its journeys to it."
+verify = "`python3 -u tests/compare_journals.py` passes every case locally and in CI, and fails when a copy of one program sends a header in another place."
+covers = ["E02-REQ-50", "E02-REQ-51", "E02-REQ-52", "E02-REQ-53", "E02-REQ-54"]
+invariants = ["INV-1", "INV-3"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml", "tests/compare_sims.py", "tests/run.py", ".github/workflows/tests.yml", "AGENTS.md"]
+after = [8]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "The first 0.x is on GitHub"
+description = "Anyone with an aarch64 or x86_64 Linux downloads one file and runs `airos-tui --discover`, with nothing else to install. A person takes part: the maintainer pushes the tag, measures the released binary on the uConsole and publishes the draft."
+verify = "The maintainer downloads the aarch64 binary on the uConsole, checks its sum, sees its version and lists the simulator's antenna; GitHub still shows the Python's release as the latest."
+covers = ["E02-REQ-55", "E02-REQ-56", "E02-REQ-57", "E02-REQ-58", "E02-REQ-59", "E02-REQ-60", "E02-REQ-61", "E02-REQ-62", "E02-REQ-63", "E02-REQ-64", "E02-REQ-65"]
+okrs = ["OKR-1", "OKR-4"]
+invariants = ["INV-3", "INV-4", "INV-6", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md", ".github/workflows/publish.yml", "tests/bench/bench.py", "rust/Cargo.toml", "rust/airos-tui/Cargo.toml", "README.md"]
+after = [9]
+hitl = true
+risk = "medium"
+refine = true

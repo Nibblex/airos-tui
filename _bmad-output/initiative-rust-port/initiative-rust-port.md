@@ -60,7 +60,7 @@ The epics go in this order. Each one from E02 on ends in a 0.x pre-release that 
 | ID | Epic | Owns | Done when (PRD) |
 | --- | --- | --- | --- |
 | E01 | Simulator in Rust | CAP-1 | Its units pass `rust-anything gate` against the Python simulator, and the Python suites pass against it. |
-| E02 | Binary and discovery | CAP-2, CAP-3 | The first 0.x release is on GitHub and crates.io, and `airos-tui --discover --target 127.0.0.1` lists the simulator's antenna. |
+| E02 | Binary and discovery | CAP-2, CAP-3 | The first 0.x release is on GitHub, with a `rust-v` tag, and `airos-tui --discover --target 127.0.0.1` lists the simulator's antenna. |
 | E03 | Read-only connection | CAP-4, CAP-5, the antenna's own discovery (CAP-3) | UJ-1 runs against the simulator, and the maintainer then walks it in the field. |
 | E04 | Writing with test mode | CAP-6, the quick settings (CAP-7) | UJ-2 runs against the simulator with a quick setting, through keep, revert and a timed-out test. |
 | E05 | Wireless | CAP-7 | UJ-2 runs against the simulator with a change of frequency and of power, on airOS 8 and on airOS 6 over HTTP. |
@@ -108,7 +108,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 - Touch point: `tests/bench/bench.py` — measures every key result; E03 adds the steps through the new live screens; owner: E03.
 - Touch point: `tests/emu/` (`emu6`, `emu8`) — E03 settles OQ-7 on it; E09 runs both against the Rust version.
 - Touch point: Ubiquiti's update server — called only when the user asks (INV-8); owner: E08.
-- Touch point: GitHub releases and crates.io — the first 0.x in E02, 3.0.0 in E09; the maintainer publishes.
+- Touch point: GitHub releases — the first 0.x in E02, with a `rust-v` tag, and 3.0.0 in E09; crates.io — 3.0.0 in E09, and nothing before (AD-20); the maintainer publishes.
 - Touch point: PyPI — the last Python release with its notice; owner: E09; the maintainer publishes.
 - Touch point: `.github/workflows/` — `tests.yml` gets the Rust CI jobs (owner: E01). `publish.yml` runs on every published GitHub release and fails on a tag that is not `v` plus the Python's `__version__`, so it trips on each Rust release (owner: E02, with the musl release workflow of AD-20).
 - Touch point: README.md — its install instructions change with the first 0.x (E02) and with 3.0.0 (E09).
@@ -131,6 +131,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 - Decision: 2026-12-13 — E05 to E08 share `airos-tui-flows` and the `airos-tui` crate, and E07 and E08 also share the System page. They run one at a time in the Epic map's order, as the PRD's milestones say, so their `after` names only real prerequisites.
 - Source conflict: The spine's Capability map ports `device-radio` in E05. AD-1 ports a unit in the first epic that needs one of its functions. E04's apply review needs `radio_on` to warn that the radio turns off (`airos_tui/screens/apply.py:14`, `:383`), and porting `device-radio` pulls in `device-advnet`, `device-dhcp` and `device-firewall`. Owner: the maintainer, before E04's first flow.
 - Decision: 2026-12-13 — A 0.x whose key result falls below Passable does not hold its epic open: each 0.x measures and records the key results, and the maintainer decides only at 3.0.0 (OQ-1).
+- Decision: 2026-12-17 — Nothing goes to crates.io before 3.0.0: the 0.x are GitHub releases with `rust-v` tags (the maintainer; AD-20, E02's AD-45). This replaces the "and crates.io" of the PRD's Epic map for E02, which John corrects in the PRD.
 - Open question: OQ-1 — whether 3.0.0 is held when a key result of O1 is below Passable; owner: the maintainer; needed by E09.
 - Open question: OQ-3 — the screens' design: cutting long texts, showing a text whole, the Linux console's fonts; owner: Sally (UX designer); blocks E03, not E01 or E02.
 - Open question: OQ-6 — what the Rust version says and offers for an airOS 6 that answers only over HTTPS, and when a change would leave one so; owner: E03's `arch-epic`, then E04's; needed before E03.

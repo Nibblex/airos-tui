@@ -78,4 +78,5 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 
 - Decision: 2026-12-13 — When the Python is retired, the airView fingerprints of `sim-data` become fixtures, one file per architecture (E01's AD-26).
 - Open question: OQ-1 — whether 3.0.0 is held when a key result of O1 is below Passable. Owner: the maintainer; at the 3.0.0 release.
-- Open question: Removing the bindings, the order of publishing on crates.io, and the last PyPI release's notice. Owner: E09's `arch-epic`; at this epic's start.
+- Decision: 2026-12-17 — 3.0.0 is the first version on crates.io: the 0.x go to GitHub only (spine AD-20, E02's AD-45). The name `airos-tui` was free there that day, and the maintainer accepted the risk that somebody takes it first.
+- Open question: Removing the bindings, whether the units are joined into fewer crates, which crates go to crates.io with which names and in which order, and the last PyPI release's notice. Owner: E09's `arch-epic`; at this epic's start.
