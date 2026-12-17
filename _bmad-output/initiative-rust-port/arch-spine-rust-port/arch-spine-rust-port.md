@@ -1,10 +1,10 @@
 ---
 title: "airos-tui in Rust: architecture spine"
 template: arch-spine
-version: 1.2.0
+version: 1.3.0
 status: final
 created: "2026-12-12"
-updated: "2026-12-16"
+updated: "2026-12-17"
 sources: [_bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, _bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md, _bmad-output/initiative-rust-port/research/rust-anything-analyze.md, _bmad-output/initiative-rust-port/initiative-rust-port.md, AGENTS.md, docs/design.md, .wiki/pages/sintesis/port-rust.md, airos_tui/device/client.py, airos_tui/core/debuglog.py, tests/emu/emu6.py, tests/emu/emu8.py, tests/_common.py]
 ---
 
@@ -44,7 +44,7 @@ This spine is the build substrate of [initiative-rust-port](../initiative-rust-p
 | Invariant | Held by |
 |---|---|
 | Same behavior toward the antenna (INV-1) | AD-5, AD-9, AD-11, AD-12, AD-14 |
-| Done at the gate (INV-2) | AD-1, AD-2: no gate check is loosened by plan |
+| Done at the gate (INV-2) | AD-1, AD-2: no gate check is loosened by plan, but for `core-config`'s `size`, signed by the maintainer (AD-4) |
 | No traffic to real devices (INV-3) | AD-8; tests on 127.0.0.x (conventions) |
 | No secrets in files (INV-4) | AD-8, AD-18; conventions "Logging and secrets", "Data folder" |
 | Same data folder (INV-5) | Convention "Data folder" |
@@ -57,10 +57,10 @@ This spine is the build substrate of [initiative-rust-port](../initiative-rust-p
 
 **Ratified from the Python code:**
 
-- Layers `core/` → `device/` → `screens/` → `cli.py`; a layer imports only earlier ones ([AGENTS.md](../../../AGENTS.md)). The one breach: `device/client.py` and `device/firmware.py` import `__version__` from the package root, which holds `cli.py` (AD-7).
+- Layers `core/` → `device/` → `screens/` → `cli.py`; a layer imports only earlier ones ([AGENTS.md](../../../AGENTS.md)). The one breach went with AD-7: `device/client.py` and `device/firmware.py` imported `__version__` from the package root, which holds `cli.py`; now they take it from `core/version.py`.
 - The device's page models in `device/` are functions over `Config` with no I/O. Only `client.py` (HTTP), `discovery.py` (sockets) and `firmware.py` (Ubiquiti's servers) do network I/O; `core/debuglog.py` writes `debug.log`.
 - The antenna client opens one connection per request, sends `Connection: close`, keeps its own cookies and follows no redirect ([client.py](../../../airos_tui/device/client.py)).
-- Texts are English msgids through `tr()` and `N_()`, translated by `locales/es.json` (1,814 entries); the simulator uses the same catalog.
+- Texts are English msgids through `tr()` and `N_()`, translated by `locales/es.json` (1,815 entries on 2026-12-17); the simulator uses the same catalog.
 - The Python opens its private files with mode 0600 and then sets 0600 again with `fchmod`; it creates the Data folder and the backups folder with mode 0700 ([debuglog.py](../../../airos_tui/core/debuglog.py)).
 - Tests are scripts on 127.0.0.x. 22 suites run the simulator in-process and read its device state; the e2e scenarios and `bench.py` start it as a process ([tests/_common.py](../../../tests/_common.py)).
 
@@ -70,7 +70,7 @@ This spine is the build substrate of [initiative-rust-port](../initiative-rust-p
 - A unit crate that only delegated to a plain crate passed `behavior` (622/622) and `held-out`, and failed `size`. Gate counts every file of a plain path dependency: the port measured 5.6 times the original's lines, and 14.2 times after the probe added an unused module to the plain crate. Gate leaves a gated unit crate out of a dependent's `size`.
 - A binary on a unit crate with `default-features = false` runs, with no libpython in `ldd`.
 - pyo3 0.30 with abi3 needs no Python interpreter to build on Linux: `pyo3-build-config` 0.30.1 falls back to the stable ABI (read in its source, not yet run on a host without Python).
-- The tests record a `Config` as `{"$object": "Config", "attrs": {"_d": {...}}}`.
+- The tests record a `Config` as `{"$object": "Config", "attrs": {"_d": {...}}}`. Such a recording holds wrong answers: the original is given a `dict` with those two keys (E02's design, 2026-12-17; its AD-36 says how to record one).
 - airOS 8.7.25's web (emu8's root file system) is lighttpd 1.4.54 with OpenSSL 1.1.1t: it offers TLS 1.3 and TLS 1.2 with ECDHE and AES-GCM.
 
 ## Coupling radar
@@ -94,16 +94,16 @@ The PRD saves one note for an epic: E03 adds to `bench.py` the steps through the
 
 | Layer | Crates | Owns | Python origin |
 |---|---|---|---|
-| Units | `rust/units/<package>-<module>/`, one per Python module (AD-1) | The ported logic: catalog, `Config`, validation, page models, parsers, the simulator's data | Modules of `core/`, `device/`, `airos_simulator/` |
+| Units | `rust/units/<package>-<module>/`, one per Python module (AD-1) | The ported logic: `tr()`, `Config`, validation, page models, parsers, the simulator's data | Modules of `core/`, `device/`, `airos_simulator/` |
 | I/O edges | `airos-tui-io` | The antenna HTTP client and TLS, discovery's sockets, the Ubiquiti client, the debug log file, the Data folder, the error type | `client.py`'s `AirOS`, `discovery.py`'s sockets, `firmware.py`'s downloads, `debuglog.py`'s `start_debug` and `stop_debug`, `cli.py`'s recent devices, `core/errors.py` |
 | Flows | `airos-tui-flows` | The Session; connect and log in, first setup, safe write, Test mode, following the antenna, backups, firmware update | `screens/apply.py` and the action methods of `screens/`, `cli.py` |
 | Interface | `airos-tui` (library and both binaries) | Screens, widgets, command lines, entry points | `screens/`, `cli.py`, redesigned |
-| Simulator runtime | `airos-tui-sim` | HTTP server, discovery responder, announcements, journal, command line; the device state and webs that E01 keeps native | `server.py`, `cli.py`; E01 decides `device.py`, `web8.py`, `web6.py` (AD-1) |
+| Simulator runtime | `airos-tui-sim` | HTTP server, discovery responder, announcements, journal, command line; the device state and the webs, native too (E01's AD-22) | `server.py`, `cli.py`, `device.py`, `web8.py`, `web6.py` |
 
 ```mermaid
 flowchart BT
   subgraph units["rust/units: rust-anything crates"]
-    I18N["core-i18n: catalog, tr()"]
+    I18N["core-i18n: tr()"]
     CORE["core-config, core-validation, core-debuglog"]
     DEV["device-* units"]
     SIMU["sim-* units"]
@@ -111,11 +111,14 @@ flowchart BT
   CORE --> I18N
   DEV --> CORE
   SIMU --> I18N
+  CAT["airos-tui-catalog: es.json, from E02"]
   IO[airos-tui-io] --> DEV
   FL[airos-tui-flows] --> IO
   TUI["airos-tui: TUI, CLI, bins"] --> FL
   SIM[airos-tui-sim] --> SIMU
   TUI -->|"optional, feature simulator"| SIM
+  TUI --> CAT
+  SIM --> CAT
   FL -.->|dev-dependency: tests| SIM
 ```
 
@@ -140,7 +143,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Prevents:** one 16,909-line unit that cannot pass gate before E08, and two agents editing one crate.
 - **Rule:** Each module with recordable exports is bridged alone: `rust-anything bridge . <file> --name airos-tui-<package>-<module> -o rust/units/<package>-<module> --end-state scaffold`.
 - **Rule:** The units of `airos_tui/` are the modules of `core/` and `device/`, except `core/errors.py` and `core/version.py` (AD-7). The error classes become a Rust type in `airos-tui-io`.
-- **Rule:** The units of `airos_simulator/` are `cfgfile.py`, `frames.py` and `data.py`. E01 decides `device.py`, `web8.py` and `web6.py`. `server.py` and `cli.py` are native code in `airos-tui-sim`. `i18n.py` is not a unit: the simulator calls `airos-tui-core-i18n`.
+- **Rule:** The units of `airos_simulator/` are `cfgfile.py`, `frames.py` and `data.py`. `device.py`, `web8.py`, `web6.py`, `server.py` and `cli.py` are native code in `airos-tui-sim` (E01's AD-22). `i18n.py` is not a unit: the simulator calls `airos-tui-core-i18n`.
 - **Rule:** `airos_tui/screens/` and `airos_tui/cli.py` are not units: the interface and the command lines are new code.
 - **Rule:** A unit is ported whole, in the first epic that needs one of its functions, after every unit it imports. The [Capability map](#capability-map) lists the resulting order.
 - **Why:** answers analyze's D3 with no. Each epic then closes with its units gated, and each agent claims one unit.
@@ -157,28 +160,30 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 ### AD-3 — PyO3 never reaches a binary
 - **Binds:** all
 - **Prevents:** libpython or mimalloc in the released binaries, and Python needed to build them.
-- **Rule:** Product crates take unit crates through `[workspace.dependencies]`, which sets `default-features = false` once.
+- **Rule:** Each product crate takes unit crates by path in its own `Cargo.toml`, with `default-features = false` (amended on 2026-12-17: the rule named `[workspace.dependencies]`, which nobody used).
 - **Rule:** A unit crate sets `default-features = false` on each unit it imports, in its own `[dependencies]`: unit crates sit outside the workspace and cannot inherit.
 - **Rule:** The binaries keep the system allocator.
 - **Rule:** E09 removes the bindings from every unit crate (the `scaffold` end state) before 3.0.0.
-- **Why:** such a binary links no Python (verified, see Context). Until E09, rust-anything records and diffs through the bindings, also for each fix from `main`. A unit on top of another unit is not verified yet: see [Explicitly deferred decisions](#explicitly-deferred-decisions).
+- **Why:** such a binary links no Python (verified, see Context). Until E09, rust-anything records and diffs through the bindings, also for each fix from `main`. A unit on top of another gated unit works: E01's `sim-cfgfile` and `sim-frames` on `sim-data`.
 - **Note (1.2.0, 2026-12-16):** one use of pyo3 is written by hand: `struct_error`, in `sim-frames`' `src/port/frames.rs`, loads Python's `struct` so that the bindings can raise `struct.error`. It is compiled only with `python-module`, and E09 removes it with the bindings.
 
 ### AD-4 — Python-semantics helpers live in the lowest unit
 - **Binds:** E01 to E08
 - **Prevents:** copies of one Python rule that drift apart, and a helper crate counted in every unit's `size`.
-- **Rule:** Helpers that reproduce Python behavior live in `airos-tui-core-config`: whitespace as `str.isspace`, code-point slicing, floor division, `round`, number text, JSON as Python writes it. That unit's module, `core/config.py`, already holds the JS and Python helpers that every device unit imports.
-- **Rule:** The simulator keeps its own copy in `airos-tui-sim-data` (AD-19).
+- **Rule:** Helpers that reproduce Python behavior live in `airos-tui-core-config`: whitespace as `str.isspace`, code-point slicing, floor division, `round`, number text. That unit's module, `core/config.py`, already holds the JS and Python helpers that every device unit imports.
+- **Rule:** The simulator keeps its own copy (AD-19): in `airos-tui-sim-data` what its units need, and in `airos-tui-sim` (`pyint.rs`, `pyfloat.rs`, `pytext.rs`) what only its native code does.
 - **Rule:** A helper uses a crate where one exists, for example serde_json's `Formatter` for Python's separators and `ensure_ascii`.
-- **Rule:** Gate's `size` allows 3 times the Python module's lines plus 50: about 995 for `core-config` and 1,427 for `sim-data`. IF a builder finds that a port with its helpers exceeds that, THEN the builder stops and the maintainer decides on a `[[size]]` decision.
+- **Rule:** Gate's `size` allows 3 times the Python module's lines plus 50: counted as gate counts them, without blank lines and comments: 764 for `core-config` and 1,211 for `sim-data`, which takes 1,127 (measured on 2026-12-17). IF a builder finds that a port with its helpers exceeds that, THEN the builder stops and the maintainer decides on a `[[size]]` decision.
 - **Rule:** Python's `repr()` of a text lives once, in `airos-tui-core-i18n`'s `src/port/repr.rs`, because `tr()` needs it for `{name!r}`. `core-config` and `sim-data` call it (amended in 1.1.0, from E01's design).
 - **Rule:** A builder who adds a helper runs `core-config`'s gate again.
+- **Note (1.3.0, 2026-12-17):** the port of `core-config` with its helpers takes 856 lines, measured. The maintainer accepted a `[[size]]` decision of 4 times the original, 1,002 lines, and the unit writes no JSON: [E02's AD-34](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-34--core-config-keeps-its-own-helpers-over-its-budget).
 
 ### AD-5 — Errors and messages keep their text (D2)
 - **Binds:** all
 - **Prevents:** Spanish translations lost to reworded texts, and antenna error bodies that the program reads differently.
 - **Rule:** Units record with `--messages`, so diff and gate compare error text. A port returns the original's error class and message, built the same way.
 - **Rule:** Before porting, a builder limits the generated inputs to the types that callers pass (declared types, `explore.json`). IF a CPython-only text remains that no caller shows to a user, THEN it becomes a known difference only with the maintainer's yes.
+- **Rule:** A unit that takes `Config` has its inputs from a `domain` in its `rust-anything.json` ([E02's AD-36](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-36--how-a-unit-that-takes-config-is-recorded)).
 - **Rule:** The simulator's HTTP recording keeps `--error-bodies exact`.
 - **Rule:** The airos-tui command line and `--json` are not recorded: the PRD gives them no contract.
 - **Rule:** In product crates, a message may hold a text from the OS or from rustls (an errno text, a TLS alert). No recording compares those texts.
@@ -240,7 +245,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** `airos-tui-simulator --journal FILE` writes one JSON line per request received, with at least: the address and port that received it, method, path, query, every header in order, form fields, and multipart parts by name with their sizes.
 - **Rule:** E02 compares the journals of `--discover --active-scan --target 127.0.0.x` run by the Python and by the Rust version.
 - **Rule:** From E03, each epic runs its journeys with the Python airos-tui and with the Rust airos-tui against the Rust simulator, then compares both journals.
-- **Rule:** The comparison normalizes the User-Agent's version, multipart boundaries, `_=` timestamps and session values. It checks header order and compares header names without case. E02 builds the comparison script.
+- **Rule:** The comparison normalizes what [E02's contract](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) lists (C12): the User-Agent's version, multipart boundaries, `_=` timestamps and, with no `--seed`, session values. It checks header order and compares header names without case. E02 builds the comparison script.
 - **Why:** gate proves the units, which build keys and values. Nothing else proves which requests the I/O code and the flows send, and in what order.
 
 ### AD-13 — TLS: rustls with ring (OQ-5)
@@ -249,7 +254,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** rustls 0.23 with the ring provider, TLS 1.2 and 1.3 only.
 - **Rule:** Toward an antenna, a custom verifier accepts any certificate and any handshake signature, with no host name check: what the Python's `CERT_NONE` does.
 - **Rule:** Toward Ubiquiti's servers, rustls's standard verifier checks the chain against `webpki-roots` and checks the host name.
-- **Rule:** IF a handshake with an antenna fails, THEN the program says that it does not support that antenna's TLS, and offers its HTTP address. E02's `arch-epic` writes the message.
+- **Rule:** IF a handshake with an antenna fails because of the TLS that it offers, THEN the program says that it does not support that antenna's TLS, and offers its HTTP address. The message, and how a failure is told from another, are in [E02's AD-39](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-39--tls-toward-an-antenna).
 - **Why:** airOS 8.7.25 offers TLS 1.3 and TLS 1.2 with ECDHE and AES-GCM (verified, see Context); airOS 6 over HTTPS is out (PRD). Not verifying the signature also accepts a self-signed RSA key under 2,048 bits, which ring refuses to verify. Bundled roots need no certificate store on the host. Older airOS 8 releases are OQ-9.
 
 ### AD-14 — HTTP: one client of our own
@@ -274,16 +279,16 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 
 ### AD-16 — Command lines with lexopt
 - **Binds:** E01, E02
-- **Prevents:** two argument parsers, and help or error texts in English only (INV-9).
-- **Rule:** Both binaries parse arguments with `lexopt`. Their help and error texts come from the catalog.
+- **Prevents:** help or error texts in English only (INV-9), and a parser that brings its own.
+- **Rule:** `airos-tui` parses its arguments with `lexopt`. The simulator takes its raw arguments from `lexopt` and parses them with a clone of argparse, which its contract C1 asks for ([decision record](../../../docs/decisions/adr-simulator-argparse-clone.md)). The help and error texts of both come from the catalog.
 - **Rule:** `--version` prints before the catalog loads (OKR-1).
 - **Why:** clap writes its own English texts and adds size. The Python translates argparse's texts through the catalog.
 
-### AD-17 — One catalog, in a unit
+### AD-17 — One catalog
 - **Binds:** all
 - **Prevents:** two catalogs for two binaries, a plain i18n crate counted in every unit's `size`, and a catalog test that breaks the unit's recordings.
-- **Rule:** `airos-tui-core-i18n`, the unit of `core/i18n.py` (E01), holds `tr()`, `N_()`, the language choice and the catalog. The language comes from `--lang`, then `AIROS_LANG`, then the locale, as in Python.
-- **Rule:** The catalog is embedded from the unit's own `locales/es.json`, seeded from the Python's. Both binaries and every unit use it.
+- **Rule:** `airos-tui-core-i18n`, the unit of `core/i18n.py` (E01), holds `tr()`, `N_()` and the language choice. The language comes from `--lang`, then `AIROS_LANG`, then the locale, as in Python.
+- **Rule:** From E02, the catalog is `locales/es.json` of `airos-tui-catalog`, a plain crate that only product crates take, and each binary installs it in `core-i18n` as it starts; without it, every text is its English msgid (amended in 1.3.0 by [E02's AD-35](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-35--the-catalog-lives-in-a-crate-and-the-binaries-install-it): a unit with an embedded catalog that returns messages cannot pass gate).
 - **Rule:** Until E09, the Rust catalog keeps every entry of the Python's. From E01, a Rust test fails on a msgid that the code uses with no Spanish entry. From E09, it also fails on an entry that no code uses.
 - **Rule:** A msgid that a fix on `main` changes is changed in both catalogs.
 
@@ -298,7 +303,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 ### AD-19 — The simulator stands apart
 - **Binds:** E01 to E09
 - **Prevents:** a bug shared by the program and the simulator, which no test could then see.
-- **Rule:** Simulator crates (the `sim-*` units, `airos-tui-sim`) depend on no other crate of the workspace except `airos-tui-core-i18n`.
+- **Rule:** Simulator crates (the `sim-*` units, `airos-tui-sim`) depend on no other crate of the workspace except `airos-tui-core-i18n` and, from E02, `airos-tui-catalog`.
 - **Rule:** Crates outside the simulator depend on simulator crates only as dev-dependencies, for tests, with one exception. The `airos-tui` package takes `airos-tui-sim` as an optional dependency behind a default feature, `simulator`; the `airos-tui-simulator` binary sets `required-features = ["simulator"]`.
 - **Why:** the Python packages are already independent: `airos_simulator/` shares only the catalog.
 
@@ -308,8 +313,8 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** Release binaries are static musl builds for `aarch64-unknown-linux-musl` and `x86_64-unknown-linux-musl`, built by GitHub Actions.
 - **Rule:** The release profile is `opt-level = "s"`, `lto = "fat"`, `codegen-units = 1`, `strip = true`, `panic = "unwind"`. E02 may change `opt-level`, `lto` and `codegen-units` when `bench.py` shows a better trade-off; `panic` stays `unwind` (AD-18).
 - **Rule:** `bench.py` grades OKR-1 to OKR-4 on the released aarch64 binary.
-- **Rule:** At the first 0.x, the maintainer publishes `airos-tui` and every crate it depends on, in dependency order, to crates.io. At 3.0.0, the maintainer publishes every crate.
-- **Why:** INV-6 on any aarch64 or x86_64 Linux, and the uConsole's 20-minute release build stays out of the iteration loop. The 4 product crates' names and the 27 unit crates' names in the [Capability map](#capability-map) were free on crates.io on 2026-12-13.
+- **Rule:** Nothing goes to crates.io before 3.0.0, when the maintainer publishes the crates that E09 leaves. A 0.x is a GitHub release with a `rust-v` tag, and `cargo install --git` serves Rust users (amended in 1.3.0 by [E02's AD-45](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-45--the-0x-releases), the maintainer's decision of 2026-12-17).
+- **Why:** INV-6 on any aarch64 or x86_64 Linux, and the uConsole's 20-minute release build stays out of the iteration loop. The 4 product crates' names and the 26 unit crates' names in the [Capability map](#capability-map) were free on crates.io on 2026-12-13.
 
 ## Consistency conventions
 
@@ -321,8 +326,8 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 | Port rules | E01 writes these conventions into `rust/RULES.md` with `rust-anything rules --add`, because every porting prompt reads that file. The spine stays the source: a commit that changes a convention also updates `RULES.md`. |
 | Dicts | `IndexMap` where order can reach a request, a file, the screen, JSON or a recording. `del` and `pop` become `shift_remove`, never `swap_remove`. `HashMap` only for lookups. |
 | Sets | `BTreeSet` or a sorted `Vec`. A set order that reaches output in Python is a fix on `main` (AD-9). |
-| JSON | serde_json with `preserve_order`. Files and request bodies are written as the Python writes them (separators, `ensure_ascii`, indent), through one helper in `core-config`. |
-| Text | `char` counts for lengths, indexes and slices; code never slices a `&str` at a Python index. Python's whitespace (`str.isspace` adds U+001C to U+001F to Rust's) and `isdigit`, `isalpha`, `isalnum` through `core-config` helpers. |
+| JSON | serde_json with `preserve_order`. Files and request bodies are written as the Python writes them (separators, `ensure_ascii`, indent): the program's indented ones with serde_json's `PrettyFormatter`, and `auto-update.json`, in one line and in ASCII, with a formatter that E08 writes; the simulator's by `sim-data`. |
+| Text | `char` counts for lengths, indexes and slices; code never slices a `&str` at a Python index. Python's whitespace (`str.isspace` adds U+001C to U+001F to Rust's) and `isdigit`, `isalpha`, `isalnum` through helpers: `core-config`'s in the program, `sim-data`'s and `pytext.rs`'s in the simulator (AD-19). |
 | Regexes | Compiled once (`LazyLock`). `re.match` anchors with `\A`; `re.fullmatch` becomes `\A(?:…)\z`. Python's `$` without MULTILINE also matches before a final `\n`; Python's `\s` also matches U+001C to U+001F. A `bytes` pattern becomes `regex::bytes` with `(?-u)`. |
 | Numbers | An int beyond `i64` becomes a known difference only with the maintainer's yes. Floor `//` and `%` through helpers; `round()` becomes `round_ties_even`; float and int text through helpers that match Python's `repr` and `int()`. |
 | Errors | Unit exports return `Err("<python.dotted.Class>: <message>")` with the original's text (AD-5). `airos-tui-io` defines the error enum (`AirOSError`, `AuthError`, `SetupRefused`, I/O errors) and one function that maps a unit's `Err` text to it by its class prefix. Flows and the interface use that enum. E02 builds both. |
@@ -335,8 +340,11 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 | Screen markers | A screen that `bench.py` or an e2e scenario drives keeps a stable title and key path. A change to either updates the script in the same commit. |
 | Unit crate code | `src/port.rs` holds only the recorded exports: `refresh` binds every `pub fn` there. Helpers, tables and native code of a unit crate live in modules under `src/port/` (E01's AD-24). |
 | Port parameters | A port keeps the bridge's parameter types: `serde_json::Value` for a `dict` or an unhinted parameter. It answers a value of the wrong shape as the original does, through the helpers; an own typed parameter would turn `AttributeError` into `TypeError` (E01's AD-24). |
-| Language | Code, comments, documents and plans in English. Spanish only in the catalog. |
-| Gated again | A change in a unit (its port, tests, `Cargo.toml`, `Cargo.lock` or recording), a `refresh`, or another version of rust-anything gates that unit again and then every unit that depends on it, in dependency order, before the commit (INV-2). A change of `core-i18n`'s `es.json` alone gates only `core-i18n`, and CI's `diff` covers its dependents; but it makes the gates of all of them stale, so before one of them is gated again, the units that it depends on are. |
+| Language | Code, comments, documents and plans in English. Spanish only in the catalog, and in a device's own texts that the simulator's data copies. |
+| Gated again | A change in a unit (its port, tests, `Cargo.toml`, `Cargo.lock` or recording), a `refresh`, or another version of rust-anything gates that unit again and then every unit that depends on it, in dependency order, before the commit (INV-2). A change of `core-i18n`'s `es.json` alone gates only `core-i18n`, and CI's `diff` covers its dependents; but it makes the gates of all of them stale, so before one of them is gated again, the units that it depends on are. Once E02 moves the catalog to `airos-tui-catalog`, a change of `es.json` gates no unit. |
+| Unit folders | From E02, `rust/unit.sh UNIT COMMAND…` runs `build`, `diff` and `gate` with a target folder of the unit's own: with a shared one, a unit's build can break another's ([E02's AD-33](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-33--a-target-folder-for-each-unit)). |
+| What gate does not see | `bridge` drops a class, a name that starts with `_` and some signatures, with no message. From E02, each ported module of `airos_tui/` has an `__all__`, and what still stays out has a live test against the Python ([E02's AD-37](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-37--what-gate-does-not-see-is-compared-with-the-python)). |
+| Configurations in recordings | A recorded `Config` is a plain `dict`, from a `domain` ([E02's AD-36](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-36--how-a-unit-that-takes-config-is-recorded)). |
 
 ## Stack
 
@@ -346,21 +354,23 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 |---|---|---|
 | rust-anything | 6.1.0, the GitHub release, checked on 2026-12-16 (5.3.1 until then) | Bridge, record, diff, gate; `app record` and `app replay` for the simulator |
 | pyo3 | 0.30.1 | Unit crates' bindings only, generated by rust-anything, but for `struct_error` in `sim-frames` (2026-12-16; E09 removes it with them); never linked into a binary (AD-3) |
-| rustls | 0.23.49 | TLS 1.2 and 1.3, ring provider (AD-13) |
+| rustls | 0.23.49 | TLS 1.2 and 1.3, ring provider (AD-13), deprecated since 0.23.48 for lack of post-quantum algorithms (E02's AD-39) |
 | ring | 0.17.14 | Crypto provider for rustls; random numbers (multipart boundaries) |
-| webpki-roots | 1.0.12 | Roots for Ubiquiti's servers (AD-13) |
-| httparse | 1.10.1 | HTTP heads: responses in the client, requests in the simulator (AD-14) |
+| webpki-roots | 1.0.12 | Roots for Ubiquiti's servers (AD-13), from E08 |
+| httparse | 1.10.1 | HTTP response heads in the client (AD-14); the simulator reads its requests with its own `http.rs`, as `http.server` does |
 | ratatui | 0.30.2 | Interface (AD-15) |
 | crossterm | 0.29.0 | Terminal backend (AD-15) |
 | unicode-width | 0.2.3 | Text width on screen |
-| lexopt | 0.3.2 | Command lines (AD-16) |
+| lexopt | 0.3.2 | `airos-tui`'s command line; the simulator's raw arguments (AD-16) |
 | indexmap | 2.15.0 | Ordered maps (AD-9) |
 | serde, serde_json | 1.0.230, 1.0.157 | JSON with `preserve_order` |
 | regex | 1.13.2 | Regexes (AD-9) |
 | fancy-regex | 0.21.0 | Only patterns with lookaround or backreferences |
 | md-5 | 0.11.0 | The firmware check (the MAC's md5) and the downloaded file's md5 |
-| nix | 0.32.0 | Socket options, `IP_PKTINFO`, `getifaddrs` (not packet sockets: it has no safe `sockaddr_ll` and no `PACKET_ADD_MEMBERSHIP`) |
-| pnet_datalink | 0.35.0 | The simulator's CDP and LLDP frames; E02 chooses how to receive them without `unsafe` (E01's AD-30) |
+| nix | 0.32.0 | Socket options, `IP_PKTINFO`, `getifaddrs`; E02 receives CDP and LLDP with it, with `PACKET_ADD_MEMBERSHIP` declared through its `sockopt_impl!` (it cannot send: it has no safe `sockaddr_ll`) |
+| rustix | 1.1.6 | Opens E02's packet sockets with their protocols |
+| signal-hook | 0.3.18 | Ctrl+C as a flag, from E02 |
+| pnet_datalink | 0.35.0 | The simulator's CDP and LLDP frames (E01's AD-30) |
 | Python | 3.10+ | The reference until E09; the test scripts and `bench.py` also after E09 |
 
 ## Structural seed and operations
@@ -369,16 +379,17 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 
 ```text
 rust/                         Cargo workspace root, and rust-anything's folder
-  Cargo.toml                  members: airos-tui, crates/*; exclude: units/*
-  RULES.md MAP.md DECISIONS.md audit.jsonl app-cases/     (rust-anything)
+  Cargo.toml                  members: airos-tui, crates/*; exclude: units
+  RULES.md audit.jsonl app-cases/     (rust-anything; from E02 also DECISIONS.md and obligations-decisions.toml)
   units/                      one rust-anything crate per Python module
     core-i18n/ core-config/ core-validation/ core-debuglog/
     device-network/ ... device-radio/
     sim-cfgfile/ sim-frames/ sim-data/
   crates/
-    io/                       airos-tui-io
-    flows/                    airos-tui-flows
-    sim/                      airos-tui-sim
+    airos-tui-catalog/        es.json (E02)
+    airos-tui-io/             (E02)
+    airos-tui-flows/          (E03)
+    airos-tui-sim/
   airos-tui/                  airos-tui: TUI, CLI; bins airos-tui, airos-tui-simulator
 tests/                        Python suites, e2e (tmux) and bench.py, as today
 ```
@@ -387,7 +398,7 @@ tests/                        Python suites, e2e (tmux) and bench.py, as today
 
 ```mermaid
 flowchart LR
-  B["bridge --end-state scaffold"] --> R["record --messages, --from-tests"]
+  B["bridge --end-state scaffold"] --> R["record --messages, from tests or a domain"]
   R --> P["port: src/port.rs"]
   P --> D["build, diff"]
   D --> G{gate}
@@ -397,13 +408,13 @@ flowchart LR
   W --> X["E09: bindings removed"]
 ```
 
-rust-anything's optional steps `shadow` and `enable` run inside the Python app; E01 decides when a unit uses them ([Explicitly deferred decisions](#explicitly-deferred-decisions)).
+rust-anything's optional steps `shadow` and `enable` run inside the Python app, and no commit holds their blocks (E01's AD-23).
 
 **Environments:**
 
 - Development on the uConsole (aarch64): debug builds while iterating; release builds only for `bench.py` and releases.
-- CI on GitHub Actions: today's Python suites, plus `cargo fmt --check`, `cargo clippy` (workspace and units, convention "Lints") and `cargo test` from E01. E01 decides which rust-anything checks run there.
-- Releases: GitHub releases (static musl binaries with checksums) and crates.io (AD-20). PyPI stays at the last Python release (E09).
+- CI on GitHub Actions: today's Python suites, plus `cargo fmt --check`, `cargo clippy` (workspace and units, convention "Lints") and `cargo test` from E01, and the rust-anything checks of E01's AD-32.
+- Releases: GitHub releases (static musl binaries with checksums), and crates.io from 3.0.0 (AD-20). PyPI stays at the last Python release (E09).
 
 **Operational envelope:** a local tool. It has no servers, backups, scaling, service levels or metered services, so it has no cost bounds. Nothing reaches Ubiquiti unless the user asks (INV-8).
 
@@ -438,13 +449,14 @@ erDiagram
 | Contract | Status | Owning epic | Canonical path |
 |---|---|---|---|
 | Unit crates: layout, names, features (AD-1 to AD-3) | Settled here | E01 | `rust/units/` |
-| Message catalog and `tr()` (AD-17) | Settled here | E01 | `rust/units/core-i18n/` |
+| Message catalog and `tr()` (AD-17) | Settled here | E01 | `rust/units/core-i18n/`; its texts, from E02, `rust/crates/airos-tui-catalog/` |
 | Port rules for agents (conventions) | Settled here; E01 copies them | E01 | `rust/RULES.md` |
 | Simulator command line, including `--journal` and a deterministic mode | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C1, C5) |
 | Request journal: line format (AD-12 lists the minimum fields) | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C2) |
 | How the Python suites run against the Rust simulator | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C3, C4) |
-| Journal comparison script | To define | E02 | E02's `arch-epic` |
-| Antenna HTTP client (`AirOS`), error enum, `Clock` in `airos-tui-io` | To define | E02 | E02's `arch-epic` |
+| Journal comparison script | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C12) |
+| HTTP transport, antenna client (`AirOS`), error enum, `Clock` and stop flag in `airos-tui-io` | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C8 to C11, C15) |
+| Command line of `airos-tui` in the 0.x | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C14) |
 | Data folder: files and formats | Inherited (INV-5) | E02 | [docs/design.md](../../../docs/design.md#the-connection-screen-first-setup-and-the-interface) |
 | Session in `airos-tui-flows` | To define | E03 | E03's `arch-epic` |
 | `Prompt` trait between flows and the TUI | To define | E03 | E03's `arch-epic` |
@@ -457,8 +469,8 @@ Units go in import order (AD-1). E01 to E03 and E05 port units; E04 and E06 to E
 
 | Epic | Capabilities | Units it ports | Product crates it builds | Decisions |
 |---|---|---|---|---|
-| E01 | CAP-1 | `core-i18n`; `sim-cfgfile`, `sim-frames`, `sim-data`; any simulator module that E01 makes a unit | `airos-tui-sim`; `airos-tui` with the `airos-tui-simulator` binary | AD-1 to AD-9, AD-12, AD-16, AD-17, AD-19 |
-| E02 | CAP-2, CAP-3 | `core-config`, `core-debuglog`, `core-validation`, `device-network`, `device-limits`, `device-client`, `device-discovery` | `airos-tui-io` (HTTP, TLS, discovery sockets, Data folder, debug log, error enum); `airos-tui` (`--version`, `--discover`, both languages) | AD-10, AD-12, AD-13, AD-14, AD-16, AD-18, AD-20 |
+| E01 | CAP-1 | `core-i18n`; `sim-cfgfile`, `sim-frames`, `sim-data` | `airos-tui-sim`; `airos-tui` with the `airos-tui-simulator` binary | AD-1 to AD-9, AD-12, AD-16, AD-17, AD-19 |
+| E02 | CAP-2, CAP-3 | `core-config`, `core-debuglog`, `core-validation`, `device-network`, `device-limits`, `device-client`, `device-discovery` | `airos-tui-catalog`; `airos-tui-io` (HTTP, TLS, discovery sockets, Data folder, debug log, error enum); `airos-tui` (`--version`, `--discover`, both languages) | AD-10, AD-12, AD-13, AD-14, AD-16, AD-18, AD-20 |
 | E03 | CAP-4, CAP-5, the antenna's own discovery (CAP-3) | `device-templates`, `device-netmode`, `device-services`, `device-wireless`, `device-firmware`, `device-system`, `device-status`, `device-stations`, `device-graphs`, `device-airview`, `device-tools` | `airos-tui-flows` (Session, connect); `airos-tui` (the TUI base and the screens that only read) | AD-11, AD-12, AD-15 |
 | E04 | CAP-6, the quick settings (CAP-7) | none (its units are gated) | Flows: safe write, Test mode, following the antenna, local backup; their screens | AD-11, AD-12 |
 | E05 | CAP-7 | `device-firewall`, `device-dhcp`, `device-advnet`, `device-radio` (the radio row imports them) | Wireless flows and screens | AD-11, AD-12 |
@@ -469,7 +481,7 @@ Units go in import order (AD-1). E01 to E03 and E05 port units; E04 and E06 to E
 
 ## Explicitly deferred decisions
 
-[E01's design](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md) settled every row that E01 owns (its AD-21 to AD-32), on 2026-12-13.
+[E01's design](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md) settled every row that E01 owns (its AD-21 to AD-32), on 2026-12-13. [E02's design](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md) settled the rows that E02 owns or that E01 left to it (its AD-33 to AD-45), on 2026-12-17.
 
 | Decision | Owner | Revisit when |
 |---|---|---|
@@ -490,10 +502,10 @@ Units go in import order (AD-1). E01 to E03 and E05 port units; E04 and E06 to E
 | Pending changes and Test mode in flows | E04 | Before E04's first flow |
 | E05 to E07: no decision at spine level; each `arch-epic` covers its page flows and screens | E05, E06, E07 | Each epic's start |
 | Proxy variables (`HTTPS_PROXY`) toward Ubiquiti, which `urllib` honors | E08 | The firmware download |
-| Removing the bindings, the order of publishing on crates.io, the last PyPI release's notice | E09 | E09's start |
+| Removing the bindings, joining the units into fewer crates, what goes to crates.io and in which order, the last PyPI release's notice | E09 | E09's start |
 | Pinning each antenna's certificate (trust on first use) | After v1 | A user asks; it changes the Data folder |
 
 ## Open questions
 
 - **OQ-8 — airOS 6 over TLS 1.2:** emu6's root file system (airOS 6.3.26) has OpenSSL 1.0.2u and lighttpd 1.4.39, with the cipher list `aRSA+HIGH:!3DES:!kEDH:+kRSA:!kSRP:!kPSK`. That list keeps ECDHE-RSA with AES-GCM, so that web may speak TLS 1.2, which rustls speaks. The PRD's scope stays as it is. The maintainer can check it locally with `openssl s_client -tls1_2` inside emu6's namespace, with no real device. Needed by: no epic of v1; it bears on a revisit after v1.
-- **OQ-9 — TLS on older airOS 8 releases:** only airOS 8.7.25 was checked. In TLS 1.2, rustls offers no RSA key exchange and no CBC suite, so an older web that allows only those fails the handshake (AD-13 then shows its message). Who: the maintainer, from any older airOS 8 image available locally (its lighttpd and OpenSSL configuration), with no real device. Needed by: E02, to word the message; not blocking.
+- **OQ-9 — TLS on older airOS 8 releases:** only airOS 8.7.25 was checked. In TLS 1.2, rustls offers no RSA key exchange and no CBC suite, so an older web that allows only those fails the handshake (AD-13 then shows its message). Who: the maintainer, from any older airOS 8 image available locally (its lighttpd and OpenSSL configuration), with no real device. E02's message (its AD-39) does not depend on the answer; not blocking.

@@ -1,0 +1,136 @@
+# E02 — Binary and discovery: the contracts later epics consume.
+# Companion of arch-epic-binary-and-discovery.md (C8 to C15). Owner: epic-binary-and-discovery.
+# Changing a field here is a contract change: the consumers listed under each section follow.
+schema: airos-tui/io-contracts@1
+
+http_transport:                     # C8 / AD-38: airos-tui-io's `http` module
+  consumers: ["AirOS (C9)", "the active search", "E08 (the Ubiquiti client)"]
+  request:
+    method: "GET or POST"
+    target: "host, port, and whether it goes over TLS"
+    path: "as it is sent, query included"
+    host_default_port: "the port that the Host header leaves out: AirOS gives its scheme's (443 or 80); the active search always gives 80, so it sends `Host: IP:443` over HTTPS"
+    headers: "ordered pairs; a name already there, in any case, gets its new value in its place"
+    body: "bytes, or none"
+    connect_timeout: "seconds to connect"
+    read_timeout: "seconds for each read or write, not for the whole answer"
+    body_limit: "the most bytes of the answer's body to read, or no limit (the active search: 65536)"
+    stream: "a connection already open, or none"
+  headers_sent: [Host, "Accept-Encoding: identity", "Content-Length (with a body, and in every POST)", "the caller's, in its order"]
+  user_agent: "`airos-tui/<version>`, made by airos-tui from its own package version and passed to AirOS::new and to the active search; airos-tui-io never reads its own"
+  callers_headers:
+    airos: [User-Agent, "Accept: */*", "Connection: close", "Origin and Referer (POST)", "Cookie (with a session)", "X-CSRF-ID (with a token)", "the call's own"]
+    active_search: [User-Agent, "Accept: */*", "Connection: close"]
+  answer: {status: integer, headers: "ordered pairs, repeated ones kept; looked up without case", body: bytes}
+  body_ends: "at Content-Length, at the last chunk, or at the end of the stream with neither; only then is an end with no close_notify normal. With a body_limit, a body shorter than its Content-Length is given as it came"
+  never: [follows a redirect toward an antenna, reuses a connection, sends a header that the caller did not give beyond headers_sent]
+  errors:
+    Refused: "the connection was refused"
+    Unreachable: "EHOSTUNREACH, ENETUNREACH, EHOSTDOWN"
+    Timeout: "no connection, or no byte, in time (TimedOut and WouldBlock)"
+    UnsupportedTls: "rustls AlertReceived or PeerIncompatible during the handshake"
+    NotTls: "rustls InvalidMessage during the handshake"
+    BadAnswer: "what came is no HTTP, a chunked body was cut, or a body with no limit ended before its Content-Length"
+    InvalidAddress: "the host is no valid name or address: the Python's `Invalid address: {target!r}`"
+    Unresolved: "a valid name that does not resolve, with the system's text: the Python's `Could not connect to {host}:{port} ({reason}).`"
+    Other: "any other failure, with the system's or rustls's text"
+  debug_log: "every request, with its answer or its error, when --debug is on"
+
+airos_client:                       # C9: airos-tui-io's AirOS
+  consumers: ["E03 (connect, login)", "E04 to E08 (each page's requests)"]
+  built_in_E02:
+    new: "target text, user, password, user_agent, optional scheme, timeout (12 s): parses the address as AirOS.__init__ does, with its errors and texts"
+    raw: "one request with the client's cookies and CSRF token, or without them (`auth=false`); keeps the cookies of the answer, as AirOS._raw"
+    probe: "which scheme and port answer (GET /, 6 s, HTTPS first), as _detect_scheme; sets `http_fallback`; an unsupported TLS ends as AD-39 says"
+    base: "scheme://host[:port], brackets for IPv6, the default port left out"
+  state: [cookies, csrf, scheme, port, http_fallback, notes]
+  one_at_a_time: "one lock a client; `raw` does not take it, the calls that may log in again do (E03)"
+  left_to_others: [login, connect, status, configuration, "each page's calls"]
+
+errors:                             # C10: airos-tui-io's error enum
+  consumers: ["airos-tui-flows and airos-tui, from E03"]
+  variants:
+    AirOS: "message: shown as it is"
+    Auth: "message; detail: what the device said, or empty"
+    SetupRefused: "message"
+    Io: "message; the C8 error behind it"
+  from_unit: >-
+    one function maps a unit's `Err("<class>: <message>")`: airos_tui.core.errors.AirOSError, AuthError
+    and SetupRefused to their variants, ValueError to AirOS with its message, and any other class to
+    a bug: an error that names the class
+  not_here: [SessionEnded, SwitchDevice]   # what the interface does next, not an error (E03)
+
+clock_and_stop:                     # C11
+  consumers: ["discovery", "airos-tui-flows", tests]
+  clock: {now: "UNIX seconds", monotonic: "seconds that never go back", sleep: "for a time, or until the stop flag is set"}
+  stop: "one shared flag: set by the first Ctrl+C or by a caller. Loops and sleeps look at it; no wait of a worker lasts over 0.2 s, but inside a connection or a read. What is found goes to a shared list at once; who waits gives that list back within 0.5 s of the flag"
+
+journal_comparison:                 # C12 / AD-12, AD-43
+  script: tests/compare_journals.py
+  consumers: ["E02 (--discover)", "E03 to E09 (journeys)"]
+  runs: "each program in a network namespace of its own (unshare -rn, only 127.0.0.0/8), with a fresh airos-tui-simulator, the same flags and --seed, and its own XDG_DATA_HOME"
+  programs: {python: "python3 -m airos_tui", rust: "AIROS_TUI_BIN, or rust/target/debug/airos-tui"}
+  compares: "two sequences of the journals (E01's C2), each in its order: the `http` entries, and the `udp` ones. Two threads send them, so their mix says nothing"
+  each_case: {args: "of both programs", exit_code: "of both programs", must_have: "an entry that the journal must hold"}
+  stubs: "an HTTP that only sends to its own HTTPS, and a web that is no antenna, are small servers of the script, which write C2's `http` entries"
+  ignores: [seq, t, peer]
+  normalizes:
+    - "the version after `airos-tui/` in User-Agent"
+    - "header names in lower case; their order is compared"
+    - "the multipart boundary, in Content-Type and in the body's hash (by its parts)"
+    - "the value of `_` and `timestamp` in a query"
+    - "equal datagrams in a row count as one: how many leave depends on the time"
+    - "session cookies and X-CSRF-ID, only in a case with no --seed"
+    - "the hashes of files that the program itself dates, such as a backup (from E04, whose design names them)"
+  parallel: "a case with several addresses has one simulator and one journal for each"
+  exit_codes: {0: "equal", 1: "they differ: the case, the entry and both lines", 2: "it could not compare: no entry that the case names, another exit code, or a simulator that ended by itself"}
+
+catalog:                            # C13 / AD-35; replaces the embedded file of E01's C6
+  crate: "rust/crates/airos-tui-catalog: `locales/es.json` and one constant with its text"
+  install: "airos-tui-core-i18n's `install(json: &str) -> bool`, before set_language: true when a catalog is in place, this one or an earlier one; false only when this one does not parse"
+  without_it: "tr() gives the English msgid, and set_language(\"es\") leaves English"
+  installed_by: ["airos-tui's main, after --version", "airos-tui-sim's cli::run, at each call", "each test that wants Spanish"]
+  consumers: [airos-tui, airos-tui-sim, rust/airos-tui/tests/catalog.rs]
+
+command_line:                       # C14 / AD-44: `airos-tui` in this epic. No contract with users' scripts (PRD)
+  consumers: [tests/bench/bench.py, tests/compare_journals.py, "E03 (adds the interface's options)"]
+  options:
+    - {name: DEVICE, positional: true, meaning: "where to look; --target wins over it"}
+    - {name: --discover, type: flag}
+    - {name: --active-scan, type: flag, meaning: "with or without --discover, as the Python"}
+    - {name: --target, type: text}
+    - {name: --timeout, type: seconds, default: "the Python's DISCOVERY_SECONDS"}
+    - {name: --listen, type: seconds, default: "65 when searching one's own networks, else 0"}
+    - {name: --ports, type: "comma-separated ports", default: "443,80"}
+    - {name: --json, type: flag}
+    - {name: --lang, choices: [en, es]}
+    - {name: --debug, type: flag}
+    - {name: --version, type: flag, output: "airos-tui <version>", before: "anything else is read"}
+    - {name: -h/--help, type: flag}
+  values: "`--name value` and `--name=value`; no abbreviations"
+  without_discover:
+    exit_code: 2
+    en: "This version only searches: use --discover. For the screens, airos-tui 2.x (the Python version, on PyPI)."
+    es: "Esta versión sólo busca: usa --discover. Para las pantallas, airos-tui 2.x (la versión en Python, en PyPI)."
+  streams: {stdout: "the list, or the JSON", stderr: "everything else"}
+  exit_codes: {0: "found", 1: "none found, the debug log could not be opened, or a panic", 2: "a bad option or target", 130: "a second Ctrl+C"}
+  json: "the Python's fields and order, indent 2, non-ASCII as it is"
+
+discovery_seam:                     # C15 / AD-37, AD-41: what the units give, under their Python names without `_`
+  consumers: [airos-tui-io, "E03 (the discovery screen)"]
+  rule: "a builder who needs another `_name` adds it to this list and to the module's `__all__`, and gates the unit and its dependents again"
+  exported_underscore_names:        # what each module's `__all__` adds to its public names
+    core/config.py: [_int, _fmt_countdown, _on, _indices, _find, _next_index, _merge, _has, _v8_on, _cfg_def, _freqs, _model_bool]
+    core/debuglog.py: [_headers, _body]
+    core/validation.py: [_v_hostname, _v_ssid, _is_netmask]
+    device/network.py: [_role_fix, _network]
+    device/limits.py: [_sample]
+    device/client.py: [_json, _bracket_ipv6, _elsewhere, _short, _v6_username_changeable]   # (the last two, for E03's login)
+    device/discovery.py: [_ip_key, _setup_warning, _local_iface_for, _local_for, _in_range, _airos6_mac, _https_port, _active_entry]
+  takes_io_as_a_parameter:          # in the unit's src/port/, each with a live test
+    target_problem: "target, interfaces, resolve(name) -> first IPv4 or its error"
+    scan_ranges: "target, interfaces, resolve"
+    parse_arp: "the text of /proc/net/arp (read_arp opens the file)"
+    airos6_mac: "the Set-Cookie values and the Location, not a header object"
+  networks: "an IPv4Network crosses between Rust functions as one type of device-network: address and prefix length"
+  io_gives: "interfaces as (index, name, address, netmask), the resolver, the ARP text, datagrams and frames with their source"

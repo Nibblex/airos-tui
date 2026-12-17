@@ -204,8 +204,9 @@ NanoStation 5AC loco and LiteBeam 5AC Gen2 antennas.
 - **Tests:** `python3 tests/run.py` runs the suites in parallel (`-j N`); `--e2e` adds the
   end-to-end tests (`tests/e2e/`), the real interface in tmux (they need `tmux` and `dialog`;
   in a 110×34 window, or the size in `AIROS_E2E_SIZE`, such as `91x24`), and
-  `--coverage` reports which lines get to run (Python 3.12+). They all run against the
-  simulator on 127.0.0.x, with no traffic to your networks. They run the program in Spanish:
+  `--coverage` reports which lines get to run (Python 3.12+). They run against the
+  simulator on 127.0.0.x (the `test_emu*` ones, against the emulated firmware below), with no
+  traffic to your networks. They run the program in Spanish:
   the texts they expect come from `tr()`, so they check the Spanish catalog too.
 - **Emulation:** `tests/emu/emu6.py` and `tests/emu/emu8.py` run the real web of airOS 6.3.26
   and the real API of airOS 8.7.25 under QEMU user mode; they need `qemu-user`,

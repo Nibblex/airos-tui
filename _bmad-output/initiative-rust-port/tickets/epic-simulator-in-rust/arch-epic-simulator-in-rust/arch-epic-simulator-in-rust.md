@@ -1,10 +1,10 @@
 ---
 title: "Simulator in Rust: epic technical design"
 template: arch-epic
-version: 1.2.0
+version: 1.3.0
 status: final
 created: "2026-12-13"
-updated: "2026-12-16"
+updated: "2026-12-17"
 sources: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/epic-simulator-in-rust.md, _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, _bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, AGENTS.md, airos_simulator/, airos_tui/core/i18n.py, tests/_common.py, tests/e2e/e2e.py, tests/bench/bench.py]
 companions: [contract.yaml]
 ---
@@ -26,7 +26,7 @@ companions: [contract.yaml]
 
 This design serves the epic [Simulator in Rust](../epic-simulator-in-rust.md) (E01), which owns **Simulated antenna (CAP-1)** in the [PRD](../../../prd-rust-port/prd-rust-port.md#e01-simulator-in-rust). It moves no key result; the simulator is the bench on which `bench.py` measures Memory (OKR-2) and Live CPU (OKR-3) from E03 on. Every invariant applies; the [decisions](#invariants-and-decisions) table lists the ones this epic touches.
 
-**Binding spine decisions** ([spine](../../../arch-spine-rust-port/arch-spine-rust-port.md#invariants-and-decisions)), read-only: one Python module, one unit (AD-1); the code lives in the unit crates (AD-2); PyO3 never reaches a binary (AD-3); Python-semantics helpers live in the lowest unit (AD-4); errors keep their text (AD-5); two binaries, no front door (AD-6); `__version__` moves to `core/` (AD-7); recordings never reach a network or the Data folder (AD-8); Python order, text and number rules (AD-9); no async runtime (AD-10); the simulator's journal proves INV-1 (AD-12); command lines with lexopt (AD-16); one catalog, in a unit (AD-17); the simulator stands apart (AD-19); release artifacts and profile (AD-20).
+**Binding spine decisions** ([spine](../../../arch-spine-rust-port/arch-spine-rust-port.md#invariants-and-decisions)), read-only: one Python module, one unit (AD-1); the code lives in the unit crates (AD-2); PyO3 never reaches a binary (AD-3); Python-semantics helpers live in the lowest unit (AD-4); errors keep their text (AD-5); two binaries, no front door (AD-6); `__version__` moves to `core/` (AD-7); recordings never reach a network or the Data folder (AD-8); Python order, text and number rules (AD-9); no async runtime (AD-10); the simulator's journal proves INV-1 (AD-12); command lines with texts from the catalog (AD-16); one catalog, in a unit (AD-17); the simulator stands apart (AD-19); release artifacts and profile (AD-20).
 
 **Verified for this design** on 2026-12-13, on a scratch copy of the repository, with rust-anything 5.3.1 on the uConsole (aarch64). Nothing was committed.
 
@@ -34,28 +34,28 @@ This design serves the epic [Simulator in Rust](../epic-simulator-in-rust.md) (E
 |---|---|
 | A unit on top of a gated unit (AD-3) | It works: `sim-probe` on `sim-cfgfile`, with `default-features = false`, recorded, built, matched 228/228 and passed every gate check but `size`. |
 | Why `size` failed | rust-anything 5.3.1 never recognizes a gated dependency. `gated_crate` reads `last["stamp"]["port"]`, but `GateOutcome` writes the stamp flattened. `size` then counted the dependency's 7 files, generated bindings included: 122.1 times the original's lines. With a nested stamp added by hand, `size` read 0.9 times and named the dependency "gated". rust-anything's `main` has the same code. |
-| `sim-data`'s `size` budget (AD-4) | The budget is 1,427 lines (data.py has 459). The hardest part, `airview_payload` with CPython's MT19937, `random()`, `gauss()` and `libm::erf`, took 165 lines. 40 payloads matched the Python's, values and key order included. The estimate for the whole unit, with the simulator's helpers, is about 810 lines. |
+| `sim-data`'s `size` budget (AD-4) | The budget is 1,211 lines: gate counts 387 of data.py's 459, without blank lines and comments (corrected on 2026-12-17; this row said 1,427). The hardest part, `airview_payload` with CPython's MT19937, `random()`, `gauss()` and `libm::erf`, took 165 lines. 40 payloads matched the Python's, values and key order included. The whole unit, with the simulator's helpers, takes 1,127 lines (the estimate was about 810). |
 | The size of `airview_payload`'s recording | One case is 190 KB, so 200 cases would add about 38 MB to git. |
 | `record --sandbox` on the uConsole (AD-8) | It works, with bubblewrap: inside the sandbox the original could not reach a listener on 127.0.0.1; outside, it could. `diff` and `gate` run the port outside any sandbox. |
 | `enable` | It rebinds a module's functions in place. With `sim-cfgfile` on, `test_client.py` passed, but the Python simulator lost the password of another device's backup (`None` instead of `secret-a`). `sim_hash` writes `SIM_PASSWORDS`, which the bridge did not detect, and the unit's gate had passed. |
 | `refresh` | It binds every `pub fn` of `port.rs`, helpers included. |
 | A typed own parameter for a `dict` | It turns Python's `AttributeError` into a `TypeError`, which `diff` counts as a difference. |
-| The catalog in a unit | `include_str!` of `es.json` passes `runtime`, `literals` and `size`. A message that a port returns as the original spells it passes `literals`. |
+| The catalog in a unit | `include_str!` of `es.json` passes `literals` and `size`, and `runtime` only while fewer than three recorded values are texts of the catalog. A message that a port returns as the original spells it passes `literals`. |
 | `core/i18n.py` through the bridge | Only `N_` and `current_language` cross it. `tr` (`**kwargs`) and `detect_language` (the environment) stay in Python. The bindings generated for `N_` fail clippy (`n__inner`). |
 
 ## Codebase grounding
 
-**The Python simulator** (`airos_simulator/`, 2,538 lines), and where each module goes:
+**The Python simulator** (`airos_simulator/`, 2,555 lines on 2026-12-17), and where each module goes:
 
 | Module | Lines | What it is | In Rust | Proved by |
 |---|---|---|---|---|
 | `data.py` | 459 | Templates, tables, `channels_of`, `regdomain_v8`, `regdomain_v6`, `country_options`, `airview_payload` | Unit `sim-data`, with the simulator's helpers (AD-25) | Gate; `airview_payload` by fingerprints (AD-26) |
 | `cfgfile.py` | 29 | `parse_cfg`, `cfg_text`, `sim_hash` and its `SIM_PASSWORDS` | Unit `sim-cfgfile` | Gate |
 | `frames.py` | 49 | `cdp_frame`, `lldp_frame` | Unit `sim-frames` | Gate |
-| `device.py` | 906 | `Device`: the configurations, restarts, test mode, sessions, pages' data | Native, in `airos-tui-sim` | `app replay`, the suites, `cargo test` |
+| `device.py` | 917 | `Device`: the configurations, restarts, test mode, sessions, pages' data | Native, in `airos-tui-sim` | `app replay`, the suites, `cargo test` |
 | `web8.py`, `web6.py` | 597 | The HTTP paths, as methods of the request handler | Native | Same |
 | `server.py` | 220 | `Handler`, `Cluster`, discovery responder, announcements | Native | Same |
-| `cli.py`, `__main__.py`, `__init__.py` | 235 | Command line and package surface | Native | The suites, e2e |
+| `cli.py`, `__main__.py`, `__init__.py` | 243 | Command line and package surface | Native | The suites, e2e |
 | `i18n.py` | 43 | `tr()` over airos-tui's catalog | `airos-tui-core-i18n` | `core-i18n`'s gate, `cargo test` |
 
 **How the tests use the simulator** (counted in `tests/`):
@@ -65,12 +65,12 @@ This design serves the epic [Simulator in Rust](../epic-simulator-in-rust.md) (E
 - `test_actions.py:907-960` applies one simulator's backup on another, which logs in through the shared `SIM_PASSWORDS`.
 - 13 files build `S.Device(...)` only as test data, with no server. Other pure uses: `S.cfg_text`, `S.BOARD`, `S.MAC`, `S.regdomain_v8`, the frames, `S.fw_update_arg`, `S.detect_language`.
 - `S.main(args)` runs in-process in `test_firmware.py:277`, `test_neighbors.py:178` and `test_i18n.py:144-150`. Those tests check exit code 2, `usage:` or `uso:`, and translated errors.
-- The e2e scenarios start `airos_simulator/__main__.py` as a process through `SIM`. `bench.py` starts `python -m airos_simulator` itself.
+- The e2e scenarios start `airos_simulator/__main__.py` as a process, or the Rust binary, through `SIM_CMD`. `bench.py` starts the one that `AIROS_SIM` names, the Python one by default.
 - Some cases reach into Python objects. `test_app.py` and `test_discovery.py` wrap `srv.socket` in TLS. `test_limits.py` replaces `d.effective_power`. `test_pppoe.py:145` builds a `S.Handler` to render a page. `test_neighbors_netns.py:139-146` runs `S.make_server(..., mgmt_ip="10.77.0.5")` as a library.
 
 **Randomness and time in the simulator:**
 
-- airOS 8's login draws a session id, then a CSRF token, with `secrets.token_hex(16)` (`web8.py:82`).
+- airOS 8's login draws a session id, then a CSRF token, with `dev.token()`: `secrets.token_hex(16)`, or the next draw of `--seed`.
 - airOS 6 draws a session id, then a form token, for every request without a known session cookie (`web6.py:24-26`).
 - `airview_payload` seeds `random.Random(frame)` and `random.Random(7)`.
 - `device.py` reads the wall clock in 28 places and formats local time with `time.strftime`.
@@ -80,12 +80,12 @@ This design serves the epic [Simulator in Rust](../epic-simulator-in-rust.md) (E
 - The server answers HTTP/1.0 and closes each connection.
 - A method other than GET or POST gets `http.server`'s 501 error page, before the device's lock.
 - For GET and POST, the handler takes the lock and ticks test mode. While restarting, or at an address the device no longer has, it closes the connection with no answer and never reads the body. Otherwise it reads the body.
-- An unknown path gets the simulator's own `404 not found`.
+- An unknown path gets the simulator's own `404 not found` with a session. Without one, airOS 8 answers 403 and airOS 6 redirects (302).
 - A body that is not multipart is parsed as a query string, whatever its `Content-Type`.
 - JSON answers use `json.dumps`' defaults.
 - `Cluster` opens one listener per address and port the device takes, and keeps it open.
 
-**The catalog:** `airos_tui/locales/es.json` (1,814 entries, 190 KB) serves airos-tui and the simulator. Its msgids use `{name}` and `{name!r}` placeholders, and no format specs.
+**The catalog:** `airos_tui/locales/es.json` (1,815 entries on 2026-12-17, 190 KB) serves airos-tui and the simulator. Its msgids use `{name}` and `{name!r}` placeholders, and no format specs.
 
 ## Story seam contracts
 
@@ -106,18 +106,18 @@ This design serves the epic [Simulator in Rust](../epic-simulator-in-rust.md) (E
 - **`tr(msgid: &str, values: &[(&str, Arg)]) -> String`**, with `enum Arg<'a> { Str(&'a str), Num(String) }`.
 - `tr` returns the Spanish entry when the language is `es` and the entry exists; otherwise it returns the msgid.
 - `{name}` takes the value's text. `{name!r}` takes Python's `repr()` of a `Str`, and the text of a `Num`.
-- A caller writes a number as Python's `format()` would, through `core-config`'s helpers, and passes it as `Num`.
+- A caller writes a number as Python's `format()` would, through its side's helpers (`core-config`'s in the program, the simulator's own in the simulator: spine AD-19), and passes it as `Num`.
 - `n_(msgid)` returns the msgid unchanged.
 - `current_language()` and `set_language(lang)` keep the Python's names; any language other than `es` is English.
 - `detect_language(explicit)` takes the first non-empty value of `explicit`, `AIROS_LANG`, `LC_ALL`, `LC_MESSAGES` and `LANG`, cut at the first `.`, `_` or `-` and lower-cased. A value other than `en` or `es` gives `en`; the next variable is not read.
 - `src/port/repr.rs` holds Python's `repr()` of a text, once. `core-config` and `sim-data` call it instead of copying it.
-- The catalog file is `rust/units/core-i18n/locales/es.json`, embedded with `include_str!`.
+- The catalog file is `rust/units/core-i18n/locales/es.json`, embedded with `include_str!`. E02's AD-35 moves it to `airos-tui-catalog`, and each binary installs it.
 
 **The catalog test** (the epic's last Done-when line; spine AD-17) is `rust/airos-tui/tests/catalog.rs`. It reads every `.rs` file under `rust/`, except `target/` and the generated `lib.rs`, `js.rs`, `pyconv.rs` and `pynum.rs`. It collects each string literal passed first to `tr(` or `n_(`. It fails on a literal with no entry in `core-i18n`'s `es.json`. It also fails when a key of `airos_tui/locales/es.json` is missing from the Rust copy, or has another value there (until E09).
 
 **C7 — Simulator units' API:**
 
-- **`sim-data`** holds the simulator's helpers in `src/port/py.rs`: `py_type`, `py_str`, `py_repr` (through `core-i18n`'s `repr.rs` for text), `py_int` (Python's `int()` of a text, Unicode digits included), the `str.isspace` test, and a JSON writer with `json.dumps`' defaults (AD-25).
+- **`sim-data`** holds in `src/port/py.rs` the helpers that the simulator's units share (`airos-tui-sim` adds its own in `pyint.rs`, `pyfloat.rs` and `pytext.rs`): `py_type`, `py_str`, `py_repr` (through `core-i18n`'s `repr.rs` for text), `py_int` (Python's `int()` of a text, Unicode digits included), the `str.isspace` test, and a JSON writer with `json.dumps`' defaults (AD-25).
 - `sim-data` also holds CPython's `Random` (`random`, `getrandbits`, `gauss`) in `src/port/pyrandom.rs`, the tables (`MAC`, `BOARD`, `COMMON_CFG`, `COUNTRIES`, the templates) in `src/port/tables.rs`, and `airview_payload` in `src/port/airview.rs` (AD-26).
 - **`sim-cfgfile`** keeps `SIM_PASSWORDS` as a static map in its port. The simulator reads it there, and shares it between processes with `--sim-passwords` (C1).
 - **`sim-frames`** exports `cdp_frame` and `lldp_frame`.
@@ -153,7 +153,7 @@ flowchart TD
   C -- yes --> K["Read the body; control API, never ticks"]
   C -- no --> L[Lock the device; tick test mode]
   L --> R{"Restarting, or not at this address?"}
-  R -- yes --> X["Close with no answer; body not read; journal it unanswered"]
+  R -- yes --> X["Journal it unanswered, body not read; then close with no answer"]
   R -- no --> D[Read the body]
   D --> W["web8 or web6 handler; new addresses get listeners"]
   N --> Y[Journal it]
@@ -230,10 +230,10 @@ The local decisions continue above the spine's AD-20. None moves a key result, a
 ### AD-25 — The simulator's helpers live in `sim-data`
 - **Binds:** E01
 - **Prevents:** a copy of the helpers in each simulator unit, and a unit over its `size` budget.
-- **Rule:** `airos-tui-sim-data`'s `src/port/py.rs` holds the simulator's Python-semantics helpers (C7), as the spine's AD-4 places them.
+- **Rule:** `airos-tui-sim-data`'s `src/port/py.rs` holds the Python-semantics helpers that the simulator's units share (C7), as the spine's AD-4 places them.
 - **Rule:** `sim-cfgfile` and `sim-frames` take `sim-data` as a path dependency, with `default-features = false`. So `sim-data` is gated first.
-- **Rule:** The native code of `airos-tui-sim` uses the same helpers, its JSON writer included.
-- **Why:** `cfgfile.py`'s budget is 113 lines. Its measured port with `py_type`, `py_str` and `py_repr` already took 104, which leaves no room for `py_int`. `sim-data`'s budget leaves about 600 lines free.
+- **Rule:** The native code of `airos-tui-sim` uses the same helpers, its JSON writer included. What no unit needs lives in its own `pyint.rs`, `pyfloat.rs` and `pytext.rs` (as built in stories 6 to 15).
+- **Why:** `cfgfile.py`'s budget is 113 lines. Its measured port with `py_type`, `py_str` and `py_repr` already took 104, which leaves no room for `py_int`. `sim-data`'s budget leaves 84 lines free (corrected on 2026-12-17; the estimate was about 600).
 
 ### AD-26 — `airview_payload` is proved by fingerprints
 - **Binds:** E01
@@ -242,12 +242,12 @@ The local decisions continue above the spine's AD-20. None moves a key result, a
 - **Rule:** A Rust test in `rust/units/sim-data/tests/` runs `python3 -I` on the repository's `airos_simulator`. For each combination of frame, frequency and width, it compares the sha256 of the Python's `json.dumps(payload, separators=(",", ":"))` with the sha256 of the port's payload written the same way.
 - **Rule:** The combinations are about 60, over the frequencies and widths that the simulator serves. The test fails when `python3` is missing. It runs on each CI architecture, so no fixture depends on one architecture's math library.
 - **Rule:** The port uses `libm::erf`, and the standard library's `sin`, `cos`, `ln` and `sqrt`. A static musl build may differ in the last bit; no test checks it.
-- **Why:** verified (see Context): 40 of 40 payloads matched on the uConsole. At E09 the Python goes, and the fingerprints become fixtures, one file per architecture.
+- **Why:** verified (see Context): 40 of 40 payloads matched on the uConsole. At E09 the Python goes, and the fingerprints become fixtures, one file per architecture; so does what every other Rust test that runs the Python expects (`airos-tui-sim`, `sim-data`, `sim-frames`).
 
 ### AD-27 — `--seed` makes the sessions repeatable
 - **Binds:** E01 to E09
 - **Prevents:** recorded requests whose session cookie or CSRF token no later run accepts.
-- **Rule:** With `--seed N`, each simulator draws every session id and token from `random.Random(N).getrandbits(128)`, written as 32 lowercase hex digits, in the Python's order (C5).
+- **Rule:** With `--seed N`, each simulator draws every session id and token from `random.Random(N).getrandbits(128)`, written as 32 lowercase hex digits, in the Python's order (C5). An `N` past 64 bits draws in Rust as the largest one that fits, an accepted difference (`docs/design.md`).
 - **Rule:** The Python simulator gets the same flag, as a `Device` attribute outside the unit modules, so the recordings stay valid. Without the flag, the Python keeps `secrets.token_hex(16)` and the Rust reads `/dev/urandom`.
 - **Rule:** The clock stays the wall clock. Values that depend on it become `[..]` wildcards in `app record`.
 - **Why:** `app record`'s flow bindings substitute path segments only, never headers.
@@ -292,12 +292,13 @@ The local decisions continue above the spine's AD-20. None moves a key result, a
 - **Rule:** The simulator's `--announce` sends its CDP and LLDP frames through a `pnet_datalink` channel on the named interface.
 - **Rule:** E02 receives CDP and LLDP with no `unsafe` in the project's code. nix 0.32 cannot do it: it builds a `sockaddr_ll` only through `unsafe from_raw`, and has no `PACKET_ADD_MEMBERSHIP` option. rustix 1.1.6 has no link-layer address.
 - **Rule:** E02's `arch-epic` chooses how to receive, with the maintainer's yes. `pnet_datalink`'s promiscuous capture is one choice. It is visible to the user: `ip link` shows `PROMISC`, and the kernel logs it. The Python joins the multicast groups instead.
+- **Note (2026-12-17, E02's AD-40):** nix can do it. Receiving needs no `sockaddr_ll` of ours, and nix's public `sockopt_impl!` declares `PACKET_ADD_MEMBERSHIP`. E02 joins the groups as the Python does, with no promiscuous mode.
 - **Why:** `pnet_datalink` 0.35.0 gives a safe channel. Its last release is from 2024-05-30, a maintenance risk that E02 weighs too.
 
 ### AD-31 — Local time with jiff
 - **Binds:** E01, E02
 - **Prevents:** two ways of reading the time zone.
-- **Rule:** Local times use jiff 1.1.1 with the system's zone (`TZ`, then `/etc/localtime`) and no bundled database. `time.strftime("%Y-%m-%d %H:%M:%S")` becomes jiff's `strftime` of `Zoned::now()`.
+- **Rule:** Local times use jiff 1.1.1 with the system's zone (`TZ`, then `/etc/localtime`) and no bundled database. `time.strftime("%Y-%m-%d %H:%M:%S")` becomes jiff's `strftime` of the given time in the system's zone.
 - **Why:** the standard library has no time zones. jiff reads the zone from the same sources as libc, which the Python uses.
 
 ### AD-32 — CI for the Rust side
@@ -321,11 +322,10 @@ New dependencies of this epic, each the latest stable release on crates.io on 20
 | jiff | 1.1.1 | Local time (AD-31) |
 | libm | 0.2.16 | `erf` for `airview_payload` (AD-26) |
 | sha2 | 0.11.3 | The journal's hashes (C2); the fingerprint test (AD-26) |
-| flate2, tar | 1.1.11, 0.4.46 | The simulator's support file (`/support.cgi`) |
-| httparse | 1.10.1 | Request heads in the simulator |
+| flate2 | 1.1.11 | The gzip of the simulator's support file (`/support.cgi`); its tar is `support.rs`'s own |
 | md-5 | 0.11.0 | `sim_hash`, the backup's checksum |
 | indexmap, serde_json | 2.15.0, 1.0.157 | Ordered maps and JSON (`preserve_order`) |
-| lexopt | 0.3.2 | The simulator's command line |
+| lexopt | 0.3.2 | The simulator's raw arguments; `argparse.rs` parses them |
 
 Random bytes without `--seed` come from `/dev/urandom` through `std::fs`. Bytes in the control API travel as hex, so no other crate is needed.
 
@@ -345,13 +345,13 @@ Random bytes without `--seed` come from `/dev/urandom` through `std::fs`. Bytes 
 | Question in the epic's Notes | Settled by |
 |---|---|
 | A unit on top of another gated unit (AD-3) | Verified; it needs AD-21's patches (since 2026-12-16, only 6.1.0: AD-21's note). In E01: `sim-cfgfile` and `sim-frames` on `sim-data` (AD-25) |
-| The `size` budget of `sim-data` (AD-4) | Measured: about 810 of 1,427 lines; no `[[size]]` decision expected |
+| The `size` budget of `sim-data` (AD-4) | Measured: 1,127 of 1,211 lines; no `[[size]]` decision needed |
 | `record --sandbox` on the uConsole (AD-8) | It works with bubblewrap. `diff` and `gate` stay unsandboxed, so I/O exports stay kept |
 | When to use `enable` and `shadow` | AD-23 |
 | How the Python suites run against the Rust simulator | AD-29; C3 and C4 |
 | `device.py`, `web8.py`, `web6.py`: units or native | Native (AD-22) |
 | Command line, deterministic mode, journal format, multi-request cases | C1, C2 and C5 in [contract.yaml](contract.yaml); AD-27, AD-28 |
-| Msgid literals and the embedded `es.json` against `literals` and `size` | Both pass with no mark. The checker flags only values that the original never spells out, and `size` counts Rust lines only (verified) |
+| Msgid literals and the embedded `es.json` against `literals` and `size` | Both pass with no mark: the checker flags only values that the original never spells out, and `size` counts Rust lines only (verified). `runtime` does not, once three recorded values are texts of the catalog |
 | CI jobs for rust-anything | AD-32 |
 | Packet sockets, to send and to receive | AD-30 |
 | Local time and time zones | AD-31 |
@@ -367,7 +367,7 @@ Random bytes without `--seed` come from `/dev/urandom` through `std::fs`. Bytes 
 | How E02 receives CDP and LLDP without `unsafe` | E02 | E02's discovery |
 | Whether the simulator serves HTTPS for E02's TLS tests | E02 | E02's HTTPS client |
 | Whether `bench.py` grades OKR-2 and OKR-3 on the Python or the Rust simulator | E03 | E03's first `bench.py` run |
-| The airView fingerprints as per-architecture fixtures | E09 | When the Python is retired |
+| The airView fingerprints as per-architecture fixtures, and fixtures for the other Rust tests that run the Python | E09 | When the Python is retired |
 
 ## Open questions
 

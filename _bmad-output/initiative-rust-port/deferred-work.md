@@ -1,15 +1,19 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-rust-anything-is-patched-and-the-rust-workspace-passes-ci-plan.md`
   summary: The spine's structural seed says the workspace excludes `units/*`, but cargo reads `exclude` as a path prefix, so `rust/Cargo.toml` excludes `units`; the spine should say so.
   evidence: with `units/*`, a crate in `units/u1/` failed with "current package believes it's in a workspace when it's not" (story 1.2's Implementation Notes); `arch-spine-rust-port.md`, Structural seed, line `Cargo.toml  members: airos-tui, crates/*; exclude: units/*`.
+  resolved: 2026-12-17, E02's design — the spine's structural seed says `exclude: units`.
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-core-i18n-passes-gate-and-serves-the-catalog-plan.md`
   summary: The arch-epic's Context row "The catalog in a unit" says `include_str!` of `es.json` passes `runtime`; that holds only while no recorded value is a catalog text, so a re-record of `core-i18n` with real msgids as `N_` inputs fails `runtime`. The architect should say so.
   evidence: the first `gate` of `core-i18n` failed only `runtime` with 8 real msgids in `inputs.jsonl` (`rust/audit.jsonl`, line 1) and passed once they were replaced by made-up texts (line 2); `N_` returns its input, so each such case's value sits verbatim in the embedded file.
+  resolved: 2026-12-17, E02's design — corrected in E01's design; E02's AD-35 takes the catalog out of the unit.
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints-plan.md`
   summary: The arch-epic's `sim-data` budget (1,427 lines from `data.py`'s 459 by `wc -l`), its estimate of about 810 lines and AD-25's "about 600 lines free" do not hold: `gate` counts `data.py` as 387 lines, so the budget is about 1,211, and the gated port takes 1,051 (1,208 before `#[rustfmt::skip]` on its tables), which leaves about 160 lines for helpers later stories add to `py.rs`. The architect should correct the numbers, and say how a story that needs more room proceeds.
   evidence: `gate`'s `size` on `rust/units/sim-data`: "1051 lines of Rust in 5 files for 387 lines of Python"; the budget formula 3×N+50 reproduces `core-i18n`'s 197 (N 49); the first passing run measured 1,208 (`rust/audit.jsonl`); `arch-epic-simulator-in-rust.md`, Context table row "`sim-data`'s `size` budget" and AD-25's Why.
+  resolved: 2026-12-17, E02's design — the spine's AD-4 and E01's design have gate's own counts (1,211 and 1,127 lines); a unit that needs more asks the maintainer for a `[[size]]` (AD-34 is the first).
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints-plan.md`
   summary: `rust/RULES.md`'s Language rule ("Spanish only in the catalog") reads as forbidding the Spanish device texts `sim-data`'s tables copy from `data.py` (`PORTFW_OFF["es"]`, `PPPINFO_LABELS["es"]`), which the port must keep exactly; the spine's convention and `RULES.md` should name data copied from the original as outside that rule.
   evidence: review finding on story 1.4; `data.py:412` and `:451` hold those texts as the simulated device's answers, and the rule sits beside "Code, comments, documents and plans in English", about authored text.
+  resolved: 2026-12-17, E02's design — the spine's convention and `rust/RULES.md` leave out a device's own texts.
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/tickets/story-sim-data-passes-gate-airview-proved-by-fingerprints-plan.md`
   summary: AD-29 and C3/C4 route `BOARD` only as data without a server, but `tests/test_wireless.py:723-735` changes `S.BOARD[8]["radio.1.ieee_modes"]` while a simulator runs (dual band); with `AIROS_SIM=rust` that change would not reach the binary, and the case is not one of the seven `PYTHON_SIM_ONLY` ones. The architect should give it a route (for example a board override through `POST /__sim/state`) or a reasoned eighth Python-only case.
   evidence: second opinion in story 1.4's walkthrough (`walkthrough-sim-data/walkthrough-sim-data-log.md`, entry 2); `arch-epic-simulator-in-rust.md` AD-29's table row "`S.Device(...)` as test data; `cfg_text`, `BOARD`, `MAC`, the frames"; `contract.yaml:168`; `PPPOE_SESSION`'s change (`test_pppoe.py:162`) is inside the Python-only `S.Handler` case, so it needs nothing.
@@ -27,10 +31,12 @@
 ## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-login-configuration-and-t-plan (2026-12-14)
 
 - `airos-tui-simulator` reads its raw arguments with lexopt but parses them with a clone of argparse (`rust/crates/airos-tui-sim/src/argparse.rs`), and reads request heads with its own code rather than httparse. AD-16 ("command lines with lexopt", against two argument parsers) and the arch-epic's Stack row for httparse should say so: C1 binds the simulator to argparse's behavior and layout (abbreviations, error order, help), which lexopt's tokenizer and httparse's strictness did not reproduce, while the `airos-tui` binary (E02) has no such contract and can use lexopt as designed. Reason: the maintainer accepted it (story 1.6's review, option a).
+  resolved: 2026-12-17, E02's design — AD-16 and the Stack tables say so; `airos-tui` parses with lexopt (AD-44).
 
 ## Deferred from: code review of story-airos-tui-simulator-serves-airos-8-live-and-network-pages-plan (2026-12-14)
 
 - `rust/crates/airos-tui-sim/src/pytext.rs` holds its own `str.isdigit` (a Unicode 17 digit table and `py_isdigit`), since `rust/RULES.md`'s Text rule sends `isdigit` through `core-config`'s helpers and that unit does not exist until E02. Reason: when E02 builds `core-config`, it moves this helper there (or reuses `sim-data`'s digit table) so the two crates do not hold two copies.
+  resolved: 2026-12-17, E02's design — it stays in the simulator (AD-19): the program only needs `is_digits`, which is ASCII.
 
 ## Deferred from: code review of story-the-four-units-pass-gate-on-rust-anything-6-1-0-plan (2026-12-16)
 

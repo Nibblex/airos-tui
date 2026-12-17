@@ -222,7 +222,7 @@ The maintainer answered each of these on 2026-12-16:
 
 | # | Action | Findings | Kind | Owner |
 | --- | --- | --- | --- | --- |
-| 6 | **E02's architecture**, as in the first pass, with F36's list of 32 statements in the place of "the 18". E02's two are the product owner's. | F20–F22, F36 | spec reconciliation | Winston; Sofia for E02's epic |
+| 6 | **E02's architecture**, as in the first pass, with F36's list of 32 statements in the place of "the 18". E02's two are the product owner's. **Done on 2026-12-17:** [E02's design](../epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md), and the other 30 statements corrected; E02's two wait for its slicing. | F20–F22, F36 | spec reconciliation | Winston; Sofia for E02's epic |
 | 9 | **The nets fail when they catch nothing**, as a story of its own before E02: `compare_sims.py` requires the pages it must reach, sees a panic, names its binary, and has its tolerances tested; `run.py` fails on a `FAIL` whatever the exit code, on a binary older than its sources, and on a suite that checks nothing; one line splitter in `http.rs`; F35's tests where they are cheap. **Done on 2026-12-17:** story 18, commit `2302edc`, CI run 49965255561. | F29–F31, F35 | remediation | Sofia for the ticket; Amelia |
 | 10 | `AGENTS.md` names what CI's `rust` job runs and the battery does not. **Applied.** | F32 | process | the maintainer |
 | 11 | `docs/design.md`, "Where the Rust simulator differs from the Python one": the one list. **Applied.** | F33 | remediation | the maintainer |

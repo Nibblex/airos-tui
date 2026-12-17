@@ -8,7 +8,8 @@ simulator_cli:                      # C1: `airos-tui-simulator` (Rust) and `pyth
   reference: >-
     airos_simulator/cli.py is the reference for validations, error texts, exit codes and the
     help's layout. The Rust binary takes every flag below with the same name, type, default,
-    choices, checks and meaning; its help and error texts come from the catalog (lexopt, AD-16).
+    choices, checks and meaning; its help and error texts come from the catalog (parsed by argparse.rs, a
+    clone of argparse; lexopt only reads the raw arguments).
   errors: >-
     A bad command line exits with code 2 and writes argparse's layout to standard error: the
     `usage: ...` line, then `<prog>: error: <message>`, both translated ("uso: " in Spanish).
@@ -45,7 +46,7 @@ simulator_cli:                      # C1: `airos-tui-simulator` (Rust) and `pyth
 
 deterministic_mode:                 # C5 / AD-27
   flag: --seed N
-  generator: "CPython random.Random(N); each draw is getrandbits(128) written as 32 lowercase hex digits"
+  generator: "CPython random.Random(N); each draw is getrandbits(128) written as 32 lowercase hex digits; the Rust binary takes an N past 64 bits as the largest i64"
   getrandbits_128: "four 32-bit MT19937 outputs, the first one least significant (CPython's order)"
   draws_in_order:
     airos8_login: [session_id, csrf_token]          # web8.py:81, POST /api/auth
@@ -119,11 +120,8 @@ journal:                            # C2 / AD-12 (spine)
         cannot be made (an impossible address in the configuration, over 65,507 bytes), and then
         standard error has the message. A reply that the system refuses to send stays true, with a
         line on standard error
-  comparison:                       # what the comparison script (spine AD-12) normalizes; listed so both sides agree
-    ignored: [seq, t, peer]
-    normalized: ["User-Agent version", "multipart boundary in Content-Type and in the body", "query value of `_`", "session cookie and X-CSRF-ID values when no --seed", "files[].sha256 and body_sha256 of the program's own backups"]
-    header_names: "compared without case"
-    header_order: "compared"
+  comparison:                       # what the comparison script (spine AD-12) normalizes
+    see: "E02's contract.yaml, journal_comparison (C12): one list, since 2026-12-17"
 
 control_api:                        # C3 / AD-29
   enabled_by: --control
@@ -156,7 +154,7 @@ control_api:                        # C3 / AD-29
       body: '{"name": NAME, "args": [...]}'
       names: [tick, airview_data, firewall_listing, portfw_listing, reachable_ips, discovery_reply, status,
               effective_power, endpoints, leases, set_password, backup_file, serve_discovery]
-      serve_discovery: "args [bind, port]: also answer Ubiquiti discovery there, as S.serve_discovery does"
+      serve_discovery: "args [bind, port]: also answer Ubiquiti discovery there, as S.serve_discovery does, but only within 127.0.0.0/8"
       answers: '{"result": ...}'
     - method: POST
       path: /__sim/stop
