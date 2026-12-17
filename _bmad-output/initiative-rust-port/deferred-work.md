@@ -52,3 +52,9 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/tickets/story-core-config-passes-gate-and-the-catalog-has-its-own-crate-plan.md`
   summary: `tests/test_layers.py` checks `__all__` in the seven modules of E02's C15 only; the epics that port more units (E03, E05) should add their contracts, or the check should read the units from `rust/units/*/rust-anything.json`.
   evidence: `bridge` leaves out a `_name` that `__all__` lacks with no message (AD-37), and the test's list comes from `contract.yaml` of E02, with exactly seven modules.
+
+## Deferred from: code review of story-core-debuglog-core-validation-and-device-network-pass-gate-plan (2026-12-17)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/tickets/story-core-debuglog-core-validation-and-device-network-pass-gate-plan.md`
+  summary: `rust/RULES.md`'s Regexes line, and the spine's convention, should say that a unit's patterns go through `core-config`'s `Pattern`, which makes `\d`, `\s` and `\w` Python's (the `regex` crate's `\w` lacks `No` and Unicode 17's letters and takes combining marks; under `(?i)` it takes U+0345; Python's `i` under IGNORECASE also takes `İ` and `ı`), and that `\D`, `\S`, `\W` and `\b` are not rewritten yet.
+  evidence: run over every code point in story 2.2; `Pattern` in `rust/units/core-config/src/port/py.rs`. Deferred because the fix edits a rules file that every porting prompt reads. The same rule should say that a msgid that the Python writes in pieces is ported as a `concat!` of the same pieces, or gate's `literals` refuses it (story 2.2: 8 of `network.py`'s 10).

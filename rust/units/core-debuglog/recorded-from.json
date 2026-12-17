@@ -1,0 +1,46 @@
+{
+  "unit": "airos_tui/core/debuglog.py",
+  "files": 2,
+  "fingerprint": "d74a332d9bbc3ee2",
+  "file_sha256": {
+    "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
+    "airos_tui/core/debuglog.py": "ba2c81b2f42b38d7ce0c66cf11d5f41b1c0e5fd50a6f033e50909060baddf8fb"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 830,
+  "cases_hash": "4aa29103701285bd",
+  "generated": 830,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/core-debuglog",
+      "--messages",
+      "--sandbox"
+    ],
+    "cwd": "../../.."
+  }
+}

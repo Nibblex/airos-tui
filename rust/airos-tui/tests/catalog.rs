@@ -3,16 +3,16 @@
 //! crate holds it, which only the product crates take (AD-35).
 //!
 //! It reads every `.rs` file under `rust/` but those in a `target/` folder and the bindings that
-//! rust-anything generates directly in `units/*/src/` (`lib.rs`, `js.rs`, `pyconv.rs`,
-//! `pynum.rs`). A small lexer skips comments, strings, raw strings and char literals, finds the
-//! identifiers `tr` and `n_` followed by `(`, and takes a string literal that comes first in the
-//! call as a msgid. Each must be a key of `airos-tui-catalog`'s `es.json`. Each key of
-//! `airos_tui/locales/es.json` must be in that copy, with the same value; keys only the Rust
-//! copy has are the Rust code's own messages (E01-REQ-24.1).
+//! rust-anything generates directly in `units/*/src/` (`lib.rs`, `js.rs`, `pyconv.rs`, `pynum.rs`).
+//! A small lexer skips comments, strings, raw strings and char literals, finds the identifiers `tr`
+//! and `n_` followed by `(`, and takes as a msgid a string literal that comes first in the call, or
+//! a `concat!` of string literals there. Each must be a key of `airos-tui-catalog`'s `es.json`.
+//! Each key of `airos_tui/locales/es.json` must be in that copy, with the same value; keys only the
+//! Rust copy has are the Rust code's own messages (E01-REQ-24.1).
 //!
-//! A test that needs a msgid with no entry passes it through a variable, which this test does
-//! not read. The tests below that write such calls put them in scratch trees. The helpers
-//! return errors rather than panic: clippy.toml lets only the tests themselves unwrap.
+//! A test that needs a msgid with no entry passes it through a variable, which this test does not
+//! read. The tests below that write such calls put them in scratch trees. The helpers return errors
+//! rather than panic: clippy.toml lets only the tests themselves unwrap.
 
 use std::collections::HashMap;
 use std::fs;
@@ -57,23 +57,50 @@ fn scan(root: &Path) -> Result<Vec<Msgid>> {
         let path = root.join(&file);
         let source = at(&path, fs::read_to_string(&path))?.replace("\r\n", "\n");
         let tokens = at(&path, Lexer::new(&source).tokens())?;
-        for call in tokens.windows(3) {
-            if let [
-                (_, Token::Ident(name)),
-                (_, Token::Other('(')),
-                (line, Token::Str(text)),
-            ] = call
+        for (at, token) in tokens.iter().enumerate() {
+            if let (_, Token::Ident(name)) = token
                 && matches!(name.as_str(), "tr" | "n_")
+                && let Some((line, text)) = literal(&tokens[at + 1..])
             {
                 found.push(Msgid {
                     file: file.to_string_lossy().into_owned(),
-                    line: *line,
-                    text: text.clone(),
+                    line,
+                    text,
                 });
             }
         }
     }
     Ok(found)
+}
+
+/// The msgid that a call's tokens, from its `(`, start with: a string literal, or a `concat!` of
+/// string literals alone, as a msgid that the Python writes in pieces is ported (the pieces of
+/// the original, so that gate's `literals` finds them there); and the line where it starts.
+fn literal(tokens: &[(usize, Token)]) -> Option<(usize, String)> {
+    let (_, Token::Other('(')) = tokens.first()? else {
+        return None;
+    };
+    match &tokens[1..] {
+        [(line, Token::Str(text)), ..] => Some((*line, text.clone())),
+        [
+            (line, Token::Ident(name)),
+            (_, Token::Other('!')),
+            (_, Token::Other('(')),
+            ..,
+        ] if name == "concat" => {
+            let mut text = String::new();
+            for (i, (_, token)) in tokens[4..].iter().enumerate() {
+                match (i % 2, token) {
+                    (0, Token::Str(piece)) => text.push_str(piece),
+                    (_, Token::Other(')')) => return Some((*line, text)),
+                    (1, Token::Other(',')) => {}
+                    _ => return None,
+                }
+            }
+            None
+        }
+        _ => None,
+    }
 }
 
 /// The msgid literals under `root` that `catalog` has no entry for.
@@ -484,6 +511,8 @@ fn g() { n_ ( /* a comment */ r#"No such "raw" msgid"#); }
 fn h() { let _ = catalog::tr(
     "No such \
      continued\u{2026} msgid\x21", &[("x", Arg::Str("y"))]); }
+fn i() { tr(concat!("No such ", "pieced ",
+    "msgid"), &[]); n_(concat!("No such msgid ", "with a comma",)); tr(concat!("x", NAME), &[]); }
 "##,
     )?;
     scratch.write(
@@ -506,6 +535,12 @@ fn h() { let _ = catalog::tr(
                 "units/sim-x/src/port/web.rs",
                 6,
                 "No such continued\u{2026} msgid!"
+            ),
+            msgid("units/sim-x/src/port/web.rs", 8, "No such pieced msgid"),
+            msgid(
+                "units/sim-x/src/port/web.rs",
+                9,
+                "No such msgid with a comma"
             ),
         ]
     );

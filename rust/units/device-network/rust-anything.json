@@ -1,0 +1,725 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/network.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-network",
+  "exports": [
+    {
+      "name": "netmode_label",
+      "file": "airos_tui/device/network.py",
+      "line": 35,
+      "params": [
+        {
+          "name": "mode",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "net_mode",
+      "file": "airos_tui/device/network.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "net_iface",
+      "file": "airos_tui/device/network.py",
+      "line": 44,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "net_ifaces",
+      "file": "airos_tui/device/network.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "main_role",
+      "file": "airos_tui/device/network.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "main_iface",
+      "file": "airos_tui/device/network.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_role_fix",
+      "file": "airos_tui/device/network.py",
+      "line": 83,
+      "params": [
+        {
+          "name": "ifc",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "role",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "lan_ifaces",
+      "file": "airos_tui/device/network.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ip_mode",
+      "file": "airos_tui/device/network.py",
+      "line": 94,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "default_route",
+      "file": "airos_tui/device/network.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dns_servers",
+      "file": "airos_tui/device/network.py",
+      "line": 116,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dhcp_fallback",
+      "file": "airos_tui/device/network.py",
+      "line": 121,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dhcp_server",
+      "file": "airos_tui/device/network.py",
+      "line": 130,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bridge_of",
+      "file": "airos_tui/device/network.py",
+      "line": 139,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "prefix_len",
+      "file": "airos_tui/device/network.py",
+      "line": 143,
+      "params": [
+        {
+          "name": "netmask",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_mask",
+      "file": "airos_tui/device/network.py",
+      "line": 150,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ppp_index",
+      "file": "airos_tui/device/network.py",
+      "line": 162,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pppoe_settings",
+      "file": "airos_tui/device/network.py",
+      "line": 172,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pppoe_limits",
+      "file": "airos_tui/device/network.py",
+      "line": 182,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ifc",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "describe_ip",
+      "file": "airos_tui/device/network.py",
+      "line": 194,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ifc",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_dns",
+      "file": "airos_tui/device/network.py",
+      "line": 257,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dns1",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dns2",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_static",
+      "file": "airos_tui/device/network.py",
+      "line": 271,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ifc",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ip",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "netmask",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "gateway",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dns1",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dns2",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_dhcp",
+      "file": "airos_tui/device/network.py",
+      "line": 291,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ifc",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fallback_ip",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fallback_mask",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_pppoe",
+      "file": "airos_tui/device/network.py",
+      "line": 303,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ifc",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "s",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_lan",
+      "file": "airos_tui/device/network.py",
+      "line": 329,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lan",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ip",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "netmask",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dhcp_on",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "start",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "end",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "lease",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"600\""
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shift_into",
+      "file": "airos_tui/device/network.py",
+      "line": 346,
+      "params": [
+        {
+          "name": "addr",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "old_net",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "new_net",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "net_problems",
+      "file": "airos_tui/device/network.py",
+      "line": 405,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "Problem[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "_network",
+      "file": "airos_tui/device/network.py",
+      "line": 359,
+      "reason": "returns an `ipaddress.IPv4Network`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-network/domain.py"
+  }
+}

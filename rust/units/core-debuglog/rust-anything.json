@@ -1,0 +1,102 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/core/debuglog.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-core-debuglog",
+  "exports": [
+    {
+      "name": "hide_secrets",
+      "file": "airos_tui/core/debuglog.py",
+      "line": 37,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_headers",
+      "file": "airos_tui/core/debuglog.py",
+      "line": 54,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_body",
+      "file": "airos_tui/core/debuglog.py",
+      "line": 72,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "content_type",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "start_debug",
+      "file": "airos_tui/core/debuglog.py",
+      "line": 93,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "stop_debug",
+      "file": "airos_tui/core/debuglog.py",
+      "line": 109,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "debugging",
+      "file": "airos_tui/core/debuglog.py",
+      "line": 117,
+      "reason": "only reads the module's global, which a port would own a second copy of"
+    },
+    {
+      "name": "debug_request",
+      "file": "airos_tui/core/debuglog.py",
+      "line": 147,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/core-debuglog/domain.py"
+  }
+}

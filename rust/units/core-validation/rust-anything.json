@@ -1,0 +1,115 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/core/validation.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-core-validation",
+  "exports": [
+    {
+      "name": "_v_hostname",
+      "file": "airos_tui/core/validation.py",
+      "line": 21,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_v_ssid",
+      "file": "airos_tui/core/validation.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_is_netmask",
+      "file": "airos_tui/core/validation.py",
+      "line": 45,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validate_value",
+      "file": "airos_tui/core/validation.py",
+      "line": 55,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "orig",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Problem",
+      "file": "airos_tui/core/validation.py",
+      "line": 92,
+      "reason": "class: inherits from NamedTuple, public class attribute `key`, public class attribute `level`, public class attribute `msg`"
+    },
+    {
+      "name": "QuickSetting",
+      "file": "airos_tui/core/validation.py",
+      "line": 98,
+      "reason": "class: public attribute `also` set by `__init__`, public attribute `ap_prefers` set by `__init__`, public attribute `create` set by `__init__`"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/core-validation/domain.py"
+  }
+}

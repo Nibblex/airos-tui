@@ -454,9 +454,12 @@ goes here, with the maintainer's yes, in the change that brings it.
   read and write another entry.
 - **`js_to_fixed` with 23 digits or more** may differ in the last ones: a float does not hold 10^23
   exactly, and Python counts with integers. No caller asks for more than 6.
-- **A value that is no configuration of texts**, where one is expected, gives an error of its own.
-  Python gives another one, or even answers: its helpers take any `dict`. The program only gives
-  them a `Config`.
+- **A value of another shape than the program gives** is an error of the port's own: a
+  configuration that is not of texts, an interface or PPPoE settings with keys missing or of another
+  kind, headers that are not pairs of texts, a body that is neither text nor bytes. Python gives
+  another error, or even answers: its helpers take any `dict`. Every caller gives the right shape: a
+  `Config`, the interfaces and settings that `net_iface` and `pppoe_settings` make, the request's
+  own headers and body.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them.

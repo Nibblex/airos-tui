@@ -4,6 +4,8 @@
 
 mod common;
 
+use std::collections::BTreeSet;
+
 use airos_tui_core_config::port::py::{self, Pattern};
 use common::{Rng, attempted, python};
 use serde_json::{Value, json};
@@ -205,22 +207,44 @@ fn white_space_and_lines_are_pythons() {
 fn every_code_point_is_what_python_says() {
     let script = r#"
 import re, unicodedata
-chars = [(c, chr(c)) for c in range(0x110000)]
-say([c for c, char in chars if char.isspace()])
-say([c for c, char in chars if re.match(r"\s", char)])
-say([[c, int(char)] for c, char in chars if re.match(r"\d", char)])
+chars = "".join(map(chr, range(0x110000)))
+say([ord(c) for c in chars if c.isspace()])
+say([ord(c) for c in re.findall(r"\s", chars)])
+say([[ord(c), int(c)] for c in re.findall(r"\d", chars)])
+say([ord(c) for c in re.findall(r"\w", chars)])
 say(unicodedata.unidata_version)
 "#;
     let answers = common::run(common::command(script), &[]);
-    let [spaces, matched, digits, version] = answers.as_slice() else {
+    let [spaces, matched, digits, words, version] = answers.as_slice() else {
         panic!("{} lines", answers.len());
     };
     let all = || (0..=0x10_ffff).filter_map(char::from_u32);
+    // What a pattern leaves of them all: those that its class, a negated one, does not take.
+    let every: String = all().collect();
+    let left = |text: &str| -> BTreeSet<u32> { text.chars().map(u32::from).collect() };
     let rust: Vec<u32> = all()
         .filter(|&c| py::py_isspace(c))
         .map(u32::from)
         .collect();
     assert_eq!((&json!(rust), &json!(rust)), (spaces, matched));
+    static NO_SPACE: Pattern = Pattern::new(r"[^\s]+");
+    assert_eq!(json!(left(&NO_SPACE.replace_all(&every, ""))), *spaces);
+
+    // (in a class of more, as the patterns have it)
+    static NO_WORD: Pattern = Pattern::new(r"[^\w.-]+");
+    let mut rust = left(&NO_WORD.replace_all(&every, ""));
+    assert!(rust.remove(&u32::from('.')) && rust.remove(&u32::from('-')));
+    let words: BTreeSet<u32> = serde_json::from_value(words.clone()).expect("code points");
+    let missed: Vec<_> = words.difference(&rust).collect();
+    assert!(missed.is_empty(), "{missed:x?}");
+    if version == "17.0.0" {
+        let more: Vec<_> = rust.difference(&words).collect();
+        assert!(more.is_empty(), "{more:x?}");
+    }
+    // (what `port/py.rs` adds to the crate's own classes, while they lack it)
+    let own = regex::Regex::new(r"[^\p{L}\p{N}_]+").expect("a pattern");
+    let own = left(&own.replace_all(&every, ""));
+    assert_eq!(rust.len() - own.len(), 4657, "`NEW_WORD` has to change");
 
     static DIGIT: Pattern = Pattern::new(r"\A\d");
     let rust: Vec<Value> = all()

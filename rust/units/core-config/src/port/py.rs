@@ -12,7 +12,8 @@
 use std::sync::OnceLock;
 
 use airos_tui_core_i18n::port::repr::repr;
-use regex::Regex;
+pub use regex::Captures;
+use regex::{Regex, Replacer};
 use serde_json::{Map, Value};
 
 /// The zero of each run of ten decimal digits (Unicode's `Nd`, 0 to 9 in order), Unicode 17.0,
@@ -26,6 +27,17 @@ const ZEROS: [u32; 77] = [
     0x11da0, 0x11de0, 0x11f50, 0x16130, 0x16a60, 0x16ac0, 0x16b50, 0x16d70, 0x1ccf0, 0x1d7ce,
     0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e5f1, 0x1e950, 0x1fbf0,
 ];
+
+/// The letters and numbers that Unicode 17.0 added, which the `regex` crate does not have yet, as
+/// the inside of a class. `tests/py.rs` fails when it does, and this can go.
+const NEW_WORD: &str = concat!(
+    r"\x{88F}\x{C5C}\x{CDC}\x{A7CE}\x{A7CF}\x{A7D2}\x{A7D4}\x{A7F1}\x{10940}-\x{10959}",
+    r"\x{10EC5}-\x{10EC7}\x{11DB0}-\x{11DDB}\x{11DE0}-\x{11DE9}\x{16EA0}-\x{16EB8}",
+    r"\x{16EBB}-\x{16ED3}\x{16FF2}-\x{16FF6}\x{187F8}-\x{187FF}\x{18D09}-\x{18D1E}",
+    r"\x{18D80}-\x{18DF2}\x{1E6C0}-\x{1E6DE}\x{1E6E0}-\x{1E6E2}\x{1E6E4}\x{1E6E5}",
+    r"\x{1E6E7}-\x{1E6ED}\x{1E6F0}-\x{1E6F4}\x{1E6FE}\x{1E6FF}\x{2B73A}-\x{2B73F}",
+    r"\x{2CEA2}-\x{2CEAD}\x{323B0}-\x{33479}",
+);
 
 /// What a value is in Python.
 pub enum Kind<'a> {
@@ -296,7 +308,8 @@ pub struct Pattern {
 
 impl Pattern {
     /// The pattern as the `regex` crate writes it, anchored as its Python callers do: `\A` where
-    /// they use `match`, `\z` too for `fullmatch`, and `\n?\z` for Python's `$`.
+    /// they use `match`, `\z` too for `fullmatch`, and `\n?\z` for Python's `$`. Its `\d`, `\s` and
+    /// `\w` are Python's, if no `(?i)` covers them: there, the crate's `\w` takes U+0345 too.
     pub const fn new(text: &'static str) -> Self {
         let regex = OnceLock::new();
         Self { text, regex }
@@ -304,8 +317,10 @@ impl Pattern {
 
     fn regex(&self) -> Option<&Regex> {
         let compile = || {
-            // (the digits of Unicode 17, which the `regex` crate does not have yet)
-            let text = self.text.replace(r"\d", r"[\d\x{11DE0}-\x{11DE9}]");
+            let word = format!(r"[\p{{L}}\p{{N}}_{NEW_WORD}]");
+            let text = (self.text.replace(r"\d", r"[\d\x{11DE0}-\x{11DE9}]"))
+                .replace(r"\s", r"[\s\x1C-\x1F]")
+                .replace(r"\w", &word);
             let regex = Regex::new(&text);
             debug_assert!(regex.is_ok(), "{regex:?}");
             regex.ok()
@@ -323,8 +338,9 @@ impl Pattern {
         Some(self.regex()?.find(text)?.as_str())
     }
 
-    /// `re.sub()`: `text` with each match replaced (`$` in `with` names a group).
-    pub fn replace_all(&self, text: &str, with: &str) -> String {
+    /// `re.sub()`: `text` with each match replaced, by a text (`$` in it names a group) or by what a
+    /// function makes of the match's `Captures`.
+    pub fn replace_all(&self, text: &str, with: impl Replacer) -> String {
         match self.regex() {
             Some(regex) => regex.replace_all(text, with).into_owned(),
             None => text.to_owned(),

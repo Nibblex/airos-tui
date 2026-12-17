@@ -1,0 +1,58 @@
+{
+  "unit": "airos_tui/core/validation.py",
+  "files": 3,
+  "fingerprint": "4840dbd95acbbef4",
+  "file_sha256": {
+    "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
+    "airos_tui/core/i18n.py": "7c6a3288b1100cff02ac63a9097aad1e2c0c75aa224448d5486bc23d6798a4fd",
+    "airos_tui/core/validation.py": "ec8a74c68d36bca897504d522cc4fd68a4efd92f77aa9624a903652e858c5b76"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1202,
+  "cases_hash": "14ef57c901eb2617",
+  "coverage": {
+    "lines": 109,
+    "reached": 88,
+    "files": [
+      {
+        "file": "airos_tui/core/validation.py",
+        "lines": 109,
+        "reached": 88,
+        "missed": "108-119, 123-127, 130-133"
+      }
+    ]
+  },
+  "generated": 1202,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/core-validation",
+      "--messages"
+    ],
+    "cwd": "../../.."
+  }
+}

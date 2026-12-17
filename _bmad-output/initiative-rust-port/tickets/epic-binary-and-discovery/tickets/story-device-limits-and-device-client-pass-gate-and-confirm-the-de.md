@@ -72,3 +72,4 @@ Verify: `rust-anything gate` passes on both units, and the design's table says w
 
 - Assumption: `device-limits` leaves out only the class `DeviceLimits`, and `device-client` only `AirOS`, `reachable`, `_tls_context` and `_multipart` (the design's table: read, not bridged). REQ-17 settles it.
 - `device-client`'s budget comes from the whole module, 1,103 lines, though most of it is `AirOS`, which stays in the Python: a port near 3,359 lines would be a warning, not a success.
+- Story 2 learned two things for these units. A msgid that the Python writes in pieces, one a line, goes in the port as a concat! of the same pieces: whole, gate's literals takes it for a recorded value (8 of network.py's 10 failed it); catalog.rs reads concat! as a msgid. And a unit's regexes go through core-config's Pattern, which makes \d, \s and \w Python's (\D, \S, \W and \b are not rewritten yet).
