@@ -1,8 +1,8 @@
 //! The Rust port of `airos_tui/core/i18n.py`.
 //!
 //! This file holds only the recorded exports, as thin wrappers over the catalog API (C6):
-//! `rust-anything refresh` binds every `pub fn` here (AD-24). The catalog, `tr()` and the
-//! language live in `port/catalog.rs`; Python's `repr()` of a text, in `port/repr.rs`. `tr`,
+//! `rust-anything refresh` binds every `pub fn` here (AD-24). `install`, `tr()` and the language
+//! live in `port/catalog.rs`; Python's `repr()` of a text, in `port/repr.rs`. `tr`,
 //! `detect_language` and `set_language` stay in Python behind the bindings (`**kwargs`, the
 //! environment, `global`): the cargo tests prove their ports, and `diff` proves these two.
 

@@ -4,8 +4,9 @@ suite of a few lines, or a battery of them, that runs as a process in a folder o
 (AIROS_TEST_WORK/harness): copies of run.py, _common.py, _binary.py, _paths.py and sim_rust.py, with
 this project's airos_tui and airos_simulator.
 
-run.py is checked with either simulator, as no suite of those batteries starts one; the rest, what
-_common.py and sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust). Ports: 19800 to 19819."""
+run.py is checked with either simulator, as no suite of those batteries starts one, and so is
+rust/unit.sh, with a stand-in for rust-anything (E02-REQ-01, 02); the rest, what _common.py and
+sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust). Ports: 19800 to 19819."""
 import os
 import re
 import shutil
@@ -236,6 +237,52 @@ def old_binary():
     os.unlink(f"{fake}.d")
 
 
+# -- rust/unit.sh: rust-anything on one unit -------------------------------------------------
+
+def one_unit():
+    print("=== rust/unit.sh: a target folder per unit, and it stops at the first failure ===")
+    log = os.path.join(BOX, "called")
+    script = write("rust/unit.sh", open(os.path.join(ROOT, "rust", "unit.sh"),
+                                        encoding="utf-8").read())
+    write("bin/rust-anything", f"""#!/bin/sh
+echo "$* | $CARGO_TARGET_DIR | $(pwd)" >> '{log}'
+[ "$1" != fails ]
+""", 0o755)
+    for name in ("core-one", "sim-two"):
+        write(f"rust/units/{name}/rust-anything.json", "{}")
+    env = {**os.environ, "CARGO_TARGET_DIR": os.path.join(BOX, "shared"),
+           "PATH": os.pathsep.join([os.path.join(BOX, "bin"), os.environ["PATH"]])}
+
+    def unit(*args):
+        """unit.sh with those arguments, from another folder: (its exit code, its output, what
+        rust-anything was called with)."""
+        r = subprocess.run(["sh", script, *args], cwd=os.path.join(BOX, "bin"), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+        calls = open(log, encoding="utf-8").read().splitlines() if os.path.exists(log) else []
+        if calls:
+            os.unlink(log)
+        return r.returncode, r.stdout, calls
+
+    def call(command, name):
+        return f"{command} rust/units/{name} | {BOX}/rust/units/{name}/target | {BOX}"
+
+    for name, commands in (("core-one", ("build", "diff", "gate")), ("sim-two", ("diff",))):
+        code, out, calls = unit(name, *commands)
+        check(f"{name}, {' '.join(commands)}: in that order, from the repository's root, with the "
+              "unit's own target folder", code == 0
+              and calls == [call(command, name) for command in commands],
+              f"{flat(code, out)} {calls}")
+    code, out, calls = unit("core-one", "build", "fails", "gate")
+    check("a command fails: an error, and the next one never starts", code != 0
+          and calls == [call("build", "core-one"), call("fails", "core-one")],
+          f"{flat(code, out)} {calls}")
+    for what, args, said in (("a unit that is not there", ("core-other", "build"), "core-other"),
+                             ("no command", ("core-one",), "usage:")):
+        code, out, calls = unit(*args)
+        check(f"{what}: an error that says so, and nothing starts", code != 0 and said in out
+              and not calls, f"{flat(code, out)} {calls}")
+
+
 # -- _common.py and sim_rust.py: what a suite is refused ------------------------------------
 
 def mini(body, **kw):
@@ -438,6 +485,7 @@ if __name__ == "__main__":
         counting()
         nothing_proved()
         old_binary()
+        one_unit()
         if RUST_SIM:
             os.environ["AIROS_SIM_BIN"] = SIM_CMD[0]   # (absolute: the box has another folder)
             wrong_simulator()

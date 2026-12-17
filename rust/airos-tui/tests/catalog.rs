@@ -1,11 +1,12 @@
-//! The catalog test (spine AD-17; E01's C6; INV-9): every msgid literal of the Rust code has a
-//! Spanish entry, and the Rust copy of the catalog keeps the Python's entries (until E09).
+//! The catalog test (spine AD-17; E02's C13; INV-9): every msgid literal of the Rust code has a
+//! Spanish entry, the Rust copy of the catalog keeps the Python's entries (until E09), and only one
+//! crate holds it, which only the product crates take (AD-35).
 //!
 //! It reads every `.rs` file under `rust/` but those in a `target/` folder and the bindings that
 //! rust-anything generates directly in `units/*/src/` (`lib.rs`, `js.rs`, `pyconv.rs`,
 //! `pynum.rs`). A small lexer skips comments, strings, raw strings and char literals, finds the
 //! identifiers `tr` and `n_` followed by `(`, and takes a string literal that comes first in the
-//! call as a msgid. Each must be a key of `rust/units/core-i18n/locales/es.json`. Each key of
+//! call as a msgid. Each must be a key of `airos-tui-catalog`'s `es.json`. Each key of
 //! `airos_tui/locales/es.json` must be in that copy, with the same value; keys only the Rust
 //! copy has are the Rust code's own messages (E01-REQ-24.1).
 //!
@@ -16,6 +17,9 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// The Rust catalog, from `rust/`.
+const CATALOG: &str = "crates/airos-tui-catalog/locales/es.json";
 
 type Catalog = HashMap<String, String>;
 type Result<T> = std::result::Result<T, String>;
@@ -81,6 +85,14 @@ fn unknown_msgids(root: &Path, catalog: &Catalog) -> Result<Vec<Msgid>> {
 
 /// The `.rs` files under `root` that the check reads, relative to it and sorted.
 fn sources(root: &Path) -> Result<Vec<PathBuf>> {
+    files(root, |file| {
+        file.extension().is_some_and(|extension| extension == "rs") && !generated(file)
+    })
+}
+
+/// The files under `root` that `wanted` takes, relative to it and sorted, but those in a `target/`
+/// folder.
+fn files(root: &Path, wanted: impl Fn(&Path) -> bool) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut folders = vec![PathBuf::new()];
     while let Some(folder) = folders.pop() {
@@ -91,12 +103,7 @@ fn sources(root: &Path) -> Result<Vec<PathBuf>> {
             let kind = at(&entry.path(), entry.file_type())?;
             if kind.is_dir() && entry.file_name() != "target" {
                 folders.push(relative);
-            } else if kind.is_file()
-                && relative
-                    .extension()
-                    .is_some_and(|extension| extension == "rs")
-                && !generated(&relative)
-            {
+            } else if kind.is_file() && wanted(&relative) {
                 files.push(relative);
             }
         }
@@ -402,7 +409,7 @@ fn unknown_texts(root: &Path, catalog: &Catalog) -> Result<Vec<String>> {
 #[test]
 fn every_msgid_literal_of_the_rust_code_has_a_spanish_entry() -> Result<()> {
     let root = rust_dir();
-    let catalog = read_catalog(&root.join("units/core-i18n/locales/es.json"))?;
+    let catalog = read_catalog(&root.join(CATALOG))?;
     assert!(
         !scan(&root)?.is_empty(),
         "no msgid literal found under {}: the lexer reads nothing",
@@ -414,7 +421,7 @@ fn every_msgid_literal_of_the_rust_code_has_a_spanish_entry() -> Result<()> {
         .collect();
     assert!(
         unknown.is_empty(),
-        "msgids with no Spanish entry in rust/units/core-i18n/locales/es.json:\n{}",
+        "msgids with no Spanish entry in rust/{CATALOG}:\n{}",
         unknown.join("\n")
     );
     Ok(())
@@ -424,13 +431,44 @@ fn every_msgid_literal_of_the_rust_code_has_a_spanish_entry() -> Result<()> {
 fn the_rust_catalog_keeps_every_python_entry() -> Result<()> {
     let root = rust_dir();
     let python = read_catalog(&root.join("../airos_tui/locales/es.json"))?;
-    let rust = read_catalog(&root.join("units/core-i18n/locales/es.json"))?;
+    let rust = read_catalog(&root.join(CATALOG))?;
     let wrong = out_of_step(&python, &rust);
     assert!(
         wrong.is_empty(),
-        "rust/units/core-i18n/locales/es.json is out of step with airos_tui/locales/es.json:\n{}",
+        "rust/{CATALOG} is out of step with airos_tui/locales/es.json:\n{}",
         wrong.join("\n")
     );
+    Ok(())
+}
+
+/// E02-REQ-04 and 04.1. A manifest takes the crate when a line of it that is no comment names it.
+#[test]
+fn one_crate_holds_the_catalog_and_only_the_product_crates_take_it() -> Result<()> {
+    let root = rust_dir();
+    let catalogs = files(&root, |file| file.ends_with("es.json"))?;
+    assert_eq!(catalogs, [Path::new(CATALOG)]);
+    let text = at(&root, fs::read_to_string(root.join(CATALOG)))?;
+    assert!(
+        text == airos_tui_catalog::ES,
+        "the crate gives another text"
+    );
+
+    let mut takers = Vec::new();
+    for manifest in files(&root, |file| file.ends_with("Cargo.toml"))? {
+        let path = root.join(&manifest);
+        let text = at(&path, fs::read_to_string(&path))?;
+        if (text.lines().map(str::trim_start))
+            .any(|line| !line.starts_with('#') && line.contains("airos-tui-catalog"))
+        {
+            takers.push(manifest);
+        }
+    }
+    let expected = [
+        "airos-tui/Cargo.toml",
+        "crates/airos-tui-catalog/Cargo.toml", // (its own name)
+        "crates/airos-tui-sim/Cargo.toml",
+    ];
+    assert_eq!(takers, expected.map(PathBuf::from));
     Ok(())
 }
 

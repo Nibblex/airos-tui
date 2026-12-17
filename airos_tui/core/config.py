@@ -7,6 +7,15 @@ import math
 import os
 import re
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "DATA_DIR", "INT_RE", "IPV4_KEY_RE", "KEY_NAME_RE", "NETMASK_KEY_RE", "NET_RE", "PROTECTED_RE",
+    "ROUTE_MASK_RE", "V8_OFF_BY_DEFAULT", "V8_STRIP_RE", "WEB_IPV4_RE", "WIFI_RE", "Config",
+    "_cfg_def", "_find", "_fmt_countdown", "_freqs", "_has", "_indices", "_int", "_merge",
+    "_model_bool", "_next_index", "_on", "_v8_on", "gen3", "is_digits", "js_int_like", "js_number",
+    "js_parse_float", "js_parse_int", "js_round", "js_str", "js_to_fixed", "looks_like_cfg",
+    "port_kind", "web_ipv6_ok"]
+
 # The webs' "ipv4Address" pattern (Backbone.Validation), whole.
 WEB_IPV4_RE = re.compile(r"((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}"
                          r"(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])")

@@ -1,18 +1,31 @@
 //! `tr`, `n_`, `set_language` and `current_language` of the catalog API (C6; E01-REQ-22).
 //!
-//! The language is process-wide, so every test here holds `LANGUAGE` while it runs. A msgid
-//! with no Spanish entry goes through a variable: `rust/airos-tui/tests/catalog.rs` reads every
-//! literal passed to `tr(`, these tests' included.
+//! The language is process-wide, so every test here holds `LANGUAGE` while it runs. The catalog is
+//! too: `language` installs one of these tests' own, with the entries that they read. A msgid with
+//! no Spanish entry goes through a variable: `rust/airos-tui/tests/catalog.rs` reads every literal
+//! passed to `tr(`, these tests' included.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use airos_tui_core_i18n::port;
-use airos_tui_core_i18n::port::catalog::{Arg, current_language, n_, set_language, tr};
+use airos_tui_core_i18n::port::catalog::{Arg, current_language, install, n_, set_language, tr};
 
 static LANGUAGE: Mutex<()> = Mutex::new(());
 
+const CATALOG: &str = r#"{
+    "Querying the device…": "Consultando el equipo…",
+    "options": "opciones",
+    "Could not read the configuration ({path} → HTTP {status}).":
+        "No se pudo leer la configuración ({path} → HTTP {status}).",
+    "Invalid address: {target!r}": "Dirección no válida: {target!r}",
+    "Invalid port in {target!r}": "Puerto no válido en {target!r}",
+    "The firmware version was not recognized ({fw!r}).":
+        "No se reconoció la versión de firmware ({fw!r})."
+}"#;
+
 fn language(lang: &str) -> MutexGuard<'static, ()> {
     let guard = LANGUAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(install(CATALOG));
     set_language(lang);
     guard
 }

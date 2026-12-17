@@ -13,7 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::thread;
 
-use airos_tui_core_i18n::port::catalog::{Arg, detect_language_from, set_language, tr};
+use airos_tui_core_i18n::port::catalog::{Arg, detect_language_from, install, set_language, tr};
 use airos_tui_sim_data::port::pyrandom::Random;
 use airos_tui_sim_data::port::tables;
 
@@ -445,6 +445,7 @@ pub fn run(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
+    install(airos_tui_catalog::ES);
     set_language(detect_language_from(lang_arg(args), env));
     let parser = parser(prog, env("COLUMNS"));
     let a = match parser.parse_args(args) {

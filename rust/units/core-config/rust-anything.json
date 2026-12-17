@@ -1,0 +1,492 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/core/config.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-core-config",
+  "exports": [
+    {
+      "name": "web_ipv6_ok",
+      "file": "airos_tui/core/config.py",
+      "line": 24,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "looks_like_cfg",
+      "file": "airos_tui/core/config.py",
+      "line": 130,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_int",
+      "file": "airos_tui/core/config.py",
+      "line": 136,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_fmt_countdown",
+      "file": "airos_tui/core/config.py",
+      "line": 143,
+      "params": [
+        {
+          "name": "seconds",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_on",
+      "file": "airos_tui/core/config.py",
+      "line": 153,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_indices",
+      "file": "airos_tui/core/config.py",
+      "line": 157,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "prefix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_next_index",
+      "file": "airos_tui/core/config.py",
+      "line": 169,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "prefix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_has",
+      "file": "airos_tui/core/config.py",
+      "line": 183,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "prefix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_v8_on",
+      "file": "airos_tui/core/config.py",
+      "line": 208,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_cfg_def",
+      "file": "airos_tui/core/config.py",
+      "line": 220,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "default",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "gen3",
+      "file": "airos_tui/core/config.py",
+      "line": 226,
+      "params": [
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_freqs",
+      "file": "airos_tui/core/config.py",
+      "line": 231,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_model_bool",
+      "file": "airos_tui/core/config.py",
+      "line": 238,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "default",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_digits",
+      "file": "airos_tui/core/config.py",
+      "line": 245,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "js_round",
+      "file": "airos_tui/core/config.py",
+      "line": 251,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "js_to_fixed",
+      "file": "airos_tui/core/config.py",
+      "line": 256,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digits",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "js_parse_int",
+      "file": "airos_tui/core/config.py",
+      "line": 263,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "js_number",
+      "file": "airos_tui/core/config.py",
+      "line": 274,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "js_int_like",
+      "file": "airos_tui/core/config.py",
+      "line": 289,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "port_kind",
+      "file": "airos_tui/core/config.py",
+      "line": 295,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "js_parse_float",
+      "file": "airos_tui/core/config.py",
+      "line": 314,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "js_str",
+      "file": "airos_tui/core/config.py",
+      "line": 320,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Config",
+      "file": "airos_tui/core/config.py",
+      "line": 62,
+      "reason": "class: method `copy` returns an instance, public attribute `repeated` set by `__init__`, special method `__contains__`, special method `__len__`"
+    },
+    {
+      "name": "_find",
+      "file": "airos_tui/core/config.py",
+      "line": 162,
+      "reason": "takes `**kwargs`"
+    },
+    {
+      "name": "_merge",
+      "file": "airos_tui/core/config.py",
+      "line": 174,
+      "reason": "returns an instance of `Config`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/core-config/domain.py"
+  }
+}

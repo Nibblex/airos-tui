@@ -8,6 +8,14 @@ from ..core.i18n import N_, tr
 from ..core.config import Config, _find, _indices, _int, _next_index, _on, is_digits
 from ..core.validation import _is_netmask, Problem
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "HW_DEVNAME", "NET_MODES", "PPPOE_DEFAULTS", "_network", "_role_fix", "bridge_of",
+    "default_route", "describe_ip", "dhcp_fallback", "dhcp_server", "dns_servers", "ip_mode",
+    "lan_ifaces", "main_iface", "main_role", "net_iface", "net_ifaces", "net_mode", "net_problems",
+    "netmode_label", "parse_mask", "plan_dhcp", "plan_dns", "plan_lan", "plan_pppoe",
+    "plan_static", "ppp_index", "pppoe_limits", "pppoe_settings", "prefix_len", "shift_into"]
+
 # A hardware interface's name (eth0, ath0, wlan0…), not a VLAN's, a bridge's or a tunnel's.
 HW_DEVNAME = re.compile(r"(eth|ath|wlan)[0-9]+")
 

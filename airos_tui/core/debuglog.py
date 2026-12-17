@@ -11,6 +11,11 @@ import urllib.parse
 
 from .config import DATA_DIR
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "DEBUG_BODY", "DEBUG_FILE", "DEBUG_MAX", "HIDDEN", "_body", "_headers", "debug_request",
+    "debugging", "hide_secrets", "start_debug", "stop_debug"]
+
 DEBUG_FILE = os.path.join(DATA_DIR, "debug.log")
 DEBUG_BODY = 600                      # characters of each body it shows
 DEBUG_MAX = 20 * 1024 * 1024          # bytes: past this, it stops writing (and says so)

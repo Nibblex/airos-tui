@@ -43,3 +43,12 @@
 - rust-anything 6.1.0's bindings look an error's class up only in `sys.modules`: when a port raises a class of a standard-library module that is not loaded (`Err("struct.error: …")`), Python gets `ValueError`, and `diff` counts a difference. The next unit that raises such a class needs what `struct_error` does in `rust/units/sim-frames/src/port/frames.rs`: load the module where the error is made, only with `python-module`. Reason: the bug is rust-anything's, and it is reported upstream only with the maintainer's yes.
   reported: 2026-12-16, with the maintainer's yes — erkamyaman/rust-anything#2573. 6.2.0's source has the same lookup. Once a release fixes it and the units are refreshed on it, `struct_error`'s block can go.
 - E02's epic file (`tickets/epic-binary-and-discovery/epic-binary-and-discovery.md`) still says that it inherits "AD-21 (patched rust-anything)"; since 2026-12-16 it is the released 6.1.0, with no patches (AD-21's note). Reason: a ticket is the product owner's to correct.
+
+## Deferred from: code review of story-core-config-passes-gate-and-the-catalog-has-its-own-crate-plan (2026-12-17)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/tickets/story-core-config-passes-gate-and-the-catalog-has-its-own-crate-plan.md`
+  summary: `sim-data`'s `float_repr` writes another last digit than Python when two shortest texts are as near to the float; `core-config`'s does it right and can be copied.
+  evidence: run: `-1149636667324797.25` is `-1.1496366673247973e15` for Rust's `{:e}`, which `float_repr` reads, and `-1149636667324797.2` for Python 3.15.3. `airos-tui-sim` writes times and numbers with it (`tools.rs`, `argparse.rs`). It was there before this story, which must not change the simulator.
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/tickets/story-core-config-passes-gate-and-the-catalog-has-its-own-crate-plan.md`
+  summary: `tests/test_layers.py` checks `__all__` in the seven modules of E02's C15 only; the epics that port more units (E03, E05) should add their contracts, or the check should read the units from `rust/units/*/rust-anything.json`.
+  evidence: `bridge` leaves out a `_name` that `__all__` lacks with no message (AD-37), and the test's list comes from `contract.yaml` of E02, with exactly seven modules.

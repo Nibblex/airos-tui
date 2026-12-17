@@ -21,9 +21,14 @@ dependencies = [
 name = "airos-tui"
 version = "0.0.0"
 dependencies = [
+ "airos-tui-catalog",
  "airos-tui-sim",
  "serde_json",
 ]
+
+[[package]]
+name = "airos-tui-catalog"
+version = "0.0.0"
 
 [[package]]
 name = "airos-tui-core-i18n"
@@ -38,6 +43,7 @@ dependencies = [
 name = "airos-tui-sim"
 version = "0.0.0"
 dependencies = [
+ "airos-tui-catalog",
  "airos-tui-core-i18n",
  "airos-tui-sim-cfgfile",
  "airos-tui-sim-data",

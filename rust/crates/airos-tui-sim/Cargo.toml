@@ -9,6 +9,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The Spanish catalog, which cli.rs installs in core-i18n (AD-35).
+airos-tui-catalog = { path = "../airos-tui-catalog" }
 # The units, without their bindings: PyO3 stays out of the binary's linking (AD-3).
 airos-tui-core-i18n = { path = "../../units/core-i18n", default-features = false }
 airos-tui-sim-data = { path = "../../units/sim-data", default-features = false }

@@ -8,6 +8,11 @@ from typing import NamedTuple
 from .i18n import N_, tr
 from .config import Config, INT_RE, IPV4_KEY_RE, NETMASK_KEY_RE, ROUTE_MASK_RE, is_digits
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "QUICK_SETTINGS", "QUICK_WIRELESS", "SERVICE_PORTS", "Problem", "QuickSetting", "_is_netmask",
+    "_v_hostname", "_v_ssid", "validate_value"]
+
 # Services that clash if they share a port: port key -> status key.
 SERVICE_PORTS = {"httpd.port": "httpd.status", "httpd.https.port": "httpd.https.status",
                  "sshd.port": "sshd.status", "telnetd.port": "telnetd.status"}

@@ -25,6 +25,12 @@ from ..core.debuglog import debug_request, debugging
 from .limits import (Channel, DeviceLimits, parse_kv, parse_regdomain_v6, parse_regdomain_v8,
                      V6_CAPS_KEY)
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "FORM", "FW_UPLOAD_TIMEOUT", "SUPPORT_TIMEOUT", "USER_AGENT", "AirOS", "_bracket_ipv6",
+    "_elsewhere", "_json", "_short", "_v6_username_changeable", "parse_pppoe_v6", "parse_pppoe_v8",
+    "reachable", "setup_steps"]
+
 
 USER_AGENT = f"airos-tui/{__version__}"
 FORM = "application/x-www-form-urlencoded"

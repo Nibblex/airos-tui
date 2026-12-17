@@ -214,6 +214,7 @@ Local decisions go on from E01's AD-32. Each was checked against the Passable an
 - **Rule:** IF the unit exceeds 1,002 lines, THEN the builder stops and asks.
 - **Rule:** Each helper is compared with CPython in `tests/`, as `sim-data`'s are.
 - **Rule:** No JSON writer goes in: no module of `core/` or `device/` writes JSON. serde_json's `PrettyFormatter` writes `recent.json` (indent 1, in `airos-tui-io`) and the `--json` list (indent 2, in `airos-tui`) as the Python does. `auto-update.json`, in one line and in ASCII, is E08's.
+- **Note (2026-12-17, story 1):** the `[[size]]` is not signed. `core-config` passed gate with 735 lines, and the budget with no decision is 785: 3 times the 245 lines of `core/config.py`, its `__all__` included, plus 50. The maintainer decided to keep the normal budget, and is asked again when a later unit's helpers go over it. `max = 4` would now allow 1,030 lines; the 1,002 above is the figure they accepted.
 - **Why:** 856 lines measured, and about 90 more for the later units. A plain crate of helpers would count in every unit, and the simulator's unit would tie the program to it. The cost is about 400 repeated lines.
 
 ### AD-35 — The catalog lives in a crate, and the binaries install it

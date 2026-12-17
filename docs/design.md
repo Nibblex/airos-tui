@@ -437,6 +437,30 @@ maintainer's yes, in the change that brings it.
 
 Its own flags (`--journal`, `--control`, `--bind`, `--sim-passwords`) are not in the Python one.
 
+## Where the Rust program differs from the Python one
+
+The program is being ported module by module, in `rust/units/`. Each one answers as the Python on
+3.15.3, but for this list, which the maintainer accepted. Any other difference is a fault. A new one
+goes here, with the maintainer's yes, in the change that brings it.
+
+- **A value past 64 bits** becomes the nearest 64-bit integer, where Python keeps every digit: a
+  number in the configuration, in an answer of the device or in what the user types, as
+  `core/config.py` reads it (`_int`, `_freqs`, `js_parse_int`, `js_int_like`, `js_round`,
+  `_fmt_countdown`). The program goes on with that other number, but every check of a range answers
+  the same, and so does whether there is a number.
+- **The number N of a key past 64 bits** (`dhcpc.N.status`) is an error that names the key, in
+  `_indices`, `_find` and `_next_index`, and so is the next one when the last is the largest of 64
+  bits. Python goes on with it. Other keys are built from N: with the nearest one, the program would
+  read and write another entry.
+- **`js_to_fixed` with 23 digits or more** may differ in the last ones: a float does not hold 10^23
+  exactly, and Python counts with integers. No caller asks for more than 6.
+- **A value that is no configuration of texts**, where one is expected, gives an error of its own.
+  Python gives another one, or even answers: its helpers take any `dict`. The program only gives
+  them a `Config`.
+
+The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
+what the port does with them.
+
 ## The suites on the Rust simulator
 
 The suites (`tests/test_*.py`) and the e2e scenarios start the Python simulator unless

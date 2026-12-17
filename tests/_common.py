@@ -132,7 +132,8 @@ def _modules(name="airos_tui"):
 
 
 def _defined(path):
-    """The names a module defines at its top level (assignments, functions, classes)."""
+    """The names a module defines at its top level (assignments, functions, classes), but for
+    __all__, which more than one has."""
     out = set()
     for node in ast.parse(open(path, encoding="utf-8").read()).body:
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
@@ -140,7 +141,7 @@ def _defined(path):
         elif isinstance(node, (ast.Assign, ast.AnnAssign)):
             for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
                 out |= {n.id for n in ast.walk(target) if isinstance(n, ast.Name)}
-    return out
+    return out - {"__all__"}
 
 
 class Package:

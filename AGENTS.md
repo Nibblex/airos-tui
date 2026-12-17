@@ -22,6 +22,7 @@ Terminal UI that configures Ubiquiti airMAX antennas (airOS 8 and airOS 6) over 
 
 - CI (`.github/workflows/tests.yml`) runs the suites on Python 3.10 and the latest and, on the `rust-port` branch, the suites and the e2e scenarios against the Rust simulator (`AIROS_SIM=rust`): run single suites while iterating (`python3 tests/test_<name>.py`) and the full battery `python3 -u tests/run.py --e2e` (about 7 minutes; needs tmux and dialog) once at the end of each batch of changes.
 - After a change in `airos_simulator/` or `rust/`, run also what CI's `rust` job runs and the battery does not: `cargo test --workspace --locked` in `rust/`, `python3 rust/crates/airos-tui-sim/tests/golden/capture.py --check` and `python3 tests/compare_sims.py` (these two need Python 3.15).
+- Build, compare and gate a unit of `rust/units/` through `sh rust/unit.sh UNIT build diff gate`, never with `rust-anything` directly: it gives each unit a target folder of its own, as one unit's build can break another's in a shared one.
 - Do not edit the working tree while a battery runs: its suites and e2e scenarios import and launch it mid-run, and fail spuriously.
 - Run one battery at a time: two share ports, `/tmp/airos-tui-tests` and tmux, and one fails for the other.
 - `test_emu6`, `test_emu6_pages` and `test_emu8` skip themselves and pass when QEMU or their firmware is missing: the total counts them apart, and their lines say what is missing.
@@ -32,6 +33,7 @@ Terminal UI that configures Ubiquiti airMAX antennas (airOS 8 and airOS 6) over 
 
 - Write code, docstrings, comments, tests and planning documents in English, even when the conversation is in Spanish.
 - Route every user-facing string through `tr()` or `N_()` and add its Spanish text to `airos_tui/locales/es.json`; `tests/test_i18n.py` fails on a missing or unused entry. Rewrite that file with `json.dumps(..., indent=1, ensure_ascii=False)` plus a final newline, or the diff touches every line.
+- Keep the Rust's catalog, `rust/crates/airos-tui-catalog/locales/es.json`, with every entry of the Python's: `rust/airos-tui/tests/catalog.rs` fails if one is missing or differs. A text that only the Rust uses goes only there.
 - Order package imports by layer (core, device, screens), not alphabetically; isort is off on purpose (`ruff.toml`).
 - Tests are plain scripts using `check()` from `tests/_common.py`, not pytest.
 - In Rust comments, name the Python function that the code mirrors, not its line number: the lines move.

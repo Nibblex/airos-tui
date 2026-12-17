@@ -9,17 +9,19 @@
 # jobs are red also when a suite prints a FAIL and exits with 0, or checks nothing, and this one
 # when the binary is older than its sources.
 #
-# The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy
-# and tests of the workspace and of every unit crate (clippy also with each unit's Python
-# bindings), the replay of the airOS 8 recording (rust/app-cases/) against the Rust simulator and
-# against the Python one it was recorded from (AD-28), rust-anything's `build` and `diff` of every
-# unit crate against its recorded cases (needs the runner's python3), `map --check`, and that no
-# `enable` block of rust-anything is committed (AD-23). Its rust-anything is the released one that
+# The `rust` job checks the Rust port in rust/ on x86_64 and aarch64 (AD-32): formatting, clippy and
+# tests of the workspace and of every unit crate (clippy also with each unit's Python bindings), the
+# replay of the airOS 8 recording (rust/app-cases/) against the Rust simulator and against the
+# Python one it was recorded from (AD-28), rust-anything's `build` and `diff` of every unit crate
+# against its recorded cases, `map --check`, and that no `enable` block of rust-anything is
+# committed (AD-23). The units' tests and `diff` need the runner's python3. Each unit has a target
+# folder of its own (rust/unit.sh; E02's AD-33) of some 0.5 to 1.1 GB, so the job ends with one
+# before it starts the next, and says what each took. Its rust-anything is the released one that
 # rust/install-rust-anything.sh installs, downloaded at each run, with no cache; the job also sees
-# that installer refuse another commit and another sha256. It never runs `gate`, whose held-out
-# step draws from the clock (INV-2): the builder runs it locally. At its end, with the Python that
-# the Rust simulator reproduces (3.15.3, the goldens' own; the steps before run on the runner's),
-# it checks that the command line's goldens still match airos_simulator/cli.py, and sends the same
+# that installer refuse another commit and another sha256. It never runs `gate`, whose held-out step
+# draws from the clock (INV-2): the builder runs it locally. At its end, with the Python that the
+# Rust simulator reproduces (3.15.3, the goldens' own; the steps before run on the runner's), it
+# checks that the command line's goldens still match airos_simulator/cli.py, and sends the same
 # random requests to both simulators (tests/compare_sims.py): the same devices at every push, so a
 # red run is the change's doing. It is red too when the Rust one panics, when a page of either
 # version gives no 200 in the whole run, or when no device of one gives back a configuration it was
@@ -178,30 +180,24 @@ jobs:
           --airos 8 --port {port} --seed 1 --restart 0 --airview-period 0"
       - name: Replay it against the Python simulator (a change there that leaves it behind fails)
         run: rust-anything app replay .
-      - name: cargo fmt, clippy and test (each unit crate)
+      - name: Each unit crate, with a target folder of its own (fmt, clippy, test, then rust-anything's build and diff)
         working-directory: rust
+        env:
+          RUSTUP_TOOLCHAIN: ${{ env.RUST_CHANNEL }}  # (unit.sh runs outside rust/)
         run: |
           shopt -s nullglob
           for manifest in units/*/Cargo.toml; do
-            echo "::group::${manifest%/Cargo.toml}"
+            unit=${manifest%/Cargo.toml}
+            echo "::group::$unit"
             cargo fmt --manifest-path "$manifest" --check
             cargo clippy --manifest-path "$manifest" --all-targets --locked -- -D warnings
             # Its Python bindings too: rust-anything leaves their feature off by default.
             cargo clippy --manifest-path "$manifest" --all-targets --features python-module --locked -- -D warnings
             cargo test --manifest-path "$manifest" --locked
+            sh unit.sh "${unit#units/}" build diff
             echo "::endgroup::"
-          done
-      - name: rust-anything build and diff (each unit crate, against its recorded cases)
-        env:
-          RUSTUP_TOOLCHAIN: ${{ env.RUST_CHANNEL }}
-        run: |
-          shopt -s nullglob
-          for unit in rust/units/*/; do
-            unit=${unit%/}
-            echo "::group::$unit"
-            rust-anything build "$unit"
-            rust-anything diff "$unit"
-            echo "::endgroup::"
+            du -sh target units/*/target  # the workspace's, and only this unit's
+            rm -rf "$unit/target"
           done
       - name: rust-anything map --check
         run: rust-anything map --check

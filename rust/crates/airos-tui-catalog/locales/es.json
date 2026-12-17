@@ -1831,5 +1831,6 @@
  "%(prog)s: error: %(message)s\n": "%(prog)s: error: %(message)s\n",
  "ambiguous option: %(option)s could match %(matches)s": "ambiguous option: %(option)s could match %(matches)s",
  "ignored explicit argument %r": "ignored explicit argument %r",
- "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)": "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)"
+ "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)": "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)",
+ "The number in {key} is too big for this version.": "El número de {key} es demasiado grande para esta versión."
 }

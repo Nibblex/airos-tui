@@ -21,6 +21,21 @@ from ..core.debuglog import debug_request, debugging
 from .network import _network
 from .client import _json, setup_steps, _tls_context, USER_AGENT
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "ACTIVE_PORTS", "ACTIVE_RATE", "ACTIVE_WORKERS", "AIROS_FW_PREFIXES", "ARP_TABLE", "BROADCAST",
+    "CDP_MAC", "CDP_SNAP", "CONNECT_SECONDS", "DISCOVERY_PORT", "DISCOVERY_QUERY",
+    "DISCOVERY_WMODES", "ETH_P_802_2", "ETH_P_LLDP", "IP_PKTINFO", "LLDP_MACS", "MAX_SWEEP",
+    "NEIGHBOR_LISTEN", "PACKET_ADD_MEMBERSHIP", "PACKET_MR_MULTICAST", "PROTOCOL_NAMES",
+    "READ_SECONDS", "SETUP_MARK", "SOL_PACKET", "_active_entry", "_airos6_mac", "_https_port",
+    "_in_range", "_ip_key", "_local_for", "_local_iface_for", "_setup_warning", "active_scan",
+    "airos_only", "airos_version", "discover", "discovery_host", "discovery_json",
+    "discovery_line", "discovery_table", "format_discovered", "is_airos", "listen_neighbors",
+    "local_ipv4", "merge_active", "merge_neighbors", "neighbor_sockets", "norm_mac", "parse_cdp",
+    "parse_discovery", "parse_lldp", "parse_neighbor_frame", "parse_ports", "probe_plan",
+    "protocols_label", "query_plan", "read_arp", "scan_addresses", "scan_ranges", "setup_legend",
+    "target_problem", "target_range"]
+
 
 DISCOVERY_PORT = 10001
 

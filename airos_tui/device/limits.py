@@ -12,6 +12,12 @@ from ..core.config import Config, _freqs, _int, INT_RE, is_digits
 from ..core.validation import Problem, SERVICE_PORTS
 from .network import net_problems
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "FCC_COUNTRIES", "GENERIC_TX_RANGE", "LICENSED_CC", "SYSTEM_PORTS", "V6_CAPS_KEY", "Channel",
+    "DeviceLimits", "_sample", "board_antennas", "check_config", "new_problems", "parse_kv",
+    "parse_regdomain_v6", "parse_regdomain_v8", "v6_active_antenna"]
+
 
 # Generic power range when the device limits cannot be read.
 GENERIC_TX_RANGE = (-10, 40)

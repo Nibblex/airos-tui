@@ -1,13 +1,15 @@
 """Tests of the package's layers: core/ → device/ → screens/ → the root (cli.py), each module
-importing only its own layer or earlier ones (AGENTS.md), and the version, set in
-core/version.py and re-exported by the root as publish.yml reads it."""
+importing only its own layer or earlier ones (AGENTS.md), the names that the modules of the Rust
+port's E02 list in __all__, and the version, set in core/version.py and re-exported by the root as
+publish.yml reads it."""
 import ast
 import importlib
 import os
+import re
 import subprocess
 import sys
 
-from _common import check, fails, PACKAGE, ROOT, SOURCES, suite  # noqa: E402
+from _common import _defined, check, fails, PACKAGE, ROOT, SOURCES, suite  # noqa: E402
 T, S, XDG = suite("layers")
 
 LAYERS = {"core": 0, "device": 1, "screens": 2}
@@ -86,6 +88,58 @@ check("and lets device/ import core/ and device/",
 cli = os.path.join(PACKAGE, "cli.py")
 check("cli.py imports core/, device/ and screens/ (what it sees is not empty)",
       {layer(mod) for _, mod in imported(cli)} == {0, 1, 2})
+
+print("=== __all__: the public names, and the _names of the Rust port's contract (E02's C15) ===")
+# rust-anything's `bridge` leaves out a _name that __all__ does not have, and says nothing. The
+# contract is read, not copied here, so that it cannot change without its module.
+CONTRACT = os.path.join(ROOT, "_bmad-output", "initiative-rust-port", "tickets",
+                        "epic-binary-and-discovery", "arch-epic-binary-and-discovery",
+                        "contract.yaml")
+PORTED = {os.path.join(PACKAGE, *module.split("/")): set(re.findall(r"\w+", names))
+          for module, names in re.findall(r"^ +((?:core|device)/\w+\.py): \[([^]]*)\]",
+                                          open(CONTRACT, encoding="utf-8").read(), re.M)}
+
+
+def misnamed(path, given):
+    """What is wrong in the module's __all__, given the _names that the contract has for it."""
+    wanted = {name for name in _defined(path) if not name.startswith("_")} | given
+    body = ast.parse(open(path, encoding="utf-8").read()).body
+    listed = [ast.literal_eval(node.value) for node in body if isinstance(node, ast.Assign)
+              and [t.id for t in node.targets if isinstance(t, ast.Name)] == ["__all__"]]
+    if len(listed) != 1:
+        return [f"{len(listed)} __all__"]
+    names = listed[0]
+    twice = {name for name in names if names.count(name) > 1}
+    return ([f"{name} is not in it" for name in sorted(wanted - set(names))]
+            + [f"{name} is neither public nor in the contract" for name in names
+               if name not in wanted]
+            + [f"{name} is there twice" for name in sorted(twice)]
+            + [f"{name} is not in the module" for name in sorted(given - _defined(path))])
+
+
+check("the contract has seven modules, each with its _names", len(PORTED) == 7
+      and all(PORTED.values()), str(PORTED))
+for path, given in PORTED.items():
+    problems = misnamed(path, given)
+    check(f"{os.path.relpath(path, PACKAGE)}: its public names and its {len(given)} of the "
+          "contract", not problems, "; ".join(problems))
+
+# (the check itself, on a copy of a module)
+config = os.path.join(PACKAGE, "core", "config.py")
+text, copy = open(config, encoding="utf-8").read(), os.path.join(XDG, "config.py")
+os.makedirs(XDG, exist_ok=True)
+for what, old, new, said in [
+        ("a public name that it lacks", '"js_round", ', "", "js_round is not in it"),
+        ("a name of the contract that it lacks", '"_find", ', "", "_find is not in it"),
+        ("a _name that the contract lacks", '"_find", ', '"_find", "_other", ',
+         "_other is neither public nor in the contract"),
+        ("a name of the contract that the module lacks", "def _find(", "def _found(",
+         "_find is not in the module"),
+        ("no __all__", "__all__ = [", "names = [", "0 __all__")]:
+    with open(copy, "w", encoding="utf-8") as f:
+        f.write(text.replace(old, new))
+    problems = misnamed(copy, PORTED.get(config, set()))
+    check(f"it sees {what}", text.count(old) == 1 and problems == [said], "; ".join(problems))
 
 print("=== the version: set in core/version.py, re-exported by the root ===")
 version = importlib.import_module("airos_tui.core.version")

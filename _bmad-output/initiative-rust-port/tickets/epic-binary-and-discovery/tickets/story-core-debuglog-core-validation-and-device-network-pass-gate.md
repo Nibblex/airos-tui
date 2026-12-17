@@ -72,3 +72,4 @@ Verify: `rust-anything gate` passes on the three units, and the recording of `de
 - Why REQ-13.1 is its own line: the design recorded real `Config` objects and the original was handed another `dict`, so a router's `net_mode` was kept as `bridge`, with no message.
 - With a `domain`, the design's trial of `device-network` went from 36 % to 78 % of coverage, and no case was a text of CPython's own.
 - `validate_value` returns eight texts of the catalog: it passes gate's `runtime` only because story 1 takes the catalog out of the units.
+- Story 1 signed no [[size]] for core-config: it passed gate with 735 lines and its budget is 785 (3 x 245 + 50). Helpers that this story adds to its src/port/py.rs (tuples, sets and bytes are not read yet) count there: over 785, stop and ask the maintainer. After any change there, gate core-config again before the units on top of it.

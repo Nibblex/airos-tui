@@ -4,8 +4,8 @@
 //! model) and choosing them as it does, with `LLDP_TRUE`.
 //!
 //! The recording holds frames of the same shape with other values: these ones are spelled in
-//! `sim-data`'s `tables.rs`, and the IPs in the catalog, which `gate`'s `literals` and `runtime`
-//! read through the path dependencies. Without `python3` this test fails.
+//! `sim-data`'s `tables.rs`, which `gate`'s `literals` and `runtime` read through the path
+//! dependency. Without `python3` this test fails.
 
 mod common;
 

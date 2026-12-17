@@ -25,7 +25,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
-CATALOG = os.path.join(ROOT, "rust", "units", "core-i18n", "locales", "es.json")
+CATALOG = os.path.join(ROOT, "rust", "crates", "airos-tui-catalog", "locales", "es.json")
 OUT = os.path.join(HERE, "cli.json")
 
 RUNNER = r'''
