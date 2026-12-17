@@ -3,7 +3,7 @@ title: 'The tests fail when they prove nothing'
 type: chore
 ticket: '18'
 created: '2026-12-16'
-status: built
+status: done
 baseline_revision: '30ee0294f25a1443d8f9cf4c3ad38766cf0c5c90'
 route: full
 route_source: auto
@@ -151,6 +151,7 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/ticke
 - fmt, clippy and the 143 tests pass, and `journal` with each request 5.5 s late; `capture.py --check`, as the goldens; `test_harness` and `test_compare_sims` on 3.15 and 3.10. The 98 and 16 planted faults again, all seen; and 10 more of the orchestrator's, which found O1 of the review. One still passes, and cannot happen: that `learn` takes a configuration from an answer that is no 200.
 - Two runs of the crate's tests at once fail each other with "Address already in use": they share their ports, as two batteries do.
 - **Older than this story, left as it is:** with a long `AIROS_TEST_WORK` (57 characters for its e2e folder) the `maintenance` scenario fails, also at `30ee029`: its 40 backspaces do not clear the whole path that the program proposes. With the usual folder, and CI's, it passes.
+- Commit `2302edc`, pushed to `rust-port` with the maintainer's yes (with `30ee029`). CI run 49965255561, green in its five jobs. In `rust`, on both architectures: the binary named, 43 of 43 and 14 of 14 pages, 73 and 21 devices that gave back a configuration, 13,009 requests with no difference and the uConsole's digest (245 s on x86_64, 249 s on aarch64), and exit 1 with another password. `suites-rust-sim` 2332 OK, 0 FAIL, 6 cases skipped; `suites` 2216 OK each, on 3.10 and the latest.
 
 ## Plan Change Log
 
