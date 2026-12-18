@@ -3,7 +3,7 @@ title: 'airos-tui-io keeps the Data folder and the debug log as the Python does'
 type: feature
 ticket: '5'
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: '8b040360eb3a8bb469fe486b33f698c12a05ef84'
 route: full
 route_source: auto
@@ -117,6 +117,7 @@ Read on 2026-12-18 **[read]**, or run **[run]**.
   - The live tests passed on Python 3.15.3, 3.12 and 3.10.
   - `forget_devices` is not ported: nothing here asks for it, and E03's connection screen will.
 - **Orchestrator (2026-12-18, with the charger):** fmt; clippy of the workspace; `cargo test --workspace --locked`, 162 tests in 28 binaries (it was 144 in 20); `capture.py --check`, 103 cases and 24 defaults; `compare_sims.py`, 13,009 requests to 200 devices, no difference, the digest of always; `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2419 OK, 0 FAIL, 6 skipped; the `grep` (nothing); the real Data folder with the same files, modes, sizes and times. After the review's patches (a comment in `clock.rs` and documents), again fmt, clippy of the workspace, the crate's 18 tests and `test_layers.py`. The simulator's binary is the same one, so the goldens, `compare_sims.py` and the battery were not run again.
+- Commit `5534e84`, pushed to `rust-port` with the maintainer's yes (with `8b04036`). CI run 50368296931, green in its five jobs: in `rust`, on both architectures, the crate's tests, the live ones too; `suites-rust-sim` 2350 OK, 0 FAIL, 6 cases skipped.
 
 ## Plan Change Log
 
