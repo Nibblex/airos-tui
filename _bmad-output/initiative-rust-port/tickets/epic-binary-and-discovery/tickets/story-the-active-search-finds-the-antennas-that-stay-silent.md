@@ -80,3 +80,4 @@ Verify: `airos-tui --active-scan --target 127.0.0.20 --ports 8080` lists the sim
 - The ARP case keeps the Python simulator, at 10.77.0.5, which the Rust one refuses (AD-40).
 - Story 7 adds `tests/compare_programs.py`, which gains the cases of this story.
 - A known difference with the Python: it opens a web with TLS 1.0, and this version names its address instead (AD-39).
+- From 2.4: _Pacer, _get, _identify, _probe_port and _probe_host stayed in the Python, for airos-tui-io; device-discovery gives _https_port, airos6_mac (the Set-Cookie values and the first Location, or ''), _active_entry, merge_active, scan_addresses and hosts() of a Network.
