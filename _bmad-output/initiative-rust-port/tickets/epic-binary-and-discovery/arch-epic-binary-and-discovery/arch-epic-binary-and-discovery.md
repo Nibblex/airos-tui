@@ -277,6 +277,8 @@ Local decisions go on from E01's AD-32. Each was checked against the Passable an
 
 - **Rule:** `AirOS::probe` remembers an unsupported TLS. IF the web over HTTP does not answer either, or only sends to that HTTPS, THEN the error is the first text of the table below. With `https://` typed, it is the error at once, with no request over HTTP, as in the Python.
 - **Rule:** In that text, `{url}` is `http://` and the host, without the port typed.
+- **Rule:** IF the port of the unsupported TLS also answers in the clear, as a web that wants TLS may with a 400, THEN it is that error too, and no web over HTTP (the maintainer, 2026-12-18).
+- **Rule:** Any request of `AirOS::raw` that fails with an unsupported TLS gives that text, not only `probe` (the maintainer's decision of 2026-12-18). `probe` goes where an HTTP sends without asking there, as the Python does: with `http://` typed, or with a redirect to another port, it is the next request that finds the old TLS.
 - **Rule:** The active search tells the addresses with an unsupported TLS in one note after its list, without those that the list already shows. The note does not call them antennas: nobody can tell.
 
 | Text (msgid) | Spanish |
@@ -358,7 +360,6 @@ New dependencies of the released program, read on crates.io on 2026-12-17:
 |---|---|---|
 | rustls | 0.23.49, with `ring`, `std`, `tls12` and no default features | TLS (AD-13, AD-39) |
 | ring | 0.17.14 | rustls's provider |
-| httparse | 1.10.1 | Response heads (AD-14) |
 | nix | 0.32.0 | `IP_PKTINFO`, `getifaddrs`, the packet sockets' groups and reads (AD-40) |
 | rustix | 1.1.6 | Opens the packet sockets with their protocols (AD-40) |
 | signal-hook | 0.3.18 | Ctrl+C as a flag (AD-41); crossterm 0.29 takes the same one in E03 |

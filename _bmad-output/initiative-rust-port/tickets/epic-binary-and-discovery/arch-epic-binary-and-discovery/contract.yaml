@@ -6,8 +6,8 @@ schema: airos-tui/io-contracts@1
 http_transport:                     # C8 / AD-38: airos-tui-io's `http` module
   consumers: ["AirOS (C9)", "the active search", "E08 (the Ubiquiti client)"]
   request:
-    method: "GET or POST"
-    target: "host, port, and whether it goes over TLS"
+    method: "GET or POST, an enum: no other text reaches the wire. E08 adds its own"
+    target: "host, port, and whether it goes over TLS, which checks no certificate: for an antenna. E08 adds another for Ubiquiti's servers"
     path: "as it is sent, query included"
     host_default_port: "the port that the Host header leaves out: AirOS gives its scheme's (443 or 80); the active search always gives 80, so it sends `Host: IP:443` over HTTPS"
     headers: "ordered pairs; a name already there, in any case, gets its new value in its place"
@@ -15,7 +15,7 @@ http_transport:                     # C8 / AD-38: airos-tui-io's `http` module
     connect_timeout: "seconds to connect"
     read_timeout: "seconds for each read or write, not for the whole answer"
     body_limit: "the most bytes of the answer's body to read, or no limit (the active search: 65536)"
-    stream: "a connection already open, or none"
+    stream: "a connection already open, or none. The request takes it, and closes it at the end"
   headers_sent: [Host, "Accept-Encoding: identity", "Content-Length (with a body, and in every POST)", "the caller's, in its order"]
   user_agent: "`airos-tui/<version>`, made by airos-tui from its own package version and passed to AirOS::new and to the active search; airos-tui-io never reads its own"
   callers_headers:
@@ -24,24 +24,28 @@ http_transport:                     # C8 / AD-38: airos-tui-io's `http` module
   answer: {status: integer, headers: "ordered pairs, repeated ones kept; looked up without case", body: bytes}
   body_ends: "at Content-Length, at the last chunk, or at the end of the stream with neither; only then is an end with no close_notify normal. With a body_limit, a body shorter than its Content-Length is given as it came"
   never: [follows a redirect toward an antenna, reuses a connection, sends a header that the caller did not give beyond headers_sent]
+  failure:                          # what a request with no answer gives; each caller words it
+    error: "one of `errors`"
+    reason: "the text of the Python's exception (the `repr()` of `http.client`'s, the system's of an OSError), or rustls's"
+    source: "Wire (the connection, or what came through it); Tls (an `ssl.SSLError`); Caller (a `ValueError`: a header that cannot be sent)"
   errors:
     Refused: "the connection was refused"
     Unreachable: "EHOSTUNREACH, ENETUNREACH, EHOSTDOWN"
     Timeout: "no connection, or no byte, in time (TimedOut and WouldBlock)"
     UnsupportedTls: "rustls AlertReceived or PeerIncompatible during the handshake"
     NotTls: "rustls InvalidMessage during the handshake"
-    BadAnswer: "what came is no HTTP, a chunked body was cut, or a body with no limit ended before its Content-Length"
-    InvalidAddress: "the host is no valid name or address: the Python's `Invalid address: {target!r}`"
+    BadAnswer: "what came is no HTTP, a chunked body was cut, or a body with no limit ended before its Content-Length. Also a path that cannot be sent (a space or a control character), as the Python's InvalidURL"
+    InvalidAddress: "the host is no valid name or address: the Python's `Invalid address: {target!r}`. Also a path that is not ASCII or a header that is not Latin-1, as the Python's UnicodeError"
     Unresolved: "a valid name that does not resolve, with the system's text: the Python's `Could not connect to {host}:{port} ({reason}).`"
     Other: "any other failure, with the system's or rustls's text"
-  debug_log: "every request, with its answer or its error, when --debug is on"
+  debug_log: "not here: each caller writes its own exchanges, with the answer or with its own words for the failure, when --debug is on"
 
 airos_client:                       # C9: airos-tui-io's AirOS
   consumers: ["E03 (connect, login)", "E04 to E08 (each page's requests)"]
   built_in_E02:
     new: "target text, user, password, user_agent, optional scheme, timeout (12 s): parses the address as AirOS.__init__ does, with its errors and texts"
-    raw: "one request with the client's cookies and CSRF token, or without them (`auth=false`); keeps the cookies of the answer, as AirOS._raw"
-    probe: "which scheme and port answer (GET /, 6 s, HTTPS first), as _detect_scheme; sets `http_fallback`; an unsupported TLS ends as AD-39 says"
+    raw: "one request with the client's cookies and CSRF token, or without them (`auth=false`); keeps the cookies of the answer, as AirOS._raw. It words a `failure` as _raw does (Io; Bug when its source is Caller), but for an UnsupportedTls, which is AD-39's text, and writes each exchange to the debug log"
+    probe: "which scheme and port answer (GET /, 6 s, HTTPS first), as _detect_scheme; sets `http_fallback`; an unsupported TLS ends as AD-39 says, also when its own port answers in the clear. After an error, the scheme and the port are those of the address again"
     base: "scheme://host[:port], brackets for IPv6, the default port left out"
   state: [cookies, csrf, scheme, port, http_fallback, notes]
   one_at_a_time: "one lock a client; `raw` does not take it, the calls that may log in again do (E03)"

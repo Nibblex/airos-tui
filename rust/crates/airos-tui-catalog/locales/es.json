@@ -1832,5 +1832,6 @@
  "ambiguous option: %(option)s could match %(matches)s": "ambiguous option: %(option)s could match %(matches)s",
  "ignored explicit argument %r": "ignored explicit argument %r",
  "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)": "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)",
- "The number in {key} is too big for this version.": "El número de {key} es demasiado grande para esta versión."
+ "The number in {key} is too big for this version.": "El número de {key} es demasiado grande para esta versión.",
+ "{host} answers over HTTPS with a TLS that this version does not support. Turn on its web over HTTP and connect to {url}, or use airos-tui 2.x (the Python version, on PyPI).": "{host} responde por HTTPS con un TLS que esta versión no admite. Activa su web por HTTP y conéctate a {url}, o usa airos-tui 2.x (la versión en Python, en PyPI)."
 }

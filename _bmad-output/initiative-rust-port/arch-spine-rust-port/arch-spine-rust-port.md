@@ -260,12 +260,12 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 ### AD-14 — HTTP: one client of our own
 - **Binds:** E02 to E09
 - **Prevents:** headers, cookies or redirects that differ from the Python's `http.client`, and a second HTTP stack.
-- **Rule:** `airos-tui-io` holds one HTTP/1.1 client on `std::net::TcpStream` and rustls, with `httparse` for response heads.
+- **Rule:** `airos-tui-io` holds one HTTP/1.1 client on `std::net::TcpStream` and rustls. It reads a response's head with a reader of its own, line by line as the Python's `http.client`, and not with `httparse` (changed on 2026-12-18).
 - **Rule:** Toward an antenna, the client opens one connection per request and follows no redirect. It keeps its own cookies.
 - **Rule:** Toward an antenna, the client sends the Python's headers in the Python's order: `Host`, `Accept-Encoding: identity`, `Content-Length` (on a POST, or on any request with a body), `User-Agent`, `Accept`, `Connection: close`, `Origin` and `Referer` (on a POST), `Cookie`, `X-CSRF-ID`, then the caller's headers. A caller's header with a name already present replaces that value in place.
 - **Rule:** Toward Ubiquiti, the client follows redirects as `urllib` does. Only a flow that the user started calls Ubiquiti (INV-8).
 - **Rule:** Every exchange goes through the debug log's redaction (convention "Logging and secrets").
-- **Why:** the Python's client has this shape. ureq would need its pool, redirects and default headers turned off, and adds size.
+- **Why:** the Python's client has this shape. ureq would need its pool, redirects and default headers turned off, and adds size. With every tolerance on, `httparse` differed from the Python in eight of 48 answers (run in E02's story 6).
 
 ### AD-15 — Interface: ratatui on crossterm (OQ-2)
 - **Binds:** E03 to E09
@@ -358,7 +358,6 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 | rustls | 0.23.49 | TLS 1.2 and 1.3, ring provider (AD-13), deprecated since 0.23.48 for lack of post-quantum algorithms (E02's AD-39) |
 | ring | 0.17.14 | Crypto provider for rustls; random numbers (multipart boundaries) |
 | webpki-roots | 1.0.12 | Roots for Ubiquiti's servers (AD-13), from E08 |
-| httparse | 1.10.1 | HTTP response heads in the client (AD-14); the simulator reads its requests with its own `http.rs`, as `http.server` does |
 | ratatui | 0.30.2 | Interface (AD-15) |
 | crossterm | 0.29.0 | Terminal backend (AD-15) |
 | unicode-width | 0.2.3 | Text width on screen |

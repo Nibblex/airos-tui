@@ -448,7 +448,8 @@ goes here, with the maintainer's yes, in the change that brings it.
   `core/config.py` reads it (`_int`, `_freqs`, `js_parse_int`, `js_int_like`, `js_round`,
   `_fmt_countdown`), and the numbers that `device/limits.py` reads itself: a channel's
   frequencies, width and flags, and `_sample`'s values. The program goes on with that other number,
-  but every check of a range answers the same, and so does whether there is a number.
+  but every check of a range answers the same, and so does whether there is a number. The error of
+  a body cut before a `Content-Length` past 64 bits says another number of missing bytes.
 - **JSON nested past 1,000 levels** (`_json`, what an antenna answers): the program raises
   `RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode
   string` (`object` for an object), the limit and the text of Python up to 3.13. Python 3.15.3
@@ -483,6 +484,30 @@ goes here, with the maintainer's yes, in the change that brings it.
   `pppoe_settings` make, the request's own headers and body, the board that `board_info` reads,
   the devices that discovery's own parsers and merges make, the interfaces that `local_ipv4`
   lists.
+- **The reason of a TLS error** (`TLS error with {host}: …`) is rustls's, such as `received corrupt
+  message of type InvalidContentType` where OpenSSL says `WRONG_VERSION_NUMBER`.
+- **The time limit of a request**, over HTTP, counts for each write, where Python's counts for the
+  whole sending: a slow upload that goes on is not cut.
+- **The signature of the TLS handshake** is not checked. OpenSSL checks it, also with Python's
+  `CERT_NONE`, but rustls's checks refuse RSA 1024 (E02's AD-39). Neither checks the certificate.
+- **An antenna with an old TLS**: the program speaks TLS 1.2 and 1.3 only, with ECDHE and an AEAD
+  cipher. Python also opens a web with TLS 1.0 or 1.1, or whose TLS 1.2 has only RSA key exchange,
+  DHE or CBC. The program says that it does not support that TLS, and offers the antenna's address
+  over HTTP, unless its web answers there by itself (`AirOS::probe`). What the port of that TLS
+  answers in the clear is no web over HTTP.
+- **A search for the web that fails** (`probe`) leaves the protocol and the port of the address, so
+  that it can be asked again. Python keeps the last ones that it tried, and would then ask HTTP
+  alone.
+- **The name in the TLS handshake (SNI)** is missing when rustls takes the host for no name: an
+  address in its short form (`127.1`), one with a zone (`fe80::1%eth0`), a name with a label that
+  starts or ends with a hyphen (`-a`, `a-`), one whose last label is a number (`torre.5`). Python
+  sends those too. rustls leaves out a final dot (`antena.` goes as `antena`), which Python sends.
+  Neither sends an IP address.
+- **A host that is not ASCII** is turned into the name that Python gives it (IDNA 2003, which makes
+  `ss` of `ß` and `σ` of `ς`) when its letters are Latin (up to U+02AF, U+1E00 to U+1EFF, `ⱥ` and
+  `ⱦ`), Greek or Cyrillic (U+0370 to U+052F) and IDNA leaves them as they are. Any other gives
+  `Invalid address`, where Python goes on: the 37 letters of those blocks that IDNA changes, such as
+  `ª`, `ŀ` and `ϐ`, a combining mark, or another script.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers

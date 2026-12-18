@@ -5,12 +5,18 @@
 //!   the report of a panic (`last-error.txt`).
 //! - `error`, the one error type and how a unit's error becomes one (C10).
 //! - `clock`, the clock and the stop flag of what takes time (C11).
+//! - `http`, one request to a web (C8), with `tls`, the TLS toward an antenna, and `idna`, the name
+//!   of a host as the network takes it; on them, `airos`, the client of an antenna (C9).
 
 #![forbid(unsafe_code)]
 
+pub mod airos;
 pub mod clock;
 pub mod data;
 pub mod debug;
 pub mod error;
+pub mod http;
+pub mod idna;
 pub mod panic;
 pub mod recent;
+mod tls;
