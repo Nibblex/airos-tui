@@ -3,7 +3,7 @@ title: 'core-debuglog, core-validation and device-network pass gate'
 type: feature
 ticket: '2'
 created: '2026-12-17'
-status: built
+status: done
 baseline_revision: 'd9aec3cfd329e7ff3963a871843ea2dd7a40c104'
 route: full
 route_source: auto
@@ -113,6 +113,7 @@ Tried on 2026-12-17 in a scratch clone of `d9aec3c`: `/var/tmp/airos-tui-story2-
   - **`device-network`'s first gate failed on `literals` alone** (in `audit.jsonl`): the port wrote whole the ten messages that `network.py` writes in pieces, one a line, and gate took eight of them for recorded values that the original never spells out. They are now `concat!` of the Python's own pieces, tried first in a scratch copy, and `literals` notes two (no placeholders) and passes, as `core-config`'s two. `rust/airos-tui/tests/catalog.rs` reads a `concat!` of literals as a msgid; a typo planted in one piece fails it.
   - **The rest:** the workspace's fmt, clippy and 144 tests; `map --check`; `test_layers.py`; the Data folder untouched (same files and times); `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2419 OK, 0 FAIL, 6 skipped.
   - **The charger was pulled after `core-config`'s gate; the maintainer said to go on without it** for this story's gates and battery (from 86 % to 79 %).
+- Commit `8d62cd5`, pushed to `rust-port` with the maintainer's yes (with `d9aec3c`). CI run 50187531892, green in its five jobs. In `rust`, on both architectures: one unit's `target/` at a time (425 to 602 MB), every case of the seven units (247, 594, 694, 689, 4,400, 830, 1,202 and 5,800), 402 of 402 on both simulators, 13,009 random requests with the digest of always. `suites-rust-sim` 2350 OK, 0 FAIL, 6 cases skipped.
 
 ## Plan Change Log
 
