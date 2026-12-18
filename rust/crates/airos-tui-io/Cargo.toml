@@ -1,0 +1,26 @@
+[package]
+name = "airos-tui-io"
+version = "0.0.0"
+description = "What airos-tui reads and writes outside itself: its Data folder, its debug log, its errors and its clock (E02: AD-38 to AD-44)"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The units, without their bindings: PyO3 stays out of the binary's linking (AD-3).
+# The Data folder's path and Python's helpers (AD-34, AD-44).
+airos-tui-core-config = { path = "../../units/core-config", default-features = false }
+# The debug log's text, without its secrets (AD-44).
+airos-tui-core-debuglog = { path = "../../units/core-debuglog", default-features = false }
+# `json.loads`, which reads recent.json.
+airos-tui-device-client = { path = "../../units/device-client", default-features = false }
+# Local time in the system's zone, with no bundled database (AD-31).
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-zoneinfo"] }
+# recent.json, written as `json.dump` with an indent of one space (AD-34).
+serde = "1"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+
+[lints]
+workspace = true

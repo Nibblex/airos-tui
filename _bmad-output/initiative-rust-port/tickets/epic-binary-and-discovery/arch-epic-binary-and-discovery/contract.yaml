@@ -54,10 +54,11 @@ errors:                             # C10: airos-tui-io's error enum
     Auth: "message; detail: what the device said, or empty"
     SetupRefused: "message"
     Io: "message; the C8 error behind it"
+    Bug: "class; message: a slip of this program, which E03 reports as the Python reports an unexpected error (`KeyError: 'n'`)"
   from_unit: >-
     one function maps a unit's `Err("<class>: <message>")`: airos_tui.core.errors.AirOSError, AuthError
     and SetupRefused to their variants, ValueError to AirOS with its message, and any other class to
-    a bug: an error that names the class
+    Bug, which names the class
   not_here: [SessionEnded, SwitchDevice]   # what the interface does next, not an error (E03)
 
 clock_and_stop:                     # C11

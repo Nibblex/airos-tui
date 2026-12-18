@@ -454,9 +454,18 @@ goes here, with the maintainer's yes, in the change that brings it.
   string` (`object` for an object), the limit and the text of Python up to 3.13. Python 3.15.3
   decodes as deep as its C stack allows (50,000 levels here), and then raises with another text.
   Dropping a deeper value recurses, and could overflow the 2 MiB stack of a thread, such as the
-  discovery's workers that decode what any device of the network answers.
+  discovery's workers that decode what any device of the network answers. A `recent.json` nested
+  that deep gives no recent devices, as a file that cannot be read; Python decodes it as far as its
+  stack allows, and past that `recent_devices` ends the program with its `RecursionError`.
 - **An escaped lone surrogate in JSON** (`"\ud800"`) becomes U+FFFD, which a Rust text holds in its
   place; Python keeps the surrogate.
+- **`last-error.txt`** holds when, in which thread and where the program panicked, and the panic's
+  message, not a Python traceback. One that was there with another mode is set to 0600, which Python
+  does not do: it gives that mode only to a file that it creates.
+- **The Data folder that the program creates** is 0700 whatever made it and whatever the umask.
+  Python leaves the default mode when a backup is the first thing that it saves there
+  (`_write_backup`), and an umask that takes bits from the user takes them from its folders too. A
+  folder that is already there keeps its mode in both, but for `backups/`, which both set to 0700.
 - **The number N of a key past 64 bits** (`dhcpc.N.status`) is an error that names the key, in
   `_indices`, `_find` and `_next_index`, and so is the next one when the last is the largest of 64
   bits. Python goes on with it. Other keys are built from N: with the nearest one, the program would

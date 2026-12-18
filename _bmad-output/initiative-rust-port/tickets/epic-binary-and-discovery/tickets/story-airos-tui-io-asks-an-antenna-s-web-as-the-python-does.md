@@ -79,3 +79,4 @@ Verify: `cargo test -p airos-tui-io` passes against the simulator over HTTP and 
 - rustls marked its `ring` provider as deprecated in 0.23.48: one `#[expect(deprecated)]`, in one function (AD-39).
 - OpenSSL makes the front's certificates at each run, in the test's temporary folder: no key is committed (INV-4).
 - From 2.3: device-client depends on core-config and core-i18n only, so airos-tui-io takes device-limits and core-debuglog itself for AirOS. client.py's USER_AGENT, FORM, SUPPORT_TIMEOUT and FW_UPLOAD_TIMEOUT were not ported in 2.3 and go with AirOS (USER_AGENT made by airos-tui from its version, AD-38).
+- From 2.5: airos-tui-io has C8's names as error::Transport (BadAnswer, InvalidAddress, Unresolved and Other carry a text) inside Error::Io, Error::from_unit for a unit's Err, and debug::request(&Exchange), whose bodies are bytes and whose headers are ordered pairs: the HTTP client calls it for each exchange when debug::debugging().

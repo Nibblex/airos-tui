@@ -64,3 +64,9 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/tickets/story-device-limits-and-device-client-pass-gate-and-confirm-the-de-plan.md`
   summary: `rust/RULES.md` should say that gate's `literals` reads the literals of every path dependency, gated ones too (only `size` leaves a gated one out), so a unit's domain keeps out the recorded values that its dependencies write and its own module only imports; and that a Python `\b` before a word char is written, without lookbehind, as a class with `Pattern`'s `\w` (`[^>\w]id=`), as `device-client`'s `REALNAME` does.
   evidence: run in story 2.3's scratch clone: `device-limits` failed `literals` on six values (`sshd.port`, `telnetd.port`, `httpd.https.port` from `core-validation`'s `SERVICE_PORTS`, `netconf.1.ip` and one more from `net_problems`, `255.255.255.0` in one of `core-validation`'s msgids) with all four dependencies gated, and passed once its domain left them out. Deferred because the fix edits a rules file that every porting prompt reads.
+
+## Deferred from: code review of story-airos-tui-io-keeps-the-data-folder-and-the-debug-log-as-the-plan (2026-12-18)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/tickets/story-airos-tui-io-keeps-the-data-folder-and-the-debug-log-as-the-plan.md`
+  summary: `rust/RULES.md`'s Errors line, and the spine's convention "Errors", should name the fifth variant of `airos-tui-io`'s error enum, `Bug { class, message }`, which a unit's error of a class that C10 does not name becomes.
+  evidence: `contract.yaml`'s C10 and `rust/crates/airos-tui-io/src/error.rs` have it since story 2.5, and both texts still list `AirOSError`, `AuthError`, `SetupRefused` and I/O errors only. Deferred because the fix edits a rules file that every porting prompt reads.
