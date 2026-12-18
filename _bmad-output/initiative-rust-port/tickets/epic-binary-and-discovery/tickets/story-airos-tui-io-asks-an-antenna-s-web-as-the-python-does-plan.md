@@ -3,7 +3,7 @@ title: "airos-tui-io asks an antenna's web as the Python does"
 type: feature
 ticket: '6'
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: 'da8e98c688e5214abaf2f4062a48b428bce18a65'
 route: full
 route_source: auto
@@ -114,6 +114,7 @@ Measured on 2026-12-18 in `/var/tmp/airos-tui-story2-6/` (`wire.py`, `wire2.py`,
   - A header of the call replaces one of the same name in any case, as C8 says. The Python would send both; no caller has such a one.
 - **Implementer, the review's patches (2026-12-18):** 24 tests in the three suites on 3.15.3, and the live ones on 3.12.3's library too. Six answers are compared only on exactly 3.15.3. Ten planted faults, all seen. The retry of `flush` after a signal has no test of its own.
 - **Orchestrator (2026-12-18, with the charger):** on the final code, fmt; clippy of the workspace; `cargo test --workspace --locked`, 186 tests in 31 binaries (it was 162 in 28); the crate's 42 tests on CPython v3.12.3's library, CI's; `test_layers.py` and `test_i18n.py`; the `grep`s (`http.rs` alone connects, no key in the repository) and `cargo tree` (no tokio, aws-lc, webpki-roots, httparse or idna). Before the patches, with the new `es.json`: `capture.py --check`, 103 cases and 24 defaults; `compare_sims.py`, 13,009 requests to 200 devices, no difference, the digest of always; `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2419 OK, 0 FAIL, 6 skipped. The simulator's binary is the same one after them, so those three were not run again. The real Data folder kept its files, modes, sizes and times.
+- Commit `ea6207f`, pushed to `rust-port` with the maintainer's yes (with `da8e98c`). CI run 50394876345, green in its five jobs at the first try: in `rust`, on both architectures, the crate's tests on the runner's Python 3.12.3, TLS 1.0 and 1.1 behind its OpenSSL too; `suites-rust-sim` 2350 OK, 0 FAIL, 6 cases skipped.
 
 ## Plan Change Log
 
