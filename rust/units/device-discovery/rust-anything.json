@@ -1,0 +1,613 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/discovery.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-discovery",
+  "exports": [
+    {
+      "name": "norm_mac",
+      "file": "airos_tui/device/discovery.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "mac",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_ip_key",
+      "file": "airos_tui/device/discovery.py",
+      "line": 53,
+      "params": [
+        {
+          "name": "ip",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "airos_version",
+      "file": "airos_tui/device/discovery.py",
+      "line": 76,
+      "params": [
+        {
+          "name": "fw",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_discovery",
+      "file": "airos_tui/device/discovery.py",
+      "line": 82,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_local_iface_for",
+      "file": "airos_tui/device/discovery.py",
+      "line": 156,
+      "params": [
+        {
+          "name": "ip",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ifaces",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "probe_plan",
+      "file": "airos_tui/device/discovery.py",
+      "line": 188,
+      "params": [
+        {
+          "name": "target",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ifaces",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "discovery_host",
+      "file": "airos_tui/device/discovery.py",
+      "line": 252,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_lldp",
+      "file": "airos_tui/device/discovery.py",
+      "line": 379,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_cdp",
+      "file": "airos_tui/device/discovery.py",
+      "line": 429,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_neighbor_frame",
+      "file": "airos_tui/device/discovery.py",
+      "line": 454,
+      "params": [
+        {
+          "name": "frame",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "merge_neighbors",
+      "file": "airos_tui/device/discovery.py",
+      "line": 526,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "heard",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "protocols_label",
+      "file": "airos_tui/device/discovery.py",
+      "line": 552,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_setup_warning",
+      "file": "airos_tui/device/discovery.py",
+      "line": 569,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "discovery_line",
+      "file": "airos_tui/device/discovery.py",
+      "line": 582,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "marked",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "setup_legend",
+      "file": "airos_tui/device/discovery.py",
+      "line": 601,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "format_discovered",
+      "file": "airos_tui/device/discovery.py",
+      "line": 621,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "discovery_json",
+      "file": "airos_tui/device/discovery.py",
+      "line": 663,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "discovery_table",
+      "file": "airos_tui/device/discovery.py",
+      "line": 675,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_airos",
+      "file": "airos_tui/device/discovery.py",
+      "line": 715,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "airos_only",
+      "file": "airos_tui/device/discovery.py",
+      "line": 721,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_ports",
+      "file": "airos_tui/device/discovery.py",
+      "line": 725,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_https_port",
+      "file": "airos_tui/device/discovery.py",
+      "line": 875,
+      "params": [
+        {
+          "name": "ip",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "status",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "location",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_active_entry",
+      "file": "airos_tui/device/discovery.py",
+      "line": 968,
+      "params": [
+        {
+          "name": "ip",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "iface",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "web",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "arp_mac",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "merge_active",
+      "file": "airos_tui/device/discovery.py",
+      "line": 1058,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "active",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "local_ipv4",
+      "file": "airos_tui/device/discovery.py",
+      "line": 131,
+      "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
+    },
+    {
+      "name": "target_range",
+      "file": "airos_tui/device/discovery.py",
+      "line": 171,
+      "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
+    },
+    {
+      "name": "_local_for",
+      "file": "airos_tui/device/discovery.py",
+      "line": 182,
+      "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
+    },
+    {
+      "name": "query_plan",
+      "file": "airos_tui/device/discovery.py",
+      "line": 200,
+      "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
+    },
+    {
+      "name": "target_problem",
+      "file": "airos_tui/device/discovery.py",
+      "line": 219,
+      "reason": "calls getaddrinfo; the port takes the resolver as a parameter (C15)"
+    },
+    {
+      "name": "_in_range",
+      "file": "airos_tui/device/discovery.py",
+      "line": 240,
+      "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
+    },
+    {
+      "name": "discover",
+      "file": "airos_tui/device/discovery.py",
+      "line": 267,
+      "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
+    },
+    {
+      "name": "neighbor_sockets",
+      "file": "airos_tui/device/discovery.py",
+      "line": 469,
+      "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
+    },
+    {
+      "name": "listen_neighbors",
+      "file": "airos_tui/device/discovery.py",
+      "line": 496,
+      "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
+    },
+    {
+      "name": "scan_ranges",
+      "file": "airos_tui/device/discovery.py",
+      "line": 753,
+      "reason": "calls getaddrinfo and returns an ipaddress.IPv4Network; the port takes the resolver as a parameter (C15)"
+    },
+    {
+      "name": "read_arp",
+      "file": "airos_tui/device/discovery.py",
+      "line": 792,
+      "reason": "opens a file; the port reads its text (parse_arp) and airos-tui-io opens it (C15)"
+    },
+    {
+      "name": "_airos6_mac",
+      "file": "airos_tui/device/discovery.py",
+      "line": 863,
+      "reason": "takes an HTTP header object; the port takes the Set-Cookie values and the Location (C15)"
+    },
+    {
+      "name": "scan_addresses",
+      "file": "airos_tui/device/discovery.py",
+      "line": 980,
+      "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
+    },
+    {
+      "name": "active_scan",
+      "file": "airos_tui/device/discovery.py",
+      "line": 993,
+      "reason": "calls its parameter `progress`: a callable"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-discovery/domain.py"
+  }
+}

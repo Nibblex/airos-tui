@@ -466,9 +466,14 @@ goes here, with the maintainer's yes, in the change that brings it.
 - **A value of another shape than the program gives** is an error of the port's own: a
   configuration that is not of texts, an interface or PPPoE settings with keys missing or of another
   kind, headers that are not pairs of texts, a body that is neither text nor bytes, a board that is
-  not a `dict`. Python gives another error, or even answers: its helpers take any `dict`. Every
-  caller gives the right shape: a `Config`, the interfaces and settings that `net_iface` and
-  `pppoe_settings` make, the request's own headers and body, the board that `board_info` reads.
+  not a `dict`, a found device whose fields are of another kind (a `web` that is no `dict`, a MAC
+  that is no text), one of this computer's interfaces that is not an index, a name, an IP and a
+  netmask (the port reads them all first, where discovery's Python may answer before it reaches
+  one). Python gives another error, or even answers: its helpers take any `dict`. Every caller
+  gives the right shape: a `Config`, the interfaces and settings that `net_iface` and
+  `pppoe_settings` make, the request's own headers and body, the board that `board_info` reads,
+  the devices that discovery's own parsers and merges make, the interfaces that `local_ipv4`
+  lists.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers

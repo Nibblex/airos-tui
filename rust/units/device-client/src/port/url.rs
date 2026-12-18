@@ -127,6 +127,26 @@ fn check_netloc(netloc: &str) -> Result<(), String> {
 }
 
 impl SplitResult {
+    /// `.hostname`: the host without the user, the brackets and the port, `None` if there is none;
+    /// lower-cased, but for the zone of a scoped IPv6 address, after its `%`.
+    pub fn hostname(&self) -> Option<String> {
+        let netloc = self.netloc.as_str();
+        let host_port = netloc.rsplit_once('@').map_or(netloc, |(_, rest)| rest);
+        let host = match host_port.split_once('[') {
+            Some((_, bracketed)) => bracketed
+                .split_once(']')
+                .map_or(bracketed, |(host, _)| host),
+            None => host_port
+                .split_once(':')
+                .map_or(host_port, |(host, _)| host),
+        };
+        let (address, zone) = match host.split_once('%') {
+            Some((address, zone)) => (address, format!("%{zone}")),
+            None => (host, String::new()),
+        };
+        (!host.is_empty()).then(|| address.to_lowercase() + &zone)
+    }
+
     /// `.port`: the number after the host, if there is one; `Err` where Python raises
     /// `ValueError`.
     pub fn port(&self) -> Result<Option<i64>, String> {

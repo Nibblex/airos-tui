@@ -473,6 +473,54 @@ for text in lines():
     assert!((400..2500).contains(&refused), "{refused} refused");
 }
 
+/// `.hostname`, which discovery reads (`discovery_host`, `_https_port`): without the user, the
+/// brackets and the port, and lower-cased but for an IPv6 address's zone.
+#[test]
+fn hostnames_are_pythons() {
+    let script = r#"
+import sys
+from urllib.parse import urlsplit
+for text in lines():
+    if "[V" in text and sys.version_info < (3, 14):
+        say(None)
+        continue
+    say(attempt(lambda: urlsplit(text).hostname))
+"#;
+    let mut texts: Vec<String> = [
+        "//Antena.LOCAL:80",
+        "HTTP://\u{d1}AND\u{da}/",
+        "//[FE80::1%Eth0]:8443/",
+        "//[Fe80::A%]",
+        "//[FE80::B%25ZoNe]",
+        "//user@HOST:",
+        "//U:P@[::1]x",
+        "//\u{391}\u{3a3}",
+        "//\u{391}\u{3a3}%\u{391}\u{3a3}",
+        "//\u{130}",
+        "//:80",
+        "//@",
+        "//a@b@C",
+        "//[]",
+        "10.0.0.1:443",
+        "//10.0.0.1:443",
+    ]
+    .map(String::from)
+    .to_vec();
+    let mut rng = Rng(0x0005_7e12);
+    texts.extend((0..2000).map(|_| location(&mut rng)));
+    let inputs: Vec<Value> = texts.iter().map(|text| json!(text)).collect();
+    let mut named = 0;
+    for (text, answer) in texts.iter().zip(python(script, &inputs)) {
+        if answer.is_null() {
+            continue;
+        }
+        let host = url::urlsplit(text).map(|u| u.hostname());
+        named += usize::from(host.as_ref().is_ok_and(Option::is_some));
+        assert_eq!(attempt(host.map(|h| json!(h))), answer, "{text:?}");
+    }
+    assert!((300..700).contains(&named), "{named} named");
+}
+
 /// `_checknetloc`: each code point past ASCII in a netloc, which it refuses where NFKC turns it into
 /// one of `/?#@:`.
 #[test]
