@@ -66,8 +66,8 @@ This design serves the epic [Binary and discovery](../epic-binary-and-discovery.
 | `core-debuglog` | 138 | 464 | `start_debug`, `stop_debug`, `debugging`, `debug_request`: `airos-tui-io` |
 | `core-validation` | 114 | 392 | `QuickSetting` and `QUICK_SETTINGS`: live test. `validate_value` took 91 lines |
 | `device-network` | 393 | 1,229 | `_network`, which returns an `IPv4Network`, and what changes its `Config` or returns one: ported, live test |
-| `device-limits` | 369 | 1,157 | The class `DeviceLimits`, which takes a callback: ported, live test. `check_config` and `new_problems` are recorded with no limits, and a live test gives them some `[ASSUMPTION: read, not bridged yet]` |
-| `device-client` | 1,103 | 3,359 | `AirOS`, `reachable`, `_tls_context`, `_multipart`: `airos-tui-io` `[ASSUMPTION: read, not bridged yet]` |
+| `device-limits` | 369 | 1,157 | The class `DeviceLimits`, which takes a callback, and the class `Channel` (a `NamedTuple`), so also `parse_regdomain_v8` and `parse_regdomain_v6`, which return one, and `_band_of` (no message): ported, live test. `check_config` and `new_problems` are recorded with no limits, and a live test gives them some (bridged on 2026-12-17) |
+| `device-client` | 1,103 | 3,359 | `AirOS` (with a message), `reachable` (`--keep`), `_tls_context` and `_multipart` (no message): `airos-tui-io` (`AirOS` in story 2.6; `_multipart` in the first epic that uploads). It depends on `core-config` and `core-i18n` only (bridged on 2026-12-17) |
 | `device-discovery` | 904 | 2,762 | `local_ipv4`, `discover`, `neighbor_sockets`, `listen_neighbors`, `active_scan`, `_Pacer`, `_get`, `_identify`, `_probe_port`, `_probe_host`: `airos-tui-io`. `target_problem`, `scan_ranges`, `read_arp` and what takes or returns an `IPv4Network`: ported as C15 says, live test |
 
 **How the Python talks to the network** ([client.py](../../../../../airos_tui/device/client.py), [discovery.py](../../../../../airos_tui/device/discovery.py)):
@@ -109,10 +109,11 @@ flowchart BT
   VAL["core-validation"] --> CFG
   NET["device-network"] --> VAL
   LIM["device-limits"] --> NET
-  CLI["device-client"] --> LIM
-  CLI --> DBG
+  CLI["device-client"] --> CFG
   DIS["device-discovery"] --> CLI
   IO["<b>airos-tui-io</b>: transport, TLS, AirOS, discovery's sockets, Data folder, debug log, errors, clock"] --> DIS
+  IO --> LIM
+  IO --> DBG
   CAT["<b>airos-tui-catalog</b>: es.json"]
   BIN["airos-tui: command line, both binaries"] --> IO
   BIN --> CAT

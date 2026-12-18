@@ -262,6 +262,60 @@ say(unicodedata.unidata_version)
     }
 }
 
+/// The groups of `Pattern`'s `captures` and `captures_iter`, against `re.search`, `re.match`,
+/// `re.fullmatch` and `re.findall`, with a group that may take no part, lazy and greedy ones, and
+/// `re.S`.
+#[test]
+fn groups_are_pythons() {
+    static SEARCH: Pattern = Pattern::new(r"(\d+)(?:-(\w+))?|<b>(.*?)</b>");
+    static MATCH: Pattern = Pattern::new(r"\A(\w*)\s*=\s*(\w.*)?");
+    static FULL: Pattern = Pattern::new(r"\A(?:(\d+)\.(\d+)\n?)\z");
+    static ALL: Pattern = Pattern::new(r"(?s)<td>(.*?)</td>\s*<td>(.*?)</td>");
+    let script = r#"
+import re
+patterns = [re.compile(r"(\d+)(?:-(\w+))?|<b>(.*?)</b>"), re.compile(r"(\w*)\s*=\s*(\w.*)?"),
+            re.compile(r"(\d+)\.(\d+)\n?"), re.compile(r"<td>(.*?)</td>\s*<td>(.*?)</td>", re.S)]
+for text in lines():
+    found = [patterns[0].search(text), patterns[1].match(text), patterns[2].fullmatch(text)]
+    say([m and [m.group(0), *m.groups()] for m in found] + [patterns[3].findall(text)])
+"#;
+    let mut texts: Vec<String> = [
+        "",
+        "12-ab",
+        "<b>x</b><b>y</b>",
+        "k = v\nw",
+        "1.2\n",
+        "1.2\n\n",
+    ]
+    .map(String::from)
+    .to_vec();
+    let parts = [
+        "1", "٣", "-", "ñ", "a", " ", "\n", "\u{1c}", "=", ".", "<b>", "</b>", "<td>", "</td>",
+    ];
+    let mut rng = Rng(0x9a77);
+    for _ in 0..3000 {
+        texts.push((0..rng.below(10)).map(|_| rng.pick(&parts)).collect());
+    }
+    let groups = |found: Option<py::Captures>| {
+        found.map_or(Value::Null, |found| {
+            let each = found.iter().map(|group| group.map(|group| group.as_str()));
+            json!(each.collect::<Vec<_>>())
+        })
+    };
+    same(script, &texts, |text| {
+        let all = ALL
+            .captures_iter(text)
+            .into_iter()
+            .map(|found| json!([1, 2].map(|i| found.get(i).map_or("", |group| group.as_str()))));
+        json!([
+            groups(SEARCH.captures(text)),
+            groups(MATCH.captures(text)),
+            groups(FULL.captures(text)),
+            all.collect::<Vec<_>>()
+        ])
+    });
+}
+
 /// What a JSON answer of a device holds, with the markers of what JSON has no number for.
 fn values() -> Vec<Value> {
     vec![

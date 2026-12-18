@@ -1,0 +1,181 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/limits.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-limits",
+  "exports": [
+    {
+      "name": "parse_kv",
+      "file": "airos_tui/device/limits.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_sample",
+      "file": "airos_tui/device/limits.py",
+      "line": 102,
+      "params": [
+        {
+          "name": "values",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "6"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "board_antennas",
+      "file": "airos_tui/device/limits.py",
+      "line": 108,
+      "params": [
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v6_active_antenna",
+      "file": "airos_tui/device/limits.py",
+      "line": 123,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_config",
+      "file": "airos_tui/device/limits.py",
+      "line": 374,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limits",
+          "ts_type": "DeviceLimits | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Problem[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "new_problems",
+      "file": "airos_tui/device/limits.py",
+      "line": 426,
+      "params": [
+        {
+          "name": "base",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cand",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limits",
+          "ts_type": "DeviceLimits | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Problem[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Channel",
+      "file": "airos_tui/device/limits.py",
+      "line": 48,
+      "reason": "class: inherits from NamedTuple, public class attribute `band`, public class attribute `bw`, public class attribute `center`, public class attribute `control`, public class attribute `dfs`, public class attribute `eirp`, public class attribute `ext`, public class attribute `obey_ok`"
+    },
+    {
+      "name": "DeviceLimits",
+      "file": "airos_tui/device/limits.py",
+      "line": 146,
+      "reason": "class: `@property` method `scan_prefix`"
+    },
+    {
+      "name": "parse_regdomain_v8",
+      "file": "airos_tui/device/limits.py",
+      "line": 63,
+      "reason": "returns an instance of `Channel`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "parse_regdomain_v6",
+      "file": "airos_tui/device/limits.py",
+      "line": 84,
+      "reason": "returns an instance of `Channel`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-limits/domain.py"
+  }
+}

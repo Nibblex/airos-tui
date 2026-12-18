@@ -446,8 +446,17 @@ goes here, with the maintainer's yes, in the change that brings it.
 - **A value past 64 bits** becomes the nearest 64-bit integer, where Python keeps every digit: a
   number in the configuration, in an answer of the device or in what the user types, as
   `core/config.py` reads it (`_int`, `_freqs`, `js_parse_int`, `js_int_like`, `js_round`,
-  `_fmt_countdown`). The program goes on with that other number, but every check of a range answers
-  the same, and so does whether there is a number.
+  `_fmt_countdown`), and the numbers that `device/limits.py` reads itself: a channel's
+  frequencies, width and flags, and `_sample`'s values. The program goes on with that other number,
+  but every check of a range answers the same, and so does whether there is a number.
+- **JSON nested past 1,000 levels** (`_json`, what an antenna answers): the program raises
+  `RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode
+  string` (`object` for an object), the limit and the text of Python up to 3.13. Python 3.15.3
+  decodes as deep as its C stack allows (50,000 levels here), and then raises with another text.
+  Dropping a deeper value recurses, and could overflow the 2 MiB stack of a thread, such as the
+  discovery's workers that decode what any device of the network answers.
+- **An escaped lone surrogate in JSON** (`"\ud800"`) becomes U+FFFD, which a Rust text holds in its
+  place; Python keeps the surrogate.
 - **The number N of a key past 64 bits** (`dhcpc.N.status`) is an error that names the key, in
   `_indices`, `_find` and `_next_index`, and so is the next one when the last is the largest of 64
   bits. Python goes on with it. Other keys are built from N: with the nearest one, the program would
@@ -456,13 +465,15 @@ goes here, with the maintainer's yes, in the change that brings it.
   exactly, and Python counts with integers. No caller asks for more than 6.
 - **A value of another shape than the program gives** is an error of the port's own: a
   configuration that is not of texts, an interface or PPPoE settings with keys missing or of another
-  kind, headers that are not pairs of texts, a body that is neither text nor bytes. Python gives
-  another error, or even answers: its helpers take any `dict`. Every caller gives the right shape: a
-  `Config`, the interfaces and settings that `net_iface` and `pppoe_settings` make, the request's
-  own headers and body.
+  kind, headers that are not pairs of texts, a body that is neither text nor bytes, a board that is
+  not a `dict`. Python gives another error, or even answers: its helpers take any `dict`. Every
+  caller gives the right shape: a `Config`, the interfaces and settings that `net_iface` and
+  `pppoe_settings` make, the request's own headers and body, the board that `board_info` reads.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
-what the port does with them.
+what the port does with them. Those of `device-limits` and `device-client` leave out the numbers
+that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, which their
+`tests/limits.rs` and `tests/client.rs` hold.
 
 ## The suites on the Rust simulator
 

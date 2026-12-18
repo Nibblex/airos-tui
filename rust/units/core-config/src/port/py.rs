@@ -338,6 +338,21 @@ impl Pattern {
         Some(self.regex()?.find(text)?.as_str())
     }
 
+    /// The groups of the first match, as `re.match`, `search` or `fullmatch` give them, by how the
+    /// pattern is anchored; a group that took no part is `None`, where Python's is too.
+    pub fn captures<'t>(&self, text: &'t str) -> Option<Captures<'t>> {
+        self.regex()?.captures(text)
+    }
+
+    /// The groups of each match, in order: `re.findall`, for a pattern that matches no empty text
+    /// (Python and the crate place an empty one after another match apart).
+    pub fn captures_iter<'t>(&self, text: &'t str) -> Vec<Captures<'t>> {
+        let found = self
+            .regex()
+            .map(|regex| regex.captures_iter(text).collect());
+        found.unwrap_or_default()
+    }
+
     /// `re.sub()`: `text` with each match replaced, by a text (`$` in it names a group) or by what a
     /// function makes of the match's `Captures`.
     pub fn replace_all(&self, text: &str, with: impl Replacer) -> String {

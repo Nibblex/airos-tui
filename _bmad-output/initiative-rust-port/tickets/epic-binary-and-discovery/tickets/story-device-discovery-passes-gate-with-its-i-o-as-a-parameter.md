@@ -69,3 +69,4 @@ Verify: `rust-anything gate` passes on `device-discovery`, and its live tests ma
 - The design's trial of sets and bytes matched 702 of 702 cases. The generator never makes a set by itself: the `domain` gives them.
 - The Python's `target_problem` and `scan_ranges` call `getaddrinfo`: a live test that did not replace it would send a DNS query to the network (INV-3).
 - The MACs, names and addresses of the `domain` are made up (INV-4's policy for fixtures, AGENTS.md).
+- From 2.3: device-client's port gives discovery json::decode (Python's json.loads; past 1,000 levels RecursionError), url::urlsplit with SplitResult::port, and html::unescape. Gate's literals also reads the dependencies' literals, gated ones too: keep out of the domain recorded values that device-network or device-client write and discovery.py only imports (device-limits failed on six).

@@ -1,0 +1,193 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/client.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-client",
+  "exports": [
+    {
+      "name": "_json",
+      "file": "airos_tui/device/client.py",
+      "line": 41,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_bracket_ipv6",
+      "file": "airos_tui/device/client.py",
+      "line": 48,
+      "params": [
+        {
+          "name": "target",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_elsewhere",
+      "file": "airos_tui/device/client.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "location",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "scheme",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "port",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_short",
+      "file": "airos_tui/device/client.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "160"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_v6_username_changeable",
+      "file": "airos_tui/device/client.py",
+      "line": 79,
+      "params": [
+        {
+          "name": "page",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_pppoe_v8",
+      "file": "airos_tui/device/client.py",
+      "line": 127,
+      "params": [
+        {
+          "name": "info",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_pppoe_v6",
+      "file": "airos_tui/device/client.py",
+      "line": 141,
+      "params": [
+        {
+          "name": "page",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "setup_steps",
+      "file": "airos_tui/device/client.py",
+      "line": 163,
+      "params": [
+        {
+          "name": "info",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "AirOS",
+      "file": "airos_tui/device/client.py",
+      "line": 175,
+      "reason": "class: `@property` method `base`, `@property` method `full_version`, public attribute `auth_kind` set by `__init__`, public attribute `auth_kind` set by `first_setup`, public attribute `auth_kind` set by `login`, public attribute `backup_loaded` set by `__init__`, public attribute `backup_loaded` set by `get_config`, public attribute `cookies` set by `__init__`, public attribute `csrf` set by `__init__`, public attribute `csrf` set by `_login_api`, public attribute `csrf` set by `_login_cgi`, public attribute `csrf` set by `_login_page`, public attribute `flavor` set by `__init__`, public attribute `flavor` set by `connect`, public attribute `fw_major` set by `__init__`, public attribute `fw_major` set by `set_firmware`, public attribute `fw` set by `__init__`, public attribute `fw` set by `set_firmware`, public attribute `host` set by `__init__`, public attribute `host` set by `ping`, public attribute `host` set by `retarget`, public attribute `host` set by `status_at`, public attribute `http_fallback` set by `__init__`, public attribute `http_fallback` set by `_detect_scheme`, public attribute `login_info` set by `__init__`, public attribute `login_info` set by `_login_api`, public attribute `notes` set by `__init__`, public attribute `password` set by `change_password`, public attribute `port` set by `__init__`, public attribute `port` set by `_detect_scheme`, public attribute `scheme` set by `__init__`, public attribute `scheme` set by `_detect_scheme`"
+    },
+    {
+      "name": "reachable",
+      "file": "airos_tui/device/client.py",
+      "line": 1242,
+      "reason": "opens a socket; airos-tui-io does it (E02-REQ-18)"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-client/domain.py"
+  }
+}
