@@ -3,7 +3,7 @@ title: 'device-limits and device-client pass gate and confirm the design'
 type: feature
 ticket: '3'
 created: '2026-12-17'
-status: built
+status: done
 baseline_revision: 'cdad7fd226475e27e9219cbfd5cc466a1c6e82c2'
 route: full
 route_source: auto
@@ -144,6 +144,7 @@ Tried on 2026-12-17 in a scratch clone of `cdad7fd`: `/var/tmp/airos-tui-story2-
 
   - **The rest:** both clippys of the three changed units; `cargo test --workspace --locked`, 144 tests in 20 binaries, the catalog's included; `map --check` (exit 0); `test_layers.py`; the `grep`s of Verification (nothing); the Data folder untouched (same files, sizes and times); `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2419 OK, 0 FAIL, 6 skipped.
   - **The implementer's long runs before the patches went on battery** (60 % to 43 %), against the maintainer's rule; every later one ran with the charger.
+- Commit `8287e31`, pushed to `rust-port` with the maintainer's yes (with `cdad7fd`). CI run 50230681444, green in its five jobs. In `rust`, every case of the nine units on the runner's Python 3.12.3, `device-client` 2,400 and `device-limits` 1,600 among them, and the units' live tests; `suites-rust-sim` 2350 OK, 0 FAIL, 6 cases skipped.
 
 ## Plan Change Log
 
