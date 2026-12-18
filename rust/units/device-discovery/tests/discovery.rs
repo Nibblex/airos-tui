@@ -636,7 +636,29 @@ for d in lines():
             attempt(texts::discovery_json(d)),
             attempt(texts::discovery_table(std::slice::from_ref(d)).map(Value::from)),
         ]);
+        // (a Python before 3.14, as CI's 3.12, says only `unhashable type: 'list'`)
+        let older = answer.to_string().contains("TypeError: unhashable type: ");
+        let rust = if older { before_3_14(rust) } else { rust };
         assert_eq!(rust, answer, "{}", d["wmode"]);
     }
     assert_eq!(refused, 6);
+}
+
+/// The port's error for a key that does not hash, which is CPython 3.15's (`TypeError: cannot use
+/// 'tuple' as a dict key (unhashable type: 'list')`, from 3.14 on), as an older one writes it:
+/// `TypeError: unhashable type: 'list'`.
+fn before_3_14(v: Value) -> Value {
+    match v {
+        Value::String(text) => {
+            let inner = text
+                .strip_prefix("TypeError: cannot use ")
+                .and_then(|rest| rest.split_once(" as a dict key (unhashable type: "))
+                .map(|(_, inner)| inner.trim_end_matches(')').to_owned());
+            Value::String(
+                inner.map_or(text, |inner| format!("TypeError: unhashable type: {inner}")),
+            )
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(before_3_14).collect()),
+        other => other,
+    }
 }
