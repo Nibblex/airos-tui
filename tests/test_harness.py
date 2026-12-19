@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-from compare_programs import difference, MARGIN
+from compare_programs import difference, entries, MARGIN
 from _common import (check, fails, HERE, PYTHON_SIM_KEPT, PYTHON_SIM_ONLY, ROOT, RUST_SIM, SIM_CMD,
                      WORK)
 from run import HEAVY, SUITES
@@ -288,9 +288,18 @@ def old_program():
 def differences():
     print("=== compare_programs.py: each thing that differs, by itself ===")
     hint = "The active search (--active-scan) also finds antennas.\n"
+    usage = "usage: airos-tui [-h] [--discover]\n                 [DEVICE]\n"
+    wrong = "airos-tui: error: argument --ports: no ports\n"
+    log = ("airos-tui --debug, 2026-12-18 10:00:00: secrets shown as ***\n\n"
+           "10:00:00.123 GET http://10.0.0.1:80/ → 200 (0.01 s, 2 bytes)\n"
+           "  > User-Agent: airos-tui/2.1.2\n  < Date: Fri, 18 Dec 2026 10:00:00 GMT\n  < hi\n\n"
+           "10:00:01.000 GET http://10.0.0.1:80/ → TimeoutError: timed out (8.01 s)\n\n"
+           "10:00:01.000 GET http://10.0.0.1:80/ → BadStatusLine: x (0.01 s)\n\n")
+    tls = "10:00:01.000 GET https://10.0.0.1:443/ → TimeoutError: %s (8.01 s)\n\n"
 
-    def result(uptime="00:10:00", as_json=600, code=0, out="", err="Looking for antennas.\n"):
-        return {"code": code, "err": err,
+    def result(uptime="00:10:00", as_json=600, code=0, out="", err="Looking for antennas.\n",
+               log=""):
+        return {"code": code, "err": err, "entries": entries(log),
                 "out": f'10.0.0.1  {uptime}  web\n"uptime": {as_json},\n{out}'}
 
     theirs = result()
@@ -299,12 +308,37 @@ def differences():
                        ("the exit code", result(code=1)),
                        ("an uptime of the table, past the margin", result(uptime="00:15:01")),
                        ("an uptime of the JSON, past the margin", result(as_json=600 + MARGIN + 1)),
-                       ("the hint, in the Rust's", result(err=theirs["err"] + hint))):
+                       ("the hint, in the Rust's", result(err=theirs["err"] + hint)),
+                       ("a usage, in the Rust's", result(err=usage + theirs["err"]))):
         check(f"{what}: a difference", difference(theirs, ours))
+    check("the hint, in the Python's: a difference",
+          difference(result(err=theirs["err"] + hint), theirs))
+    check("the usage, in the Python's, with nothing wrong under it: a difference",
+          difference(result(err=usage + theirs["err"]), theirs))
+    for what, old, new in (("an answer", "→ 200", "→ 404"), ("the size of an answer", "2 bytes",
+                                                             "3 bytes"),
+                           ("what was asked", ":80/ → 200", ":80/x → 200"),
+                           ("a header", "User-Agent", "Agent"), ("a body", "< hi", "< ho"),
+                           ("an answer that failed", "200 (0.01 s, 2 bytes)", "no route (0.01 s)"),
+                           ("no answer in time, told in other words", "TimeoutError: timed out",
+                            "no answer"),
+                           ("a line more", "  < hi\n", "  < hi\n  < hi\n")):
+        ours = log.replace(old, new, 1)
+        check(f"debug.log, {what}: a difference", ours != log
+              and difference(result(log=log), result(log=ours)))
     for what, python, ours in (
             ("nothing", theirs, result()),
             ("the uptimes, within the margin", theirs, result("00:15:00", 600 - MARGIN)),
-            ("the hint, in the Python's alone", result(err=theirs["err"] + hint), theirs)):
+            ("the usage above what is wrong, in the Python's alone", result(err=usage + wrong),
+             result(err=wrong)),
+            *((f"debug.log, no answer over HTTPS in the words of Python's _ssl: {said}",
+               result(log=tls % said), result(log=tls % "timed out"))
+              for said in ("_ssl.c:1130: The handshake operation timed out",
+                           "The read operation timed out")),
+            ("debug.log, but for its times, the version and the words of a failure",
+             result(log=log),
+             result(log=log.replace("10:00:0", "11:22:3").replace("2.1.2", "0.0.0").replace(
+                 "0.01 s", "0.52 s").replace("BadStatusLine: x", "unexpected end of file")))):
         said = difference(python, ours)
         check(f"{what}: no difference", said is None, str(said))
 

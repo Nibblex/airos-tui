@@ -7,7 +7,10 @@ out to your networks: in these namespaces there are only lo and the veth pairs.
 With AIROS_TUI_BIN it checks the Rust program that it names, in the place of the Python one
 (E02-REQ-49), and more of it: that no device is listed twice, the multicast groups that it joins
 while it listens, with no promiscuous mode, how long it listens and how Ctrl+C ends it, the
-interface of what it hears, and what it asks on two links, as the Python does."""
+interface of what it hears, and what it asks on two links, as the Python does. With either, the
+active search asks every address of its link but this computer's, and leaves out a network that is
+too big, which it says."""
+import contextlib
 import json
 import os
 import shutil
@@ -231,9 +234,7 @@ finally:
     stop_process(p)
 
 print("=== the active search through a link of its own: its web, and its MAC by real ARP ===")
-if RUST_TUI:
-    print("  (not with the Rust program, which has no --active-scan until E02's story 8)")
-elif python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77.0.5"):
+if python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77.0.5"):
     # Another veth pair: a1 goes to a namespace of its own, with 10.77.0.5/29 and an airOS 8
     # simulator there (started as a library: its command only takes 127.0.0.0/8 addresses, so as
     # not to be on a real network); from this one (a0, 10.77.0.1/29) it is reached as on a real
@@ -265,9 +266,31 @@ elif python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77
                 break
             except OSError:
                 time.sleep(0.2)
-        r = subprocess.run([sys.executable, TUI, "--active-scan", "--target", "10.77.0.0/29",
-                            "--ports", "18503", "--timeout", "1", "--json"],
-                           capture_output=True, text=True, timeout=60)
+        # What it asks: whom ARP looks for through that link and v0's and, of those that it knows
+        # and of this computer itself, where the packets to that port go
+        wire = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0003))
+        wire.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 22)
+
+        def active(*args):
+            """The active search of the program, with its answer and the addresses that it asked."""
+            wire.setblocking(False)
+            with contextlib.suppress(BlockingIOError):
+                while True:
+                    wire.recv(2048)               # (what came before it)
+            r = subprocess.run([*TUI_CMD, "--active-scan", "--ports", "18503", "--timeout", "1",
+                                *args], capture_output=True, text=True, timeout=60)
+            asked = set()
+            with contextlib.suppress(BlockingIOError):
+                while True:
+                    packet, where = wire.recvfrom(2048)
+                    if where[0] in ("a0", "v0") and where[1] == 0x0806 and packet[6:8] == b"\0\x01":
+                        if where[2] == socket.PACKET_OUTGOING:
+                            asked.add(socket.inet_ntoa(packet[24:28]))
+                    elif where[1] == 0x0800 and packet[9] == 6 and packet[22:24] == b"\x48\x47":
+                        asked.add(socket.inet_ntoa(packet[16:20]))
+            return r, asked
+
+        r, asked = active("--target", "10.77.0.0/29", "--json")
         seen = devices(r)
         ant = seen.get("10.77.0.5", {})
         check("the antenna through that link, by its web (airOS 8), with the MAC ARP gave (a1's), "
@@ -275,6 +298,29 @@ elif python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77
               and (ant.get("web") or {}).get("airos") == "8"
               and {"web", "arp"} <= set(ant.get("protocols") or ()) and ant.get("mac") == a1_mac
               and ant.get("interface") == "a0", r.stdout + r.stderr)
+        check("it asks every address of that network but this computer's own",
+              asked == {f"10.77.0.{n}" for n in range(2, 7)}, str(sorted(asked)))
+
+        print("=== the active search with no target: a network too big is left out ===")
+        subprocess.run(["ip", "addr", "add", "10.78.0.1/16", "dev", "v0"], check=True)
+        r, asked = active("--listen", "0")
+        _, seen_there = active("--target", "10.78.0.0/30")
+        subprocess.run(["ip", "addr", "del", "10.78.0.1/16", "dev", "v0"], check=True)
+        lines = r.stderr.splitlines()
+        left_out = tr("Your network {range} ({count} addresses) is left out: the active search "
+                      "asks a /22 at most. Search a part of it, for example {part}.",
+                      range="10.78.0.0/16", count=65536, part="10.78.0.0/24")
+        rows = r.stdout.splitlines()
+        check("it says so, once it has searched and before what it found", left_out in lines
+              and 0 < lines.index(left_out) < lines.index(tr("{count} device(s).", count=1)),
+              r.stderr)
+        check("the antenna of the other one, by its web and by ARP", r.returncode == 0
+              and len(rows) == 2 and rows[1].startswith("10.77.0.5 ")
+              and rows[1].endswith("web http:18503, ARP"), r.stdout)
+        check("who is asked there would be seen", seen_there == {"10.78.0.2"}, str(seen_there))
+        check("nobody is asked in the one left out",
+              asked == {f"10.77.0.{n}" for n in range(2, 7)}, str(sorted(asked)))
+        wire.close()
     finally:
         peer.terminate()
         peer.wait(timeout=10)

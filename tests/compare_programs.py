@@ -3,21 +3,26 @@
 
 usage: python3 tests/compare_programs.py [--rust-flags "FLAGS"] [CASE ...]
 
-Each case runs `airos-tui --discover …` with both, and their exit codes, their standard output and
-their standard error must be the same, but for:
+Each case runs `airos-tui --discover …` or `airos-tui --active-scan …` with both, and their exit
+codes, their standard output, their standard error and the entries of their debug.log must be the
+same, but for:
 - an uptime of the list, which may be MARGIN seconds apart;
-- the hint of the Python one that names --active-scan, which the Rust one does not have until E02's
-  story 8;
-- the folder that each one has for its data.
+- the usage that argparse writes above what is wrong in a command line, which the Rust one does not
+  have;
+- the folder that each one has for its data;
+- in debug.log, its times, the version of the program, and the words of a request that failed,
+  unless it had no answer or was refused; and of no answer over HTTPS, those of Python's _ssl
+  (docs/design.md).
 A case also says what must come of it, since two programs that find nothing print the same: the
 exit code, and what it is there to see, such as a list, a message, or how many times each address
 was asked and over how long. One address asked for 10 s is asked MOST times at most (INV-1). With
 one or more CASE, only the cases whose names hold one of them run.
 
 Each program of each case runs in a network namespace of its own (unshare -rn), with only
-127.0.0.0/8 and, where there is an antenna, a Rust simulator of its own at 127.0.0.1, where
-discovery always asks: port 10001. Nothing leaves this computer (INV-3). All of them run at the same
-time, so the whole takes about as long as the longest. No case depends on how fast the computer is.
+127.0.0.0/8 and, where there is an antenna, a Rust simulator of its own: its web at 127.0.0.20:8080
+and Ubiquiti discovery at 127.0.0.1, where it always is, port 10001. Nothing leaves this computer
+(INV-3). All of them run at the same time, so the whole takes about as long as the longest. No case
+depends on how fast the computer is.
 
 The Rust program is rust/'s debug build, or AIROS_TUI_BIN, and the simulator the debug build, or
 AIROS_SIM_BIN. The first lines say which, and when each was built. Both must be today's code
@@ -58,15 +63,23 @@ PORT = 10001                          # the one that discovery asks, always
 QUERY = "01000000"
 MARGIN = 300                          # seconds between the uptimes of the two simulators
 PATIENCE = 120                        # seconds that a simulator has to start, or a program to end
-MOST = 11                             # queries in 10 s: one a second (a slow computer sends fewer)
+MOST = 13                             # queries in 10 s, 0.8 s apart at least (both programs send
+                                      # one a second on an idle computer, and more on a busy one)
 SPREAD = 5                            # seconds that a range asked for 15 s takes, at least
-HINT = "--active-scan"                # (what the line of the hint holds, in both languages)
+ANTENNA, WEB = "127.0.0.20", 8080     # the simulator's web
 SILENT = [f"127.0.0.{n}" for n in range(2, 7)]        # of 127.0.0.0/29, with the simulator at .1
+# The ports at ANTENNA of four webs that are no antenna's: two that never answer, one asked over
+# HTTP and one over HTTPS, one that closes each connection, and one that sends to an HTTPS that
+# refuses (what each one says)
+SILENCE, SILENCE_TLS, CLOSES, SENDS = 8001, 18443, 8002, 8003
+NO_WEBS = {SILENCE: None, SILENCE_TLS: None, CLOSES: b"",
+           SENDS: b"HTTP/1.1 302 Found\r\nLocation: https://"
+           + f"{ANTENNA}:8004/\r\nContent-Length: 0\r\n\r\n".encode()}
 
 
 class Case(NamedTuple):
     name: str
-    args: list[str]                   # after --discover
+    args: list[str]                   # after `how`
     code: int
     seen: Callable[[dict], object]    # whether a result shows what the case is there to see
     env: dict[str, str] = {}
@@ -76,6 +89,11 @@ class Case(NamedTuple):
     interrupt: bool = False           # one Ctrl+C once it has asked twice
     ignores: bool = False             # with Ctrl+C ignored since before it starts
     data_is_a_file: bool = False      # $XDG_DATA_HOME
+    how: list[str] = ["--discover"]   # what makes it search
+    airos: int = 8                    # the simulator's version
+    discovery: bool = True            # whether the simulator answers discovery
+    stuck: bool = False               # whether webs that never answer are beside the antenna's
+    no_webs: bool = False             # whether NO_WEBS are there
 
 
 def lists_it(r):
@@ -102,12 +120,50 @@ def asked_in_turn(r):
     return max(times) - min(times) >= SPREAD
 
 
+def found_by(how: str, **more) -> Callable[[dict], object]:
+    """Whether the list, as a table or as JSON, has ANTENNA alone, found by that (as the table says
+    it), and its web says that too."""
+    def seen(r):
+        if not r["out"].startswith("["):
+            lines = r["out"].splitlines()
+            return len(lines) == 2 and lines[1].startswith(ANTENNA) and lines[1].endswith(how)
+        [device] = json.loads(r["out"])
+        names = {"ubnt": "Ubiquiti", "web": f"web http:{WEB}"}
+        return (device["ip"] == ANTENNA and ", ".join(names[p] for p in device["protocols"]) == how
+                and device["web"]["url"] == f"http://{ANTENNA}:{WEB}"
+                and all(device["web"][key] == value for key, value in more.items()))
+    return seen
+
+
+def logs_each_request(r):
+    """Whether debug.log has the seven requests that it takes to find ANTENNA after NO_WEBS, each
+    with its answer or its failure."""
+    came = [line for line in r["entries"].splitlines() if line.startswith("(time) GET ")]
+    public = "/api/info/public →"
+    expected = [f"http://{ANTENNA}:{SILENCE}{public} TimeoutError: timed out (",
+                f"https://{ANTENNA}:{SILENCE_TLS}{public} TimeoutError: timed out (",
+                f"http://{ANTENNA}:{CLOSES}{public} (failed) (",
+                f"https://{ANTENNA}:{CLOSES}{public} (failed) (",
+                f"http://{ANTENNA}:{SENDS}{public} 302 (",
+                f"https://{ANTENNA}:8004{public} ConnectionRefusedError: [Errno 111] Connection "
+                "refused (", f"http://{ANTENNA}:{WEB}{public} 200 ("]
+    return (lists_it_by_its_web(r) and len(came) == len(expected)
+            and all(line.startswith(f"(time) GET {start}") for line, start in zip(came, expected)))
+
+
+WEB_ALONE = f"web http:{WEB}"
+lists_it_by_its_web = found_by(WEB_ALONE)
+ACTIVE, BOTH = ["--active-scan"], ["--discover", "--active-scan"]
+AT_WEB = ["--target", ANTENNA, "--ports", str(WEB), "--timeout", "1"]
 TARGET = ["--target", "127.0.0.1", "--timeout", "10"]
 NOBODY = ["--target", "127.0.0.9"]
 INTERRUPTED = "Interrupted: showing what was found so far."
 NOT_FOUND = "No airOS antenna answered on 127.0.0.9."
 NOT_HEARD = "No CDP or LLDP announcement was heard either."
 NO_ES = "No respondió ninguna antena airOS en 127.0.0.9."
+HINT = "The active search (--active-scan) also finds antennas with discovery off"
+HINT_ES = "La búsqueda activa (--active-scan) encuentra también las antenas"
+NO_PORTS = "airos-tui: error: argument --ports: ports from 1 to 65535, separated by commas\n"
 NO_RANGE = "is not a valid range"
 NO_NAME = "is not an IP or a name that can be resolved"
 CASES = [
@@ -142,8 +198,10 @@ CASES = [
       for option, value, *more in (("--timeout", "nan"), ("--timeout", "-1"), ("--timeout", "0"),
                                    ("--timeout", "1e-3"),
                                    ("--listen", "-1", "--timeout", "0"))),
-    Case("nobody, with --lang es", [*NOBODY, "--timeout", "1", "--lang", "es"], 1, says(NO_ES),
-         antenna=False),
+    Case("nobody, and the hint", [*NOBODY, "--timeout", "0"], 1,
+         lambda r: says(NOT_FOUND)(r) and HINT in r["err"], antenna=False),
+    Case("nobody, with --lang es", [*NOBODY, "--timeout", "1", "--lang", "es"], 1,
+         lambda r: says(NO_ES)(r) and HINT_ES in r["err"], antenna=False),
     Case("nobody, with AIROS_LANG=es", [*NOBODY, "--timeout", "1"], 1, says(NO_ES),
          {"AIROS_LANG": "es"}, antenna=False),
     Case("nobody, with LANG=es_AR.UTF-8", [*NOBODY, "--timeout", "1"], 1, says(NO_ES),
@@ -163,6 +221,36 @@ CASES = [
     Case("a debug log that cannot be opened", [*TARGET, "--debug"], 1,
          says("Could not save <data>/airos-tui/debug.log: Not a directory"), antenna=False,
          data_is_a_file=True),
+    # (the active search)
+    *(Case(f"by its web: airOS {airos}, {' '.join([*how, *more])}", [*AT_WEB, *more], 0,
+           found_by(WEB_ALONE, airos=str(airos)), how=how, airos=airos, discovery=False)
+      for airos in (8, 6) for how in (ACTIVE, BOTH) for more in ([], ["--json"])),
+    Case("by its web, in Spanish", [*AT_WEB, "--lang", "es"], 0,
+         lambda r: lists_it_by_its_web(r) and "Descubierto por" in r["out"]
+         and "Búsqueda activa: preguntando a 1 direcciones" in r["err"], how=ACTIVE),
+    *(Case(f"by discovery and by its web{''.join(f', {m}' for m in more)}",
+           ["--target", "127.0.0.0/27", "--ports", str(WEB), "--timeout", "10", *more], 0,
+           found_by(f"Ubiquiti, {WEB_ALONE}", airos="8"), how=ACTIVE) for more in ([], ["--json"])),
+    Case("nobody by its web, and no hint", [*NOBODY, "--ports", str(WEB), "--timeout", "0"], 1,
+         lambda r: says(NOT_FOUND)(r) and "--active-scan" not in r["err"], antenna=False,
+         how=ACTIVE),
+    *(Case(f"a bad target of the active search: {target}", ["--target", target], 2, says(text),
+           antenna=False, how=ACTIVE)
+      for target, text in (("10.0.0.0/8", "the active search asks them one by one, 1024 at most"),
+                           ("10.0.0.0/33", NO_RANGE), ("a..b", NO_NAME))),
+    *(Case(f"bad ports: {ports!r}", ["--ports", ports], 2, says(NO_PORTS), antenna=False,
+           how=ACTIVE)
+      for ports in ("0", "443,x", "", "70000")),
+    Case("bad ports, in Spanish", ["--ports", "0", "--lang", "es"], 2,
+         says("puertos del 1 al 65535, separados por comas"), antenna=False, how=ACTIVE),
+    Case("the debug log of the active search",
+         ["--target", ANTENNA, "--timeout", "1", "--debug", "--ports",
+          ",".join(str(port) for port in (*NO_WEBS, WEB))], 0, logs_each_request, how=ACTIVE,
+         no_webs=True),
+    Case("Ctrl+C in the active search",
+         ["--target", "127.0.0.0/27", "--ports", str(WEB), "--timeout", "600"], 0,
+         lambda r: found_by(f"Ubiquiti, {WEB_ALONE}")(r) and INTERRUPTED in r["err"], how=ACTIVE,
+         stuck=True, interrupt=True),
 ]
 
 
@@ -184,22 +272,29 @@ def inside(folder: str, case: dict, command: list[str]) -> dict:
     simulator = None
     if case["antenna"]:
         simulator = subprocess.Popen(
-            [RUST_SIM, "--port", "8080", "--mgmt-ip", "127.0.0.20", "--discovery", str(PORT),
-             "--journal", journal], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            [RUST_SIM, "--airos", str(case["airos"]), "--port", str(WEB), "--mgmt-ip", ANTENNA,
+             *(["--discovery", str(PORT)] if case["discovery"] else []), "--journal", journal],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=open(os.path.join(folder, "simulator"), "w"))
     try:
         late = time.monotonic() + PATIENCE
-        while simulator and not listens():
+        while simulator and not listens(case["discovery"]):
             if simulator.poll() is not None or time.monotonic() > late:
                 return {"failed": "the simulator does not listen: " + simulator_said(folder)}
             time.sleep(0.02)
         silent = {ip: listen(ip) for ip in SILENT} if case["silent"] else {}
-        result = run(case, command, data, journal)
+        stuck = [serve(ip, WEB, None) for ip in SILENT] if case["stuck"] else []
+        if case["no_webs"]:
+            for port, answer in NO_WEBS.items():
+                serve(ANTENNA, port, answer)
+        result = run(case, command, data, journal, stuck)
         if simulator and simulator.poll() is not None:
             return {"failed": "the simulator ended by itself: " + simulator_said(folder)}
         log = os.path.join(data, "airos-tui", "debug.log")
+        saved = os.path.exists(log)
         return {**result, "asked": asked(journal), "silent": silent,
-                "log": f"{stat.S_IMODE(os.stat(log).st_mode):04o}" if os.path.exists(log) else ""}
+                "log": f"{stat.S_IMODE(os.stat(log).st_mode):04o}" if saved else "",
+                "entries": entries(open(log, encoding="utf-8").read()) if saved else ""}
     finally:
         if simulator:
             simulator.kill()
@@ -210,10 +305,51 @@ def simulator_said(folder: str) -> str:
     return open(os.path.join(folder, "simulator"), encoding="utf-8").read().strip()[-2000:]
 
 
-def listens() -> bool:
-    """Whether somebody listens at discovery's port."""
-    return any(line.split()[1].endswith(f":{PORT:04X}") for line in
-               open("/proc/net/udp", encoding="ascii") if ":" in line.split()[1])
+def listens(discovery: bool) -> bool:
+    """Whether somebody listens at discovery's port or, without it, at the web's."""
+    table, port = ("udp", PORT) if discovery else ("tcp", WEB)
+    return any(line.split()[1].endswith(f":{port:04X}") for line in
+               open(f"/proc/net/{table}", encoding="ascii") if ":" in line.split()[1])
+
+
+def serve(ip: str, port: int, answer: bytes | None) -> list[float]:
+    """A web that gives each connection that answer once it has asked, and closes; with None, it
+    never answers. When each one came, in a list that grows."""
+    server, came = socket.create_server((ip, port)), []
+
+    def accept():
+        kept = []
+        while True:
+            client = server.accept()[0]
+            came.append(time.monotonic())
+            kept.append(client)
+            if answer is not None:
+                client.recv(65536)
+                client.sendall(answer)
+                kept.pop().close()
+    threading.Thread(target=accept, daemon=True).start()
+    return came
+
+
+# What differs between two logs of the same requests: when each line was written, how long an answer
+# took, the program's version, the simulator's date, what Python's _ssl says of no answer, and the
+# words of a failure, but those of no answer and of a connection refused.
+LOG = ((r"^(airos-tui --debug, )[\d: -]{19}:", r"\1(time):"),
+       (r"^\d\d:\d\d:\d\d\.\d{3} ", "(time) "),
+       (r"(?<=\()\d+\.\d\d(?= s(, \d+ bytes)?\)$)", "(time)"),
+       (r"(?<=User-Agent: airos-tui/)\S+$", "(version)"),
+       (r"(?<=  < Date: ).*$", "(date)"),
+       (r"(?<= → TimeoutError: )(_ssl\.c:\d+: The handshake|The read) operation timed out"
+        r"(?= \()", "timed out"),
+       (r"(?<= → )(?!\d{3} \(|TimeoutError: timed out \(|ConnectionRefusedError: \[Errno 111\] "
+        r"Connection refused \().*(?= \(\(time\) s\)$)", "(failed)"))
+
+
+def entries(log: str) -> str:
+    """What is compared of a debug.log."""
+    for pattern, text in LOG:
+        log = re.sub(pattern, text, log, flags=re.M)
+    return log
 
 
 def listen(ip: str) -> list[tuple[float, str]]:
@@ -238,8 +374,9 @@ def asked(journal: str) -> list[str]:
     return [entry["data"] for entry in map(json.loads, lines) if entry["kind"] == "udp"]
 
 
-def run(case: dict, command: list[str], data: str, journal: str) -> dict:
-    """The program's exit code (none if it had to be killed) and what it wrote."""
+def run(case: dict, command: list[str], data: str, journal: str, stuck: list[list[float]]) -> dict:
+    """The program's exit code (none if it had to be killed) and what it wrote. `stuck`: the
+    connections that each web that never answers gets."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("AIROS_", "LC_", "LANG"))}
     env |= {"AIROS_LANG": "en", "PYTHONUTF8": "1", "XDG_DATA_HOME": data, **case["env"]}
     if case["no_raw"]:
@@ -250,9 +387,11 @@ def run(case: dict, command: list[str], data: str, journal: str) -> dict:
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE)
     if case["interrupt"]:
-        # (at its second query, it has read the answer to the first one)
+        # (at its second query, it has read the answer to the first one; in the second round of the
+        # active search, it has what the first one found)
         late = time.monotonic() + PATIENCE
-        while len(asked(journal)) < 2 and program.poll() is None and time.monotonic() < late:
+        while ((max(map(len, stuck)) if stuck else len(asked(journal))) < 2
+               and program.poll() is None and time.monotonic() < late):
             time.sleep(0.02)
         program.send_signal(signal.SIGINT)
     try:
@@ -307,14 +446,16 @@ def comparable(r: dict) -> tuple[str, list[int]]:
         uptimes.append(int(whole) if whole else int(days or 0) * 86400 + h * 3600 + m * 60 + s)
         return "<uptime>"
     out = UPTIME.sub(uptime, r["out"])
-    return (f"exit code {r['code']}\n-- standard output:\n{out}-- standard error:\n{r['err']}",
-            uptimes)
+    return (f"exit code {r['code']}\n-- standard output:\n{out}-- standard error:\n{r['err']}"
+            f"-- debug.log:\n{r['entries']}", uptimes)
+
+
+USAGE = re.compile(r"\A(?:usage|uso): .*?^(?=airos-tui: error: )", re.M | re.S)
 
 
 def difference(theirs: dict, ours: dict) -> str | None:
-    """What differs between the Python's result, but for the line of its hint, and the Rust's."""
-    said = theirs["err"].splitlines(keepends=True)
-    theirs = {**theirs, "err": "".join(line for line in said if HINT not in line)}
+    """What differs between the Python's result, but for its usage, and the Rust's."""
+    theirs = {**theirs, "err": USAGE.sub("", theirs["err"])}
     (a, up_a), (b, up_b) = comparable(theirs), comparable(ours)
     if a != b:
         return f"they differ\n-- the Python one: {a}\n-- the Rust one: {b}"
@@ -325,7 +466,7 @@ def difference(theirs: dict, ours: dict) -> str | None:
 
 def compare(case: Case, rust_flags: list[str]) -> tuple[str | None, str | None]:
     """What differs in a case, and why it could not be compared."""
-    args = ["--discover", *case.args]
+    args = [*case.how, *case.args]
     with ThreadPoolExecutor(2) as pool:
         theirs, ours = pool.map(result_of, (case, case), (
             [*PYTHON_TUI, *args], [RUST_TUI, *args, *rust_flags]))
@@ -375,7 +516,7 @@ def main() -> int:
         print(f"{'DIFFERENCE' if differs else 'CANNOT COMPARE' if why else 'equal':<15}"
               f"{case.name}")
         if differs or why:
-            print(f"  --discover {shlex.join(case.args)}\n  "
+            print(f"  {shlex.join([*case.how, *case.args])}\n  "
                   + (differs or why).rstrip("\n").replace("\n", "\n  "))
         different += bool(differs)
         failed += bool(why)

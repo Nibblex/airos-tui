@@ -7,7 +7,9 @@ use std::ffi::{OsStr, OsString};
 use airos_tui_core_config::port::py::{py_decimal, py_float};
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_core_i18n::port::repr::repr;
+use airos_tui_device_discovery::port::plans::parse_ports;
 use airos_tui_device_limits::port::limits::fmt_g;
+use airos_tui_io::active::ACTIVE_PORTS;
 use airos_tui_io::data::DataDir;
 use airos_tui_io::debug::DEBUG_FILE;
 use airos_tui_io::neighbors::NEIGHBOR_LISTEN;
@@ -44,6 +46,10 @@ pub struct Options {
     pub timeout: f64,
     /// The seconds of `--listen`; with none, they depend on the target.
     pub listen: Option<f64>,
+    /// Whether it searches actively too, with or without `--discover`.
+    pub active_scan: bool,
+    /// The web's ports that the active search asks.
+    pub ports: Vec<u16>,
     pub json: bool,
     pub debug: bool,
     /// The last `--lang`.
@@ -57,6 +63,7 @@ pub enum Problem {
     Unknown(String),
     NoValue(&'static str),
     NotSeconds(&'static str, String),
+    NotPorts,
     NotLanguage(String),
 }
 
@@ -76,6 +83,10 @@ impl Problem {
                 tr("invalid %(type)s value: %(value)r", &[])
                     .replace("%(type)s", "float")
                     .replace("%(value)r", &repr(value)),
+            ),
+            Self::NotPorts => of(
+                "--ports",
+                tr("ports from 1 to 65535, separated by commas", &[]),
             ),
             Self::NotLanguage(value) => of(
                 "--lang",
@@ -126,6 +137,8 @@ fn command(mut parser: lexopt::Parser) -> Result<Command, Problem> {
         discover: false,
         timeout: DISCOVERY_SECONDS,
         listen: None,
+        active_scan: false,
+        ports: ACTIVE_PORTS.to_vec(),
         json: false,
         debug: false,
         language: None,
@@ -142,6 +155,10 @@ fn command(mut parser: lexopt::Parser) -> Result<Command, Problem> {
                 flag(&mut parser, "--discover")?;
                 options.discover = true;
             }
+            Long("active-scan") => {
+                flag(&mut parser, "--active-scan")?;
+                options.active_scan = true;
+            }
             Long("json") => {
                 flag(&mut parser, "--json")?;
                 options.json = true;
@@ -153,6 +170,7 @@ fn command(mut parser: lexopt::Parser) -> Result<Command, Problem> {
             Long("target") => target = Some(value(&mut parser, "--target")?),
             Long("timeout") => options.timeout = seconds(&mut parser, "--timeout")?,
             Long("listen") => options.listen = Some(seconds(&mut parser, "--listen")?),
+            Long("ports") => options.ports = ports(&mut parser)?,
             Long("lang") => {
                 let language = value(&mut parser, "--lang")?;
                 if !LANGUAGES.contains(&language.as_str()) {
@@ -215,9 +233,17 @@ fn seconds(parser: &mut lexopt::Parser, option: &'static str) -> Result<f64, Pro
     py_float(&text).ok_or(Problem::NotSeconds(option, text))
 }
 
+/// `_ports_arg`: `--ports`, from 1 to 65535, separated by commas.
+fn ports(parser: &mut lexopt::Parser) -> Result<Vec<u16>, Problem> {
+    let found = parse_ports(&value(parser, "--ports")?).map_err(|_| Problem::NotPorts)?;
+    let found: Result<Vec<u16>, _> = found.into_iter().map(u16::try_from).collect();
+    found.map_err(|_| Problem::NotPorts)
+}
+
 /// `--help`: the usage, what the program does and each option.
 pub fn help(dir: &DataDir) -> String {
-    let (device, sec) = (tr("DEVICE", &[]), tr("SEC", &[]));
+    let (device, sec, ports) = (tr("DEVICE", &[]), tr("SEC", &[]), tr("PORTS", &[]));
+    let usual = ACTIVE_PORTS.map(|port| port.to_string()).join(",");
     let seconds = |x: f64| [("seconds", Arg::Num(fmt_g(x)))];
     let path = dir.path().join(DEBUG_FILE).display().to_string();
     let options = [
@@ -271,6 +297,26 @@ pub fn help(dir: &DataDir) -> String {
             ),
         ),
         (
+            "--active-scan".to_owned(),
+            tr(
+                concat!(
+                    "also search actively: each address of your networks (or of ",
+                    "--target, up to a /22) is asked for its web, without a user or ",
+                    "password; on your networks, ARP gives their MAC. It finds the ",
+                    "antennas even with discovery, CDP and LLDP off; it implies ",
+                    "--discover"
+                ),
+                &[],
+            ),
+        ),
+        (
+            format!("--ports {ports}"),
+            tr(
+                "the web's ports the active search asks (default {ports})",
+                &[("ports", Arg::Str(&usual))],
+            ),
+        ),
+        (
             "--json".to_owned(),
             tr("with --discover, the list as JSON", &[]),
         ),
@@ -306,6 +352,8 @@ pub fn help(dir: &DataDir) -> String {
         "[--target IP]".to_owned(),
         format!("[--timeout {sec}]"),
         format!("[--listen {sec}]"),
+        "[--active-scan]".to_owned(),
+        format!("[--ports {ports}]"),
         "[--json]".to_owned(),
         format!("[--lang {{{}}}]", LANGUAGES.join(",")),
         "[--debug]".to_owned(),

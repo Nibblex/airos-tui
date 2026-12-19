@@ -459,9 +459,10 @@ goes here, with the maintainer's yes, in the change that brings it.
   string` (`object` for an object), the limit and the text of Python up to 3.13. Python 3.15.3
   decodes as deep as its C stack allows (50,000 levels here), and then raises with another text.
   Dropping a deeper value recurses, and could overflow the 2 MiB stack of a thread, such as the
-  discovery's workers that decode what any device of the network answers. A `recent.json` nested
-  that deep gives no recent devices, as a file that cannot be read; Python decodes it as far as its
-  stack allows, and past that `recent_devices` ends the program with its `RecursionError`.
+  discovery's workers that decode what any device of the network answers. The active search takes
+  such an answer for that of another web, and goes on. A `recent.json` nested that deep gives no
+  recent devices, as a file that cannot be read; Python decodes it as far as its stack allows, and
+  past that `recent_devices` ends the program with its `RecursionError`.
 - **An escaped lone surrogate in JSON** (`"\ud800"`) becomes U+FFFD, which a Rust text holds in its
   place; Python keeps the surrogate.
 - **`last-error.txt`** holds when, in which thread and where the program panicked, and the panic's
@@ -498,7 +499,16 @@ goes here, with the maintainer's yes, in the change that brings it.
   cipher. Python also opens a web with TLS 1.0 or 1.1, or whose TLS 1.2 has only RSA key exchange,
   DHE or CBC. The program says that it does not support that TLS, and offers the antenna's address
   over HTTP, unless its web answers there by itself (`AirOS::probe`). What the port of that TLS
-  answers in the clear is no web over HTTP.
+  answers in the clear is no web over HTTP. The active search goes on with the address's next port,
+  and names in a note after its list the addresses with such a TLS where it found no antenna, but for
+  those of a device of the list. The note does not say that they are antennas: nobody can tell.
+- **What `debug.log` says of a request of the active search that failed** is the class and the text
+  of Python's exception when it had no answer (`TimeoutError: timed out`) or was refused
+  (`ConnectionRefusedError: [Errno 111] Connection refused`). Over HTTPS, Python's text of no answer
+  is another: `_ssl.c:1130: The handshake operation timed out`, or `The read operation timed out`.
+  Any other failure has its reason alone, in the words that `AirOS` shows:
+  `BadStatusLine('SSH-2.0-x\r\n')`, where Python writes `BadStatusLine: SSH-2.0-x` and a line end,
+  or rustls's.
 - **A search for the web that fails** (`probe`) leaves the protocol and the port of the address, so
   that it can be asked again. Python keeps the last ones that it tried, and would then ask HTTP
   alone.
@@ -527,19 +537,22 @@ that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, whic
 
 ## The Rust program's searches against the Python's
 
-The Rust `airos-tui` has `--discover` and no screens yet. Two checks run it, both in network
-namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
+The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Two checks run it,
+both in network namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
 
 - `tests/compare_programs.py` runs the same search with both programs, each with a simulator of its
-  own, and compares their exit codes and all that they print: the table, the JSON, the errors, in
-  both languages, a range asked address by address, one with no privilege for CDP and LLDP, and one
-  ended with Ctrl+C. Its docstring lists what may differ: an uptime, the line that names
-  `--active-scan`, and the path of the Data folder. Each case also says what must come of it, as two
-  programs that find nothing print the same.
+  own, and compares their exit codes, all that they print and the entries of their `debug.log`: the
+  table, the JSON, the errors, in both languages, a range asked address by address, the active search
+  of airOS 8 and 6, one with no privilege for CDP and LLDP, and two ended with Ctrl+C. Its docstring
+  lists what may differ: an uptime, the usage that argparse writes above an error, the path of the
+  Data folder and, in `debug.log`, the times, the version and the words of a failure. Each case also
+  says what must come of it, as two programs that find nothing print the same.
 - `tests/test_neighbors_netns.py`, with `AIROS_TUI_BIN`, checks the Rust program in the place of the
   Python one, with real CDP and LLDP frames between two interfaces. It then looks also at the four
   multicast groups in `/proc/net/dev_mcast` (frames arrive through a veth with no group joined) and
-  at what the search of every network sends through each link.
+  at what the search of every network sends through each link. With either program, it runs the
+  active search on a link of its own, with real ARP: the MAC that it gives, whom it asks (never this
+  computer), and the note on a network that is too big.
 
 Both refuse a binary that is older than a source it was built from, as the battery does with the
 simulator, also one that `AIROS_TUI_BIN` names. Neither goes in the battery with the Rust program:

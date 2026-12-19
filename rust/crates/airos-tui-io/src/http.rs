@@ -318,8 +318,9 @@ fn raised(class: &str, message: &str) -> String {
     format!("{class}({})", repr(message))
 }
 
-/// `socket.create_connection`: each address of the name in its turn, and the last one's error.
-fn connect(name: &str, port: u16, timeout: Duration) -> Result<TcpStream, Failure> {
+/// `socket.create_connection`: each address of the name in its turn, and the last one's error. The
+/// active search opens with it the connection that it gives to a port's first request.
+pub(crate) fn connect(name: &str, port: u16, timeout: Duration) -> Result<TcpStream, Failure> {
     let unresolved = |reason: String| Failure {
         error: Transport::Unresolved(reason.clone()),
         reason,

@@ -8,10 +8,12 @@
 //! - `http`, one request to a web (C8), with `tls`, the TLS toward an antenna, and `idna`, the name
 //!   of a host as the network takes it; on them, `airos`, the client of an antenna (C9).
 //! - `discovery`, the sockets of Ubiquiti discovery, with this computer's interfaces and the address
-//!   of a name (AD-41), and `neighbors`, the raw ones that hear CDP and LLDP (AD-40).
+//!   of a name (AD-41), `neighbors`, the raw ones that hear CDP and LLDP (AD-40), and `active`, the
+//!   search of the antennas' webs, address by address, which asks through `http` (AD-38, AD-41).
 
 #![forbid(unsafe_code)]
 
+pub mod active;
 pub mod airos;
 pub mod clock;
 pub mod data;

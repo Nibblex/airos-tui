@@ -1,6 +1,6 @@
 //! airos-tui: configures Ubiquiti airMAX antennas from the terminal, as each device's own web does.
-//! The Rust port is under way: this version finds them (`--discover`), and its screens come with
-//! E03.
+//! The Rust port is under way: this version finds them (`--discover`, `--active-scan`), and its
+//! screens come with E03.
 //!
 //! `cli` reads the command line (C14) and `discover` searches; this module is what is around them:
 //! the order in which the program starts, its two outputs, the debug log and what a panic leaves.
@@ -56,7 +56,7 @@ fn answer(language: Option<&str>, command: Result<Command, Problem>, dir: &DataD
     if let Some(language) = &options.language {
         set_language(language);
     }
-    if !options.discover {
+    if !options.discover && !options.active_scan {
         say(&tr(
             concat!(
                 "This version only searches: use --discover. For the screens, airos-tui 2.x ",
@@ -69,7 +69,7 @@ fn answer(language: Option<&str>, command: Result<Command, Problem>, dir: &DataD
     search(&options, dir, discovery::discover)
 }
 
-/// `--discover` with its debug log, if it was asked for, in `dir`, and where that is at its end, a
+/// The search with its debug log, if it was asked for, in `dir`, and where that is at its end, a
 /// panic's too; the exit code. `ask` is `discover::run`'s.
 pub fn search<A>(options: &Options, dir: &DataDir, ask: A) -> u8
 where

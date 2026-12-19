@@ -1,20 +1,24 @@
-//! `--discover` (`cli_discover` in `airos_tui/cli.py`): the list of antennas in the terminal, or as
-//! JSON, without logging into any.
+//! `--discover` and `--active-scan` (`cli_discover` in `airos_tui/cli.py`): the list of antennas in
+//! the terminal, or as JSON, without logging into any.
 
 use std::io;
 use std::os::fd::OwnedFd;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use airos_tui_core_config::port::py::py_strip;
 use airos_tui_core_i18n::port::catalog::{Arg, n_, tr};
-use airos_tui_device_discovery::port::device::{Device, is_airos, merge_neighbors};
-use airos_tui_device_discovery::port::plans::{BROADCAST, discovery_host, target_problem};
+use airos_tui_device_discovery::port::device::{Device, is_airos, merge_active, merge_neighbors};
+use airos_tui_device_discovery::port::plans::{
+    BROADCAST, Interface, discovery_host, scan_addresses, scan_ranges, target_problem,
+};
 use airos_tui_device_discovery::port::texts::{discovery_json, discovery_table};
 use airos_tui_device_limits::port::limits::fmt_g;
-use airos_tui_io::clock::Stop;
+use airos_tui_io::active::{self, OldTls};
+use airos_tui_io::clock::{Stop, SystemClock};
 use airos_tui_io::discovery::{Found, local_ipv4, resolve};
 use airos_tui_io::error::{Error, strerror};
 use airos_tui_io::neighbors::{NEIGHBOR_LISTEN, listen_neighbors, neighbor_sockets};
@@ -34,6 +38,13 @@ const NOBODY_HINT: &str = n_(concat!(
     "by that network's range (for example 10.3.0.0/24);\n",
     "  · a firewall on your PC blocks UDP 10001."
 ));
+/// `ACTIVE_HINT`: said with no active search, when nobody answered.
+const ACTIVE_HINT: &str = n_(concat!(
+    "The active search ({active}) also finds antennas with discovery off: it asks ",
+    "each address for its web, without a user or password."
+));
+/// What the program says that it is to a web (AD-7).
+const USER_AGENT: &str = concat!("airos-tui/", env!("CARGO_PKG_VERSION"));
 /// How long the searches have to end by themselves once they are stopped. With `STEP`, it is under
 /// the half second in which the list is shown (C11).
 const GRACE: Duration = Duration::from_millis(300);
@@ -58,7 +69,21 @@ where
     } else {
         target.clone()
     };
-    match target_problem(&target, &local_ipv4(), resolve) {
+    let ifaces = local_ipv4();
+    // (first what the active search says: it asks more)
+    let plan = if options.active_scan {
+        match active_plan(&target, &ifaces) {
+            Ok(plan) => Some(plan),
+            Err(Error::AirOS(problem)) => {
+                say(&problem);
+                return 2;
+            }
+            Err(error) => return failed(&error),
+        }
+    } else {
+        None
+    };
+    match target_problem(&target, &ifaces, resolve) {
         Ok(None) => {}
         Ok(Some(problem)) => {
             say(&problem);
@@ -84,6 +109,18 @@ where
             "Looking for Ubiquiti antennas on {where} ({seconds} s)…",
             &values,
         ));
+        if let Some((addresses, _)) = &plan {
+            let ports: Vec<String> = options.ports.iter().map(u16::to_string).collect();
+            let values = [
+                ("count", Arg::Num(addresses.len().to_string())),
+                ("ports", Arg::Str(&ports.join(", "))),
+            ];
+            let message = concat!(
+                "Active search: asking {count} addresses for their web (ports {ports}); ",
+                "Ctrl+C to stop earlier…"
+            );
+            say(&tr(message, &values));
+        }
         if let Some((_, names)) = &opened {
             let names = if names.is_empty() {
                 "-".to_owned()
@@ -103,11 +140,27 @@ where
     }
 
     let (found, heard) = (Found::new(), Found::new());
+    let (webs, old_tls) = (Found::new(), OldTls::new());
     let seconds = options.timeout;
     let mut searches: Vec<(&str, Search)> = Vec::new();
     let (into, flag) = (found.clone(), stop.clone());
     let asking = move || ask(seconds, &target, &into, &flag);
     searches.push(("discovery", Box::new(asking)));
+    let active = plan.is_some();
+    let (addresses, notes) = plan.unwrap_or_default();
+    if active {
+        let search = active::Search {
+            ports: options.ports.clone(),
+            ifaces,
+            user_agent: USER_AGENT.to_owned(),
+            clock: Arc::new(SystemClock),
+            found: webs.clone(),
+            old_tls: old_tls.clone(),
+            stop: stop.clone(),
+        };
+        let scanning = move || active::scan(search, addresses);
+        searches.push(("active", Box::new(scanning)));
+    }
     let listens = opened.is_some();
     if let Some((sockets, _)) = opened {
         let (into, flag) = (heard.clone(), stop.clone());
@@ -127,12 +180,54 @@ where
     if stop.is_set() {
         say(&tr("Interrupted: showing what was found so far.", &[]));
     }
+    for note in notes {
+        say(&note);
+    }
     let heard = heard.devices();
-    let found = match antennas(&found.by_address(), &heard) {
+    // (before the webs: an address leaves it once its antenna is among them)
+    let old_tls = old_tls.addresses();
+    let webs = active.then(|| webs.by_address());
+    let found = match antennas(&found.by_address(), &heard, webs.as_deref()) {
         Ok(found) => found,
         Err(error) => return failed(&Error::from_unit(&error)),
     };
-    show(&found, options.json, &place, listens && heard.is_empty())
+    let silent = listens && heard.is_empty();
+    let status = show(&found, options.json, &place, active, silent);
+    let webs = webs.unwrap_or_default();
+    note_old_tls(old_tls, found.iter().chain(&webs));
+    status
+}
+
+/// What the active search asks: the addresses, and the notes on the networks left out. A target that
+/// it cannot ask is an `Error::AirOS`, with what to say.
+fn active_plan(target: &str, ifaces: &[Interface]) -> Result<(Vec<String>, Vec<String>), Error> {
+    let ranges = scan_ranges(target, ifaces, resolve);
+    let (ranges, notes) = ranges.map_err(|error| Error::from_unit(&error))?;
+    Ok((scan_addresses(&ranges, ifaces), notes))
+}
+
+/// Names the addresses that answered with a TLS that this version does not support, but for those of
+/// the antennas found (AD-39). Nobody can tell what they are.
+fn note_old_tls<'a>(mut addresses: Vec<String>, found: impl Iterator<Item = &'a Device>) {
+    for device in found {
+        let one = ["ip", "src"].iter().filter_map(|key| device.get(*key));
+        let more = device.get("addrs").and_then(Value::as_array);
+        let its = one.chain(more.into_iter().flatten());
+        let its: Vec<&str> = its.filter_map(Value::as_str).collect();
+        addresses.retain(|ip| !its.contains(&ip.as_str()));
+    }
+    if addresses.is_empty() {
+        return;
+    }
+    let message = concat!(
+        "{count} address(es) answer over HTTPS with a TLS that this version does not support: ",
+        "{addresses}. airos-tui 2.x (the Python version, on PyPI) can open them."
+    );
+    let values = [
+        ("count", Arg::Num(addresses.len().to_string())),
+        ("addresses", Arg::Str(&addresses.join(", "))),
+    ];
+    say(&tr(message, &values));
 }
 
 /// The sockets that hear CDP and LLDP, and the interfaces where they do; none, and why, if they
@@ -228,10 +323,19 @@ fn wait_for(searches: Vec<(&str, Search)>, stop: &Stop) -> Result<(), Error> {
     Ok(())
 }
 
-/// The airOS antennas among what answered and what announced itself, each device once.
-fn antennas(found: &[Device], heard: &[Device]) -> Result<Vec<Device>, String> {
+/// The airOS antennas among what answered, what announced itself and, with the active search, the
+/// webs that it found, each device once.
+fn antennas(
+    found: &[Device],
+    heard: &[Device],
+    webs: Option<&[Device]>,
+) -> Result<Vec<Device>, String> {
+    let mut all = merge_neighbors(found, heard)?;
+    if let Some(webs) = webs {
+        all = merge_active(&all, webs)?;
+    }
     let mut out = Vec::new();
-    for device in merge_neighbors(found, heard)? {
+    for device in all {
         if is_airos(&device)? {
             out.push(device);
         }
@@ -239,9 +343,9 @@ fn antennas(found: &[Device], heard: &[Device]) -> Result<Vec<Device>, String> {
     Ok(out)
 }
 
-/// The list on standard output, and what goes with it on standard error; the exit code. `silent`:
-/// it listened, and nobody announced itself.
-fn show(found: &[Device], json: bool, place: &str, silent: bool) -> u8 {
+/// The list on standard output, and what goes with it on standard error; the exit code. `active`: it
+/// searched actively too. `silent`: it listened, and nobody announced itself.
+fn show(found: &[Device], json: bool, place: &str, active: bool, silent: bool) -> u8 {
     let list = if json {
         let list: Result<Vec<Value>, String> = found.iter().map(discovery_json).collect();
         list.and_then(|list| serde_json::to_string_pretty(&list).map_err(|e| e.to_string()))
@@ -273,6 +377,10 @@ fn show(found: &[Device], json: bool, place: &str, silent: bool) -> u8 {
     let place = [("where", Arg::Str(place))];
     say(&tr("No airOS antenna answered on {where}.", &place));
     say(&tr(NOBODY_HINT, &[]));
+    if !active {
+        let option = [("active", Arg::Str("--active-scan"))];
+        say(&tr(ACTIVE_HINT, &option));
+    }
     if silent {
         say(&tr("No CDP or LLDP announcement was heard either.", &[]));
     }

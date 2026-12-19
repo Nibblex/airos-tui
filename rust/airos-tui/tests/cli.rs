@@ -1,4 +1,5 @@
-//! `airos-tui`'s command line and what is around a search (C14; E02-REQ-31, 41 to 43, 45 to 47).
+//! `airos-tui`'s command line and what is around a search (C14; E02-REQ-31, 41 to 43, 45 to 47),
+//! with the note on the addresses whose TLS is too old (E02-REQ-39), which the Python does not have.
 //! What a search prints is compared with the Python's by `tests/compare_programs.py`.
 //!
 //! No test searches a network (INV-3): those that search ask an address of 127.0.0.0/8, which one
@@ -6,8 +7,8 @@
 
 use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::net::UdpSocket;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::{TcpListener, UdpSocket};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process, Output, Stdio};
@@ -129,6 +130,8 @@ fn each_option_takes_its_value_either_way() {
         discover: false,
         timeout: 3.0,
         listen: None,
+        active_scan: false,
+        ports: vec![443, 80],
         json: false,
         debug: false,
         language: None,
@@ -139,6 +142,8 @@ fn each_option_takes_its_value_either_way() {
         discover: true,
         timeout: 1.5,
         listen: Some(-1.0),
+        active_scan: true,
+        ports: vec![8443, 80],
         json: true,
         debug: true,
         language: Some("es".into()),
@@ -152,6 +157,9 @@ fn each_option_takes_its_value_either_way() {
         "-1",
         "--lang",
         "es",
+        "--ports",
+        "8443, 80,8443",
+        "--active-scan",
         "--discover",
         "--json",
         "--debug",
@@ -163,6 +171,8 @@ fn each_option_takes_its_value_either_way() {
         "--timeout=1.5",
         "--listen=-1",
         "--lang=es",
+        "--ports=8443 80",
+        "--active-scan",
         "--json",
         "--debug",
     ];
@@ -195,6 +205,8 @@ fn the_target_wins_over_the_device() {
         assert_eq!(options(args).unwrap().target.as_deref(), target, "{args:?}");
     }
 }
+
+const NOT_PORTS: &str = "argument --ports: ports from 1 to 65535, separated by commas";
 
 #[test]
 fn what_is_wrong_is_named() {
@@ -241,15 +253,24 @@ fn what_is_wrong_is_named() {
             "unrecognized arguments: --disc",
         ),
         (
-            &["--discover", "--active-scan"],
-            unknown("--active-scan"),
-            "unrecognized arguments: --active-scan",
+            &["--active"],
+            unknown("--active"),
+            "unrecognized arguments: --active",
         ),
         (
-            &["--ports=80"],
-            unknown("--ports"),
-            "unrecognized arguments: --ports",
+            &["--active-scan=1"],
+            unknown("--active-scan=1"),
+            "unrecognized arguments: --active-scan=1",
         ),
+        (
+            &["--active-scan", "--ports"],
+            Problem::NoValue("--ports"),
+            "argument --ports: expected one argument",
+        ),
+        (&["--ports", "0"], Problem::NotPorts, NOT_PORTS),
+        (&["--ports", "443,x"], Problem::NotPorts, NOT_PORTS),
+        (&["--ports="], Problem::NotPorts, NOT_PORTS),
+        (&["--ports", "70000"], Problem::NotPorts, NOT_PORTS),
         (
             &["--json=1"],
             unknown("--json=1"),
@@ -315,6 +336,12 @@ fn the_help_has_each_option_in_both_languages() {
             "--target IP",
             "--timeout SE",
             "--listen SE",
+            "--active-scan",
+            if language == "es" {
+                "--ports PUERTOS"
+            } else {
+                "--ports PORTS"
+            },
             "--json",
             "--lang {en,es}",
             "--debug",
@@ -325,7 +352,7 @@ fn the_help_has_each_option_in_both_languages() {
             let line = format!("\n  {option}");
             assert!(out.contains(&line), "{option} is not in {out}");
         }
-        assert!(!out.contains("--active-scan"), "{out}");
+        assert_eq!(out.matches("443,80").count(), 1, "{out}");
         // (the path of the Data folder, in one piece, may be longer)
         let long = out.lines().find(|l| l.chars().count() > 79);
         assert!(long.is_none_or(|l| l.contains("debug.log")), "{long:?}");
@@ -440,6 +467,68 @@ fn a_standard_error_that_is_full_changes_nothing_else() {
     }
     let left = scratch.0.join("airos-tui/last-error.txt");
     assert!(!left.exists(), "it panicked");
+}
+
+// -- addresses with a TLS that this version does not support ------------------------------------
+
+/// E02-REQ-39, 39.1 and INV-9: two addresses with TLS 1.0 alone, and one of them is an antenna that
+/// Ubiquiti discovery finds.
+#[test]
+fn an_old_tls_is_noted_after_the_list() {
+    let scratch = Scratch::new("old-tls").unwrap();
+    for address in ["127.0.0.193:18443", "127.0.0.194:18443"] {
+        let web = TcpListener::bind(address).unwrap();
+        thread::spawn(move || {
+            for mut client in web.incoming().flatten() {
+                // (OpenSSL's alert to who speaks no TLS that it does: handshake_failure)
+                let _ = client.read(&mut [0; 4096]);
+                let _ = client.write_all(b"\x15\x03\x01\0\x02\x02\x28");
+            }
+        });
+    }
+    let antenna = UdpSocket::bind(("127.0.0.193", 10001)).unwrap();
+    thread::spawn(move || {
+        let mut buffer = [0; 64];
+        while let Ok((_, from)) = antenna.recv_from(&mut buffer) {
+            let _ = antenna.send_to(&reply(), from);
+        }
+    });
+    let english = "1 address(es) answer over HTTPS with a TLS that this version does not support: \
+                   127.0.0.194. airos-tui 2.x (the Python version, on PyPI) can open them.\n";
+    let spanish = "1 dirección(es) responden por HTTPS con un TLS que esta versión no admite: \
+                   127.0.0.194. airos-tui 2.x (la versión en Python, en PyPI) puede abrirlas.\n";
+    let line = [
+        "--active-scan",
+        "--target=127.0.0.192/30",
+        "--ports=18443",
+        "--timeout=2",
+    ];
+    for (language, said) in [("en", english), ("es", spanish)] {
+        let args = [&line[..], &["--lang", language]].concat();
+        let (code, out, err) = run(&args, &scratch.0).unwrap();
+        assert_eq!((code, out.lines().count()), (Some(0), 2), "{out}{err}");
+        assert!(out.contains("127.0.0.193 ") && out.contains(MAC), "{out}");
+        let listed = if language == "es" {
+            "\n1 equipo(s).\n"
+        } else {
+            "\n1 device(s).\n"
+        };
+        assert!(err.ends_with(&format!("{listed}{said}")), "{err}");
+        // (nobody can tell what they are)
+        assert!(!said.contains("antenna") && !said.contains("antena"));
+
+        let args = [&args[..], &["--json"]].concat();
+        let (code, out, err) = run(&args, &scratch.0).unwrap();
+        assert_eq!((code, err.as_str()), (Some(0), said), "{out}");
+        assert!(out.contains(MAC) && !out.contains("127.0.0.194"), "{out}");
+    }
+    // (with nobody in the list, after what is said of it)
+    let alone = ["--target=127.0.0.194", "--timeout=0"];
+    let args = [&line[..], &alone[..]].concat();
+    let (code, out, err) = run(&args, &scratch.0).unwrap();
+    assert_eq!((code, out.as_str()), (Some(1), ""));
+    let last = format!("blocks UDP 10001.\n{english}");
+    assert!(err.ends_with(&last), "{err}");
 }
 
 // -- a search that fails ----------------------------------------------------------------------
