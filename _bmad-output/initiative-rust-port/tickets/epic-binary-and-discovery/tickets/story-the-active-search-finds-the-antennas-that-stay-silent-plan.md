@@ -3,7 +3,7 @@ title: "The active search finds the antennas that stay silent"
 type: feature
 ticket: '8'
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: 'a1f6639c80a79147d85b906cbed594d908aba5c7'
 route: full
 route_source: auto
@@ -109,6 +109,7 @@ Measured on 2026-12-18 in a network namespace with `/var/tmp/airos-tui-story2-8/
 - **Orchestrator (2026-12-19, with the charger), on the final code:** fmt; clippy of the workspace; `cargo test --workspace --locked`, 213 tests in 35 binaries (it was 205 in 34); the namespace suite with each program, and with the Rust one on CPython v3.12.3's library, CI's; `test_harness.py`, `test_layers.py`, `test_i18n.py` and `ruff` on the files touched; `compare_programs.py`, 53 cases, no difference, on 3.15.3 and on 3.12.3's library, and 24 different with `--timeout 0`; `airos-tui-io`'s `active` and `discovery` on 3.12.3's library; `capture.py --check`, 103 cases and 24 defaults; `compare_sims.py`, 13,009 requests to 200 devices, no difference, the digest of always; `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2465 OK, 0 FAIL, 6 skipped. `http.rs` alone connects, and nothing of ours is `unsafe`. The real Data folder kept its files, modes, sizes and times.
   - **By hand, with nothing else running:** a /24 at two closed ports, 508 connections by each program; the gaps of the Rust, 23.7 ms at least and 25.1 in the middle (the Python, 14.0 and 25.2), and 40 at most in any second (the Python, 41). In eight searches of addresses that never answer, the program had ended 0.10 to 0.23 s after Ctrl+C.
 - Commit `f0fdd0c`, pushed with the maintainer's yes (with `fa79654` and `a1f6639`). **CI run 50440929653 failed** in `rust` on both architectures, at `device-client`'s `diff`: `fa79654` had set the version to 2.1.2 in `core/version.py`, which `client.py` and `discovery.py` import, and their units were not recorded again. No case differed (2,400 of 2,400). The steps after it did not run. Both units were recorded again, with the same cases, and gated, `device-client` and then `device-discovery`: 19 of 19 checks each. `tests/test_layers.py` now compares each unit's `recorded-from.json` with today's files: on `f0fdd0c` it fails for those two and for no other.
+- Commit `fe9aa23`, pushed with the maintainer's yes. CI run 50442360680, green in its five jobs: in `rust`, on both architectures, every unit's `diff`, the namespace suite with the Rust program and its ARP case, and `compare_programs.py` with its 53 cases equal and, with `--timeout 0`, 24 different; `suites-rust-sim` 2409 OK, 0 FAIL, 6 cases skipped.
 
 ## Plan Change Log
 
