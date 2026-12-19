@@ -1,7 +1,7 @@
 {
   "unit": "airos_tui/device/discovery.py",
   "files": 10,
-  "fingerprint": "2df2b0475fd65bee",
+  "fingerprint": "0825e37c677f32f8",
   "file_sha256": {
     "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
     "airos_tui/core/debuglog.py": "ba2c81b2f42b38d7ce0c66cf11d5f41b1c0e5fd50a6f033e50909060baddf8fb",
@@ -10,7 +10,7 @@
     "airos_tui/core/validation.py": "ec8a74c68d36bca897504d522cc4fd68a4efd92f77aa9624a903652e858c5b76",
     "airos_tui/core/version.py": "c51cef35babaec6b9ae4e4f8a6cbdebaf223d808f4af786436885dbea59c964f",
     "airos_tui/device/client.py": "9ca7e165622c208176f079b17d0824bca5376fad2d0eb7324decf708f92d79d3",
-    "airos_tui/device/discovery.py": "66768fca92d8a4f03064e787072e9635a97cb3cd4881dbdad568acf9f836fdda",
+    "airos_tui/device/discovery.py": "8f1e949716bd612a40d4b228e4ac3d08abe909cd1048c06d0c8cfb0bb9ca1567",
     "airos_tui/device/limits.py": "43a5ebe2e5dbfcf96086cd03bb5ffcd06f12607d3d322f6b5a8179fa08422984",
     "airos_tui/device/network.py": "06567e211fafc5c0d09d5d6187d71f2cb8207dcd7d8c268f9e7fa6c05bb43566"
   },
@@ -32,7 +32,7 @@
     "LANG": "en_US.UTF-8"
   },
   "cases": 5600,
-  "cases_hash": "58f6a6c00a413cc9",
+  "cases_hash": "8827946f1e468cb4",
   "generated": 5600,
   "dropped": 0,
   "inapplicable": 0,

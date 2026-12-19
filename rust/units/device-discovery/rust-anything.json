@@ -9,7 +9,7 @@
     {
       "name": "norm_mac",
       "file": "airos_tui/device/discovery.py",
-      "line": 47,
+      "line": 62,
       "params": [
         {
           "name": "mac",
@@ -27,7 +27,7 @@
     {
       "name": "_ip_key",
       "file": "airos_tui/device/discovery.py",
-      "line": 53,
+      "line": 68,
       "params": [
         {
           "name": "ip",
@@ -45,7 +45,7 @@
     {
       "name": "airos_version",
       "file": "airos_tui/device/discovery.py",
-      "line": 76,
+      "line": 91,
       "params": [
         {
           "name": "fw",
@@ -63,7 +63,7 @@
     {
       "name": "parse_discovery",
       "file": "airos_tui/device/discovery.py",
-      "line": 82,
+      "line": 97,
       "params": [
         {
           "name": "data",
@@ -87,7 +87,7 @@
     {
       "name": "_local_iface_for",
       "file": "airos_tui/device/discovery.py",
-      "line": 156,
+      "line": 171,
       "params": [
         {
           "name": "ip",
@@ -111,7 +111,7 @@
     {
       "name": "probe_plan",
       "file": "airos_tui/device/discovery.py",
-      "line": 188,
+      "line": 203,
       "params": [
         {
           "name": "target",
@@ -135,7 +135,7 @@
     {
       "name": "discovery_host",
       "file": "airos_tui/device/discovery.py",
-      "line": 252,
+      "line": 267,
       "params": [
         {
           "name": "text",
@@ -153,7 +153,7 @@
     {
       "name": "parse_lldp",
       "file": "airos_tui/device/discovery.py",
-      "line": 379,
+      "line": 390,
       "params": [
         {
           "name": "data",
@@ -177,7 +177,7 @@
     {
       "name": "parse_cdp",
       "file": "airos_tui/device/discovery.py",
-      "line": 429,
+      "line": 440,
       "params": [
         {
           "name": "data",
@@ -201,7 +201,7 @@
     {
       "name": "parse_neighbor_frame",
       "file": "airos_tui/device/discovery.py",
-      "line": 454,
+      "line": 465,
       "params": [
         {
           "name": "frame",
@@ -219,7 +219,7 @@
     {
       "name": "merge_neighbors",
       "file": "airos_tui/device/discovery.py",
-      "line": 526,
+      "line": 537,
       "params": [
         {
           "name": "found",
@@ -243,7 +243,7 @@
     {
       "name": "protocols_label",
       "file": "airos_tui/device/discovery.py",
-      "line": 552,
+      "line": 563,
       "params": [
         {
           "name": "d",
@@ -261,7 +261,7 @@
     {
       "name": "_setup_warning",
       "file": "airos_tui/device/discovery.py",
-      "line": 569,
+      "line": 580,
       "params": [
         {
           "name": "d",
@@ -279,7 +279,7 @@
     {
       "name": "discovery_line",
       "file": "airos_tui/device/discovery.py",
-      "line": 582,
+      "line": 593,
       "params": [
         {
           "name": "d",
@@ -304,7 +304,7 @@
     {
       "name": "setup_legend",
       "file": "airos_tui/device/discovery.py",
-      "line": 601,
+      "line": 612,
       "params": [
         {
           "name": "found",
@@ -322,7 +322,7 @@
     {
       "name": "format_discovered",
       "file": "airos_tui/device/discovery.py",
-      "line": 621,
+      "line": 632,
       "params": [
         {
           "name": "d",
@@ -340,7 +340,7 @@
     {
       "name": "discovery_json",
       "file": "airos_tui/device/discovery.py",
-      "line": 663,
+      "line": 674,
       "params": [
         {
           "name": "d",
@@ -358,7 +358,7 @@
     {
       "name": "discovery_table",
       "file": "airos_tui/device/discovery.py",
-      "line": 675,
+      "line": 686,
       "params": [
         {
           "name": "found",
@@ -376,7 +376,7 @@
     {
       "name": "is_airos",
       "file": "airos_tui/device/discovery.py",
-      "line": 715,
+      "line": 726,
       "params": [
         {
           "name": "d",
@@ -394,7 +394,7 @@
     {
       "name": "airos_only",
       "file": "airos_tui/device/discovery.py",
-      "line": 721,
+      "line": 732,
       "params": [
         {
           "name": "found",
@@ -412,7 +412,7 @@
     {
       "name": "parse_ports",
       "file": "airos_tui/device/discovery.py",
-      "line": 725,
+      "line": 736,
       "params": [
         {
           "name": "text",
@@ -430,7 +430,7 @@
     {
       "name": "_https_port",
       "file": "airos_tui/device/discovery.py",
-      "line": 875,
+      "line": 886,
       "params": [
         {
           "name": "ip",
@@ -460,7 +460,7 @@
     {
       "name": "_active_entry",
       "file": "airos_tui/device/discovery.py",
-      "line": 968,
+      "line": 979,
       "params": [
         {
           "name": "ip",
@@ -496,7 +496,7 @@
     {
       "name": "merge_active",
       "file": "airos_tui/device/discovery.py",
-      "line": 1058,
+      "line": 1070,
       "params": [
         {
           "name": "found",

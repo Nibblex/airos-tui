@@ -59,13 +59,17 @@ def ip_bytes():
 
 
 def text(*words):
+    if rnd.random() < .1:                        # (what a terminal obeys, and a C1 character)
+        return pick("a\x1b[2Jb", "one\r\ntwo\nthree", "\x07\x7fx\x9b1m",
+                    "\x1d a\x00b \x85").encode()
     return pick(*words, "ñandú", "made-up", "", " pad ", "a\x00", "x" * 40).encode() \
         if rnd.random() < .9 else pick(b"\xff\xfe", b"\xc3", b"bad\x80text")
 
 
 FW = ["WA.ar934x.v8.7.19.48279.230404.1305", "XM.ar7240.v6.3.6.33330.210818.1859", "XW.v6.1.7",
       "2XC.ipq40xx.v8.7.11", "TI.v6.3", "UF.v1.2.3", "wa.x.V8.7", "XC.qca955x.v8.7.17", "", "WA",
-      "WA.\nv8.7", "WA.v٨.٧", "2WA.v8", "airOS XW.v6.3.4 and more", "EdgeSwitch 1.9"]
+      "WA.\nv8.7", "Made by\r\nXW.v6.3.4\nU", "WA.v٨.٧", "2WA.v8", "airOS XW.v6.3.4 and more",
+      "EdgeSwitch 1.9"]
 
 
 def tlv(kind, value):
@@ -182,7 +186,9 @@ def web(ip):
     scheme = pick("https", "http")
     airos = pick("8", "8", "6", "")
     return {"url": f"{scheme}://{ip}" + ("" if port in (443, 80) else f":{port}"), "scheme": scheme,
-            "port": port, "airos": airos, "model": pick("LiteBeam 5AC", "") if airos == "8" else "",
+            "port": port, "airos": airos,
+            "model": pick("LiteBeam 5AC", "LiteBeam 5AC", "", "", " 5AC\x1b[0m\n")
+            if airos == "8" else "",
             "mac": ":".join(f"{b:02X}" for b in a_mac()) if airos == "6" and rnd.random() < .8
             else "", "first_setup": airos == "8" and rnd.random() < .3,
             "factory_password": airos == "8" and rnd.random() < .3,

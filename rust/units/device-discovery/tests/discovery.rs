@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 fn no_live_test_here_passes_without_python() {
     let offline = [
         "bad_packets_give_what_came_before",
+        "control_characters_are_spaces",
         "the_recording_holds_sets_and_whole_cut_and_oversized_packets",
     ];
     common::without_python("no_live_test_here_passes_without_python", &offline);
@@ -51,6 +52,7 @@ fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
     let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
     assert!(!text.contains(r#""$object""#), "an object, not a dict");
     let (mut cut, mut whole, mut oversized, mut sets, mut empty) = (0, 0, 0, 0, [0, 0]);
+    let mut webs = 0;
     for line in text.lines() {
         let case: Value = serde_json::from_str(line).expect(line);
         for (i, name) in ["parse_discovery", "parse_neighbor_frame"]
@@ -71,6 +73,10 @@ fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
                 std::cmp::Ordering::Greater => oversized += 1,
             }
         }
+        if case["fn"] == "_active_entry" {
+            let model = case["args"][2]["model"].as_str().unwrap_or_default();
+            webs += usize::from(model.contains(char::is_control));
+        }
         let mut found = Vec::new();
         devices(&case, &mut found);
         for macs in found {
@@ -88,6 +94,21 @@ fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
     );
     assert!(sets > 5000, "{sets} devices");
     assert!(empty.iter().all(|&n| n > 0), "{empty:?} empty");
+    assert!(webs > 0, "no web's model has a control character");
+}
+
+/// Each character that a terminal obeys is a space in what a device announces, as in the Python:
+/// every one of C0, DEL and C1, and no other.
+#[test]
+fn control_characters_are_spaces() {
+    let all: Vec<char> = (0..0x300).filter_map(char::from_u32).collect();
+    for c in all {
+        let control = matches!(c, '\0'..='\x1f' | '\x7f'..='\u{9f}');
+        let expected = if control { ' ' } else { c };
+        let (said, shown) = (format!("a{c}b"), format!("a{expected}b"));
+        assert_eq!(packets::plain(&said), shown, "U+{:04X}", u32::from(c));
+    }
+    assert_eq!(packets::plain("\u{1b}[2J one\r\ntwo\0\n"), "[2J one  two");
 }
 
 /// E02-REQ-13.1, as the Python reads them (`discovery.py`): a v1 answer cut inside a field keeps

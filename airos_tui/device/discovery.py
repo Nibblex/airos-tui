@@ -44,6 +44,21 @@ def _mac(raw: bytes) -> str:
     return ":".join(f"{b:02X}" for b in raw)
 
 
+# What a terminal obeys (C0, DEL and C1): any device of the network can announce it in its texts,
+# and --discover writes them there.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def _plain(text: str) -> str:
+    """What a device says of itself, as it can be shown: each control character, a space (so the
+    words of a description of several lines stay apart)."""
+    return _CONTROL.sub(" ", text).strip()
+
+
+def _text(value: bytes) -> str:
+    return _plain(value.decode("utf-8", "replace"))
+
+
 def norm_mac(mac: str) -> str:
     """'68:d7:9a:98:fb:ff' or '68D79A98FBFF' -> '68D79A98FBFF' (empty if it is no MAC)."""
     m = re.sub(r"[^0-9A-Fa-f]", "", mac or "").upper()
@@ -94,7 +109,7 @@ def parse_discovery(data: bytes, src: str) -> dict | None:
         off += 3 + length
         if len(value) < length:
             break
-        text = value.decode("utf-8", "replace").strip("\x00").strip()
+        text = _text(value)
         if kind in (0x00, 0x01) and length == 6:          # MAC (0x00 in announcements)
             info["mac"] = _mac(value)
             info["macs"].add(norm_mac(info["mac"]))
@@ -362,10 +377,6 @@ def _neighbor(protocol: str, src: bytes) -> dict:
     return {"ip": "", "src": "", "mac": mac, "macs": {norm_mac(mac)}, "addrs": [], "pairs": [],
             "hostname": "", "model": "", "platform": "", "fw": "", "version": "", "essid": "",
             "wmode": None, "uptime": None, "local": "", "port": "", "protocols": [protocol]}
-
-
-def _text(value: bytes) -> str:
-    return value.decode("utf-8", "replace").strip("\x00").strip()
 
 
 def _finish_neighbor(info: dict) -> dict:
@@ -968,6 +979,7 @@ def _probe_host(ip: str, ports: list[int], ctx, stop: threading.Event | None,
 def _active_entry(ip: str, iface: str, web: dict, arp_mac: str) -> dict:
     """An antenna the active search found, as discovery's answers are (see parse_discovery),
     with protocols "web" and, if ARP gave its MAC, "arp"."""
+    web = dict(web, model=_plain(web["model"]))
     mac = web["mac"] or arp_mac
     return {"ip": ip, "src": ip, "mac": mac,
             "macs": {m for m in (norm_mac(mac), norm_mac(arp_mac)) if m}, "addrs": [ip],

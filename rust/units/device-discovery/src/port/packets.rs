@@ -80,9 +80,15 @@ fn dotted(data: &[u8]) -> String {
     parts.join(".")
 }
 
-/// `_text`: a field's text, its NULs and then its white space stripped.
+/// `_plain`: what a device says of itself, as it can be shown: each control character (C0, DEL and
+/// C1, which a terminal obeys), a space, and then its white space stripped.
+pub fn plain(text: &str) -> String {
+    py::py_strip(&text.replace(char::is_control, " ")).to_owned()
+}
+
+/// `_text`: a field's text.
 fn text(value: &[u8]) -> String {
-    py::py_strip(String::from_utf8_lossy(value).trim_matches('\0')).to_owned()
+    plain(&String::from_utf8_lossy(value))
 }
 
 /// A device as a packet tells it, before it is a dict.

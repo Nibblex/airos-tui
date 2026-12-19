@@ -187,6 +187,28 @@ r = search("--listen", "2", "--json")
 ap = devices(r).get("127.0.0.60", {})
 check("only Ubiquiti", ap.get("protocols") == ["ubnt"], str(ap))
 
+print("=== a device that announces control characters, which a terminal obeys ===")
+ODD, ODD_MAC = "a\x1b[2Jb\rc\nd", bytes.fromhex("00163E445566")
+odd_frame = S.lldp_frame(ODD_MAC, ODD_MAC, ODD, ODD, f"{ODD}\r\n{S.FIRMWARE[8]}", ["10.0.0.9"])
+odd_over = threading.Event()
+
+
+def odd_loop():
+    while not odd_over.wait(0.5):
+        sw.send(odd_frame)
+
+
+odd_thread = threading.Thread(target=odd_loop, daemon=True)
+odd_thread.start()
+r = search("--listen", "3")
+odd_over.set()
+odd_thread.join()
+rows = r.stdout.splitlines()
+check("one row for it, with a space in the place of each, and its version", len(rows) == 3
+      and [row.startswith("10.0.0.9 ") and "  a [2Jb c d  " in row and "airOS 8.7.19" in row
+           for row in rows].count(True) == 1
+      and r.stdout.replace("\n", "").isprintable(), repr(r.stdout))
+
 print("=== --listen 0: it searches without listening ===")
 r = search("--listen", "0")
 check("it does not listen", tr(LISTENING).partition("{")[0] not in r.stderr

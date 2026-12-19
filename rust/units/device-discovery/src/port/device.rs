@@ -10,7 +10,7 @@ use airos_tui_core_i18n::port::repr::repr;
 use serde_json::{Map, Value, json};
 
 use super::bridge::{self, list, set, truthy, tuple, type_name};
-use super::packets::norm_mac;
+use super::packets::{norm_mac, plain};
 use super::plans::{IpKey, ip_key};
 
 /// A device, as the Python's dict.
@@ -91,7 +91,10 @@ pub fn is_airos(d: &Device) -> Result<bool, String> {
 /// `_active_entry`: an antenna that the active search found, as discovery's answers are, with the
 /// protocols `web` and, when ARP gave its MAC, `arp`.
 pub fn active_entry(ip: &str, iface: &str, web: &Value, arp_mac: &str) -> Result<Device, String> {
-    let found = get(dict(web)?, "mac")?;
+    let mut web = dict(web)?.clone();
+    let model = plain(text(&web, "model")?);
+    web.insert("model".to_owned(), json!(model));
+    let found = get(&web, "mac")?;
     let mac = match found {
         _ if !truthy(found) => arp_mac,
         Value::String(mac) => mac.as_str(),
@@ -117,7 +120,7 @@ pub fn active_entry(ip: &str, iface: &str, web: &Value, arp_mac: &str) -> Result
         ("addrs", json!([ip])),
         ("pairs", Value::Array(pairs)),
         ("hostname", json!("")),
-        ("model", get(dict(web)?, "model")?.clone()),
+        ("model", json!(model)),
         ("platform", json!("")),
         ("fw", json!("")),
         ("version", json!("")),
@@ -127,7 +130,7 @@ pub fn active_entry(ip: &str, iface: &str, web: &Value, arp_mac: &str) -> Result
         ("local", json!(iface)),
         ("port", json!("")),
         ("protocols", json!(protocols)),
-        ("web", web.clone()),
+        ("web", Value::Object(web.clone())),
     ];
     let entries = entries
         .into_iter()
