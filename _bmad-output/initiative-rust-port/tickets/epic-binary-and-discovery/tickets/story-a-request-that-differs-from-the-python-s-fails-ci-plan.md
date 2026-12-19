@@ -3,7 +3,7 @@ title: "A request that differs from the Python's fails CI"
 type: feature
 ticket: '9'
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: 'fe9aa2345676c67710331080d225fd54ec7e72bd'
 route: full
 route_source: auto
@@ -86,6 +86,7 @@ Tried on 2026-12-19 in network namespaces, with `/var/tmp/airos-tui-story2-9/tri
   - `test_harness.py` now refuses an old simulator too, in both comparisons, and not only an old program.
 - **Orchestrator (2026-12-19, with the charger), on the final code:** `compare_journals.py`, 12 cases equal, on 3.15.3 and on CPython v3.12.3's library, CI's; `compare_programs.py`, 53 cases equal, and 24 different with `--timeout 0`; `test_compare_journals.py` and `test_harness.py` on 3.10; `ruff` on the files touched; `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2601 OK, 0 FAIL. Nothing changed under `rust/`, `airos_tui/` or `airos_simulator/`.
 - **Seen, and left:** C12 compares an upload by its parts, so the order between a file and a field of the form, and the headers of a part, are not seen unless the size of the body changes. No request of this epic is an upload; E04 has the first.
+- Commit `dcd1ee9`, pushed with the maintainer's yes. CI run 50448940826, green in its five jobs: in `rust`, on both architectures, `compare_journals.py` with its 12 cases equal (16 and 17 s), and `compare_programs.py` with its 53; `test_compare_journals.py`, 96 OK in each `suites` and 99 in `suites-rust-sim`, whose battery gave 2532 OK, 0 FAIL, 6 cases skipped.
 
 ## Plan Change Log
 
