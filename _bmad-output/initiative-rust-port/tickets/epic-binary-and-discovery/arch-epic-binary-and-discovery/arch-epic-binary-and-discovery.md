@@ -362,6 +362,7 @@ New dependencies of the released program, read on crates.io on 2026-12-17:
 | ring | 0.17.14 | rustls's provider |
 | nix | 0.32.0 | `IP_PKTINFO`, `getifaddrs`, the packet sockets' groups and reads (AD-40) |
 | rustix | 1.1.6 | Opens the packet sockets with their protocols (AD-40) |
+| dns-lookup | 4.0.2 (2026-12-18) | `getaddrinfo` for IPv4 alone, as the Python asks it: std's asks for both families (AD-41) |
 | signal-hook | 0.3.18 | Ctrl+C as a flag (AD-41); crossterm 0.29 takes the same one in E03 |
 | lexopt | 0.3.2 | The command line |
 | jiff | 1.1.1 | Local time in the debug log and `last-error.txt` (AD-31) |

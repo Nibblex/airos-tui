@@ -25,7 +25,10 @@
 # random requests to both simulators (tests/compare_sims.py): the same devices at every push, so a
 # red run is the change's doing. It is red too when the Rust one panics, when a page of either
 # version gives no 200 in the whole run, or when no device of one gives back a configuration it was
-# sent. Then it sees that comparison fail, with another password in the Rust one.
+# sent. Then it sees that comparison fail, with another password in the Rust one. And it runs the
+# Rust `airos-tui` in network namespaces: the namespace suite with it (AIROS_TUI_BIN), and
+# tests/compare_programs.py, which compares what both programs print for the same searches and is
+# then seen to fail too. Both refuse a binary that is older than its sources.
 #
 # The actions are pinned to their commits (their version, beside them).
 name: Tests
@@ -213,4 +216,19 @@ jobs:
         run: |
           status=0
           python -u tests/compare_sims.py --devices 1 --rust-flags "--password other" || status=$?
+          [ "$status" -eq 1 ]  # 0: no difference seen; 2: it could not compare
+      - name: Build the debug airos-tui
+        working-directory: rust
+        run: cargo build -p airos-tui --bin airos-tui --locked
+      - name: The namespace suite with the Rust program
+        env:
+          AIROS_TUI_BIN: rust/target/debug/airos-tui
+          AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
+        run: python -u tests/test_neighbors_netns.py
+      - name: Both programs print the same for the same search
+        run: python -u tests/compare_programs.py
+      - name: The comparison fails when the Rust program asks nobody
+        run: |
+          status=0
+          python -u tests/compare_programs.py --rust-flags "--timeout 0" || status=$?
           [ "$status" -eq 1 ]  # 0: no difference seen; 2: it could not compare

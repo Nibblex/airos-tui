@@ -202,6 +202,21 @@ def suite(name, lang="es"):
     return T, S, xdg
 
 
+def program():
+    """How the suite that can check either program starts it (test_neighbors_netns): the Python one
+    or, with AIROS_TUI_BIN, the Rust binary that it names, which it says. That one must be today's
+    code: if it is not, the suite ends here."""
+    name = _binary.PROGRAM
+    if not os.environ.get(_binary.NAMED_BY[name]):
+        return [sys.executable, TUI]
+    binary = _binary.path(name)
+    wrong = _binary.missing(name) or _binary.outdated(binary, name)
+    if wrong:
+        sys.exit(f"{_binary.NAMED_BY[name]}: {wrong}")
+    print(f"the Rust program: {_binary.described(binary)}")
+    return [binary]
+
+
 def settle(srv):
     """Wait until the simulator has finished restarting its services."""
     while time.time() < srv.dev.down_until + 0.2:

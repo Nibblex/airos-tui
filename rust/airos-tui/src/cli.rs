@@ -1,0 +1,351 @@
+//! The command line (C14, AD-44): a short parser on lexopt, with no abbreviations and no argparse
+//! layout. It gives a value or a problem, and no text: what is said waits for the language, which
+//! may come after what is wrong.
+
+use std::ffi::{OsStr, OsString};
+
+use airos_tui_core_config::port::py::{py_decimal, py_float};
+use airos_tui_core_i18n::port::catalog::{Arg, tr};
+use airos_tui_core_i18n::port::repr::repr;
+use airos_tui_device_limits::port::limits::fmt_g;
+use airos_tui_io::data::DataDir;
+use airos_tui_io::debug::DEBUG_FILE;
+use airos_tui_io::neighbors::NEIGHBOR_LISTEN;
+
+/// `DISCOVERY_SECONDS`: how long `--discover` asks by default.
+pub const DISCOVERY_SECONDS: f64 = 3.0;
+/// `LANGUAGES`.
+const LANGUAGES: [&str; 2] = ["en", "es"];
+/// The columns of the help.
+const WIDTH: usize = 79;
+
+/// What a command line asks for, and the language in which to answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Parsed {
+    /// The first `--lang`, whatever its value, also in a line that is wrong: `_lang_arg`.
+    pub language: Option<String>,
+    pub command: Result<Command, Problem>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    Version,
+    Help,
+    Run(Options),
+}
+
+/// The options, with their defaults.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Options {
+    /// `DEVICE`, or `--target` if it is there: where to look, if one of them is given and is not
+    /// empty.
+    pub target: Option<String>,
+    pub discover: bool,
+    pub timeout: f64,
+    /// The seconds of `--listen`; with none, they depend on the target.
+    pub listen: Option<f64>,
+    pub json: bool,
+    pub debug: bool,
+    /// The last `--lang`.
+    pub language: Option<String>,
+}
+
+/// What is wrong in a command line, with the option as it is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Problem {
+    /// An option that there is not, a second `DEVICE`, or a flag with a value.
+    Unknown(String),
+    NoValue(&'static str),
+    NotSeconds(&'static str, String),
+    NotLanguage(String),
+}
+
+impl Problem {
+    /// What to say of it, as argparse says it under the usage.
+    pub fn text(&self) -> String {
+        let of = |option: &str, message: String| {
+            tr("argument %(argument_name)s: %(message)s", &[])
+                .replace("%(argument_name)s", option)
+                .replace("%(message)s", &message)
+        };
+        let message = match self {
+            Self::Unknown(what) => tr("unrecognized arguments: %s", &[]).replace("%s", what),
+            Self::NoValue(option) => of(option, tr("expected one argument", &[])),
+            Self::NotSeconds(option, value) => of(
+                option,
+                tr("invalid %(type)s value: %(value)r", &[])
+                    .replace("%(type)s", "float")
+                    .replace("%(value)r", &repr(value)),
+            ),
+            Self::NotLanguage(value) => of(
+                "--lang",
+                tr("invalid choice: %(value)r (choose from %(choices)s)", &[])
+                    .replace("%(choices)s", &LANGUAGES.join(", "))
+                    .replace("%(value)r", &repr(value)),
+            ),
+        };
+        format!("airos-tui: error: {message}")
+    }
+}
+
+/// Reads the arguments, without the program's name. `--version` and `--help` end it where they
+/// are, as the first thing that is wrong does.
+pub fn parse(args: impl IntoIterator<Item = OsString>) -> Parsed {
+    let args: Vec<OsString> = args.into_iter().collect();
+    Parsed {
+        language: language(&args),
+        command: command(lexopt::Parser::from_args(args)),
+    }
+}
+
+/// `_lang_arg`: the value of the first `--lang`.
+fn language(args: &[OsString]) -> Option<String> {
+    for (i, arg) in args.iter().enumerate() {
+        let arg = arg.to_string_lossy();
+        if arg == "--" {
+            break;
+        }
+        if arg == "--lang"
+            && let Some(language) = args.get(i + 1)
+        {
+            return Some(language.to_string_lossy().into_owned());
+        }
+        if let Some(language) = arg.strip_prefix("--lang=") {
+            return Some(language.to_owned());
+        }
+    }
+    None
+}
+
+fn command(mut parser: lexopt::Parser) -> Result<Command, Problem> {
+    use lexopt::Arg::{Long, Short, Value};
+
+    let (mut device, mut target) = (None, None);
+    let mut options = Options {
+        target: None,
+        discover: false,
+        timeout: DISCOVERY_SECONDS,
+        listen: None,
+        json: false,
+        debug: false,
+        language: None,
+    };
+    // (`-h=x` keeps its `=`: what is wrong is named as it is written)
+    parser.set_short_equals(false);
+    // (its one error is a value that a flag left, and `flag` leaves none)
+    while let Some(arg) = parser.next().map_err(|e| Problem::Unknown(e.to_string()))? {
+        match arg {
+            Long("version") => return flag(&mut parser, "--version").map(|()| Command::Version),
+            Long("help") => return flag(&mut parser, "--help").map(|()| Command::Help),
+            Short('h') => return flag(&mut parser, "-h").map(|()| Command::Help),
+            Long("discover") => {
+                flag(&mut parser, "--discover")?;
+                options.discover = true;
+            }
+            Long("json") => {
+                flag(&mut parser, "--json")?;
+                options.json = true;
+            }
+            Long("debug") => {
+                flag(&mut parser, "--debug")?;
+                options.debug = true;
+            }
+            Long("target") => target = Some(value(&mut parser, "--target")?),
+            Long("timeout") => options.timeout = seconds(&mut parser, "--timeout")?,
+            Long("listen") => options.listen = Some(seconds(&mut parser, "--listen")?),
+            Long("lang") => {
+                let language = value(&mut parser, "--lang")?;
+                if !LANGUAGES.contains(&language.as_str()) {
+                    return Err(Problem::NotLanguage(language));
+                }
+                options.language = Some(language);
+            }
+            Long(other) => return Err(Problem::Unknown(format!("--{other}"))),
+            Short(other) => return Err(Problem::Unknown(format!("-{other}"))),
+            Value(given) => {
+                let given = given.to_string_lossy().into_owned();
+                if device.is_some() {
+                    return Err(Problem::Unknown(given));
+                }
+                device = Some(given);
+            }
+        }
+    }
+    let given = |text: &String| !text.is_empty();
+    options.target = target.filter(given).or(device.filter(given));
+    Ok(Command::Run(options))
+}
+
+/// An option with no value: `--json=1` and `-hx` are errors.
+fn flag(parser: &mut lexopt::Parser, option: &str) -> Result<(), Problem> {
+    match parser.optional_value() {
+        None => Ok(()),
+        Some(value) => {
+            let joint = if option.starts_with("--") { "=" } else { "" };
+            let value = value.to_string_lossy();
+            Err(Problem::Unknown(format!("{option}{joint}{value}")))
+        }
+    }
+}
+
+/// The value of an option, after `=` or in the next argument, if that is no option itself.
+fn value(parser: &mut lexopt::Parser, option: &'static str) -> Result<String, Problem> {
+    let joined = parser.optional_value();
+    let value = joined.or_else(|| {
+        let mut rest = parser.try_raw_args()?;
+        rest.next_if(|next| !is_option(next))
+    });
+    let value = value.ok_or(Problem::NoValue(option))?;
+    Ok(value.to_string_lossy().into_owned())
+}
+
+/// Whether an argument is an option, as argparse tells it: it starts with `-`, and it is not that
+/// alone, nor starts as a negative number (`-\.?\d`), nor holds a space.
+fn is_option(arg: &OsStr) -> bool {
+    let arg = arg.to_string_lossy();
+    let Some(rest) = arg.strip_prefix('-').filter(|rest| !rest.is_empty()) else {
+        return false;
+    };
+    let digits = rest.strip_prefix('.').unwrap_or(rest);
+    !digits.starts_with(|c| py_decimal(c).is_some()) && !arg.contains(' ')
+}
+
+fn seconds(parser: &mut lexopt::Parser, option: &'static str) -> Result<f64, Problem> {
+    let text = value(parser, option)?;
+    py_float(&text).ok_or(Problem::NotSeconds(option, text))
+}
+
+/// `--help`: the usage, what the program does and each option.
+pub fn help(dir: &DataDir) -> String {
+    let (device, sec) = (tr("DEVICE", &[]), tr("SEC", &[]));
+    let seconds = |x: f64| [("seconds", Arg::Num(fmt_g(x)))];
+    let path = dir.path().join(DEBUG_FILE).display().to_string();
+    let options = [
+        (
+            device.clone(),
+            tr(
+                "IP or name of the device (also http://IP:port or https://IP)",
+                &[],
+            ),
+        ),
+        (
+            "--discover".to_owned(),
+            tr(
+                concat!(
+                    "list the airOS antennas on the network (Ubiquiti discovery, CDP and ",
+                    "LLDP) and exit; the device, if you give it, is where to look"
+                ),
+                &[],
+            ),
+        ),
+        (
+            "--target IP".to_owned(),
+            tr(
+                concat!(
+                    "where to look: a specific IP (it gets there even with routers in ",
+                    "between), a range such as 10.3.0.0/24 (one of your networks, with ",
+                    "its broadcast; any other, address by address, up to a /22) or the ",
+                    "broadcast of one of your networks (only there); by default, all ",
+                    "your networks"
+                ),
+                &[],
+            ),
+        ),
+        (
+            format!("--timeout {sec}"),
+            tr(
+                "seconds asking with Ubiquiti discovery (default {seconds})",
+                &seconds(DISCOVERY_SECONDS),
+            ),
+        ),
+        (
+            format!("--listen {sec}"),
+            tr(
+                concat!(
+                    "seconds listening for the CDP and LLDP announcements, which cannot ",
+                    "be asked for: they arrive about once a minute and only from your ",
+                    "own link, and it needs root. Default: {seconds} when searching your ",
+                    "networks, 0 with a target"
+                ),
+                &seconds(NEIGHBOR_LISTEN),
+            ),
+        ),
+        (
+            "--json".to_owned(),
+            tr("with --discover, the list as JSON", &[]),
+        ),
+        (
+            format!("--lang {{{}}}", LANGUAGES.join(",")),
+            tr(
+                "interface language (default: AIROS_LANG or the system locale)",
+                &[],
+            ),
+        ),
+        (
+            "--debug".to_owned(),
+            tr(
+                concat!(
+                    "save what is sent to the device and what it answers in {path}, ",
+                    "only for you, with passwords, keys and session cookies hidden"
+                ),
+                &[("path", Arg::Str(&path))],
+            ),
+        ),
+        (
+            "--version".to_owned(),
+            tr("show program's version number and exit", &[]),
+        ),
+        (
+            "-h, --help".to_owned(),
+            tr("show this help message and exit", &[]),
+        ),
+    ];
+    let usage = [
+        format!("{}airos-tui --discover", tr("usage: ", &[])),
+        format!("[{device}]"),
+        "[--target IP]".to_owned(),
+        format!("[--timeout {sec}]"),
+        format!("[--listen {sec}]"),
+        "[--json]".to_owned(),
+        format!("[--lang {{{}}}]", LANGUAGES.join(",")),
+        "[--debug]".to_owned(),
+    ];
+    let usage = usage.iter().map(String::as_str);
+    let what = tr(
+        "Finds the Ubiquiti airMAX antennas (airOS 8 and 6) of your networks.",
+        &[],
+    );
+    let mut out = format!(
+        "{}\n{}\n",
+        wrapped(usage, "", "    "),
+        wrapped(what.split(' '), "", "")
+    );
+    for (option, text) in options {
+        out += &format!(
+            "  {option}\n{}",
+            wrapped(text.split(' '), "      ", "      ")
+        );
+    }
+    out
+}
+
+/// Those words in lines of `WIDTH` columns at most, if none is longer: the first one after `first`,
+/// and the others after `next`.
+fn wrapped<'a>(words: impl Iterator<Item = &'a str>, first: &str, next: &str) -> String {
+    let (mut out, mut line) = (String::new(), first.to_owned());
+    let mut empty = true;
+    for word in words {
+        if !empty && line.chars().count() + 1 + word.chars().count() > WIDTH {
+            out += &line;
+            out.push('\n');
+            next.clone_into(&mut line);
+            empty = true;
+        }
+        if !empty {
+            line.push(' ');
+        }
+        line += word;
+        empty = false;
+    }
+    out + &line + "\n"
+}

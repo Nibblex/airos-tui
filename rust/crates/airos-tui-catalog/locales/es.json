@@ -1833,5 +1833,10 @@
  "ignored explicit argument %r": "ignored explicit argument %r",
  "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)": "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)",
  "The number in {key} is too big for this version.": "El número de {key} es demasiado grande para esta versión.",
- "{host} answers over HTTPS with a TLS that this version does not support. Turn on its web over HTTP and connect to {url}, or use airos-tui 2.x (the Python version, on PyPI).": "{host} responde por HTTPS con un TLS que esta versión no admite. Activa su web por HTTP y conéctate a {url}, o usa airos-tui 2.x (la versión en Python, en PyPI)."
+ "{host} answers over HTTPS with a TLS that this version does not support. Turn on its web over HTTP and connect to {url}, or use airos-tui 2.x (the Python version, on PyPI).": "{host} responde por HTTPS con un TLS que esta versión no admite. Activa su web por HTTP y conéctate a {url}, o usa airos-tui 2.x (la versión en Python, en PyPI).",
+ "Finds the Ubiquiti airMAX antennas (airOS 8 and 6) of your networks.": "Busca las antenas Ubiquiti airMAX (airOS 8 y 6) de tus redes.",
+ "where to look: a specific IP (it gets there even with routers in between), a range such as 10.3.0.0/24 (one of your networks, with its broadcast; any other, address by address, up to a /22) or the broadcast of one of your networks (only there); by default, all your networks": "dónde buscar: una IP concreta (llega aunque haya routers por medio), un rango como 10.3.0.0/24 (una de tus redes, con su broadcast; cualquier otra, dirección por dirección, hasta un /22) o el broadcast de una de tus redes (solo ahí); por defecto, todas tus redes",
+ "This version only searches: use --discover. For the screens, airos-tui 2.x (the Python version, on PyPI).": "Esta versión sólo busca: usa --discover. Para las pantallas, airos-tui 2.x (la versión en Python, en PyPI).",
+ "Something went wrong in this program. The details are in {path}.": "Algo ha fallado en este programa. Los detalles están en {path}.",
+ "The list could not be written: {error}": "No se pudo escribir la lista: {error}"
 }

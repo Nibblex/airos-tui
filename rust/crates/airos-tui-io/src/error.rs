@@ -2,6 +2,7 @@
 //! the network, and a bug.
 
 use std::fmt;
+use std::io;
 
 /// What went wrong. Its text is what the Python shows of the same error.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,6 +51,15 @@ pub enum Transport {
 }
 
 impl Error {
+    /// What the system refuses to the program itself, with its text.
+    pub fn from_io(error: &io::Error) -> Self {
+        let message = strerror(error);
+        Self::Io {
+            error: Transport::Other(message.clone()),
+            message,
+        }
+    }
+
     /// What the `Err` text of a unit is, `<python.dotted.Class>: <message>` (AD-5). A class that
     /// C10 does not name is a bug that names it.
     pub fn from_unit(text: &str) -> Self {
@@ -87,3 +97,13 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// `strerror`: the system's text of an error, without what Rust adds to it.
+pub fn strerror(error: &io::Error) -> String {
+    let text = error.to_string();
+    let lookup = "failed to lookup address information: ";
+    let text = text.strip_prefix(lookup).unwrap_or(&text);
+    let number = error.raw_os_error().map(|n| format!(" (os error {n})"));
+    let bare = number.and_then(|number| text.strip_suffix(&number));
+    bare.unwrap_or(text).to_owned()
+}

@@ -1,0 +1,228 @@
+//! Discovery's sockets against the Python's (E02-REQ-33.1, 33.3; AD-41): this computer's interfaces
+//! and the address of a name, as the repository's `local_ipv4` and `getaddrinfo` give them, and
+//! what a search keeps. The searches of the whole program are compared by
+//! `tests/compare_programs.py` and `tests/test_neighbors_netns.py`.
+//!
+//! What needs an interface or a name runs in a network namespace (INV-3).
+
+mod common;
+
+use std::net::UdpSocket;
+use std::thread;
+
+use airos_tui_device_discovery::port::device::Device;
+use airos_tui_io::clock::Stop;
+use airos_tui_io::discovery::{DISCOVERY_PORT, Found, discover, local_ipv4, resolve};
+use common::{Scratch, ip, outside, python};
+use serde_json::{Value, json};
+
+const INTERFACES: &str = "
+from airos_tui.device.discovery import local_ipv4
+say(local_ipv4())
+";
+
+/// The first IPv4 address of each name, or the class of the error that `target_problem` catches.
+const NAMES: &str = "
+import socket
+for name in lines():
+    try:
+        say(socket.getaddrinfo(name, 10001, socket.AF_INET)[0][4][0])
+    except (socket.gaierror, UnicodeError) as e:
+        say('UnicodeError' if isinstance(e, UnicodeError) else 'socket.gaierror')
+";
+
+#[test]
+fn the_interfaces_are_the_pythons() {
+    if outside("the_interfaces_are_the_pythons").unwrap() {
+        return;
+    }
+    let scratch = Scratch::new("interfaces").unwrap();
+    let mut seen = Vec::new();
+    // (each step adds to the one before)
+    for (step, commands) in [
+        ("only lo", &[][..]),
+        (
+            "with no address",
+            &["link add v0 type veth peer name v1", "link set v0 up"],
+        ),
+        (
+            "two addresses of a network, and one of another",
+            &[
+                "addr add 10.1.0.1/24 dev v0",
+                "addr add 10.1.0.2/24 dev v0",
+                "addr add 10.9.0.1/16 dev v0",
+            ],
+        ),
+        (
+            "a first address with a label, and the interface down",
+            &[
+                "link add w0 type veth peer name w1",
+                "addr add 10.2.0.7/30 dev w0 label w0:x",
+                "addr add 10.2.0.9/29 dev w0",
+            ],
+        ),
+        (
+            "every address with a label",
+            &["addr add 10.3.0.1/24 dev v1 label v1:x"],
+        ),
+        (
+            "a first address of 127.0.0.0/8",
+            &["addr add 127.5.0.1/8 dev w1", "addr add 10.4.0.1/24 dev w1"],
+        ),
+    ] {
+        for command in commands {
+            ip(command).unwrap();
+        }
+        let ours: Vec<Value> = (local_ipv4().into_iter())
+            .map(|i| json!([i.index, i.name, i.ip, i.mask]))
+            .collect();
+        let theirs = python(INTERFACES, &scratch.path(""), &[]).unwrap();
+        assert_eq!([json!(ours)], theirs[..], "{step}");
+        let names: Vec<String> = ours.iter().map(|i| format!("{} {}", i[1], i[2])).collect();
+        seen.push(names.join(", "));
+    }
+    let (v0, w0) = (r#""v0" "10.1.0.1""#, r#""w0" "10.2.0.9""#);
+    let both = format!("{v0}, {w0}");
+    assert_eq!(seen, ["", "", v0, &both, &both, &both]);
+}
+
+#[test]
+fn a_name_is_the_address_that_the_python_finds() {
+    if outside("a_name_is_the_address_that_the_python_finds").unwrap() {
+        return;
+    }
+    let scratch = Scratch::new("names").unwrap();
+    let long = "x".repeat(64);
+    let names = [
+        "127.0.0.1",
+        "255.255.255.255",
+        "127.1",
+        "0x7f.1",
+        "localhost",
+        "LOCALHOST",
+        // (with IPv6 alone in /etc/hosts, as Debian and Ubuntu write it)
+        "ip6-localhost",
+        "ip6-loopback",
+        "::1",
+        "fe80::1%lo",
+        "http://[x",
+        "no-such-antenna.invalid",
+        "a..b",
+        ".",
+        "",
+        &long,
+        "a b",
+    ];
+    let ours: Vec<Value> = (names.iter())
+        .map(|name| match resolve(name) {
+            Ok(ip) => json!(ip.to_string()),
+            Err(error) => json!(error.split(": ").next()),
+        })
+        .collect();
+    let theirs = python(NAMES, &scratch.path(""), &names.map(|name| json!(name))).unwrap();
+    for ((name, ours), theirs) in names.iter().zip(ours).zip(theirs) {
+        assert_eq!(ours, theirs, "{name:?}");
+    }
+}
+
+/// An answer to the query: a MAC, one address, a firmware and a name.
+fn answer(last: u8, address: [u8; 4], name: &str) -> Vec<u8> {
+    let mac = [0x68, 0xd7, 0x9a, 0, 0, last];
+    let mut out = vec![1, 0, 0, 0];
+    for (kind, value) in [
+        (1, mac.to_vec()),
+        (2, [&mac[..], &address].concat()),
+        (3, b"WA.ar934x.v8.7.19.48279".to_vec()),
+        (0x0b, name.into()),
+    ] {
+        out.extend([kind, 0, value.len() as u8]);
+        out.extend(value);
+    }
+    out
+}
+
+fn texts(devices: &[Device], key: &str) -> Vec<String> {
+    let text = |d: &Device| d[key].as_str().unwrap_or("no text").to_owned();
+    devices.iter().map(text).collect()
+}
+
+/// The last answer of each device is the one that stays, and they come by address. The search ends
+/// when the flag is set, with no more time: who sets it is another thread, once it has seen what it
+/// wanted.
+#[test]
+fn a_search_shares_what_it_finds_and_ends_with_the_flag() {
+    if outside("a_search_shares_what_it_finds_and_ends_with_the_flag").unwrap() {
+        return;
+    }
+    let antenna = UdpSocket::bind(("127.0.0.1", DISCOVERY_PORT)).unwrap();
+    thread::spawn(move || {
+        let mut buffer = [0; 64];
+        let (size, from) = antenna.recv_from(&mut buffer).unwrap();
+        assert_eq!(buffer[..size], [1, 0, 0, 0]);
+        for reply in [
+            b"noise".to_vec(),
+            answer(1, [10, 0, 0, 20], "old name"),
+            answer(2, [10, 0, 0, 3], "another"),
+            answer(1, [10, 0, 0, 20], "new name"),
+        ] {
+            antenna.send_to(&reply, from).unwrap();
+        }
+    });
+    let (found, stop) = (Found::new(), Stop::new());
+    let search = {
+        let (found, stop) = (found.clone(), stop.clone());
+        thread::spawn(move || discover(600.0, "127.0.0.1", &found, &stop))
+    };
+    // (what it finds is seen while it goes on)
+    while !texts(&found.devices(), "hostname").contains(&"new name".to_owned()) {
+        assert!(!search.is_finished(), "{:?}", search.join());
+        thread::yield_now();
+    }
+    stop.set();
+    search.join().unwrap().unwrap();
+    assert_eq!(texts(&found.devices(), "hostname"), ["new name", "another"]);
+    let devices = found.by_address();
+    assert_eq!(texts(&devices, "ip"), ["10.0.0.3", "10.0.0.20"]);
+    assert_eq!(texts(&devices, "src"), ["127.0.0.1", "127.0.0.1"]);
+}
+
+/// An answer from an address outside the range, with an address outside it, is of nobody that was
+/// asked for (E02-REQ-33.2).
+#[test]
+fn an_answer_from_outside_the_range_does_not_count() {
+    if outside("an_answer_from_outside_the_range_does_not_count").unwrap() {
+        return;
+    }
+    let antenna = UdpSocket::bind(("127.0.0.1", DISCOVERY_PORT)).unwrap();
+    let other = UdpSocket::bind(("127.0.0.9", DISCOVERY_PORT)).unwrap();
+    thread::spawn(move || {
+        let (_, from) = antenna.recv_from(&mut [0; 64]).unwrap();
+        let reply = answer(1, [10, 0, 0, 20], "outside");
+        other.send_to(&reply, from).unwrap();
+        let reply = answer(2, [10, 0, 0, 3], "inside");
+        antenna.send_to(&reply, from).unwrap();
+    });
+    let (found, stop) = (Found::new(), Stop::new());
+    let search = {
+        let (found, stop) = (found.clone(), stop.clone());
+        thread::spawn(move || discover(600.0, "127.0.0.0/30", &found, &stop))
+    };
+    while !texts(&found.devices(), "hostname").contains(&"inside".to_owned()) {
+        assert!(!search.is_finished(), "{:?}", search.join());
+        thread::yield_now();
+    }
+    stop.set();
+    search.join().unwrap().unwrap();
+    assert_eq!(texts(&found.devices(), "hostname"), ["inside"]);
+}
+
+/// The port's own error (`query_plan`'s `ValueError`): `--discover` looks at the target first.
+#[test]
+fn a_range_too_big_is_an_error() {
+    if outside("a_range_too_big_is_an_error").unwrap() {
+        return;
+    }
+    let failed = discover(600.0, "10.0.0.0/8", &Found::new(), &Stop::new());
+    let error = failed.unwrap_err().to_string();
+    assert_eq!(error, "10.0.0.0/8: 16777216 addresses, more than 1024");
+}

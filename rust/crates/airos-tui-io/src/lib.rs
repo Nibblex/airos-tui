@@ -7,6 +7,8 @@
 //! - `clock`, the clock and the stop flag of what takes time (C11).
 //! - `http`, one request to a web (C8), with `tls`, the TLS toward an antenna, and `idna`, the name
 //!   of a host as the network takes it; on them, `airos`, the client of an antenna (C9).
+//! - `discovery`, the sockets of Ubiquiti discovery, with this computer's interfaces and the address
+//!   of a name (AD-41), and `neighbors`, the raw ones that hear CDP and LLDP (AD-40).
 
 #![forbid(unsafe_code)]
 
@@ -14,9 +16,11 @@ pub mod airos;
 pub mod clock;
 pub mod data;
 pub mod debug;
+pub mod discovery;
 pub mod error;
 pub mod http;
 pub mod idna;
+pub mod neighbors;
 pub mod panic;
 pub mod recent;
 mod tls;

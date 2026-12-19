@@ -507,12 +507,47 @@ goes here, with the maintainer's yes, in the change that brings it.
   `ss` of `ß` and `σ` of `ς`) when its letters are Latin (up to U+02AF, U+1E00 to U+1EFF, `ⱥ` and
   `ⱦ`), Greek or Cyrillic (U+0370 to U+052F) and IDNA leaves them as they are. Any other gives
   `Invalid address`, where Python goes on: the 37 letters of those blocks that IDNA changes, such as
-  `ª`, `ŀ` and `ϐ`, a combining mark, or another script.
+  `ª`, `ŀ` and `ϐ`, a combining mark, or another script. So `--discover` says of a target with such
+  a name that it is not one that can be resolved.
+- **The names that a static binary resolves** (the releases') are those of `/etc/hosts` and of DNS.
+  One that the computer finds another way, such as `antenna.local` through mDNS, does not resolve
+  there: give its IP. Python, and a build with the system's own library, ask whatever
+  `/etc/nsswitch.conf` names.
+- **A list that cannot be written** (`--discover`, to a closed pipe or on a full disk) ends the
+  program with 1, and it says why. Python ends with 120, under the lines of an internal error.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers
 that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, which their
 `tests/limits.rs` and `tests/client.rs` hold.
+
+## The Rust program's searches against the Python's
+
+The Rust `airos-tui` has `--discover` and no screens yet. Two checks run it, both in network
+namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
+
+- `tests/compare_programs.py` runs the same search with both programs, each with a simulator of its
+  own, and compares their exit codes and all that they print: the table, the JSON, the errors, in
+  both languages, a range asked address by address, one with no privilege for CDP and LLDP, and one
+  ended with Ctrl+C. Its docstring lists what may differ: an uptime, the line that names
+  `--active-scan`, and the path of the Data folder. Each case also says what must come of it, as two
+  programs that find nothing print the same.
+- `tests/test_neighbors_netns.py`, with `AIROS_TUI_BIN`, checks the Rust program in the place of the
+  Python one, with real CDP and LLDP frames between two interfaces. It then looks also at the four
+  multicast groups in `/proc/net/dev_mcast` (frames arrive through a veth with no group joined) and
+  at what the search of every network sends through each link.
+
+Both refuse a binary that is older than a source it was built from, as the battery does with the
+simulator, also one that `AIROS_TUI_BIN` names. Neither goes in the battery with the Rust program:
+CI's `rust` job runs them, and sees the comparison fail when the Rust program asks nobody.
+
+```sh
+(cd rust && cargo build -p airos-tui)                # the program and the simulator
+AIROS_TUI_BIN=rust/target/debug/airos-tui python3 tests/test_neighbors_netns.py
+python3 tests/compare_programs.py                    # every case, at the same time
+python3 tests/compare_programs.py "Ctrl+C" Spanish   # the ones whose names hold one of these
+python3 tests/compare_programs.py --rust-flags "--timeout 0"   # to see it fail: exit code 1
+```
 
 ## The suites on the Rust simulator
 

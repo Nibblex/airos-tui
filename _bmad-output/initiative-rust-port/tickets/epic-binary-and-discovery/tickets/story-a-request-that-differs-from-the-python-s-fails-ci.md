@@ -71,3 +71,4 @@ Verify: `python3 -u tests/compare_journals.py` passes every case locally and in 
 - The battery's tests use journals written by hand, as `tests/test_compare_sims.py` does with answers: CI's `suites` job has no Rust simulator, the only one that writes a journal.
 - REQ-52 and REQ-52.1 come from E01: its random comparison stayed green while it reached no page of airOS 6 (F29), and a battery passed with an old binary (F30).
 - IF a case shows a real difference, THEN the fix goes in the story that owns that code, not in the script.
+- From 2.7: tests/compare_programs.py already runs both programs, each in a namespace with a simulator and a journal of its own (inside(), result_of(), asked()), and _binary.py refuses an old airos-tui (PROGRAM, AIROS_TUI_BIN) or simulator: reuse them. A script that starts a program and sends it Ctrl+C sets SIGINT to default_int_handler first, or a run in the background leaves it ignored.

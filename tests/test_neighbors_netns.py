@@ -2,10 +2,16 @@
 sends its announcements through one veth interface and airos_tui --discover listens on the
 other, together with Ubiquiti discovery on 127.0.0.1. And the active search through real ARP:
 another veth pair, with its other end and a simulator in a namespace of their own. Nothing goes
-out to your networks: in these namespaces there are only lo and the veth pairs."""
+out to your networks: in these namespaces there are only lo and the veth pairs.
+
+With AIROS_TUI_BIN it checks the Rust program that it names, in the place of the Python one
+(E02-REQ-49), and more of it: that no device is listed twice, the multicast groups that it joins
+while it listens, with no promiscuous mode, how long it listens and how Ctrl+C ends it, the
+interface of what it hears, and what it asks on two links, as the Python does."""
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -16,8 +22,11 @@ if os.environ.get("AIROS_NETNS") != "1":          # start again inside the isola
     os.environ["AIROS_NETNS"] = "1"
     os.execvp("unshare", ["unshare", "-rn", sys.executable, os.path.abspath(__file__)])
 
-from _common import (check, fails, python_sim_only, ROOT, SIM_CMD, stop_process,  # noqa: E402
-                     suite, TUI)
+from _common import (check, fails, program, python_sim_only, ROOT, SIM_CMD,  # noqa: E402
+                     stop_process, suite, TUI)
+PYTHON_TUI = [sys.executable, TUI]
+TUI_CMD = program()
+RUST_TUI = TUI_CMD != PYTHON_TUI
 T, S, XDG = suite("netns")
 tr = T.tr
 
@@ -57,7 +66,7 @@ threading.Thread(target=switch_loop, daemon=True).start()
 
 
 def search(*extra):
-    return subprocess.run([sys.executable, TUI, "--discover", "--target", "127.0.0.1",
+    return subprocess.run([*TUI_CMD, "--discover", "--target", "127.0.0.1",
                            "--timeout", "1", *extra], capture_output=True, text=True, timeout=60)
 
 
@@ -80,6 +89,9 @@ check("the switch (only CDP, not airOS) is not listed", "10.0.0.2" not in found,
       str(list(found)))
 check("one device (what is sent through v1 is not counted twice)", len(found) == 1,
       str(list(found)))
+if RUST_TUI:
+    listed = [d["mac"] for d in json.loads(r.stdout or "[]")]
+    check("no device is in its list twice", len(listed) == len(set(listed)) == 1, r.stdout)
 r = search("--listen", "3")
 first = r.stdout.splitlines()[0] if r.stdout else ""
 listening = [line for line in r.stderr.splitlines()
@@ -91,6 +103,72 @@ check("says where and for how long it listens", listening and "v0" in listening[
       and "v1" in listening[0]
       and tr(LISTENING).partition("{ifaces}")[2].format(seconds=3) in listening[0], r.stderr)
 
+if RUST_TUI:
+    print("=== while it listens: the four groups on each interface but lo, none promiscuous ===")
+    # (a veth filters nothing: its frames arrive there with no group joined)
+    GROUPS = {"0180c200000e", "0180c2000003", "0180c2000000", "01000ccccccc"}
+
+    def joined():
+        """The groups of CDP and LLDP that are joined on each interface, of those with any."""
+        out = {}
+        for line in open("/proc/net/dev_mcast", encoding="ascii"):
+            _index, name, _users, _gusers, address = line.split()
+            if address in GROUPS:
+                out.setdefault(name, set()).add(address)
+        return out
+
+    def listener(*args):
+        """The program, once it says that it listens (it has joined by then), and that line."""
+        p, said = subprocess.Popen([*TUI_CMD, "--discover", *args], stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=True), ""
+        for said in p.stderr:
+            if said.startswith(tr(LISTENING).partition("{")[0]):
+                break
+        return p, said
+
+    before = joined()
+    p, said = listener("--target", "127.0.0.1", "--timeout", "1", "--listen", "5")
+    during = joined()
+    details = json.loads(subprocess.run(["ip", "-j", "-d", "link"], capture_output=True, text=True,
+                                        check=True).stdout)
+    running = p.poll() is None
+    p.communicate(timeout=60)
+    check("it was listening", running and tr(LISTENING).partition("{")[0] in said, said)
+    check("no group joined before it", before == {}, str(before))
+    check("the four groups, on v0 and v1 alone", during == {"v0": GROUPS, "v1": GROUPS},
+          str(during))
+    check("no interface is promiscuous", len(details) == 3
+          and all(link["promiscuity"] == 0 for link in details),
+          str({link["ifname"]: link["promiscuity"] for link in details}))
+
+    print("=== how long it listens, and Ctrl+C ===")
+    p, said = listener()
+    p.kill()
+    p.communicate()
+    check("with no target and no --listen, 65 s",
+          "v0" in said and "v1" in said
+          and tr(LISTENING).partition("{ifaces}")[2].format(seconds=65) in said, said)
+    # (as from a terminal, also when this runs in the background of a script, which ignores it)
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    p, said = listener("--target", "127.0.0.1", "--timeout", "1", "--listen", "600")
+    ear = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
+    ear.bind(("v0", 3))                           # (every frame that comes from now on)
+    ear.settimeout(60)
+    rounds, late = {"cdp": 0, "lldp": 0}, time.monotonic() + 60
+    while min(rounds.values()) < 3 and time.monotonic() < late:
+        info = T.parse_neighbor_frame(ear.recv(65535))
+        if info and info["hostname"] == "AP-North-Tower":
+            rounds[info["protocols"][0]] += 1
+    ear.close()
+    running = p.poll() is None
+    p.send_signal(signal.SIGINT)
+    out, err = p.communicate(timeout=60)
+    check("three rounds of announcements came", min(rounds.values()) >= 3, str(rounds))
+    check("Ctrl+C ends 600 s of listening, with the list", running and p.returncode == 0
+          and len(out.splitlines()) == 2 and "Ubiquiti, CDP, LLDP" in out
+          and tr("Interrupted: showing what was found so far.") in err,
+          f"{p.returncode} {out}{err}")
+
 print("=== without Ubiquiti discovery, CDP and LLDP find it all the same ===")
 with dev.lock:
     dev.running["discovery.status"] = "disabled"
@@ -98,6 +176,8 @@ r = search("--listen", "3", "--json")
 ap = devices(r).get("127.0.0.60", {})
 check("only by CDP and LLDP, with its IP and its version", ap.get("protocols") == ["cdp", "lldp"]
       and ap.get("airos") == "8.7.19" and ap.get("hostname") == "AP-North-Tower", str(ap))
+if RUST_TUI:
+    check("on the interface where it was heard", ap.get("interface") == "v0", str(ap))
 
 print("=== with CDP and LLDP off, only Ubiquiti ===")
 with dev.lock:
@@ -129,7 +209,9 @@ finally:
     stop_process(p)
 
 print("=== the active search through a link of its own: its web, and its MAC by real ARP ===")
-if python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77.0.5"):
+if RUST_TUI:
+    print("  (not with the Rust program, which has no --active-scan until E02's story 8)")
+elif python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77.0.5"):
     # Another veth pair: a1 goes to a namespace of its own, with 10.77.0.5/29 and an airOS 8
     # simulator there (started as a library: its command only takes 127.0.0.0/8 addresses, so as
     # not to be on a real network); from this one (a0, 10.77.0.1/29) it is reached as on a real
@@ -174,6 +256,56 @@ if python_sim_only("test_neighbors_netns: the simulator as a library, at 10.77.0
     finally:
         peer.terminate()
         peer.wait(timeout=10)
+
+if RUST_TUI:
+    print("=== every network: one query through each link, from its end's first address ===")
+    for cmd in ("link add w0 type veth peer name w1", "link set w0 up", "link set w1 up",
+                "addr add 10.77.1.1/24 dev v0", "addr add 10.77.1.2/24 dev v0",
+                "addr add 10.77.2.1/24 dev w0"):
+        subprocess.run(["ip", *cmd.split()], check=True)
+    ends = []                                     # (the other ends, which have no address)
+    for name in ("v1", "w1"):
+        end = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800))
+        end.bind((name, 0x0800))
+        end.setblocking(False)
+        ends.append((name, end))
+
+    def asked():
+        """The UDP datagrams to discovery's port that came to each end since the last time: the
+        end, where each one is from and to, and its bytes."""
+        out = []
+        for name, end in ends:
+            while True:
+                try:
+                    packet, where = end.recvfrom(2048)
+                except BlockingIOError:
+                    break
+                port = int.from_bytes(packet[22:24], "big")
+                if where[2] != socket.PACKET_OUTGOING and packet[9] == 17 and port == 10001:
+                    out.append((name, socket.inet_ntoa(packet[12:16]),
+                                socket.inet_ntoa(packet[16:20]), packet[28:].hex()))
+        return out
+
+    queries = [("v1", "10.77.1.1", "255.255.255.255", "01000000"),
+               ("w1", "10.77.2.1", "255.255.255.255", "01000000")]
+
+    def asks(expected, *args):
+        """Whether each program, with those arguments, sends those queries and finds nobody."""
+        asked()
+        for which, cmd in (("the Rust program", TUI_CMD), ("the Python one", PYTHON_TUI)):
+            r = subprocess.run([*cmd, "--discover", "--listen", "0", "--timeout", "0.5", *args],
+                               capture_output=True, text=True, timeout=60)
+            sent = asked()                        # (a veth delivers before its sender goes on)
+            check(which, r.returncode == 1 and sent == expected, f"{sent} {r.stderr}")
+
+    asks(queries)
+    print("=== a network of its own: through its link alone, and through no other without it ===")
+    asks(queries[:1], "--target", "10.77.1.0/24")
+    for cmd in ("route add default via 10.77.2.2 dev w0", "link set v0 down"):
+        subprocess.run(["ip", *cmd.split()], check=True)
+    asks([], "--target", "10.77.1.0/24")
+    for _name, end in ends:
+        end.close()
 
 srv.cluster.shutdown()
 shutil.rmtree(XDG, ignore_errors=True)

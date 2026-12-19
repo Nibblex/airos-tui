@@ -37,7 +37,10 @@ impl DataDir {
     /// get the default mode, as `os.makedirs` gives them, and a folder already there is left as it
     /// is.
     pub fn create(&self) -> io::Result<()> {
-        if let Some(parent) = self.0.parent() {
+        // (a parent that is there and is no folder: the error is that of the folder in it)
+        if let Some(parent) = self.0.parent()
+            && !parent.exists()
+        {
             fs::create_dir_all(parent)?;
         }
         match DirBuilder::new().mode(FOLDER).create(&self.0) {

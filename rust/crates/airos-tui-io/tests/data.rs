@@ -3,6 +3,7 @@
 mod common;
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use airos_tui_io::data::DataDir;
@@ -111,8 +112,14 @@ fn what_was_there_with_another_mode_is_made_private() {
 fn a_folder_that_cannot_be_created_is_an_error_but_for_the_recent_devices() {
     let scratch = Scratch::new("no-folder").unwrap();
     fs::write(scratch.path("file"), "").unwrap();
-    for dir in ["file", "file/data"].map(|name| DataDir::at(scratch.path(name))) {
-        dir.create().unwrap_err();
+    // (the errors of the Python's `os.makedirs`, which `--debug` tells)
+    for (name, kind) in [
+        ("file", ErrorKind::AlreadyExists),
+        ("file/data", ErrorKind::NotADirectory),
+        ("file/made/data", ErrorKind::NotADirectory),
+    ] {
+        let dir = DataDir::at(scratch.path(name));
+        assert_eq!(dir.create().unwrap_err().kind(), kind, "{name}");
         dir.backups().unwrap_err();
         let log = DebugLog::new();
         log.start(&dir).unwrap_err();

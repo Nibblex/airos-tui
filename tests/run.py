@@ -30,8 +30,9 @@ whatever its exit code; when one checks nothing (no OK; of a group, none but its
 but for a QEMU suite that says why it is skipped; when --e2e finds no groups; and, in a whole run
 (no SUITE named), when a tests/test_*.py is not in SUITES.
 
-test_neighbors_netns and test_compare_sims need unshare (isolated network namespaces, without
-privileges), and e2e needs tmux and dialog.
+test_neighbors_netns, test_compare_sims and test_harness need unshare (isolated network
+namespaces, without privileges), and e2e needs tmux and dialog. AIROS_TUI_BIN, which has
+test_neighbors_netns check the Rust program, does not reach them: a battery proves the Python one.
 test_emu6 and test_emu6_pages test against the web of a real airOS 6, emulated
 (emu/emu6.py), and test_emu8 against the API of a real airOS 8 (emu/emu8.py, which also
 compares the simulator with it): they need qemu-user and qemu-user-binfmt, unsquashfs and the
@@ -190,6 +191,7 @@ def main(argv) -> int:
         print(f"no suite has run: {old}")
         return 1
     env = dict(os.environ)
+    env.pop(_binary.NAMED_BY[_binary.PROGRAM], None)         # (the Python program is the one here)
     data = None
     if "--coverage" in argv:
         if not hasattr(sys, "monitoring"):

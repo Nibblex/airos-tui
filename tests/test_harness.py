@@ -4,9 +4,10 @@ suite of a few lines, or a battery of them, that runs as a process in a folder o
 (AIROS_TEST_WORK/harness): copies of run.py, _common.py, _binary.py, _paths.py and sim_rust.py, with
 this project's airos_tui and airos_simulator.
 
-run.py is checked with either simulator, as no suite of those batteries starts one, and so is
-rust/unit.sh, with a stand-in for rust-anything (E02-REQ-01, 02); the rest, what _common.py and
-sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust). Ports: 19800 to 19819."""
+run.py is checked with either simulator, as no suite of those batteries starts one, and so are
+rust/unit.sh, with a stand-in for rust-anything (E02-REQ-01, 02), and the two checks that run the
+Rust program, with a stand-in for it that is not today's code (E02-REQ-49.2); the rest, what
+_common.py and sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust). Ports: 19800 to 19819."""
 import os
 import re
 import shutil
@@ -14,12 +15,14 @@ import subprocess
 import sys
 import time
 
+from compare_programs import difference, MARGIN
 from _common import (check, fails, HERE, PYTHON_SIM_KEPT, PYTHON_SIM_ONLY, ROOT, RUST_SIM, SIM_CMD,
                      WORK)
 from run import HEAVY, SUITES
 
 BOX = os.path.join(os.path.realpath(WORK), "harness")   # (the box runs in other folders)
-NAME = "airos-tui-simulator"
+NAME, PROGRAM = "airos-tui-simulator", "airos-tui"
+PROGRAM_CHECKS = ("test_neighbors_netns.py", "compare_programs.py")     # (what runs PROGRAM)
 MISSING = "skipped: missing qemu-arm-static"            # (as the QEMU suites say it)
 BUILT = "2026-01-02 03:04"                              # when the box's binaries were
 PYTHON = {"AIROS_SIM": "python"}
@@ -105,6 +108,13 @@ def counting():
                                      r"3 QEMU suites skipped  \(in ", total(out)), flat(code, out))
         check(f"{which}: each QEMU suite says what is missing",
               all(f"{name:<22} {MISSING}" in lines for name in HEAVY), flat(code, out))
+
+    print("=== run.py: AIROS_TUI_BIN is not for its suites ===")
+    code, out = battery({**python, "AIROS_TUI_BIN": fake}, {
+        "test_ui": "import os\ncheck('not there', 'AIROS_TUI_BIN' not in os.environ)\n"},
+        "test_ui", "test_radio")
+    check("a battery with it exported: its suites do not have it", code == 0
+          and "2 OK, 0 FAIL" in total(out), flat(code, out))
 
     print("=== run.py: other skips than those ===")
     for which, sims in (("the Python simulator", python), ("the Rust one", rust)):
@@ -235,6 +245,68 @@ def old_binary():
     refused("AIROS_SIM_BIN's, with a list of its own beside it: that one counts", RUST,
             f"{fake} is older than {newer}:")
     os.unlink(f"{fake}.d")
+
+
+def old_program():
+    print("=== what runs the Rust program: one that is not today's code ===")
+    ran = os.path.join(BOX, "ran")
+    for script in PROGRAM_CHECKS:               # (a battery above put another suite in its place)
+        shutil.copy(os.path.join(HERE, script), os.path.join(BOX, "tests"))
+    binaries()                                  # (the simulator beside it, which is as it must be)
+    fake, debug = (write(f"{where}/{PROGRAM}", f"#!/bin/sh\n: > '{ran}'\n", 0o755, BUILT)
+                   for where in ("fake", "rust/target/debug"))
+    source = write("rust/airos-tui/src/main.rs", "", when="2026-01-01 00:00")
+    listed = write(f"rust/target/debug/{PROGRAM}.d", f"{debug}: {source}\n")
+
+    def refused(what, binary, said):
+        for script in PROGRAM_CHECKS:
+            code, out = run(script, AIROS_TUI_BIN=binary, AIROS_SIM_BIN="")
+            check(f"{script}, {what}: it fails, says so and how to build it, and does not start it",
+                  code == (2 if script == "compare_programs.py" else 1)
+                  and said in out and f"cargo build -p airos-tui --bin {PROGRAM} --locked" in out
+                  and not os.path.exists(ran), flat(code, out))
+
+    for which, binary in (("a copy", fake), ("the debug build", debug)):
+        write("rust/airos-tui/src/main.rs", "", when="2026-01-02 03:05")
+        refused(f"{which} older than a source", binary, f"{binary} is older than {source}:")
+        os.unlink(source)
+        refused(f"{which} with a source that is gone", binary, f"from {source}, which is gone")
+        write("rust/airos-tui/src/main.rs", "", when="2026-01-01 00:00")
+        os.unlink(listed)
+        refused(f"{which} with no list of sources", binary,
+                f"nothing says what {binary} was built from")
+        write(f"rust/target/debug/{PROGRAM}.d", f"{debug}: {source}\n")
+    other = os.path.join(BOX, "fake", "other")
+    refused("a binary that is not there", other, f"there is no {PROGRAM} at {other}")
+    code, out = run("compare_programs.py", "no such case", AIROS_TUI_BIN=debug, AIROS_SIM_BIN="")
+    check("compare_programs.py, a case that there is not: an error", code == 2
+          and "no case has that name" in out, flat(code, out))
+
+
+# -- compare_programs.py: what is a difference -------------------------------------------------
+
+def differences():
+    print("=== compare_programs.py: each thing that differs, by itself ===")
+    hint = "The active search (--active-scan) also finds antennas.\n"
+
+    def result(uptime="00:10:00", as_json=600, code=0, out="", err="Looking for antennas.\n"):
+        return {"code": code, "err": err,
+                "out": f'10.0.0.1  {uptime}  web\n"uptime": {as_json},\n{out}'}
+
+    theirs = result()
+    for what, ours in (("the standard output", result(out="one more\n")),
+                       ("the standard error", result(err="")),
+                       ("the exit code", result(code=1)),
+                       ("an uptime of the table, past the margin", result(uptime="00:15:01")),
+                       ("an uptime of the JSON, past the margin", result(as_json=600 + MARGIN + 1)),
+                       ("the hint, in the Rust's", result(err=theirs["err"] + hint))):
+        check(f"{what}: a difference", difference(theirs, ours))
+    for what, python, ours in (
+            ("nothing", theirs, result()),
+            ("the uptimes, within the margin", theirs, result("00:15:00", 600 - MARGIN)),
+            ("the hint, in the Python's alone", result(err=theirs["err"] + hint), theirs)):
+        said = difference(python, ours)
+        check(f"{what}: no difference", said is None, str(said))
 
 
 # -- rust/unit.sh: rust-anything on one unit -------------------------------------------------
@@ -485,6 +557,8 @@ if __name__ == "__main__":
         counting()
         nothing_proved()
         old_binary()
+        old_program()
+        differences()
         one_unit()
         if RUST_SIM:
             os.environ["AIROS_SIM_BIN"] = SIM_CMD[0]   # (absolute: the box has another folder)

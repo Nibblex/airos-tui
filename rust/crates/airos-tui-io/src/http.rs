@@ -14,7 +14,7 @@ use airos_tui_core_config::port::config::is_digits;
 use airos_tui_core_config::port::py;
 use airos_tui_core_i18n::port::repr::repr;
 
-use crate::error::Transport;
+use crate::error::{Transport, strerror};
 use crate::{idna, tls};
 
 /// `_MAXLINE`: the longest line of a head.
@@ -167,16 +167,6 @@ impl Failure {
             source: Source::Wire,
         }
     }
-}
-
-/// The system's text of an error, without what Rust adds to it.
-fn strerror(error: &io::Error) -> String {
-    let text = error.to_string();
-    let lookup = "failed to lookup address information: ";
-    let text = text.strip_prefix(lookup).unwrap_or(&text);
-    let number = error.raw_os_error().map(|n| format!(" (os error {n})"));
-    let bare = number.and_then(|number| text.strip_suffix(&number));
-    bare.unwrap_or(text).to_owned()
 }
 
 /// Gives a header its value: in its place if its name is there already, in any case, or after the

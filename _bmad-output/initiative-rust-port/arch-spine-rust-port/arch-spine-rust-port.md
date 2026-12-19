@@ -369,6 +369,7 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 | md-5 | 0.11.0 | The firmware check (the MAC's md5) and the downloaded file's md5 |
 | nix | 0.32.0 | Socket options, `IP_PKTINFO`, `getifaddrs`; E02 receives CDP and LLDP with it, with `PACKET_ADD_MEMBERSHIP` declared through its `sockopt_impl!` (it cannot send: it has no safe `sockaddr_ll`) |
 | rustix | 1.1.6 | Opens E02's packet sockets with their protocols |
+| dns-lookup | 4.0.2 | `getaddrinfo` for IPv4 alone, as the Python's discovery asks it, from E02 (2026-12-18) |
 | signal-hook | 0.3.18 | Ctrl+C as a flag, from E02 |
 | pnet_datalink | 0.35.0 | The simulator's CDP and LLDP frames (E01's AD-30) |
 | Python | 3.10+ | The reference until E09; the test scripts and `bench.py` also after E09 |

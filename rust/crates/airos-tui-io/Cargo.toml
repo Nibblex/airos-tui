@@ -18,8 +18,19 @@ airos-tui-core-debuglog = { path = "../../units/core-debuglog", default-features
 airos-tui-core-i18n = { path = "../../units/core-i18n", default-features = false }
 # `json.loads`, which reads recent.json, and `urlsplit`, which reads addresses and redirects.
 airos-tui-device-client = { path = "../../units/device-client", default-features = false }
+# What discovery asks, and what the answers and the announcements say (C15).
+airos-tui-device-discovery = { path = "../../units/device-discovery", default-features = false }
+# `getaddrinfo` for IPv4 alone, as the Python asks it (AD-41).
+dns-lookup = "4.0.2"
+# What a search found, in the order of Python's dict (rust/RULES.md, Dicts).
+indexmap = "2.15.0"
 # Local time in the system's zone, with no bundled database (AD-31).
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-zoneinfo"] }
+# The interfaces, `IP_PKTINFO`, and the packet sockets' groups and reads, with no `unsafe` in this
+# code (AD-40, AD-41).
+nix = { version = "0.32.0", features = ["net", "poll", "socket", "uio"] }
+# The packet sockets, opened with their protocol (AD-40).
+rustix = { version = "1.1.6", features = ["net"] }
 # TLS 1.2 and 1.3 toward an antenna, with ring (AD-13, AD-39).
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 # recent.json, written as `json.dump` with an indent of one space (AD-34).
