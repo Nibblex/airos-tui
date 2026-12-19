@@ -1,10 +1,10 @@
 ---
 title: "airos-tui in Rust"
 template: prd
-version: 1.5.0
+version: 1.5.1
 status: final
 created: "2026-12-12"
-updated: "2026-12-12"
+updated: "2026-12-19"
 sources: [_bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md, _bmad-output/initiative-rust-port/research/rust-anything-analyze.md, README.md, docs/design.md, AGENTS.md]
 ---
 
@@ -66,7 +66,7 @@ Below Passable at 3.0.0, the maintainer decides then whether to hold the release
 - Its own terminal interface, redesigned freely, in English and Spanish.
 - The simulator, for airOS 8 and airOS 6: a second binary, `airos-tui-simulator`, in each release and in `cargo install`, as pip installs two commands today.
 - Linux on aarch64 and x86_64.
-- Binaries in each GitHub release and `cargo install airos-tui`. Pre-releases 0.x on GitHub as the epics land (the first one on crates.io too), so the maintainer uses the Rust version in the field part by part.
+- Binaries in each GitHub release and, from 3.0.0, `cargo install airos-tui`. Pre-releases 0.x on GitHub alone as the epics land (from source, `cargo install --git`), so the maintainer uses the Rust version in the field part by part.
 
 **Later:**
 
@@ -171,7 +171,7 @@ flowchart LR
 | **UJ-1 — Check and align at the tower** | The maintainer, on the uConsole | An antenna whose IP is unknown | The link seen and the antenna aimed, nothing changed | discover (E02) → connect (E03) → status and stations (E03) → alignment and airView (E03) |
 | **UJ-2 — Change without losing the antenna** | The maintainer | Connected to an antenna in service | A change of frequency, power or IP applied without being locked out | prepare the change (E05, E06) → apply with test mode (E04) → follow the antenna if it moves (E04) → confirm (E04) |
 | **UJ-3 — A freshly reset antenna** | The maintainer | A factory-default antenna, sometimes without internet | The antenna ready to install | first setup (E08) → sections (E05–E07) or a backup (E08) → firmware downloaded on the uConsole (E08) |
-| **UJ-4 — From Python to Rust** | A user of airos-tui 2.x | `pipx upgrade airos-tui` | The Rust version installed, with their recent devices and backups intact | notice in the last PyPI release (E09) → binary or `cargo install` (E02) → same data folder (E02) |
+| **UJ-4 — From Python to Rust** | A user of airos-tui 2.x | `pipx upgrade airos-tui` | The Rust version installed, with their recent devices and backups intact | notice in the last PyPI release (E09) → binary (E02) or `cargo install` (E09) → same data folder (E02) |
 | **UJ-5 — Try it without an antenna** | Someone new | `airos-tui` and `airos-tui-simulator` just installed | A look at how it works before using it on an antenna | start the simulator (E01) → connect and walk through it (E03, E04) |
 
 UJ-2 branches on how the test ends:
@@ -222,7 +222,7 @@ The epics go in order, E01 to E09. Each one from E02 on ends in a 0.x pre-releas
 ### E02: Binary and discovery
 - **Owns:** CAP-2, CAP-3. **Moves:** Start (OKR-1), Size (OKR-4).
 - **Delivers:** the `airos-tui` binary with `--version`, both languages, the data folder and `--discover`, for the maintainer in the field (UJ-1's first step).
-- **Done when:** the first 0.x release is on GitHub and crates.io, and `airos-tui --discover --target 127.0.0.1` lists the simulator's antenna.
+- **Done when:** the first 0.x release is on GitHub, and `airos-tui --discover --target 127.0.0.1` lists the simulator's antenna.
 - **Needs:** the simulator from E01 for its tests; the HTTPS stack (OQ-5).
 
 ### E03: Read-only connection

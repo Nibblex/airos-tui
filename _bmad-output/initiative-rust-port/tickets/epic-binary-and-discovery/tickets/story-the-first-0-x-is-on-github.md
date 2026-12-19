@@ -41,7 +41,7 @@ Anyone with an aarch64 or x86_64 Linux downloads one file and runs `airos-tui --
 ## Invariants & Boundaries
 
 - Binding invariants: `INV-3` (no real network without the maintainer), `INV-4` (no path of a person's home in the binaries), `INV-6` (nothing else to install), `INV-7` (the released code has no `unsafe`).
-- Must not change: how the Python is released (a `v<version>` tag, `publish.yml`, PyPI at 2.1.1); `bench.py` without `--only`; `main`.
+- Must not change: how the Python is released (a `v<version>` tag, `publish.yml`, PyPI at 2.1.2); `bench.py` without `--only`; `main`.
 - Never: a tag, a push or a published release without the maintainer's yes just before it.
 - Out: crates.io and the crates' names (E09); `bench.py`'s steps through the new screens (E03).
 

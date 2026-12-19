@@ -188,7 +188,7 @@ The first 0.x (AD-45):
 ## Notes
 
 - Waits on epic-simulator-in-rust because: this epic tests against `airos-tui-simulator` and its journal, and inherits E01's AD-21 (rust-anything, since 2026-12-16 the released 6.1.0 with no patches), AD-23 (no `enable` committed), AD-30 (raw frames, to send) and AD-31 (jiff for local time). `record --sandbox` works on the uConsole with bubblewrap.
-- Decision: 2026-12-17 — The first 0.x goes to GitHub only, with a `rust-v` tag, and nothing goes to crates.io before 3.0.0 (the maintainer; AD-45). The PRD still says crates.io too: the decision rules, and John corrects the PRD.
+- Decision: 2026-12-17 — The first 0.x goes to GitHub only, with a `rust-v` tag, and nothing goes to crates.io before 3.0.0 (the maintainer; AD-45). The PRD says so since its 1.5.1 (2026-12-19).
 - Decision: 2026-12-17 — Ubiquiti discovery is tested with `--target 127.0.0.1`: a broadcast does not reach the simulator (finding F36 of E01's retrospective).
 - Decision: 2026-12-17 — E02's `arch-epic` settled every open question of this epic (its table "The epic's open questions, settled here"): the release profile, the messages for an old TLS, units that take `Config`, `core-config`'s budget, C8 to C15, how CDP and LLDP are received, and HTTPS in the tests.
 - Decision: 2026-12-17 — No `prd-epic`: what `--discover` does is what the Python does, proved by gate, the live tests and the journals. No UX design: this epic has no screens.
