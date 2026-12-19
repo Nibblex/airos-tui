@@ -32,7 +32,7 @@ context: [AGENTS.md, rust/RULES.md, airos_tui/device/discovery.py, docs/design.m
 - `_plain` and `_text` in `discovery.py`, beside `_mac`; `parse_discovery` used a copy of `_text`. `_active_entry` cleans the model of the web that it is given, in a copy, so the JSON's `web.model` is clean too. In the Rust, `packets::plain` (`char::is_control` is the same set) and `device::active_entry`.
 - A firmware cut by a line end (`WA.\nv8.7`) had no version and now has one: the line end is a space.
 - The recording has such texts in every field (`domain.py`), and a web's model with them. `rust-anything.json` and the unit's `README.md` have the functions' new lines, as a new `bridge` gives them.
-- The screens were not at risk: `dialog` draws a control character as text.
+- The screens were not at risk: `dialog` draws a control character as text (run: `^[[2J`). `--json` escaped U+0000 to U+001F, and gave U+007F to U+009F as they came.
 - **Checked (2026-12-18, on battery with the maintainer's yes):** on `main` (`adb9c99`), the six new checks failed without the fix; then the battery with `--e2e`, 2249 OK, 0 FAIL. On `rust-port`, the unit's `record`, `build`, `diff` (5,600 of 5,600) and `gate` (19 of 19, 1,087 fresh and 550 perturbed inputs), its fmt, both clippys and its tests, also on CPython v3.12.3's library; `cargo test --workspace --locked`, 205 tests; the namespace suite with each program; `compare_programs.py`, 30 cases equal; `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2451 OK, 0 FAIL, 6 skipped. `compare_sims.py` and `capture.py` were not run again: no source of either simulator changed.
 
 ## Plan Change Log
