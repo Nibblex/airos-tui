@@ -229,6 +229,10 @@ seconds) and lists what it finds with the columns of its web. From either list, 
 to another device leaves the one connected, as exiting does, once this computer reaches its
 web.
 
+What a device says of itself (its name, model, SSID, firmware and port) comes with no login,
+and --discover writes it on the terminal: each control character in it becomes a space, so that
+no device of the network can clear the list or change its rows.
+
 ## Validations
 
 Before sending anything it validates the values with the same data the web uses: the hardware

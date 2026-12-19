@@ -67,6 +67,18 @@ for frame in (lldp, cdp) * 400:
         print("    ", type(e).__name__, e, bytes(f).hex())
 check("800 truncated or altered frames without a single exception", broken == 0)
 
+print("=== control characters ===")
+ODD, PLAIN = "a\x1b[2Jb\rc\nd\x00e\x7ff\x9bg", "a [2Jb c d e f g"
+for which, frame, keys in (
+        ("LLDP", S.lldp_frame(MAC, MAC, ODD, ODD, ODD, []), ("port", "hostname", "fw")),
+        ("CDP", S.cdp_frame(MAC, ODD, [], ODD, ODD, ODD), ("hostname", "port", "fw", "model"))):
+    odd = T.parse_neighbor_frame(frame)
+    check(f"{which}: a space in the place of each, in every text", [odd[key] for key in keys]
+          == [PLAIN] * len(keys), str(odd))
+odd = T.parse_neighbor_frame(S.lldp_frame(MAC, MAC, "eth0", "x", f"Made by\r\n{FW}\nUbiquiti", []))
+check("a description of several lines, in one: its version is still found",
+      odd["fw"] == f"Made by  {FW} Ubiquiti" and odd["version"] == "8.7.19", str(odd))
+
 print("=== merging with Ubiquiti discovery ===")
 dev = S.Device(8, "u", "p", 1, 60, mgmt_ip="127.0.0.40")
 ubnt = T.parse_discovery(dev.discovery_reply(), "127.0.0.40")

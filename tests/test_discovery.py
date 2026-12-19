@@ -191,6 +191,23 @@ def unit():
                             "10.0.0.2")
     check("a cut TLV: it keeps what it read", cut and cut["hostname"] == "cut"
           and cut["essid"] == "")
+    odd, plain = "a\x1b[2Jb\rc\nd\x00e\x7ff\x9bg", "a [2Jb c d e f g"
+    fields = {0x03: "fw", 0x0B: "hostname", 0x0C: "platform", 0x0D: "essid", 0x14: "model"}
+    said = {kind: ("WA.ar934x.v8.7.19.48279 " if kind == 0x03 else "") + odd for kind in fields}
+    body = tlv(0x01, bytes.fromhex("0026A1B2C3D4")) + b"".join(
+        tlv(kind, text.encode()) for kind, text in said.items())
+    d = T.parse_discovery(b"\x01\x00" + len(body).to_bytes(2, "big") + body, "10.0.0.2")
+    check("control characters, which a terminal obeys: a space in the place of each, in every "
+          "text that a device announces", [d[key] for key in fields.values()]
+          == ["WA.ar934x.v8.7.19.48279 " + plain, *[plain] * 4] and d["version"] == "8.7.19",
+          str(d))
+    table = T.discovery_table([d])
+    check("  and one row for it in the table, with none of them", len(table.split("\n")) == 2
+          and table.replace("\n", "").isprintable(), repr(table))
+    web = {"model": odd, "mac": "", "airos": "8"}
+    found = T._active_entry("10.0.0.2", "", web, "")
+    check("  and in the model that its web says", found["model"] == found["web"]["model"] == plain
+          and web["model"] == odd, str(found))
     check("airOS version", T.airos_version("XW.ar934x.v6.3.6.33330.210818.1930") == "6.3.6"
           and T.airos_version("2XC.qca956x.v8.7.11.46972.220614.0420") == "8.7.11"
           and T.airos_version("BZ.mt7621.v6.6.55.15189.230830.1123") == ""
