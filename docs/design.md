@@ -526,7 +526,14 @@ goes here, with the maintainer's yes, in the change that brings it.
 - **The names that a static binary resolves** (the releases') are those of `/etc/hosts` and of DNS.
   One that the computer finds another way, such as `antenna.local` through mDNS, does not resolve
   there: give its IP. Python, and a build with the system's own library, ask whatever
-  `/etc/nsswitch.conf` names.
+  `/etc/nsswitch.conf` names. A name that `/etc/hosts` writes with capitals is not found either,
+  however it is typed: the program asks for it in small letters, and that binary's C library (musl)
+  does not take one for the other. And with no network, a name takes 5 s to fail there, where Python
+  fails at once.
+- **The words of a failure that the system gives**, in a static binary, are musl's, which writes many
+  of them another way. These are examples: `Network unreachable`, `Host is unreachable`, `Operation
+  timed out`, `Address in use` and `Out of memory`, where Python says `Network is unreachable`, `No
+  route to host`, `Connection timed out`, `Address already in use` and `Cannot allocate memory`.
 - **A list that cannot be written** (`--discover`, to a closed pipe or on a full disk) ends the
   program with 1, and it says why. Python ends with 120, under the lines of an internal error.
 
@@ -565,7 +572,8 @@ all in network namespaces of their own (`unshare -rn`), so that nothing leaves t
 
 The three refuse a binary that is older than a source it was built from, as the battery does with the
 simulator, also one that `AIROS_TUI_BIN` names. None goes in the battery with the Rust program: CI's
-`rust` job runs them, and sees the first one fail when the Rust program asks nobody. That the second
+`rust` job runs them, and sees the first one fail when the Rust program asks nobody; a release runs
+them on its own binaries (The releases of the Rust programs, below). That the second
 one sees each difference is proved in the battery, by `tests/test_compare_journals.py`: with journals
 written by hand and, with `AIROS_SIM=rust`, with the Python program in the Rust one's place, which
 must be equal, and with a copy of it that sends a header in another place, which must not.
@@ -579,6 +587,46 @@ python3 tests/compare_programs.py --rust-flags "--timeout 0"   # to see it fail:
 python3 tests/compare_journals.py                    # every case (or CASE, as above)
 python3 tests/compare_journals.py --rust "python3 -m airos_tui"   # in the Rust one's place: equal
 ```
+
+## The releases of the Rust programs
+
+A 0.x of the Rust programs is a GitHub release with the tag `rust-v<version>`, marked as a
+pre-release, so that the Python's last one is still the latest. It has four static binaries,
+`airos-tui` and `airos-tui-simulator` for aarch64 and x86_64, and their `SHA256SUMS`. Nothing goes to
+crates.io before 3.0.0, and `publish.yml`, which sends the Python to PyPI, builds nothing for a tag
+that does not start with `v`.
+
+`.github/workflows/release-rust.yml` makes it, never a build by hand, which would hold the paths of
+its builder's home. The tag that the maintainer pushes starts it:
+
+1. The tag must be the version of `rust/airos-tui/Cargo.toml`. If it is not, nothing is built.
+2. Each architecture is built on a runner of its own, with the release profile of `rust/Cargo.toml`.
+   `tests/check_release.py` looks at both binaries: static, with no path of a person's home, and they
+   run; `airos-tui --version` says that version. The three checks of the section above then run on
+   those same files, and the test of `airos-tui-io` on this computer's interfaces, built for musl.
+3. A draft takes the files that were proved, with the notes of `rust/release-notes.md`.
+
+A push to `rust-port` that changes the workflow or `check_release.py` runs all but the draft.
+`tests/test_release.py`, a suite of the battery, checks `check_release.py`, with binaries made by
+hand, the release profile, that no package of `rust/` can go to crates.io, that README.md and the
+notes name this version and no other, and `bench.py --only`.
+
+The maintainer measures the draft's aarch64 binary on the uConsole, on its charger and with nothing
+else running, writes both measures in a copy of the notes, with their date and computer, and
+publishes it. The repository's `rust/release-notes.md` keeps its marks, `TO MEASURE` and `TO WRITE`,
+for ever: every later draft takes that file, and would carry the measures of this one. In an empty
+folder, with `$REPO` the repository's:
+
+```sh
+gh release download rust-v0.1.0 --repo Nibblex/airos-tui
+sha256sum -c SHA256SUMS && chmod +x airos-tui-aarch64
+python3 "$REPO/tests/bench/bench.py" --only start,size --program "$PWD/airos-tui-aarch64"
+cp "$REPO/rust/release-notes.md" notes.md            # and both measures, in this copy
+gh release edit rust-v0.1.0 --repo Nibblex/airos-tui --notes-file notes.md
+gh release edit rust-v0.1.0 --repo Nibblex/airos-tui --draft=false --latest=false
+```
+
+A draft does not keep `--latest=false`, so publishing it says so again.
 
 ## The suites on the Rust simulator
 

@@ -2,6 +2,7 @@
 
     python3 tests/bench/bench.py                          # the Python version, from this folder
     python3 tests/bench/bench.py --program PATH/airos-tui # a binary
+    python3 tests/bench/bench.py --only start,size --program PATH/airos-tui  # with no simulator
 
 It runs on the computer it measures (the uConsole, for the PRD) against the simulator on
 127.0.0.250:18990, in a tmux server of its own (tmux -L airos-bench): nothing leaves this
@@ -16,6 +17,10 @@ with AIROS_SIM=rust, the Rust binary (AIROS_SIM_BIN, or the debug build of rust/
 - Live CPU (OKR-3): the mean CPU of the program's process on each of those screens, as a share
   of one core. airView grades it; the graphs are only reported.
 - Size (OKR-4): the size of the program's file, when it is a binary.
+
+--only start,size (or one of them) measures Start's `--version` and Size, and starts nothing but the
+program: no simulator, no tmux and no screen. So are the Rust version's 0.x measured, which have no
+screens.
 
 The steps through the screens are the Python version's (its texts, in English): the Rust
 version's interface is new, and its steps go here when its live screens exist (E03).
@@ -37,6 +42,7 @@ SOCKET = "airos-bench"
 TICK = os.sysconf("SC_CLK_TCK")
 SIZE = (91, 24)                    # a uConsole's text console
 PIDS = []                          # the program's processes, to wait for at the end
+ALONE = ("start", "size")          # what --only can ask for: it needs the program alone
 
 
 def simulator():
@@ -128,8 +134,8 @@ def session(program, args, data):
 
 def start(program):
     argv = shlex.split(program) + ["--version"]
-    for _ in range(3):                                  # (warm caches)
-        subprocess.run(argv, stdout=subprocess.DEVNULL, cwd=REPO)
+    for _ in range(3):                  # (warm caches; and one that fails is not measured)
+        subprocess.run(argv, stdout=subprocess.DEVNULL, cwd=REPO, check=True)
     times = []
     for _ in range(20):
         t = time.perf_counter()
@@ -179,15 +185,38 @@ def live(program, data, seconds):
     keys("q")
 
 
+def alone(text):
+    """What --only asks for."""
+    words = text.split(",")
+    if not set(words) <= set(ALONE):
+        raise argparse.ArgumentTypeError(f"{text!r}: it takes {' and '.join(ALONE)}, with a comma")
+    return words
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--program", default=f"{shlex.quote(sys.executable)} -m airos_tui",
                    help="the command that runs airos-tui (default: this folder's Python)")
     p.add_argument("--seconds", type=int, default=60, help="seconds on each live screen")
+    p.add_argument("--only", type=alone, metavar="start,size",
+                   help="measure only that, with no simulator and no screen")
     a = p.parse_args()
-    first = shutil.which(shlex.split(a.program)[0])
-    if first and not os.path.basename(first).startswith("python"):
+    words = shlex.split(a.program)
+    first = shutil.which(words[0])
+    if a.only:
+        if not first:
+            p.error(f"--only: {words[0]} is not there, or cannot be run")
+        first = os.path.abspath(first)  # (start() runs it from the repository's folder)
+        a.program = shlex.join([first, *words[1:]])
+    binary = first and not os.path.basename(first).startswith("python")
+    if a.only and "size" in a.only and not binary:
+        p.error("--only size measures a binary: give it with --program")
+    if binary and (not a.only or "size" in a.only):
         print(f"Size (OKR-4): {os.path.getsize(first) / 1e6:.1f} MB ({first})")
+    if a.only:
+        if "start" in a.only:
+            start(a.program)
+        return
     command = [*simulator(), "--airos", "8", "--port", str(PORT), "--mgmt-ip", HOST,
                "--restart", "1"]
     if answers():                       # (it would be the one measured)

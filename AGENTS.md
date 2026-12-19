@@ -16,13 +16,15 @@ Terminal UI that configures Ubiquiti airMAX antennas (airOS 8 and airOS 6) over 
 ## Where things are
 
 - Layers: `airos_tui/core/` → `device/` (HTTP client and each web page as a model, no UI) → `screens/` (dialog and menus) → `cli.py`. Never import from a later layer.
-- Releases: bump `__version__` in `airos_tui/core/version.py`, then publish a GitHub release tagged `v<version>`; `.github/workflows/publish.yml` uploads it to PyPI and refuses a tag that does not match.
+- Releases of the Python program: bump `__version__` in `airos_tui/core/version.py`, then publish a GitHub release tagged `v<version>`; `.github/workflows/publish.yml` uploads it to PyPI and refuses a tag that does not match.
+- Releases of the Rust programs (0.x, on `rust-port`): bump `version` in `rust/airos-tui/Cargo.toml` and its entry of `rust/Cargo.lock`, and the version in `rust/release-notes.md` and README.md's install lines; then the maintainer's tag `rust-v<version>` has `.github/workflows/release-rust.yml` build, prove and draft it. Never release a binary built by hand. How to measure and publish the draft: `docs/design.md`, The releases of the Rust programs.
 
 ## Running and verifying
 
 - CI (`.github/workflows/tests.yml`) runs the suites on Python 3.10 and the latest and, on the `rust-port` branch, the suites and the e2e scenarios against the Rust simulator (`AIROS_SIM=rust`): run single suites while iterating (`python3 tests/test_<name>.py`) and the full battery `python3 -u tests/run.py --e2e` (about 7 minutes; needs tmux and dialog) once at the end of each batch of changes.
 - After a change in `airos_simulator/` or `rust/`, run also what CI's `rust` job runs and the battery does not: `cargo test --workspace --locked` in `rust/`, `python3 rust/crates/airos-tui-sim/tests/golden/capture.py --check` and `python3 tests/compare_sims.py` (these two need Python 3.15).
 - After a change in the Rust `airos-tui` or in what it is built from, or in the Python's `--discover`, build it (`cargo build -p airos-tui --locked` in `rust/`) and run `AIROS_TUI_BIN=$PWD/rust/target/debug/airos-tui python3 tests/test_neighbors_netns.py`, `python3 tests/compare_programs.py` (what both print) and `python3 tests/compare_journals.py` (what both send), as CI's `rust` job does. The three run in network namespaces; never run `--discover` with no target, or with one outside 127.0.0.0/8, out of them.
+- A push that changes `.github/workflows/release-rust.yml` or `tests/check_release.py` runs the release's build and checks, without the draft: look at that run too.
 - Build, compare and gate a unit of `rust/units/` through `sh rust/unit.sh UNIT build diff gate`, never with `rust-anything` directly: it gives each unit a target folder of its own, as one unit's build can break another's in a shared one.
 - Do not edit the working tree while a battery runs: its suites and e2e scenarios import and launch it mid-run, and fail spuriously.
 - Run one battery at a time: two share ports, `/tmp/airos-tui-tests` and tmux, and one fails for the other.

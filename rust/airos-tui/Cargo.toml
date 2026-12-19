@@ -1,7 +1,8 @@
 [package]
 name = "airos-tui"
-# 0.0.0 and not published until E02's first 0.x.
-version = "0.0.0"
+# The one of the release: the tag `rust-v<version>` must say the same (AD-45). A 0.x goes to GitHub
+# alone, and nothing to crates.io before 3.0.0 (AD-20).
+version = "0.1.0"
 description = "Terminal UI to configure Ubiquiti airMAX antennas (airOS 8 and airOS 6) as their own web does"
 publish = false
 edition.workspace = true

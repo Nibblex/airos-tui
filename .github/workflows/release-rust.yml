@@ -1,0 +1,166 @@
+# Builds a 0.x of the Rust programs and leaves it in a draft (E02's AD-45), for a tag `rust-v` and the
+# version of rust/airos-tui/Cargo.toml. With any other version it fails in its first job. The
+# maintainer measures the aarch64 binary of the draft, writes both measures in its notes and
+# publishes it: docs/design.md, The releases of the Rust programs. The Python ones are publish.yml's,
+# which builds nothing for a `rust-v` tag.
+#
+# `build` runs once for each architecture, on a runner of its own: static binaries (musl) of
+# airos-tui and airos-tui-simulator, with the release profile of rust/Cargo.toml. What is proved is
+# the file that is uploaded, not another build: tests/check_release.py looks at both, and then the
+# three checks that tests.yml runs on the debug build run on them, all in network namespaces. The
+# interfaces whose addresses have a label are a test of airos-tui-io, built for musl too: its C
+# library may list them another way.
+#
+# A push to rust-port that changes this file or check_release.py runs all but the draft, so that a
+# release is not the first time that it runs. (GitHub does not look at `paths` for a tag.)
+#
+# The actions are pinned to their commits (their version, beside them).
+name: Release the Rust programs
+
+on:
+  push:
+    tags: ["rust-v*"]
+    branches: [rust-port]
+    paths:
+      - .github/workflows/release-rust.yml
+      - tests/check_release.py
+
+permissions: {}
+
+jobs:
+  tag:
+    name: The tag is the version
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tag is the version of rust/airos-tui/Cargo.toml (E02-REQ-57)
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 tests/check_release.py tag "$TAG"
+
+  build:
+    name: Build and prove (${{ matrix.arch }})
+    needs: tag
+    # (with no tag, the job above is skipped, and would take this one with it)
+    if: ${{ !cancelled() && (needs.tag.result == 'success' || github.ref_type != 'tag') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            os: ubuntu-24.04-arm
+          - arch: x86_64
+            os: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.arch }}-unknown-linux-musl
+      # The C compiler of ring and mimalloc: musl-tools has it under this name alone, and on aarch64
+      # they would look for aarch64-linux-musl-gcc.
+      CC_aarch64_unknown_linux_musl: musl-gcc
+      CC_x86_64_unknown_linux_musl: musl-gcc
+      # What the checks run, in the place of the debug build (tests/_binary.py)
+      AIROS_TUI_BIN: rust/target/${{ matrix.arch }}-unknown-linux-musl/release/airos-tui
+      AIROS_SIM_BIN: rust/target/${{ matrix.arch }}-unknown-linux-musl/release/airos-tui-simulator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain that rust/rust-toolchain.toml pins, with the musl target
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+          rustup show
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustc --version | grep -q "^rustc $channel " || { echo "::error::rustc in rust/ is not $channel"; exit 1; }
+      - name: Install musl's C compiler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - name: Build airos-tui and airos-tui-simulator (E02-REQ-55)
+        working-directory: rust
+        run: cargo build --release -p airos-tui --target "$TARGET" --locked
+      - name: Both are static, run, say their version and hold no person's home (E02-REQ-58)
+        run: python3 tests/check_release.py binaries "rust/target/$TARGET/release"
+      - name: The Python that the Rust programs reproduce, for the steps below
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15.3"
+      - name: Allow unprivileged user namespaces (the steps below run in them)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Both programs print the same for the same search
+        run: python -u tests/compare_programs.py
+      - name: Both programs send the same for the same search
+        run: python -u tests/compare_journals.py
+      - name: The namespace suite with the Rust program (CDP, LLDP and ARP)
+        env:
+          AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
+        run: python -u tests/test_neighbors_netns.py
+      - name: The interfaces are the Python's, also with labels
+        working-directory: rust
+        env:
+          NAME: the_interfaces_are_the_pythons
+        run: |
+          cargo test -p airos-tui-io --test discovery --target "$TARGET" --locked -- --exact "$NAME" | tee "$RUNNER_TEMP/labels"
+          grep -qx "test $NAME ... ok" "$RUNNER_TEMP/labels"  # (cargo passes with no test of that name)
+      - name: Name them as the release does
+        run: |
+          mkdir dist
+          for name in airos-tui airos-tui-simulator; do
+            cp "rust/target/$TARGET/release/$name" "dist/$name-$ARCH"
+          done
+          sha256sum dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: binaries-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    name: Leave them in a draft
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write         # (a draft is a release: only this job may write)
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: binaries-*
+          merge-multiple: true
+          path: dist/
+      - name: Make the draft, with the sums of the four binaries (E02-REQ-56)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # (GitHub would take a second draft for the same tag, also once the first is published)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::there is a release or a draft of $TAG already: delete it first"
+            exit 1
+          fi
+          cd dist
+          files=(airos-tui-aarch64 airos-tui-x86_64 airos-tui-simulator-aarch64 airos-tui-simulator-x86_64)
+          sha256sum "${files[@]}" | tee SHA256SUMS
+          gh release create "$TAG" --verify-tag --draft --prerelease --latest=false \
+            --title "airos-tui ${TAG#rust-v} (Rust)" --notes-file ../rust/release-notes.md \
+            "${files[@]}" SHA256SUMS

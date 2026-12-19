@@ -100,6 +100,35 @@ python3 -m venv ~/.venvs/airos-tui
 Both install two commands: `airos-tui` and `airos-tui-simulator`. It also runs without
 installing it, from its folder: `python3 -m airos_tui …`
 
+### The Rust version (0.x): only the search
+
+airos-tui is being rewritten in Rust, as one file that needs neither Python nor `dialog`. Its 0.x
+versions **only search**: they have `--discover` and `--active-scan`, as below, and no screens. To
+connect to an antenna and configure it, use 2.x, the Python version above.
+
+In an empty folder, on Linux (aarch64 or x86_64), this downloads
+[the release](https://github.com/Nibblex/airos-tui/releases/tag/rust-v0.1.0)'s `airos-tui` and
+`airos-tui-simulator`, and checks them:
+
+```sh
+arch=$(uname -m)                                  # aarch64 or x86_64
+curl -fLO "https://github.com/Nibblex/airos-tui/releases/download/rust-v0.1.0/{airos-tui-$arch,airos-tui-simulator-$arch,SHA256SUMS}"
+sha256sum -c --ignore-missing SHA256SUMS &&
+  install -m 755 airos-tui-$arch airos-tui &&
+  install -m 755 airos-tui-simulator-$arch airos-tui-simulator
+./airos-tui --version
+```
+
+Or with `cargo`, which needs Rust 1.97 or newer and a C compiler, and takes some minutes; it installs
+both from the branch where they are written, which may be ahead of the release:
+
+```sh
+cargo install --locked --git https://github.com/Nibblex/airos-tui --branch rust-port airos-tui
+```
+
+Both commands have the names of the Python version's. In a folder of your `PATH` they can take their
+place: `airos-tui --version` says which one runs (2.x is the Python one).
+
 ## Usage
 
 ```sh

@@ -1,6 +1,7 @@
 # Publishes airos-tui to PyPI on each published GitHub release, through PyPI's trusted
 # publishing (OIDC: no token stored anywhere). The release's tag must be "v" and the version
-# in airos_tui/core/version.py (v2.0 for 2.0); otherwise nothing is published.
+# in airos_tui/core/version.py (v2.0 for 2.0); otherwise nothing is published. For a tag that does
+# not start with "v", such as the Rust programs' (rust-v0.1.0: release-rust.yml), nothing is built.
 #
 # On PyPI, the trusted publisher: owner Nibblex, repository airos-tui, workflow publish.yml,
 # environment pypi. The actions are pinned to their commits (their version, beside them).
@@ -15,6 +16,7 @@ permissions: {}
 jobs:
   build:
     name: Build the distributions
+    if: startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     permissions:
       contents: read

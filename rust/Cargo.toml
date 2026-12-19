@@ -27,3 +27,12 @@ expect_used = "deny"
 panic = "deny"
 todo = "deny"
 unimplemented = "deny"
+
+# The released binaries (AD-20), which .github/workflows/release-rust.yml builds: tests/test_release.py
+# keeps these five values. `panic` stays "unwind", as a panic ends in a report (AD-18).
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "unwind"

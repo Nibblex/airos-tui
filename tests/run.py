@@ -73,7 +73,7 @@ SUITES = ["test_client", "test_app", "test_actions", "test_limits", "test_networ
           "test_firmware", "test_stations", "test_router", "test_access", "test_system",
           "test_graphs", "test_advnet", "test_airview", "test_ui", "test_radio", "test_emu6",
           "test_emu6_pages", "test_emu8", "test_layers", "test_harness", "test_compare_sims",
-          "test_compare_journals"]
+          "test_compare_journals", "test_release"]
 COVERED = SOURCES + SIM_SOURCES            # the modules of airos_tui/ and the simulator
 HEAVY = {"test_emu6", "test_emu6_pages", "test_emu8"}   # (QEMU: MAX_HEAVY at a time)
 MAX_HEAVY = int(os.environ.get("AIROS_TEST_HEAVY", "2"))
