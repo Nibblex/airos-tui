@@ -132,6 +132,37 @@ The first 0.x (AD-45):
 - **E02-REQ-64 — Measures published:** The first 0.x's release notes shall give both measures.
 - **E02-REQ-65 — How to install:** README.md shall tell how to install the binary with its checksum, and how to install with `cargo install --git`.
 
+The closing stories ([retrospective](epic-binary-and-discovery-retrospective.md), actions 2, 3 and 6). First, the proof:
+
+- **E02-REQ-66 — The followed Python:** CI's `rust` job shall run every `cargo test` and every unit's `diff` with Python 3.15.3.
+- **E02-REQ-67 — No silent skip:** IF a Rust test leaves out a part because of the Python it finds, THEN CI's `rust` job shall fail.
+- **E02-REQ-68 — Random searches:** IF the two programs differ in a random search or command line, THEN CI's `rust` job shall fail.
+- **E02-REQ-69 — Nothing proved:** IF the searches over HTTP, over HTTPS, by datagrams or by both together list no antenna, THEN the random comparison shall exit with 2.
+- **E02-REQ-70 — HTTPS listed:** The random comparison shall compare what both programs list for antennas that answer over HTTPS.
+- **E02-REQ-71 — Static build:** WHEN a push to `rust-port` changes anything in `rust/` but its documents, the release workflow shall build and check the static binaries.
+- **E02-REQ-72 — Cut connections:** `airos-tui-io`'s tests shall check the error of a request that is cut while it is sent or answered.
+- **E02-REQ-73 — Same limits:** `airos-tui-io`'s tests shall compare the active search's times, workers and pace with the Python module's constants.
+- **E02-REQ-74 — Panic hook:** IF `airos-tui` starts without its panic hook, THEN a test shall fail.
+- **E02-REQ-75 — Differences listed:** `docs/design.md` shall list every difference of the command line that the random comparison lets pass.
+
+The order of the code:
+
+- **E02-REQ-76 — Same behavior:** Story 12's builder shall change no output, exit code, request, file or message of `airos-tui`.
+- **E02-REQ-77 — Short functions:** Except for the help's text, no function in the `src/` of `airos-tui` or `airos-tui-io` shall exceed 100 lines.
+- **E02-REQ-78 — Apart from the search:** `airos-tui` shall keep its User-Agent, its stop at Ctrl+C and its error text outside the module of `--discover`.
+- **E02-REQ-79 — No cycles:** IF the modules of a crate in `rust/`'s workspace import each other in a cycle, THEN CI shall fail.
+- **E02-REQ-80 — One copy:** `airos-tui` and `airos-tui-io` shall define each helper once.
+- **E02-REQ-81 — One test helper:** Each test helper that two crates under `rust/` use shall have one copy, in a crate that no program links.
+
+Three situations of a real network, in both programs:
+
+- **E02-REQ-82 — Every network:** Both programs shall search every IPv4 network of each of this computer's interfaces, except those of 127.0.0.0/8.
+- **E02-REQ-83 — No IPv4:** IF this computer has no IPv4 address outside 127.0.0.0/8, THEN both programs shall say so and blame nothing else.
+- **E02-REQ-84 — One slow web:** IF a request of the active search is not answered whole 15 s after its connection opened, THEN both programs shall give that request up.
+- **E02-REQ-85 — Python's release:** WHEN the maintainer approves it, the Python 2.1.3 shall be on PyPI and be GitHub's latest release.
+- **E02-REQ-86 — Both at once:** The push that brings 2.1.3 to `rust-port` shall bring the Rust's same behavior.
+- **E02-REQ-87 — Compared:** `rust-port`'s checks in CI shall run both programs in the three situations.
+
 ## Story Coverage Matrix
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
@@ -146,6 +177,10 @@ The first 0.x (AD-45):
 | **8** | The active search finds the antennas that stay silent | E02-REQ-20, E02-REQ-30, E02-REQ-37 to E02-REQ-40, E02-REQ-42, E02-REQ-49 | INV-1, INV-3, INV-4, INV-7, INV-8, INV-9 | — |
 | **9** | A request that differs from the Python's fails CI | E02-REQ-50 to E02-REQ-54 | INV-1, INV-3 | — |
 | **10** | The first 0.x is on GitHub | E02-REQ-55 to E02-REQ-65 | INV-3, INV-4, INV-6, INV-7 | OKR-1, OKR-4 |
+| **11** | CI runs the whole proof of the Rust program | E02-REQ-66 to E02-REQ-75 | INV-1, INV-3, INV-4, INV-7 | — |
+| **12** | airos-tui and airos-tui-io keep one copy of each thing | E02-REQ-76 to E02-REQ-81 | INV-1, INV-2, INV-3, INV-7 | — |
+| **13** | The Python 2.1.3 searches every network of this computer | E02-REQ-82 to E02-REQ-85 | INV-3, INV-8, INV-9 | — |
+| **14** | The Rust program searches as the Python 2.1.3 does | E02-REQ-82 to E02-REQ-84, E02-REQ-86, E02-REQ-87 | INV-1, INV-2, INV-3, INV-7, INV-8, INV-9 | — |
 
 ## Done when
 
@@ -156,6 +191,9 @@ The first 0.x (AD-45):
 - `core-config`, `core-debuglog`, `core-validation`, `device-network`, `device-limits`, `device-client` and `device-discovery` pass `gate` of the released rust-anything 6.1.0, and what gate does not see has a test against the Python (AD-37, INV-2).
 - `bench.py` on the released aarch64 binary measures Start (OKR-1, Passable under 50 ms) and Size (OKR-4, Passable 15 MB or less) and records them with the 0.x; a result below Passable does not hold this epic (OQ-1 decides at 3.0.0).
 - `airos-tui-io` creates the Data folder and the backups folder with mode 0700 and its private files with mode 0600, in the Python's formats; every exchange it writes to `debug.log` goes through `core-debuglog`'s redaction; a panic hook writes `last-error.txt` with mode 0600 (INV-4, INV-5, AD-18).
+- CI fails when both programs differ in a random search, runs every Rust test with Python 3.15.3, and builds the static binaries when the Rust code changes (story 11).
+- `airos-tui` and `airos-tui-io` hold each helper once, with no module cycle, and the program does what it did (story 12).
+- The Python 2.1.3, on PyPI, and the Rust program on `rust-port` find an antenna on an interface's second network, say when this computer has no IPv4 address, and end a search beside a web that never ends its answer (stories 13 and 14).
 
 ## Boundaries
 
@@ -169,6 +207,8 @@ The first 0.x (AD-45):
 - Touch point: `.github/workflows/publish.yml` — fails on every Rust release tag, because it checks the tag against the Python's `__version__`; owner: this epic, with the musl release workflow (AD-20).
 - Touch point: README.md — its install instructions gain the binary and `cargo install --git`; owner: this epic.
 - Touch point: the seven modules of `airos_tui/` that this epic ports — each gains an `__all__`, only on `rust-port` (AD-37); owner: this epic.
+- Touch point: the branch `main`, with the Python program and its releases on PyPI — story 13 works there; the maintainer approves its push and its release.
+- Touch point: `tests/compare_programs.py`, `.github/workflows/tests.yml` and AGENTS.md — they gain the random comparison and the three situations; owner: this epic.
 - Touch point: `rust/units/core-i18n/` and `airos-tui-sim` — they take the catalog from `airos-tui-catalog` (AD-35); owner: this epic.
 - Touch point: `tests/test_neighbors_netns.py` and `tests/bench/bench.py` — they take the Rust program; owner: this epic.
 - Touch point: docs/design.md — has the Data folder's files, which this epic keeps as they are (INV-5), and gains the names that the static binary does not resolve; owner: this epic.
@@ -184,6 +224,7 @@ The first 0.x (AD-45):
 - contract — _bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml (C8 to C15)
 - contract — _bmad-output/initiative-rust-port/tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml (C1, C2)
 - project rules — AGENTS.md
+- retrospective — _bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/epic-binary-and-discovery-retrospective.md, sections Findings, Action items
 
 ## Notes
 
@@ -198,3 +239,8 @@ The first 0.x (AD-45):
 - Decision: 2026-12-17 — Story 5 waits only for story 2, so it can go beside 3 and 4, with which it shares no code; the others go in one lane. On the uConsole, long runs go one at a time.
 - Decision: 2026-12-17 — The release workflow asks `airos-tui` for its version, and only that `airos-tui-simulator --help` ends with status 0 (the maintainer). AD-45 asks each binary for its version, and the simulator has no `--version` (C1; `airos_simulator/cli.py`).
 - Decision: 2026-12-17 — The maintainer approved the ten stories, their order and their risks.
+- Decision: 2026-12-19 — The maintainer accepted the epic with open items (retrospective) and asked for closing stories of its actions 2, 3 and 6 before E03. The ten finished stories stay as they are.
+- Decision: 2026-12-19 — Story 11 (the proof) comes before 12 (the order of the code), which leans on its comparison, and 14 after 12, whose code it changes. Story 13 is on `main` and waits for nobody.
+- Decision: 2026-12-19 — The retrospective's action 6 is two stories: the Python is released from `main` and the Rust is not released yet, so each one is proved by itself.
+- Decision: 2026-12-19 — Outside these stories: where E03's code goes (action 1, Winston), the documents and the hand-offs (action 4, but for F22's list, which story 11 needs), the next release (action 5), and the two rules (action 7, the maintainer).
+- Decision: 2026-12-19 — The maintainer approved the four closing stories, their order and their risks, and two calls: 15 s at most for one request of the active search, and the text for a computer with no IPv4 address (story 13's Notes).
