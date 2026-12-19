@@ -36,33 +36,26 @@ or is not there, or unshare, ip or setpriv is missing or not allowed). With seve
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import shlex
-import shutil
 import signal
 import socket
 import stat
-import subprocess
 import sys
-import tempfile
 import threading
 import time
-import traceback
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
+import _apart
 import _binary
+from _apart import DISCOVERY, PATIENCE, PYTHON_TUI, QUERY, RUST_SIM, RUST_TUI
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PYTHON_TUI = [sys.executable, "-m", "airos_tui"]
-RUST_TUI, RUST_SIM = _binary.path(_binary.PROGRAM), _binary.path(_binary.SIMULATOR)
-PORT = 10001                          # the one that discovery asks, always
-QUERY = "01000000"
 MARGIN = 300                          # seconds between the uptimes of the two simulators
-PATIENCE = 120                        # seconds that a simulator has to start, or a program to end
 MOST = 13                             # queries in 10 s, 0.8 s apart at least (both programs send
                                       # one a second on an idle computer, and more on a busy one)
 SPREAD = 5                            # seconds that a range asked for 15 s takes, at least
@@ -257,78 +250,32 @@ CASES = [
 # -- inside a namespace ------------------------------------------------------------------------
 
 def inside(folder: str, case: dict, command: list[str]) -> dict:
-    """Runs a program in this namespace, with what its case asks for around it: what came of it, or
-    {"failed": why}."""
-    up = subprocess.run(["ip", "link", "set", "lo", "up"], capture_output=True, text=True)
-    if up.returncode:
-        return {"failed": f"ip link set lo up: {up.stderr.strip()}"}
-    data, journal = os.path.join(folder, "data"), os.path.join(folder, "journal")
+    """Runs a program in this namespace, with what its case asks for around it: what came of it."""
+    data = os.path.join(folder, "data")
     if case["data_is_a_file"]:
         open(data, "w").close()
     else:
         os.mkdir(data)
     # (as from a terminal, also when this runs in the background of a script, which ignores it)
     signal.signal(signal.SIGINT, signal.default_int_handler)
-    simulator = None
+    antenna = contextlib.nullcontext("")
     if case["antenna"]:
-        simulator = subprocess.Popen(
-            [RUST_SIM, "--airos", str(case["airos"]), "--port", str(WEB), "--mgmt-ip", ANTENNA,
-             *(["--discovery", str(PORT)] if case["discovery"] else []), "--journal", journal],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=open(os.path.join(folder, "simulator"), "w"))
-    try:
-        late = time.monotonic() + PATIENCE
-        while simulator and not listens(case["discovery"]):
-            if simulator.poll() is not None or time.monotonic() > late:
-                return {"failed": "the simulator does not listen: " + simulator_said(folder)}
-            time.sleep(0.02)
+        antenna = _apart.simulator(
+            folder, ["--airos", str(case["airos"]), "--port", str(WEB), "--mgmt-ip", ANTENNA,
+                     *(["--discovery", str(DISCOVERY)] if case["discovery"] else [])],
+            ("udp", DISCOVERY) if case["discovery"] else ("tcp", WEB))
+    with antenna as journal:
         silent = {ip: listen(ip) for ip in SILENT} if case["silent"] else {}
-        stuck = [serve(ip, WEB, None) for ip in SILENT] if case["stuck"] else []
+        stuck = [_apart.serve(ip, WEB, None) for ip in SILENT] if case["stuck"] else []
         if case["no_webs"]:
             for port, answer in NO_WEBS.items():
-                serve(ANTENNA, port, answer)
+                _apart.serve(ANTENNA, port, answer)
         result = run(case, command, data, journal, stuck)
-        if simulator and simulator.poll() is not None:
-            return {"failed": "the simulator ended by itself: " + simulator_said(folder)}
         log = os.path.join(data, "airos-tui", "debug.log")
         saved = os.path.exists(log)
         return {**result, "asked": asked(journal), "silent": silent,
                 "log": f"{stat.S_IMODE(os.stat(log).st_mode):04o}" if saved else "",
                 "entries": entries(open(log, encoding="utf-8").read()) if saved else ""}
-    finally:
-        if simulator:
-            simulator.kill()
-            simulator.wait()
-
-
-def simulator_said(folder: str) -> str:
-    return open(os.path.join(folder, "simulator"), encoding="utf-8").read().strip()[-2000:]
-
-
-def listens(discovery: bool) -> bool:
-    """Whether somebody listens at discovery's port or, without it, at the web's."""
-    table, port = ("udp", PORT) if discovery else ("tcp", WEB)
-    return any(line.split()[1].endswith(f":{port:04X}") for line in
-               open(f"/proc/net/{table}", encoding="ascii") if ":" in line.split()[1])
-
-
-def serve(ip: str, port: int, answer: bytes | None) -> list[float]:
-    """A web that gives each connection that answer once it has asked, and closes; with None, it
-    never answers. When each one came, in a list that grows."""
-    server, came = socket.create_server((ip, port)), []
-
-    def accept():
-        kept = []
-        while True:
-            client = server.accept()[0]
-            came.append(time.monotonic())
-            kept.append(client)
-            if answer is not None:
-                client.recv(65536)
-                client.sendall(answer)
-                kept.pop().close()
-    threading.Thread(target=accept, daemon=True).start()
-    return came
 
 
 # What differs between two logs of the same requests: when each line was written, how long an answer
@@ -356,7 +303,7 @@ def listen(ip: str) -> list[tuple[float, str]]:
     """The datagrams that come to discovery's port at that address from now on, each with when it
     came, in a list that grows: nobody answers them."""
     s, came = socket.socket(socket.AF_INET, socket.SOCK_DGRAM), []
-    s.bind((ip, PORT))
+    s.bind((ip, DISCOVERY))
 
     def hear():
         while True:
@@ -377,15 +324,11 @@ def asked(journal: str) -> list[str]:
 def run(case: dict, command: list[str], data: str, journal: str, stuck: list[list[float]]) -> dict:
     """The program's exit code (none if it had to be killed) and what it wrote. `stuck`: the
     connections that each web that never answers gets."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("AIROS_", "LC_", "LANG"))}
-    env |= {"AIROS_LANG": "en", "PYTHONUTF8": "1", "XDG_DATA_HOME": data, **case["env"]}
     if case["no_raw"]:
         command = ["setpriv", "--bounding-set=-net_raw", *command]
     if case["ignores"]:
         signal.signal(signal.SIGINT, signal.SIG_IGN)            # (what it starts with it, too)
-    program = subprocess.Popen(command, cwd=ROOT, env=env, text=True, encoding="utf-8",
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE)
+    program = _apart.start(command, data, case["env"])
     if case["interrupt"]:
         # (at its second query, it has read the answer to the first one; in the second round of the
         # active search, it has what the first one found)
@@ -394,29 +337,19 @@ def run(case: dict, command: list[str], data: str, journal: str, stuck: list[lis
                and program.poll() is None and time.monotonic() < late):
             time.sleep(0.02)
         program.send_signal(signal.SIGINT)
-    try:
-        out, err = program.communicate(timeout=PATIENCE)
-    except subprocess.TimeoutExpired:
-        program.kill()
-        out, err = program.communicate()
-        return {"code": None, "out": out, "err": err.replace(data, "<data>")}
-    return {"code": program.returncode, "out": out, "err": err.replace(data, "<data>")}
+    return _apart.finish(program, data)
 
 
 # -- outside -------------------------------------------------------------------------------------
 
+def args_of(case: Case) -> list[str]:
+    return [*case.how, *case.args]
+
+
 def result_of(case: Case, command: list[str]) -> dict:
     """What came of a program in a namespace of its own."""
     asks = {k: v for k, v in case._asdict().items() if k not in ("name", "args", "code", "seen")}
-    with tempfile.TemporaryDirectory(prefix="airos-tui-programs-") as folder:
-        # (-E -s, and not -I, which would not find _binary.py beside this script)
-        r = subprocess.run(["unshare", "-rn", sys.executable, "-E", "-s", os.path.abspath(__file__),
-                            "--inside", folder, json.dumps(asks), *command],
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    try:
-        return json.loads(r.stdout)
-    except ValueError:
-        return {"failed": r.stderr.strip()[-2000:] or f"its namespace ended with {r.returncode}"}
+    return _apart.result_of(__file__, asks, command)
 
 
 def unlike(r: dict, case: Case) -> str | None:
@@ -466,7 +399,7 @@ def difference(theirs: dict, ours: dict) -> str | None:
 
 def compare(case: Case, rust_flags: list[str]) -> tuple[str | None, str | None]:
     """What differs in a case, and why it could not be compared."""
-    args = [*case.how, *case.args]
+    args = args_of(case)
     with ThreadPoolExecutor(2) as pool:
         theirs, ours = pool.map(result_of, (case, case), (
             [*PYTHON_TUI, *args], [RUST_TUI, *args, *rust_flags]))
@@ -483,10 +416,6 @@ def compare(case: Case, rust_flags: list[str]) -> tuple[str | None, str | None]:
 
 
 def main() -> int:
-    if sys.argv[1:2] == ["--inside"]:
-        folder, case, *command = sys.argv[2:]
-        print(json.dumps(inside(folder, json.loads(case), command)), flush=True)
-        return 0
     ap = argparse.ArgumentParser(
         description="Compare what the Python program and the Rust one print for the same search.")
     ap.add_argument("cases", nargs="*", metavar="CASE",
@@ -494,41 +423,17 @@ def main() -> int:
     ap.add_argument("--rust-flags", default="", metavar="FLAGS",
                     help="more flags for the Rust program alone, to see the comparison fail")
     args = ap.parse_args()
-    cases = [case for case in CASES
-             if not args.cases or any(name in case.name for name in args.cases)]
-    if not cases:
-        ap.error("no case has that name")
-    tools = [f"there is no {tool}" for tool in ("unshare", "ip", "setpriv")
-             if not shutil.which(tool)]
-    wrong = None
-    for name, binary in ((_binary.PROGRAM, RUST_TUI), (_binary.SIMULATOR, RUST_SIM)):
-        wrong = wrong or _binary.missing(name) or _binary.outdated(binary, name)
-    if wrong or tools:
-        print(f"cannot compare: {wrong or tools[0]}", file=sys.stderr)
+    cases = _apart.chosen(ap, CASES, args.cases)
+    wrong = _apart.cannot_compare([_binary.PROGRAM, _binary.SIMULATOR],
+                                  ["unshare", "ip", "setpriv"])
+    if wrong:
+        print(f"cannot compare: {wrong}", file=sys.stderr)
         return 2
     print(f"the Rust program: {_binary.described(RUST_TUI)}")
     print(f"its simulator: {_binary.described(RUST_SIM)}", flush=True)
-    started, flags = time.monotonic(), shlex.split(args.rust_flags)
-    with ThreadPoolExecutor(len(cases)) as pool:
-        results = list(pool.map(lambda case: compare(case, flags), cases))
-    different = failed = 0
-    for case, (differs, why) in zip(cases, results):
-        print(f"{'DIFFERENCE' if differs else 'CANNOT COMPARE' if why else 'equal':<15}"
-              f"{case.name}")
-        if differs or why:
-            print(f"  {shlex.join([*case.how, *case.args])}\n  "
-                  + (differs or why).rstrip("\n").replace("\n", "\n  "))
-        different += bool(differs)
-        failed += bool(why)
-    print(f"{len(cases)} cases in {time.monotonic() - started:.0f} s: {different} differ, {failed} "
-          "could not be compared")
-    return 2 if failed else 1 if different else 0
+    flags = shlex.split(args.rust_flags)
+    return _apart.verdict(cases, args_of, lambda case: compare(case, flags))
 
 
 if __name__ == "__main__":
-    try:
-        code = main()
-    except Exception:                             # (1 would say that they differ)
-        traceback.print_exc()
-        code = 2
-    sys.exit(code)
+    _apart.run(main, inside)

@@ -1,13 +1,14 @@
 """Tests of the tests' own harness: a battery says which simulator it proved, and it is red when
 that is not so (E01-REQ-58 to 60) and when it proved nothing (E01-REQ-75 to 77). Each case is a
 suite of a few lines, or a battery of them, that runs as a process in a folder of its own
-(AIROS_TEST_WORK/harness): copies of run.py, _common.py, _binary.py, _paths.py and sim_rust.py, with
-this project's airos_tui and airos_simulator.
+(AIROS_TEST_WORK/harness): copies of run.py, _common.py, sim_rust.py and what they import, with this
+project's airos_tui and airos_simulator.
 
 run.py is checked with either simulator, as no suite of those batteries starts one, and so are
-rust/unit.sh, with a stand-in for rust-anything (E02-REQ-01, 02), and the two checks that run the
-Rust program, with a stand-in for it that is not today's code (E02-REQ-49.2); the rest, what
-_common.py and sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust). Ports: 19800 to 19819."""
+rust/unit.sh, with a stand-in for rust-anything (E02-REQ-01, 02), and the three checks that run the
+Rust program, with stand-ins for it and for its simulator that are not today's code (E02-REQ-49.2,
+52.1, 52.2); the rest, what _common.py and sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust).
+Ports: 19800 to 19819."""
 import os
 import re
 import shutil
@@ -22,7 +23,10 @@ from run import HEAVY, SUITES
 
 BOX = os.path.join(os.path.realpath(WORK), "harness")   # (the box runs in other folders)
 NAME, PROGRAM = "airos-tui-simulator", "airos-tui"
-PROGRAM_CHECKS = ("test_neighbors_netns.py", "compare_programs.py")     # (what runs PROGRAM)
+# What runs PROGRAM: the comparisons, each with one of its cases, also run the Rust simulator
+COMPARISONS = {"compare_programs.py": "by its web: airOS 8, --active-scan --json",
+               "compare_journals.py": "airOS 8, over HTTP at the usual ports"}
+PROGRAM_CHECKS = ("test_neighbors_netns.py", *COMPARISONS)
 MISSING = "skipped: missing qemu-arm-static"            # (as the QEMU suites say it)
 BUILT = "2026-01-02 03:04"                              # when the box's binaries were
 PYTHON = {"AIROS_SIM": "python"}
@@ -248,39 +252,54 @@ def old_binary():
 
 
 def old_program():
-    print("=== what runs the Rust program: one that is not today's code ===")
+    print("=== what runs the Rust program: one, or its simulator, that is not today's code ===")
     ran = os.path.join(BOX, "ran")
     for script in PROGRAM_CHECKS:               # (a battery above put another suite in its place)
         shutil.copy(os.path.join(HERE, script), os.path.join(BOX, "tests"))
-    binaries()                                  # (the simulator beside it, which is as it must be)
-    fake, debug = (write(f"{where}/{PROGRAM}", f"#!/bin/sh\n: > '{ran}'\n", 0o755, BUILT)
-                   for where in ("fake", "rust/target/debug"))
-    source = write("rust/airos-tui/src/main.rs", "", when="2026-01-01 00:00")
-    listed = write(f"rust/target/debug/{PROGRAM}.d", f"{debug}: {source}\n")
+    _, _, (_, simulators) = binaries()
+    built = {name: [write(f"{where}/{name}", f"#!/bin/sh\n: > '{ran}'\nexit 3\n", 0o755, BUILT)
+                    for where in ("fake", "rust/target/debug")] for name in (PROGRAM, NAME)}
+    programs = write("rust/airos-tui/src/main.rs", "", when="2026-01-01 00:00")
+    write(f"rust/target/debug/{PROGRAM}.d", f"{built[PROGRAM][1]}: {programs}\n")
 
-    def refused(what, binary, said):
-        for script in PROGRAM_CHECKS:
-            code, out = run(script, AIROS_TUI_BIN=binary, AIROS_SIM_BIN="")
-            check(f"{script}, {what}: it fails, says so and how to build it, and does not start it",
-                  code == (2 if script == "compare_programs.py" else 1)
-                  and said in out and f"cargo build -p airos-tui --bin {PROGRAM} --locked" in out
+    def refused(what, name, binary, said):
+        named = {"AIROS_TUI_BIN": built[PROGRAM][1], "AIROS_SIM_BIN": "",
+                 "AIROS_TUI_BIN" if name == PROGRAM else "AIROS_SIM_BIN": binary}
+        for script in PROGRAM_CHECKS if name == PROGRAM else COMPARISONS:
+            code, out = run(script, **named)
+            check(f"{script}, {what}: it fails, says so and how to build it, and starts nothing",
+                  code == (2 if script in COMPARISONS else 1) and said in out
+                  and f"cargo build -p airos-tui --bin {name} --locked" in out
                   and not os.path.exists(ran), flat(code, out))
 
-    for which, binary in (("a copy", fake), ("the debug build", debug)):
-        write("rust/airos-tui/src/main.rs", "", when="2026-01-02 03:05")
-        refused(f"{which} older than a source", binary, f"{binary} is older than {source}:")
-        os.unlink(source)
-        refused(f"{which} with a source that is gone", binary, f"from {source}, which is gone")
-        write("rust/airos-tui/src/main.rs", "", when="2026-01-01 00:00")
-        os.unlink(listed)
-        refused(f"{which} with no list of sources", binary,
-                f"nothing says what {binary} was built from")
-        write(f"rust/target/debug/{PROGRAM}.d", f"{debug}: {source}\n")
-    other = os.path.join(BOX, "fake", "other")
-    refused("a binary that is not there", other, f"there is no {PROGRAM} at {other}")
-    code, out = run("compare_programs.py", "no such case", AIROS_TUI_BIN=debug, AIROS_SIM_BIN="")
-    check("compare_programs.py, a case that there is not: an error", code == 2
-          and "no case has that name" in out, flat(code, out))
+    for name, source in ((PROGRAM, programs), (NAME, simulators)):
+        for what, binary in zip((f"a copy of {name}", f"the debug build of {name}"), built[name]):
+            write(source, "", when="2026-01-02 03:05")
+            refused(f"{what} older than a source", name, binary,
+                    f"{binary} is older than {source}:")
+            os.unlink(source)
+            refused(f"{what} with a source that is gone", name, binary,
+                    f"from {source}, which is gone")
+            write(source, "", when="2026-01-01 00:00")
+            listed = f"{built[name][1]}.d"
+            text = open(listed, encoding="utf-8").read()
+            os.unlink(listed)
+            refused(f"{what} with no list of sources", name, binary,
+                    f"nothing says what {binary} was built from")
+            write(listed, text)
+        other = os.path.join(BOX, "fake", "other")
+        refused("a binary that is not there", name, other, f"there is no {name} at {other}")
+    for script, case in COMPARISONS.items():
+        named = {"AIROS_TUI_BIN": built[PROGRAM][1], "AIROS_SIM_BIN": built[NAME][0]}
+        code, out = run(script, case, **named)
+        check(f"{script}, with both of today: the path of each and when it was built, first, and "
+              "then it starts the simulator", os.path.exists(ran) and out.splitlines()[:2] == [
+                  f"the Rust program: {built[PROGRAM][1]} (built {BUILT})",
+                  f"its simulator: {built[NAME][0]} (built {BUILT})"], flat(code, out))
+        os.unlink(ran)
+        code, out = run(script, "no such case", **named)
+        check(f"{script}, a case that there is not: an error", code == 2
+              and "no case has that name" in out, flat(code, out))
 
 
 # -- compare_programs.py: what is a difference -------------------------------------------------
@@ -583,7 +602,8 @@ check("its board", S.make_server(8, 19809).dev.board["board.name"] == "Another a
 if __name__ == "__main__":
     shutil.rmtree(BOX, ignore_errors=True)             # (of a run cut half way)
     try:
-        for name in ("_binary.py", "_common.py", "_paths.py", "run.py", "sim_rust.py"):
+        for name in ("_apart.py", "_binary.py", "_common.py", "_paths.py", "run.py", "sim_rust.py",
+                     "tls_front.py"):
             os.makedirs(os.path.join(BOX, "tests"), exist_ok=True)
             shutil.copy(os.path.join(HERE, name), os.path.join(BOX, "tests"))
         for name in ("airos_simulator", "airos_tui"):

@@ -537,8 +537,8 @@ that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, whic
 
 ## The Rust program's searches against the Python's
 
-The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Two checks run it,
-both in network namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
+The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Three checks run it,
+all in network namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
 
 - `tests/compare_programs.py` runs the same search with both programs, each with a simulator of its
   own, and compares their exit codes, all that they print and the entries of their `debug.log`: the
@@ -547,6 +547,15 @@ both in network namespaces of their own (`unshare -rn`), so that nothing leaves 
   lists what may differ: an uptime, the usage that argparse writes above an error, the path of the
   Data folder and, in `debug.log`, the times, the version and the words of a failure. Each case also
   says what must come of it, as two programs that find nothing print the same.
+- `tests/compare_journals.py` does the same with what they send. Each program searches for a
+  simulator of its own, with the same `--seed`, and the journals that the simulators keep must be the
+  same: every request, with its headers in order, and every datagram, in two sequences, as two threads
+  send them. The cases are airOS 8 and 6, over HTTP and behind a TLS front (`tests/tls_front.py`), a
+  closed port before the antenna's, a web that only sends to its HTTPS, one that is no antenna, and
+  discovery of one address, of a range where two answer, and together with the active search. What may
+  differ is what the contract lists (C12), and nothing else: each line of it is in the script, beside
+  what does it. A case also names the exit code and an entry of each journal: without them nothing is
+  proved, and the script ends with 2, not with 0 or 1. Each later epic adds its journeys there.
 - `tests/test_neighbors_netns.py`, with `AIROS_TUI_BIN`, checks the Rust program in the place of the
   Python one, with real CDP and LLDP frames between two interfaces. It then looks also at the four
   multicast groups in `/proc/net/dev_mcast` (frames arrive through a veth with no group joined) and
@@ -554,9 +563,12 @@ both in network namespaces of their own (`unshare -rn`), so that nothing leaves 
   active search on a link of its own, with real ARP: the MAC that it gives, whom it asks (never this
   computer), and the note on a network that is too big.
 
-Both refuse a binary that is older than a source it was built from, as the battery does with the
-simulator, also one that `AIROS_TUI_BIN` names. Neither goes in the battery with the Rust program:
-CI's `rust` job runs them, and sees the comparison fail when the Rust program asks nobody.
+The three refuse a binary that is older than a source it was built from, as the battery does with the
+simulator, also one that `AIROS_TUI_BIN` names. None goes in the battery with the Rust program: CI's
+`rust` job runs them, and sees the first one fail when the Rust program asks nobody. That the second
+one sees each difference is proved in the battery, by `tests/test_compare_journals.py`: with journals
+written by hand and, with `AIROS_SIM=rust`, with the Python program in the Rust one's place, which
+must be equal, and with a copy of it that sends a header in another place, which must not.
 
 ```sh
 (cd rust && cargo build -p airos-tui)                # the program and the simulator
@@ -564,6 +576,8 @@ AIROS_TUI_BIN=rust/target/debug/airos-tui python3 tests/test_neighbors_netns.py
 python3 tests/compare_programs.py                    # every case, at the same time
 python3 tests/compare_programs.py "Ctrl+C" Spanish   # the ones whose names hold one of these
 python3 tests/compare_programs.py --rust-flags "--timeout 0"   # to see it fail: exit code 1
+python3 tests/compare_journals.py                    # every case (or CASE, as above)
+python3 tests/compare_journals.py --rust "python3 -m airos_tui"   # in the Rust one's place: equal
 ```
 
 ## The suites on the Rust simulator
