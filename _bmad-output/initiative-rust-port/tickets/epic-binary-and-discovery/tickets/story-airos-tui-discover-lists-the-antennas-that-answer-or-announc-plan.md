@@ -3,7 +3,7 @@ title: "airos-tui --discover lists the antennas that answer or announce themselv
 type: feature
 ticket: '7'
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: '8a18006202e5c50826b8f4035dfebc82bc70da41'
 route: full
 route_source: auto
@@ -128,6 +128,7 @@ Measured on 2026-12-18 in network namespaces, with a probe crate in `/var/tmp/ai
 - **Measured by hand** in a namespace, with nothing else running: the 3 s search leaves three queries, at 0, 1.01 and 2.03 s (the Python, at 0, 1.02 and 2.02 s); the list comes 0.05 to 0.23 s after Ctrl+C in six tries (the Python, 0.21 to 0.69 s).
 - **Orchestrator (2026-12-18, on battery with the maintainer's yes):** on the final code, fmt; clippy of the workspace; `cargo test --workspace --locked`, 205 tests in 34 binaries (it was 186 in 31), and the ignored ones run as children of others; the namespace suite with the Rust program and with the Python one; `test_harness.py`, `test_layers.py`, `test_i18n.py` and `ruff` on the files touched (the repository's other 55 notes of `ruff` 0.17.8 are older); `compare_programs.py`, 30 cases, no difference, and 15 with `--timeout 0`; on CPython v3.12.3's library, CI's, `airos-tui-io`'s 46 tests before the patches and `discovery.rs`' 5 after them, the suite and the script; `capture.py --check`, 103 cases and 24 defaults; `compare_sims.py`, 13,009 requests to 200 devices, no difference, the digest of always; `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2444 OK, 0 FAIL, 6 skipped. `cargo tree` has no tokio, pnet, clap or aws-lc, and the program asks for no symbol of Python's; the `grep`s find no promiscuous mode, `unsafe` or `println!`. The real Data folder kept its files, modes, sizes and times.
   - **By hand:** in eight searches with `--listen 600`, the program had ended 0.07 to 0.22 s after Ctrl+C. With one group less, `0180c2000003`, the namespace suite failed in the check of the four groups and in no other.
+- Commit `53ad63e`, pushed to `rust-port` with the maintainer's yes (with `0801b02` and `8a18006`). CI run 50422484474, green in its five jobs at the first try: in `rust`, on both architectures, the namespace suite with the Rust program, and `compare_programs.py` with its 30 cases equal and, with `--timeout 0`, 15 different; `suites-rust-sim` 2375 OK, 0 FAIL, 6 cases skipped.
 
 ## Plan Change Log
 
