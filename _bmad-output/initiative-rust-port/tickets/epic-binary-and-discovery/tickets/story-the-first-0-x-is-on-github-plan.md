@@ -3,7 +3,7 @@ title: "The first 0.x is on GitHub"
 type: feature
 ticket: '10'
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: '5fa54e59becf317ab2578949dbd3e3c24250a4f4'
 route: full
 route_source: auto
@@ -74,7 +74,7 @@ Tried on 2026-12-19 in a clone, with rustup's 1.99.1 and Kali's musl 1.2.6 under
 - [x] `tests/test_release.py` (new), `tests/run.py` -- its rows, in the battery
 - [x] `.github/workflows/release-rust.yml` (new), `.github/workflows/publish.yml` -- the release; `build` only for a tag that starts with `v` -- E02-REQ-55 to 59
 - [x] `rust/release-notes.md` (new), `README.md`, `docs/design.md`, `AGENTS.md` -- what this version does and does not, both ways to install, what differs with the static binary, how to release -- E02-REQ-64, 65
-- [ ] (orchestrator, each with the maintainer's yes) push; the throwaway tag, and its deletion; `rust-v0.1.0`; download, measure on the uConsole, put both measures in the notes; publish; the two looks of the matrix
+- [x] (orchestrator, each with the maintainer's yes) push; the throwaway tag, and its deletion; `rust-v0.1.0`; download, measure on the uConsole, put both measures in the notes; publish; the two looks of the matrix
 
 **Acceptance Criteria:**
 - E02-REQ-55: WHEN `release-rust.yml` or `check_release.py` changes in a push to `rust-port`, the workflow shall build and prove the binaries, and make no draft.
@@ -90,6 +90,14 @@ Tried on 2026-12-19 in a clone, with rustup's 1.99.1 and Kali's musl 1.2.6 under
   - `bench.py` without `--only` now stops too when the program's `--version` fails: its warm-up runs look at how it ends.
 - **A deviation:** the implementer built and ran Rust's tests for some 7.5 minutes with no charger, without looking at it, against this plan. The final checks below ran on battery, with the maintainer's yes for this story alone.
 - **Orchestrator (2026-12-19), on the final code:** fmt, clippy, `cargo test --workspace --locked` (213 passed, 8 ignored); the namespace suite with the Rust program; `compare_programs.py` (53 cases) and `compare_journals.py` (12), no difference; `compare_sims.py` and the goldens; `bench.py --seconds 5`, with no `--only`; `test_release.py` on 3.10, and its stand-in for x86_64 under QEMU; ruff, zizmor and actionlint; `AIROS_SIM=rust python3 -u tests/run.py --e2e`, 2639 OK, 0 FAIL.
+- Commit `9d29527`, pushed with the maintainer's yes. The release's run with no tag, 50528218842, green on both architectures, with no draft: on each one's own binaries, `check_release.py`, `compare_programs.py` (53 cases), `compare_journals.py` (12), the namespace suite and the interfaces with labels. Downloaded, their sums are those of the log: `airos-tui` is 3,085,400 bytes on aarch64 and 3,638,928 on x86_64; the first runs alone in an empty root, and the second says its version under QEMU.
+- The throwaway tag `rust-v0.0.1`, with the maintainer's yes: run 50529846765 failed in its first job, with both versions, and the other two were skipped: no artifact and no draft. The tag is deleted, here and on GitHub. A tag also starts `tests.yml`: that run, 50529846776, was cancelled.
+- CI run 50528218732 of `9d29527`, green in its five jobs (`suites-rust-sim`: 2570 OK, 0 FAIL, 6 cases skipped).
+- The tag `rust-v0.1.0` on `9d29527`, with the maintainer's yes: run 50530680839, green in its four jobs, left the draft, marked as a pre-release, with the four binaries and `SHA256SUMS`; 2.1.2 was still the latest. The binaries are, byte for byte, those of the run with no tag. The tag's `tests.yml`, 50530680916, was cancelled, as it was the same commit.
+- **Measured on the uConsole** with `bench.py --only start,size`, on the draft's `airos-tui-aarch64` with its sum checked: Start, 1 ms (OKR-1, under 10 ms: the best grade); Size, 3.1 MB (OKR-4, 4 MB or less: the best grade). Three runs gave the same. It was on battery (64 %), and not on the charger as `docs/design.md` asks, with the processor at its full 1,500 MHz and a load of 0.3; the notes say so.
+- With the draft's binaries, in a network namespace: `--discover --target 127.0.0.1` and `--active-scan` list the simulator's antenna.
+- README's `cargo install` line, as it is, from GitHub at `9d29527` (with cargo's folders elsewhere): both programs installed, `airos-tui 0.1.0` and the simulator's `--help` with 0, in 618 s on the uConsole.
+- **Published on 2026-12-19, with the maintainer's yes:** https://github.com/Nibblex/airos-tui/releases/tag/rust-v0.1.0, a pre-release. GitHub's latest is still 2.1.2, and so is PyPI's; `publish.yml`'s run, 50534418610, was skipped. README's download lines, to the letter in an empty folder and with no login: both sums right, `airos-tui 0.1.0`, the simulator's `--help` with 0, and the same file that was measured.
 
 ## Plan Change Log
 
