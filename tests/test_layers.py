@@ -1,9 +1,12 @@
 """Tests of the package's layers: core/ → device/ → screens/ → the root (cli.py), each module
 importing only its own layer or earlier ones (AGENTS.md), the names that the modules of the Rust
-port's E02 list in __all__, and the version, set in core/version.py and re-exported by the root as
-publish.yml reads it."""
+port's E02 list in __all__, the version, set in core/version.py and re-exported by the root as
+publish.yml reads it, and the recordings of the port's units, made from today's files."""
 import ast
+import glob
+import hashlib
 import importlib
+import json
 import os
 import re
 import subprocess
@@ -150,6 +153,35 @@ out = subprocess.run([sys.executable, "-c", "import airos_tui; print(airos_tui._
                      cwd=ROOT, capture_output=True, text=True, timeout=60)
 check("and publish.yml's command prints it", out.returncode == 0
       and out.stdout.strip() == version.__version__, out.stderr.strip()[-200:])
+
+print("=== the units' recordings: made from today's files ===")
+# rust-anything's `diff`, which CI's `rust` job runs on each unit, refuses a recording older than a
+# change in its module or in what that imports, the version too. Record such a unit and gate it
+# again, and then those that depend on it (rust/RULES.md, "Gated again").
+
+
+def changed(recorded):
+    """The files that are not as they were when a unit was recorded (its recorded-from.json)."""
+    out = []
+    for name, sha256 in recorded["file_sha256"].items():
+        path = os.path.join(ROOT, name)
+        if not os.path.exists(path):
+            out.append(f"{name} is gone")
+        elif hashlib.sha256(open(path, "rb").read()).hexdigest() != sha256:
+            out.append(f"{name} has changed")
+    return out
+
+
+units = sorted(glob.glob(os.path.join(glob.escape(ROOT), "rust", "units", "*", "Cargo.toml")))
+check("there are units", len(units) >= 11, str(len(units)))
+for unit in map(os.path.dirname, units):
+    recorded = json.load(open(os.path.join(unit, "recorded-from.json"), encoding="utf-8"))
+    files = recorded["file_sha256"]
+    check(f"{os.path.basename(unit)}, recorded from {len(files)} files: none has changed",
+          files and not changed(recorded), "; ".join(changed(recorded)))
+check("it sees one that has changed, and one that is gone",
+      changed({"file_sha256": {"airos_tui/core/version.py": "0" * 64, "airos_tui/none.py": ""}})
+      == ["airos_tui/core/version.py has changed", "airos_tui/none.py is gone"])
 
 print("FAILURES:", fails if fails else "none")
 sys.exit(1 if fails else 0)
