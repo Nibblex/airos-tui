@@ -69,3 +69,4 @@ Verify: in a namespace with two networks on one interface, both programs list th
 - The `touch` is because `tests/_binary.py` refuses, with 2, a program older than its sources.
 - With musl, the list of addresses may come in another way than with glibc: story 11's static build runs the tests of the interfaces.
 - The gates are long runs: one at a time, with the charger on.
+- From story 13 (2.1.3, d18346a): besides the three situations, 2.1.3 changes query_plan (overlapping networks on one interface), _plain's set of characters and the lines that debug_request writes, so the units device-discovery and core-debuglog, with those that depend on them, are recorded and gated again. docs/design.md's sentence on _plain still lacks its new characters. The suite of the situations is tests/test_networks_netns.py.
