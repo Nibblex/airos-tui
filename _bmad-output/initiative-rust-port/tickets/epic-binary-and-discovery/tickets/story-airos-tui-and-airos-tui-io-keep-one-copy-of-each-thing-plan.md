@@ -3,7 +3,7 @@ title: 'airos-tui and airos-tui-io keep one copy of each thing'
 type: refactor
 ticket: '12'
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: 'f696c0a41b99ecb20b7b6497faa56b23a92270d0'
 route: full
 route_source: auto
@@ -114,6 +114,11 @@ Verified on the final code (2026-12-19), one run at a time, on battery with the 
 - `cargo test --workspace --locked` with `AIROS_WHOLE_PROOF`: 218 passed, 8 ignored (each is run by another test), nothing left out. Every test of before is there: the simulator's two of `modules.rs` are now `airos-tui`'s four.
 - The simulator: its goldens, and `compare_sims.py`, 13,009 requests with no difference. The battery with `--e2e`: 2729 OK, 0 FAIL, 0 skipped.
 - `cargo tree -e normal,build` of `airos-tui`, with and without its default feature, has no `airos-tui-testing`.
+
+On GitHub (2026-12-20), after the push of `368e1ec` with the maintainer's yes:
+
+- **CI run 50572661980, green in its five jobs.** Both `Rust` jobs, x86_64 and aarch64, ran the tests of the circles and of who takes `airos-tui-testing`, and `compare_random.py`: 0 of 270 seeds differ and 0 could not be run, in 98 s on each.
+- **The release workflow's run 50572661977**, with no tag: it built and proved the binaries on both architectures, and left no draft.
 
 ## Plan Change Log
 
