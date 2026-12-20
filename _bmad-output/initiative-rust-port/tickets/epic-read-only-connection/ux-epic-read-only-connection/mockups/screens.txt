@@ -1,0 +1,348 @@
+ E1 · A found device's data, before connecting
+ airos-tui 3.0.0                                                                     sin conexión
+
+ ─ AP-North-Tower ───────────────────────────────────────────────────────────────────────────────
+
+   Nombre             AP-North-Tower
+   Modelo             LiteBeam 5AC (LBE-5AC-Gen2)
+   Firmware           WA.ar934x.v8.7.19 (airOS 8.7.19)
+   Modo               punto de acceso, SSID North-Tower
+   Encendido desde    3 d 04:12:09
+   MAC                68:D7:9A:00:00:01
+   Direcciones        192.168.1.20 (68:D7:9A:00:00:01)
+
+   Está en la red de tu interfaz eth0: puedes conectarte.
+
+     Conectar      Volver
+
+
+
+
+
+
+
+
+
+
+
+
+ ←→ botón   Intro elegir   Esc volver   ? ayuda
+ E2 · The search found nothing
+ airos-tui 3.0.0                                                                     sin conexión
+
+ ─ Recientes ────────────────────────────────────────────────────────────────────────────────────
+   192.168.1.20              ubnt
+
+ ─ Encontradas en tu red: ninguna · hace 1 min ──────────────────────────────────────────────────
+   No respondió ninguna antena airOS en tus redes.
+
+   Sin respuesta puede ser porque:
+     · la antena tiene apagado el descubrimiento (en su web: Services → Discovery);
+     · está en otra red detrás de un router: búscala por su IP o por el rango de esa red
+       (por ejemplo 10.3.0.0/24);
+     · un firewall de tu PC bloquea UDP 10001.
+
+   La búsqueda activa encuentra también las antenas con el descubrimiento apagado: pregunta a
+   cada dirección por su web, sin usuario ni contraseña.
+
+ ─ Otras formas ─────────────────────────────────────────────────────────────────────────────────
+   Otra dirección…
+   Buscar otra vez
+   Buscar en una dirección: IP, rango (10.3.0.0/24) o broadcast
+   Búsqueda activa: la web de cada dirección (aun sin descubrimiento)
+   Olvidar estos equipos
+   Programa: colores y ayuda
+
+
+
+ ↑↓ elegir   Intro abrir   Esc salir   ? ayuda
+ E3 · The user and the password, after a wrong one
+ airos-tui 3.0.0                                                                     sin conexión
+
+ ─ Conectar con 192.168.1.20 ────────────────────────────────────────────────────────────────────
+
+   Usuario       ubnt
+
+   Contraseña
+   ! Usuario o contraseña incorrectos.
+
+     Conectar      Volver
+
+
+
+
+
+
+
+
+
+
+
+
+ ────────────────────────────────────────────────────────────────────────────────────────────────
+   La contraseña se pide en pantalla o se toma de AIROS_PASSWORD.
+
+
+
+ escribe la contraseña   ↑ usuario   Intro conectar   Esc volver
+ E4 · Status, further down
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                -58 dBm    sin cambios
+                  │
+ Estado           │  ↑ 14 líneas antes
+ Estaciones       │ ─ Equipo ────────────────────────────────────────────────────────────────────
+ Gráficas         │  Nombre               AP-North-Tower   Modelo               LiteBeam 5AC
+ Alinear          │  Firmware             v8.7.19 (WA)     Rol de red           Puente
+ airView          │  Fecha (sincronizada) 2026-12-20 15:46:07
+                  │  NTP                  NTP Client synced at 2026-12-20 15:40:58
+ Herramientas     │  Encendido hace       3 d 0 h 12 min   CPU                  12 %
+                  │  Memoria usada        69 % de 61 MB
+ Programa         │  UISP                 UISP no configurado
+                  │
+                  │ ─ Ethernet ──────────────────────────────────────────────────────────────────
+                  │  Velocidad LAN        1000 Mbps-Full   Longitud del cable   < 20 m
+                  │  SNR del cable        +29 dB
+                  │
+                  │ ─ El otro extremo: Client-North-01 ──────────────────────────────────────────
+                  │  Modelo               LiteBeam 5AC     Versión              v8.7.19 (WA)
+                  │  Rol de red           Puente           CPU                  5 %
+                  │  Memoria              64 %             Encendido            2 d 21 h 48 min
+                  │ ─ Inalámbrico (el otro extremo) ─────────────────────────────────────────────
+                  │  Modo inalámbrico     Estación PtP     Última IP            192.168.1.21
+                  │  Distancia            0.8 miles (1.4 km)
+                  │  Bytes TX/RX          14.0 G / 19.9 G  CINR                 +25 dB
+                  │  Piso de ruido        -89 dBm
+                  │  ↓ 6 líneas más
+                  │
+ ↑↓ bajar   ← secciones   Tab panel   c colores   ? ayuda
+ E5 · Stations, on an access point PtMP
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20           3 estaciones    sin cambios
+                  │
+ Estado           │ ─ Estaciones · hace 4 s ─────────────────────────────────────────────────────
+ Estaciones       │  3 estaciones conectadas. Elige una para ver sus datos.
+ Gráficas         │
+ Alinear          │    Nombre              MAC                Señal   Capacidad ↓  IP
+ airView          │    Client-North-01     68:D7:9A:00:00:02  -62 dBm  153.90 Mbps  192.168.1.21
+                  │    Client-North-02     68:D7:9A:00:00:03  -71 dBm   86.40 Mbps  192.168.1.22
+ Herramientas     │    Granja-La-Esperan…  68:D7:9A:00:00:04  -78 dBm   24.30 Mbps  -
+                  │
+ Programa         │    Volver a leerlas
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │ ─────────────────────────────────────────────────────────────────────────────
+                  │  Granja-La-Esperanza-Norte · 68:D7:9A:00:00:04 · -78 dBm · 24.30 Mbps ↓
+                  │
+                  │
+                  │
+                  │
+ ↑↓ elegir   Intro ver   ← secciones   Tab panel   ? ayuda
+ E6 · One station
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20           3 estaciones    sin cambios
+                  │
+ Estado           │ ─ Estaciones · Client-North-01 · hace 9 s ───────────────────────────────────
+ Estaciones       │  Nombre del equipo    Client-North-01  Modelo               LiteBeam 5AC
+ Gráficas         │  Firmware             v8.7.19 (WA)
+ Alinear          │  MAC de la estación   68:D7:9A:00:00:02
+ airView          │  Última IP            192.168.1.21     Rol de red           Puente
+                  │  CPU                  5 %              Memoria              64 %
+ Herramientas     │  Encendido            2 d 21 h 48 min
+                  │
+ Programa         │ ─ Inalámbrico ───────────────────────────────────────────────────────────────
+                  │  Modo inalámbrico     Estación PtMP    Señal                -62 dBm
+                  │  Señal remota         -61 dBm          Ruido                -87 dBm
+                  │  Latencia             1 ms
+                  │  Distancia            0.8 miles (1.4 km)
+                  │  Capacidad de bajada  153.90 Mbps      Capacidad de subida  140.40 Mbps
+                  │  Tiempo de aire TX    0.2 %            Tiempo de aire RX    0.7 %
+                  │  Caudal RX            10.00 Mbps       Caudal TX            850 bps
+                  │  Potencial del enlace 39.5%            Tiempo de conexión   1 day 17:36:46
+                  │  Bytes TX/RX          14.0 G / 19.9 G  CINR                 +25 dB
+                  │  ↓ 4 líneas más
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+ ↑↓ bajar   ← volver a la lista   Tab panel   ? ayuda
+ E7 · Graphs, live, the panel hidden
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                -58 dBm    sin cambios
+
+ ─ Este equipo ──────────────────────────────────────────────────────────────────────────────────
+  Capacidad RX    ▃▄▄▅▅▅▆▆▅▅▆▆▆▆▅▅▆▆▆▆▆▆▆▆▅▅▆▆▆▆▆▆▆▆▆▆▆▆▆▆  224 Mbps
+  Capacidad TX    ▃▃▃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄  125 Mbps
+  Caudal RX            ▁ ▁▂▁  ▁▁▁▂▃▂▁    ▁▁ ▁▁▁▂▂▁  ▁▁  ▁▁   10.5 Mbps
+  Caudal TX            ▁   ▁   ▁▁ ▁      ▁     ▁▁    ▁       2.40 Mbps
+  Latencia        ▂▂▂▃▂▂▂▂▂▂▃▂▂▂▂▂▂▂▂▂▂▂▃▃▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂  1 ms
+
+ ─ El otro extremo: Client-North-01 ─────────────────────────────────────────────────────────────
+  Capacidad RX    ▅▅▅▅▅▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆  154 Mbps
+  Capacidad TX    ▄▄▄▄▄▄▄▄▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅  140 Mbps
+  Caudal RX            ▁   ▁   ▁▁ ▁      ▁     ▁▁    ▁       2.38 Mbps
+  Caudal TX            ▁ ▁▂▁  ▁▁▁▂▃▂▁    ▁▁ ▁▁▁▂▂▁  ▁▁  ▁▁   10.4 Mbps
+  Latencia        ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂  1 ms
+
+  Los últimos 120 s, como su web: un punto por lectura, desde la tercera; la capacidad y el
+  caudal comparten la escala de cada sentido.
+
+
+
+
+
+
+
+
+
+ Esc volver   Tab panel   c colores   ? ayuda
+ E8 · Tools
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                           sin cambios
+                  │
+ Estado           │ ─ Herramientas ──────────────────────────────────────────────────────────────
+ Estaciones       │  Las herramientas de la web, y el descubrimiento desde tu PC.
+ Gráficas         │
+ Alinear          │    Búsqueda de puntos de acceso
+ airView          │    Descubrimiento de equipos
+                  │    Ping de red
+ Herramientas     │    Traceroute
+                  │    Prueba de velocidad
+ Programa         │    Descubrimiento desde tu PC
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │ ─────────────────────────────────────────────────────────────────────────────
+                  │  Ping: el equipo hace ping a una dirección
+                  │
+                  │
+ ↑↓ elegir   Intro abrir   ← secciones   Tab panel   ? ayuda
+ E9 · Site survey, on a station
+ Client-North-01  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.21                          sin cambios
+                  │
+ Estado           │ ─ Herramientas · Búsqueda de puntos de acceso ───────────────────────────────
+ Punto de acceso  │  3 punto(s) de acceso. + = esta estación puede conectarse (airMAX, SSID
+ Gráficas         │  visible, con un modo y un ancho que puede usar).
+ Alinear          │
+ airView          │    SSID           Señal/ruido Frecuencia Modo      Cifrado MAC
+                  │  + North-Tower    -61/-95 dBm 5.745 GHz  airMAX AC WPA2    68:D7:9A:00:00:01
+ Herramientas     │  + South-Tower    -74/-96 dBm 5.180 GHz  airMAX AC WPA2    68:D7:9A:00:00:09
+                  │    (oculto)       -80/-96 dBm 5.745 GHz  11na      -       00:11:22:33:44:55
+ Programa         │
+                  │    Buscar de nuevo
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │ ─────────────────────────────────────────────────────────────────────────────
+                  │  North-Tower · -61/-95 dBm · 5.745 GHz · airMAX AC · WPA2 · 68:D7:9A:00:00:01
+                  │
+                  │
+                  │
+ ↑↓ elegir   Intro ver   ← herramientas   Tab panel   ? ayuda
+ E10 · Ping, its settings
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                           sin cambios
+                  │
+ Estado           │ ─ Herramientas · Ping de red ────────────────────────────────────────────────
+ Estaciones       │  El equipo hace ping al destino, como el ping de su web.
+ Gráficas         │
+ Alinear          │  IP de destino        192.168.1.1                 Intro abre la lista
+ airView          │
+                  │  Número de paquetes   5
+ Herramientas     │
+                  │  Tamaño del paquete   56
+ Programa         │
+                  │    Empezar      Volver
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │ ─────────────────────────────────────────────────────────────────────────────
+                  │  Intro pide a la antena sus direcciones (ipscan.cgi); «escribirla a mano» deja
+                  │  escribirla.
+                  │
+                  │
+ ↑↓ campo   Intro abrir la lista   Esc volver   ? ayuda
+ E11 · Ping, running
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                           sin cambios
+                  │
+ Estado           │ ─ Herramientas · Ping de red ────────────────────────────────────────────────
+ Estaciones       │  Haciendo ping a 192.168.1.1…
+ Gráficas         │
+ Alinear          │  Equipo                                   Tiempo             TTL
+ airView          │  192.168.1.1                              0.512 ms           64
+                  │  192.168.1.1                              Sin respuesta
+ Herramientas     │  192.168.1.1                              0.498 ms           64
+                  │
+ Programa         │  Pérdida de paquetes: 33% (2 de 3 paquetes recibidos)
+                  │  Mín. / media / máx.: 0.498 / 0.51 / 0.512 ms
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+ Esc parar   Tab panel   ? ayuda
+ E12 · Just connected: a test going on
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                           sin cambios
+                  │
+ Estado           │ ┌─ Modo prueba ─────────────────────────────────────────────────────────┐
+ Estaciones       │ │                                                                       │
+ Gráficas         │ │ Este equipo tiene cambios ACTIVOS EN MODO PRUEBA.                     │
+ Alinear          │ │                                                                       │
+ airView          │ │   SSID: North-Tower                                                   │
+                  │ │   frecuencia: 5745 MHz                                                │
+ Herramientas     │ │   potencia TX: 20 dBm                                                 │
+                  │ │   enlaces conectados: 1                                               │
+ Programa         │ │                                                                       │
+                  │ │ Quedan como mucho 162 s.                                              │
+                  │ │                                                                       │
+                  │ │ Esta versión todavía no puede mantenerlos ni deshacerlos: si nadie    │
+                  │ │ los mantiene en su web, la antena vuelve sola a lo de antes cuando    │
+                  │ │ se acabe el tiempo.                                                   │
+                  │ │                                                                       │
+                  │ │   Entendido                                                           │
+                  │ │                                                                       │
+                  │ └───────────────────────────────────────────────────────────────────────┘
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+ Intro entendido   ? ayuda

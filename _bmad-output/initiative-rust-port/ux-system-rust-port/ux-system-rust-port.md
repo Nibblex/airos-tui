@@ -1,7 +1,7 @@
 ---
 title: "airos-tui in Rust: the screens"
 template: ux-system
-version: 1.0.0
+version: 1.1.0
 status: final
 created: "2026-12-20"
 updated: "2026-12-20"
@@ -85,6 +85,6 @@ UJ-1, UJ-2, UJ-3 and UJ-5 of the PRD go through these screens; UJ-4 has none of 
 
 | Question | Owner | When |
 |---|---|---|
-| From how many dB below the best one does the alignment's figure turn yellow? | E03's `ux-epic` | Before its alignment story |
-| What does the program say to an airOS 6 that answers only over HTTPS (OQ-6)? It needs its state in EXPERIENCE.md. | E03's `arch-epic` | Before E03 |
 | Do the 16 colors read well on a real text console? | The maintainer, with E03's first binary | E03 |
+
+Answered: the alignment's figure turns yellow from 3 dB below the best ([E03's screens](../tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#alignment), the maintainer, 2026-12-20). An airOS 6 that answers only over HTTPS is an antenna like any other, with no state of its own (E03's AD-59, OQ-6).

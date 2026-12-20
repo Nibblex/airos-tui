@@ -6,7 +6,7 @@ covers: [E03, CAP-3, CAP-4, CAP-5]
 okrs: [OKR-2, OKR-3]
 invariants: [INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-7, INV-8, INV-9]
 sources: [_bmad-output/initiative-rust-port/initiative-rust-port.md]
-companions: [_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml]
+companions: [_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md]
 after: []
 refined: false
 risk: high
@@ -77,6 +77,7 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, sections Capability map, Contract index, Explicitly deferred decisions (AD-11, AD-12, AD-15)
 - architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md and its contract.yaml: AD-46 to AD-61, C16 to C22, the build order
 - ux — _bmad-output/initiative-rust-port/ux-system-rust-port/ux-system-rust-port.md, with its EXPERIENCE.md (behavior) and DESIGN.md (look)
+- ux — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md and its EXPERIENCE.md: each screen of this epic, its states, its new texts, and pictures E1 to E12
 - benchmark — tests/bench/bench.py
 
 ## Notes
@@ -89,3 +90,6 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Decision: 2026-12-20 (the maintainer) — The differences with the Python that E03's `arch-epic` lists (its table "Differences with the Python"): Status every second, `settings.json`, airOS 6 over HTTPS where rustls opens it, answers up to 16 MiB, the password asked again after connecting (a cancel stops a live section), control characters drawn as `?`, a failed read of the status or the configuration after the login that goes back to the list, and airView's tabs. Each goes in `docs/design.md` with the story that brings it.
 - Decision: 2026-12-20 (the maintainer) — No file of `src/` in `airos-tui`, `airos-tui-io` or `airos-tui-flows` has more than 600 lines (E03's AD-47).
 - Decision: 2026-12-20 — INV-1 follows the PRD 1.6.0: on airOS 8 and on airOS 6, also over HTTPS where rustls opens its TLS (E03's AD-59).
+- Decision: 2026-12-20 (the maintainer) — No `prd-epic`: what each screen sends and reads is the Python's, and the PRD, the UX system and this epic's `arch-epic` settle the rest. The requirements come from them.
+- Decision: 2026-12-20 (the maintainer) — Sally's `ux-epic` comes before the slice: each screen of this epic, and the alignment's yellow threshold, are settled before the stories.
+- Decision: 2026-12-20 (the maintainer) — E03's `ux-epic` settles each screen. The alignment's figure turns yellow from 3 dB below the best, and its meter fills by the RSSI out of 36, as today's bar. Disconnecting goes back to the connection list. The unencrypted warning is asked once per address. Enter in the login's password connects. The differences with the Python that its table lists are accepted; none changes a request.

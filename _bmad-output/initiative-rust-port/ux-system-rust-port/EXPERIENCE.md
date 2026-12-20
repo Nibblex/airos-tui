@@ -7,7 +7,7 @@ sources: [ux-system-rust-port.md, ../prd-rust-port/prd-rust-port.md, ../arch-spi
 
 # airos-tui: how it behaves
 
-[DESIGN.md](DESIGN.md) says how it looks. The pictures are in [mockups/screens.txt](mockups/screens.txt); "picture 3" is the third one there. This document wins over any picture. Texts are given in English; the pictures show the Spanish ones.
+[DESIGN.md](DESIGN.md) says how it looks. The pictures are in [mockups/screens.txt](mockups/screens.txt); "picture 3" is the third one there. This document wins over any picture. Texts are given in English; the pictures show the Spanish ones. [E03's screens](../tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md) win over pictures 1, 10, 11 and 12 where they differ: today's rows of "Other ways", the alignment's meter with no dBm scale and no capacity, and today's names of airView's views.
 
 ## Foundation
 
@@ -178,7 +178,7 @@ Esc always goes back. ← goes back too, only where nothing is side by side. In 
 
 | Focus on | ↑ ↓ | ← | → | Enter | Esc |
 |---|---|---|---|---|---|
-| The panel | Section | — | Into the content | Into the content | Asks whether to disconnect |
+| The panel | Section | — | Into the content | Into the content | Asks whether to disconnect; then the list before connecting |
 | A row | Row | Back one level; from the first, to the panel | — | Opens it | As ← |
 | A filtered list | Row | Back | — | Opens it | Clears what was written; then, back |
 | A text field | Field, and after the last the buttons | Letter | Letter | Next field; from the last, goes to "Accept". In a box with one field, accepts | Leaves the form as it was |
@@ -236,7 +236,7 @@ The maintainer, on the uConsole, with an antenna whose IP is unknown.
 4. They go back to the panel, down to Alignment, and press Enter. The panel hides, and two big figures fill the window.
 5. The sun is in front: `c` turns the screen light.
 6. **Climax:** they move the dish with both hands and read the figure from two meters, until what is missing to the best one reaches 0 dB.
-7. Esc goes back. In airView they see whether the channel is clean. Esc in the panel, and they leave, with nothing changed.
+7. Esc goes back. In airView they see whether the channel is clean. Esc in the panel disconnects, with nothing changed, and the list comes back with that antenna first.
 
 Failure: the antenna stops answering while it moves. The figures stay, muted, with their age, and come back by themselves.
 
