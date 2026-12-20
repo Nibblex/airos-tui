@@ -3,7 +3,7 @@ title: 'The Rust program searches as the Python 2.1.3 does'
 type: feature
 ticket: '14'
 created: '2026-12-20'
-status: built
+status: done
 baseline_revision: '9f02f33afa522bcea8b58a2ac5aaa96e811bf009'
 route: full
 route_source: auto
@@ -85,7 +85,7 @@ Read on 2026-12-20 at `9f02f33`. "Run" says what was seen by running it.
 - [x] both workflows and `AGENTS.md` -- the suite with the Rust program, beside `test_neighbors_netns.py`
 - [x] `docs/design.md` (names, the suite), AD-41, C8, C15
 - [x] once: the published 0.1.0 in the Rust program's place
-- [ ] the push, after the yes; its CI and the release's run
+- [x] the push, after the yes; its CI and the release's run
 
 **Acceptance Criteria:**
 - E02-REQ-86: WHEN the push arrives, `rust-port` shall have the Python 2.1.3 and the Rust that does the same.
@@ -112,6 +112,7 @@ From the build (2026-12-20):
 - Found on the way, and corrected by the orchestrator: a TLS record that comes byte by byte had the time of a read for each byte, also in `AirOS`, where Python's `ssl` gives it to the whole record. It is the handshake's fault in another place, and `docs/design.md` does not list it. `a_record_that_comes_byte_by_byte_is_left_after_the_time_of_one_read` asks with both programs: without the correction the Rust took the answer after 29 s, and the Python gave up after its 5 s.
 - The published 0.1.0 (its SHA-256 checked) in the Rust program's place, once: `compare_programs.py` exits with 1, as it differs in nine of the cases with no IPv4 address and beside the web that never ends; `test_networks_netns.py` fails in the second network, and in every other situation that 2.1.3 corrected.
 - Verified on the final tree: the workspace's tests (223), both namespace suites with both programs, the four comparisons with no difference, the goldens, 19 of 19 in the three gates, and the battery with `--e2e` (2782 OK, 0 FAIL, 0 skipped). The review's fixes changed no byte of the stripped debug binary that the suites and the comparisons had proved.
+- Pushed to `rust-port` on 2026-12-20, with the maintainer's yes: `f1b8047`, `4f58dd5` and `c588cb3`. CI's run 50587781141 is green in its five jobs, with Python 3.10 among them, and the release's run 50587781231 in both architectures: the static binaries pass `test_networks_netns.py` and the comparisons. It left no draft.
 
 ## Plan Change Log
 
