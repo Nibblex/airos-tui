@@ -3,10 +3,13 @@ the CDP and LLDP announcements of the devices of the link and the active search 
 address by address, and ARP). Its screen: screens.discovery."""
 from __future__ import annotations
 
+import array
 import concurrent.futures
 import errno
 import http.client
+import io
 import ipaddress
+import os
 import re
 import select
 import socket
@@ -23,18 +26,19 @@ from .client import _json, setup_steps, _tls_context, USER_AGENT
 
 # Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
 __all__ = [
-    "ACTIVE_PORTS", "ACTIVE_RATE", "ACTIVE_WORKERS", "AIROS_FW_PREFIXES", "ARP_TABLE", "BROADCAST",
-    "CDP_MAC", "CDP_SNAP", "CONNECT_SECONDS", "DISCOVERY_PORT", "DISCOVERY_QUERY",
-    "DISCOVERY_WMODES", "ETH_P_802_2", "ETH_P_LLDP", "IP_PKTINFO", "LLDP_MACS", "MAX_SWEEP",
-    "NEIGHBOR_LISTEN", "PACKET_ADD_MEMBERSHIP", "PACKET_MR_MULTICAST", "PROTOCOL_NAMES",
-    "READ_SECONDS", "SETUP_MARK", "SOL_PACKET", "_active_entry", "_airos6_mac", "_https_port",
-    "_in_range", "_ip_key", "_local_for", "_local_iface_for", "_setup_warning", "active_scan",
-    "airos_only", "airos_version", "discover", "discovery_host", "discovery_json",
-    "discovery_line", "discovery_table", "format_discovered", "is_airos", "listen_neighbors",
-    "local_ipv4", "merge_active", "merge_neighbors", "neighbor_sockets", "norm_mac", "parse_cdp",
-    "parse_discovery", "parse_lldp", "parse_neighbor_frame", "parse_ports", "probe_plan",
-    "protocols_label", "query_plan", "read_arp", "scan_addresses", "scan_ranges", "setup_legend",
-    "target_problem", "target_range"]
+    "ACTIVE_PORTS", "ACTIVE_RATE", "ACTIVE_WORKERS", "AIROS_FW_PREFIXES", "ANSWER_SECONDS",
+    "ARP_TABLE", "BROADCAST", "CDP_MAC", "CDP_SNAP", "CONNECT_SECONDS", "DISCOVERY_PORT",
+    "DISCOVERY_QUERY", "DISCOVERY_WMODES", "ETH_P_802_2", "ETH_P_LLDP", "IP_PKTINFO", "LLDP_MACS",
+    "LOOPBACK", "MAX_SWEEP", "NEIGHBOR_LISTEN", "PACKET_ADD_MEMBERSHIP", "PACKET_MR_MULTICAST",
+    "PROTOCOL_NAMES", "READ_SECONDS", "SETUP_MARK", "SIOCGIFCONF", "SIOCGIFNETMASK", "SOL_PACKET",
+    "_active_entry", "_airos6_mac", "_https_port", "_in_range", "_ip_key", "_local_for",
+    "_local_iface_for", "_on_loopback", "_once_per_network", "_setup_warning", "active_scan",
+    "airos_only", "airos_version", "discover", "discovery_host", "discovery_json", "discovery_line",
+    "discovery_table", "format_discovered", "is_airos", "listen_neighbors", "local_ipv4",
+    "merge_active", "merge_neighbors", "neighbor_sockets", "no_address_for", "norm_mac",
+    "parse_cdp", "parse_discovery", "parse_lldp", "parse_neighbor_frame", "parse_ports",
+    "probe_plan", "protocols_label", "query_plan", "read_arp", "scan_addresses", "scan_ranges",
+    "setup_legend", "target_problem", "target_range"]
 
 
 DISCOVERY_PORT = 10001
@@ -45,13 +49,16 @@ def _mac(raw: bytes) -> str:
 
 
 # What a terminal obeys (C0, DEL and C1): any device of the network can announce it in its texts,
-# and --discover writes them there.
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# and --discover writes them there. And the characters with no width of their own (a fixed set:
+# the same on every Python, whatever its Unicode).
+_CONTROL = re.compile(
+    "[\x00-\x1f\x7f-\x9f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff"
+    "\ufff9-\ufffb\U000e0000-\U000e007f]")
 
 
 def _plain(text: str) -> str:
-    """What a device says of itself, as it can be shown: each control character, a space (so the
-    words of a description of several lines stay apart)."""
+    """What a device says of itself, as it can be shown: each character of _CONTROL, a space (so
+    the words of a description of several lines stay apart)."""
     return _CONTROL.sub(" ", text).strip()
 
 
@@ -143,29 +150,69 @@ def parse_discovery(data: bytes, src: str) -> dict | None:
     return info
 
 
-def local_ipv4() -> list[tuple[int, str, str, str]]:
-    """(index, name, IP, netmask) of this computer's interfaces with IPv4, without loopback.
-    Linux only (ioctl SIOCGIFADDR/SIOCGIFNETMASK); on other systems, an empty list."""
+SIOCGIFCONF, SIOCGIFNETMASK = 0x8912, 0x891B
+_IFREQ = 40 if struct.calcsize("P") == 8 else 32      # bytes of each entry (struct ifreq)
+LOOPBACK = ipaddress.IPv4Network("127.0.0.0/8")
+
+
+def _read_ipv4() -> list[tuple[int, str, str, str]] | None:
+    """local_ipv4(), or None where they cannot be read (it is Linux's ioctl), or when there are
+    addresses and none of them has its interface's name in its label."""
     try:
         import fcntl
         names = socket.if_nameindex()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            room = 32 * _IFREQ
+            while True:                          # (full: there may be more than fit)
+                buf = array.array("B", bytes(room))
+                conf = struct.pack("iP", room, buf.buffer_info()[0])
+                used = struct.unpack("iP", fcntl.ioctl(s.fileno(), SIOCGIFCONF, conf))[0]
+                if used < room:
+                    break
+                room *= 2
+            raw, own, some = buf.tobytes()[:used], {}, False
+            for at in range(0, used, _IFREQ):
+                entry = raw[at:at + _IFREQ]
+                if entry[20] == 127:
+                    continue
+                some = True
+                # (its label: the interface's name, maybe with ":" and something else)
+                name = os.fsdecode(entry[:16].split(b"\0")[0]).partition(":")[0]
+                try:                             # (the netmask of that address: the same entry)
+                    mask = fcntl.ioctl(s.fileno(), SIOCGIFNETMASK, entry)[20:24]
+                except OSError:                  # (removed meanwhile, or that is no interface)
+                    continue
+                own.setdefault(name, []).append((socket.inet_ntoa(entry[20:24]),
+                                                 socket.inet_ntoa(mask)))
     except (ImportError, OSError, AttributeError):
-        return []
-    out = []
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        for idx, name in names:
-            req = struct.pack("256s", name.encode()[:15])
-            try:
-                ip = socket.inet_ntoa(fcntl.ioctl(s.fileno(), 0x8915, req)[20:24])
-                mask = socket.inet_ntoa(fcntl.ioctl(s.fileno(), 0x891B, req)[20:24])
-            except OSError:
-                continue                                   # no IPv4
-            if not ip.startswith("127."):
-                out.append((idx, name, ip, mask))
-    finally:
-        s.close()
-    return out
+        return None
+    out = [(idx, name, ip, mask) for idx, name in names for ip, mask in own.get(name, [])]
+    return out if out or not some else None
+
+
+def local_ipv4() -> list[tuple[int, str, str, str]]:
+    """(index, name, IP, netmask) of every IPv4 address of this computer's interfaces, without
+    loopback's (127.0.0.0/8): by interface, and in each one in the kernel's order. Linux only
+    (ioctl SIOCGIFCONF/SIOCGIFNETMASK); on other systems, an empty list."""
+    return _read_ipv4() or []
+
+
+def _on_loopback(target: str) -> bool:
+    """Whether a target (an IP, a range, or a name as it resolves) is in 127.0.0.0/8."""
+    net = target_range(target)
+    if net is None:
+        try:
+            net = ipaddress.IPv4Network(
+                socket.getaddrinfo(target, None, socket.AF_INET)[0][4][0])
+        except (OSError, ValueError, IndexError):        # (UnicodeError is a ValueError)
+            return False
+    return net.subnet_of(LOOPBACK)
+
+
+def no_address_for(target: str) -> bool:
+    """Whether this computer cannot search target because it has no IPv4 address (other than
+    loopback's, with which it does search loopback). False if its addresses cannot be read."""
+    return _read_ipv4() == [] and not _on_loopback(target)
 
 
 def _local_iface_for(ip: str, ifaces) -> str:
@@ -200,6 +247,15 @@ def _local_for(net: ipaddress.IPv4Network, ifaces) -> list:
             and own.prefixlen < 31 and net.subnet_of(own)]
 
 
+def _once_per_network(ifaces) -> list:
+    """Of the addresses of an interface in the same network, only the first one."""
+    out: dict = {}
+    for entry in ifaces:
+        idx, _name, ip, mask = entry
+        out.setdefault((idx, _network(ip, mask) or ip), entry)
+    return list(out.values())
+
+
 def probe_plan(target: str, ifaces) -> tuple[str, list]:
     """Where the query goes and through which interfaces: the general broadcast through all
     of them; the broadcast of one of this computer's networks, as the general broadcast but
@@ -215,16 +271,18 @@ def probe_plan(target: str, ifaces) -> tuple[str, list]:
 def query_plan(target: str, ifaces) -> tuple[list[str], list, ipaddress.IPv4Network | None]:
     """probe_plan for any target, ranges in CIDR notation too: (where the query goes, through
     which interfaces, the range its answers must come from or None). A range of one of this
-    computer's networks goes as that network's broadcast (only through its interface; a part
-    of the network, keeping the answers from that part); any other, address by address (it
-    gets there even with routers in between; ValueError beyond MAX_SWEEP addresses)."""
+    computer's networks goes as that network's broadcast (only through its interface, and not
+    from its address in a wider network too; a part of the network, keeping the answers from
+    that part); any other, address by address (it gets there even with routers in between;
+    ValueError beyond MAX_SWEEP addresses)."""
     net = target_range(target)
     if net is None:
         dest, per_iface = probe_plan(target, ifaces)
         return [dest], per_iface, None
     mine = _local_for(net, ifaces)
     if mine:
-        whole = any(_network(i[2], i[3]) == net for i in mine)
+        whole = {i[0] for i in mine if _network(i[2], i[3]) == net}     # (the interfaces in it)
+        mine = [i for i in mine if i[0] not in whole or _network(i[2], i[3]) == net]
         return [BROADCAST], mine, None if whole else net
     if net.num_addresses > MAX_SWEEP:
         raise ValueError(f"{net}: {net.num_addresses} addresses, more than {MAX_SWEEP}")
@@ -284,16 +342,18 @@ def discover(timeout: float = 3.0, target: str = BROADCAST, port: int | None = N
              stop: threading.Event | None = None) -> list[dict]:
     """Look for Ubiquiti devices without logging into them: the v1 query of the official
     tool (UDP 10001). With the general broadcast it asks on every interface with IPv4, like
-    that tool (otherwise it would only leave through the default route's interface); with
-    the broadcast of one of this computer's networks, only through that one; with an IP,
-    only that device (it works across routers); with a range in CIDR notation, as query_plan
-    says: address by address, each one twice (a query can get lost; not again once it
-    answered), spread over the first 80 % of the time. first: back with the first answer
-    (asking one IP, the only one), instead of listening the whole time. stop: once it is set,
-    back with what answered until then (Ctrl+C)."""
+    that tool (otherwise it would only leave through the default route's interface), once in
+    each of its networks, from this computer's first address there; with the broadcast of one
+    of this computer's networks, only through that one; with an IP, only that device (it works
+    across routers); with a range in CIDR notation, as query_plan says: address by address,
+    each one twice (a query can get lost; not again once it answered), spread over the first 80
+    % of the time. first: back with the first answer (asking one IP, the only one), instead of
+    listening the whole time. stop: once it is set, back with what answered until then
+    (Ctrl+C)."""
     port = port or DISCOVERY_PORT
     ifaces = local_ipv4() if interfaces is None else list(interfaces)
     dests, per_iface, within = query_plan(target, ifaces)
+    per_iface = _once_per_network(per_iface)
     sweep = dests * 2 if len(dests) > 1 else []
     found: dict[str, dict] = {}
     answered: set[str] = set()
@@ -717,6 +777,9 @@ ACTIVE_RATE = 40.0
 # to answer (an antenna's first HTTPS answer can take a few seconds: TLS on a small CPU). An
 # address that did not answer either way is asked again at the end: a second round.
 CONNECT_SECONDS, READ_SECONDS = 1.5, 8.0
+# And seconds for a whole answer, since its connection opened: each read has READ_SECONDS, and a
+# web that sends its answer little by little would never use them up.
+ANSWER_SECONDS = 15.0
 ARP_TABLE = "/proc/net/arp"
 _AIROS6_COOKIE = re.compile(r"AIROS_([0-9A-Fa-f]{12})=")
 _ABSENT = {errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EHOSTDOWN}
@@ -836,12 +899,41 @@ class _Pacer:
         return not (self.stop is not None and self.stop.is_set())
 
 
+class _Answer(io.RawIOBase):
+    """A connection as http.client uses it, where each read waits READ_SECONDS at most and none
+    goes past end (TimeoutError). Its close() does nothing: http.client closes the connection
+    before it reads the body (who opened it closes it)."""
+
+    def __init__(self, sock, end: float):
+        self.sock, self.end = sock, end
+
+    def sendall(self, data) -> None:
+        self.sock.sendall(data)
+
+    def makefile(self, _mode: str) -> io.BufferedReader:
+        return io.BufferedReader(self)
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        left = self.end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("timed out")
+        self.sock.settimeout(min(READ_SECONDS, left))
+        return self.sock.recv_into(buffer)
+
+    def close(self) -> None:
+        pass
+
+
 def _get(ip: str, port: int, scheme: str, path: str, ctx, sock=None,
          pace: _Pacer | None = None):
     """One GET without credentials: (status, headers, at most 64 KiB of its body). On the
-    connection given, or a new one, at its turn (TimeoutError, as if it did not answer, if the
-    search was stopped while it waited). With --debug, in its file (what answered, or not,
-    and how long it took)."""
+    connection given (just opened), or a new one, at its turn (TimeoutError, as if it did not
+    answer, if the search was stopped while it waited). TimeoutError too if the whole answer is
+    not there in ANSWER_SECONDS. With --debug, in its file (what answered, or not, and how long
+    it took)."""
     if sock is None and pace is not None and not pace.wait():
         raise TimeoutError("stopped")
     headers = {"User-Agent": USER_AGENT, "Accept": "*/*", "Connection": "close"}
@@ -849,12 +941,13 @@ def _get(ip: str, port: int, scheme: str, path: str, ctx, sock=None,
     try:
         if sock is None:
             sock = socket.create_connection((ip, port), timeout=CONNECT_SECONDS)
+        end = time.monotonic() + ANSWER_SECONDS
         try:
             sock.settimeout(READ_SECONDS)
             if scheme == "https":
                 sock = ctx.wrap_socket(sock)
             conn = http.client.HTTPConnection(ip, port, timeout=READ_SECONDS)
-            conn.sock = sock
+            conn.sock = _Answer(sock, end)
             conn.request("GET", path, headers=headers)
             resp = conn.getresponse()
             status, answer, body = resp.status, resp.headers, resp.read(65536)

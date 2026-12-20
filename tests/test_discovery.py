@@ -208,6 +208,29 @@ def unit():
     found = T._active_entry("10.0.0.2", "", web, "")
     check("  and in the model that its web says", found["model"] == found["web"]["model"] == plain
           and web["model"] == odd, str(found))
+    mac = bytes.fromhex("68D79A98FBFF")
+
+    def shown(text):
+        """A text as each way in shows it: each TLV, its web's model, CDP and LLDP."""
+        body = tlv(0x01, mac) + b"".join(tlv(kind, text.encode()) for kind in fields)
+        told = T.parse_discovery(b"\x01\x00" + len(body).to_bytes(2, "big") + body, "10.0.0.2")
+        cdp = T.parse_neighbor_frame(S.cdp_frame(mac, text, [], text, text, text))
+        lldp = T.parse_neighbor_frame(S.lldp_frame(mac, mac, text, text, text, []))
+        return {*(told[key] for key in fields.values()),
+                T._active_entry("10.0.0.2", "", dict(web, model=text), "")["model"],
+                *(cdp[key] for key in ("hostname", "port", "fw", "model")),
+                *(lldp[key] for key in ("hostname", "port", "fw"))}
+    ranges = ((0xAD, 0xAD), (0x61C, 0x61C), (0x180E, 0x180E), (0x200B, 0x200F), (0x2028, 0x202E),
+              (0x2060, 0x206F), (0xFEFF, 0xFEFF), (0xFFF9, 0xFFFB), (0xE0000, 0xE007F))
+    kept = {f"U+{c:04X}": got for first, last in ranges for c in range(first, last + 1)
+            if (got := shown(f"a{chr(c)}b")) != {"a b"}}
+    check("characters with no width of their own: a space too, by every way in", not kept,
+          str(kept)[:300])
+    beside = {c for first, last in ranges for c in (first - 1, last + 1)} - {0x2027, 0x202F}
+    texts = ["Ñandú Ávila Güemes 📡 ☀ 日本", *(f"a{chr(c)}b" for c in sorted(beside))]
+    changed = [ascii(t) for t in texts if shown(t) != {t}]
+    check("  and the rest as it is: accents, a plain emoji, what is beside them", not changed,
+          str(changed))
     check("airOS version", T.airos_version("XW.ar934x.v6.3.6.33330.210818.1930") == "6.3.6"
           and T.airos_version("2XC.qca956x.v8.7.11.46972.220614.0420") == "8.7.11"
           and T.airos_version("BZ.mt7621.v6.6.55.15189.230830.1123") == ""
@@ -234,6 +257,16 @@ def unit():
     check("  a part of one: the same, keeping only the answers from that part",
           part[:2] == (["255.255.255.255"], [eth1]) and str(part[2]) == "192.168.1.0/26",
           str(part))
+    wide, apart = (3, "eth1", "192.168.7.5", "255.255.0.0"), (5, "eth3", "192.168.7.5",
+                                                              "255.255.0.0")
+    plans = [T.query_plan(t, ifaces) for t, ifaces in (
+        ("192.168.1.0/24", [wide, eth1]), ("192.168.1.0/24", [apart, eth1]),
+        ("192.168.1.0/26", [wide, eth1]))]
+    check("  one inside a wider one of the same interface: not from the address in the wider one; "
+          "of another interface, or a part of both: from each", [(p[1], p[2] and str(p[2]))
+                                                                for p in plans]
+          == [([eth1], None), ([apart, eth1], None), ([wide, eth1], "192.168.1.0/26")],
+          str(plans))
     check("what it cannot ask: a range that is not one; outside your networks, more than a /22 "
           "(address by address); one of yours, however big, it can (one broadcast)",
           [T.target_problem(t, [wlan, eth1, big]) for t in (
@@ -521,6 +554,60 @@ def tools():
         T.reachable = real_reachable
         r.close()
         srv.shutdown()
+
+
+def debug_log():
+    print("=== --debug: one line for each thing, without control characters ===")
+    odd, plain = b"a\x1b[2Jb\x9b2Jc\x07\x7f", "a [2Jb 2Jc  "
+    body = "x\x1b\x85".encode()
+    answers = {"127.0.0.105": b"HTTP/1.1 302 Found\r\nServer: %s\r\nLocation: /%s\r\n"
+                              b"Content-Length: 0\r\n\r\n" % (odd, odd),
+               "127.0.0.106": b"HTTQ " + odd + b"\r\n\r\n",
+               "127.0.0.107": b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n"
+                              b"<p>\tone\xc2\x9b2Jtwo\r\nthree\x7f</p>"}
+    servers = []
+    for ip, answer in answers.items():
+        servers.append(socket.create_server((ip, 18868)))
+
+        def loop(server=servers[-1], answer=answer):
+            while True:
+                try:
+                    c, _ = server.accept()
+                except OSError:
+                    return
+                with contextlib.suppress(OSError), c:
+                    c.recv(65536)
+                    c.sendall(answer)
+        threading.Thread(target=loop, daemon=True).start()
+    path = os.path.join(XDG, "debug-odd.log")
+    T.start_debug(path)
+    try:
+        T.active_scan("127.0.0.104/29", [18868], interfaces=[])
+        T.debug_request("POST", "http://10.0.0.2/x", {"Content-Type": "text/plain"}, body, 0.1,
+                        error="Odd: \x1b\n\x9b")
+        normal = ("http://10.0.0.2/ñ", {"Accept": "a\tb"}, "año=1\ntab\there", 0.1, 200,
+                  {"Content-Type": "application/json"}, '{"ssid": "Ñandú 📡"}'.encode())
+        T.debug_request("POST", *normal)
+    finally:
+        T.stop_debug()
+        for server in servers:
+            server.close()
+    log = open(path, encoding="utf-8", newline="").read()
+    left = sorted({c for c in log if c not in "\t\n" and (c < " " or "\x7f" <= c <= "\x9f")})
+    check("none in the file, whatever a web answers", not left, ascii(left))
+    lines = log.split("\n")
+    check("  a space in the place of each: in a header, in a first line that is not HTTP's, in a "
+          "body", f"  < Server: {plain.rstrip()}" in [x.rstrip() for x in lines]
+          and f"  < Location: /{plain.rstrip()}" in [x.rstrip() for x in lines]
+          and any("BadStatusLine: HTTQ a [2Jb 2Jc" in x for x in lines)
+          and "  < <p>\tone 2Jtwo " in lines and "  < three </p>" in lines, ascii(log)[:1500])
+    check("  in what is sent, and in the text of any error (in one line)",
+          any(" → Odd:     (0.10 s)" in x for x in lines), ascii(lines[-14:]))
+    check("a request with none of them, as always: its accents and its tabs", "\n".join(
+        lines[-9:]).partition(" ")[2] == (
+            "POST http://10.0.0.2/ñ → 200 (0.10 s, 24 bytes)\n  > Accept: a\tb\n  > año=1\n"
+            '  > tab\there\n  < Content-Type: application/json\n  < {"ssid": "Ñandú 📡"}\n\n'),
+          ascii(lines[-9:]))
 
 
 def active():
@@ -869,6 +956,7 @@ if __name__ == "__main__":
     search()
     screens()
     active()
+    debug_log()
     tools()
     print("FAILURES:", fails or "none")
     sys.exit(1 if fails else 0)

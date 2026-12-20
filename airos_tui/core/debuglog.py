@@ -28,6 +28,7 @@ _JSON_RE = re.compile(rf'(?i)("{_SECRET}"\s*:\s*)("(?:[^"\\]|\\.)*"|[^,}}\]\s]+)
 _FORM_RE = re.compile(rf"(?i)((?:^|[?&]){_SECRET}=)[^&\s]*")
 _HASH_RE = re.compile(r"\$(?:1|5|6|2[aby]?)\$[^\s\"'&:;,]+")              # crypt hashes
 _SECRET_NAME = re.compile(_SECRET, re.I)
+_CONTROLS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")                  # (all but the tab)
 
 _lock = threading.Lock()
 _out = None
@@ -147,8 +148,9 @@ def _write(text: str) -> None:
 def debug_request(method: str, url: str, headers: dict, body, seconds: float,
                   status: int | None = None, resp_headers=None, data=None,
                   error: str | None = None, size: int | None = None) -> None:
-    """One request and its answer (or what went wrong), as the file shows it. size: the
-    bytes of an answer not kept here (a firmware downloaded to a file)."""
+    """One request and its answer (or what went wrong), as the file shows it: each control
+    character of a line, a space. size: the bytes of an answer not kept here (a firmware
+    downloaded to a file)."""
     if _out is None:
         return
     when = time.strftime("%H:%M:%S") + f".{int(time.time() * 1000) % 1000:03d}"
@@ -166,4 +168,4 @@ def debug_request(method: str, url: str, headers: dict, body, seconds: float,
         shown = _body(data, resp_headers.get("Content-Type", "") if resp_headers else "")
         if shown:
             lines += ["  < " + x for x in shown.split("\n")]
-    _write("\n".join(lines) + "\n\n")
+    _write("\n".join(_CONTROLS.sub(" ", line) for line in lines) + "\n\n")
