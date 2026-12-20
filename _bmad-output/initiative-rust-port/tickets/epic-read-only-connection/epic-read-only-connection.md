@@ -63,7 +63,8 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 ## Boundaries
 
 - Non-goal: any write to the antenna (E04 onward).
-- Non-goal: deciding how the screens look; that is OQ-3, for the UX designer.
+- Non-goal: deciding how the screens look and behave; the UX system settles it (OQ-3).
+- Non-goal: kicking stations and reconnecting (E04), and choosing an access point of the site survey (E05); here both are lists to read.
 - Touch point: `tests/bench/bench.py` — gets the steps through the new live screens; owner: this epic.
 - Touch point: `tests/emu/emu6.py` — OQ-7 is checked on it, with no real device.
 - Touch point: `airos-tui-io` (the `AirOS` client, the error enum, `Clock`, the Data folder), the journal comparison script and the units gated in E02 — consumed; owner: epic-binary-and-discovery.
@@ -74,12 +75,16 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - parent — _bmad-output/initiative-rust-port/initiative-rust-port.md, sections OKRs, Capabilities, Invariants
 - prd — _bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, sections Epic map E03, Journeys (UJ-1), Deferred decisions and risks (OQ-3, OQ-6, OQ-7)
 - architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, sections Capability map, Contract index, Explicitly deferred decisions (AD-11, AD-12, AD-15)
+- ux — _bmad-output/initiative-rust-port/ux-system-rust-port/ux-system-rust-port.md, with its EXPERIENCE.md (behavior) and DESIGN.md (look)
 - benchmark — tests/bench/bench.py
 
 ## Notes
 
-- Open question: OQ-3 — the screens' design: cutting long texts, showing a text whole, the Linux console's fonts. Owner: Sally (UX designer). Blocks this epic.
-- Open question: The `Prompt` trait, the widget set (menu, form, text and password input, confirmation, scrollable text) and the glyph fallback table, set with OQ-3. Owner: E03's `arch-epic`; before the first screen.
+- Decision: 2026-12-20 (the maintainer) — OQ-3 is settled by the [UX system](../../ux-system-rust-port/ux-system-rust-port.md). It no longer blocks this epic.
+- Decision: 2026-12-20 (the maintainer) — Status reads the status every second while open, where the Python reads it once. The comparison of journals needs to know it. It goes in `docs/design.md`, "Where the Rust program differs from the Python one", with the change that brings it.
+- From the UX system: of what the antenna says [just after connecting](../../ux-system-rust-port/EXPERIENCE.md#just-connected), this epic shows what is waiting and has no button that writes. Those of a test come with E04; those of a backup, an emergency and a firmware, and the daily check, with E08.
+- Decision: 2026-12-20 (the maintainer) — The program remembers the dark or the light colors, in a new file of the Data folder. Owner of its name and format: this epic's `arch-epic`. It goes in the same list of `docs/design.md`.
+- Open question: The `Prompt` trait and the widget set (menu, form, text and password input, confirmation, scrollable text), from what the UX system says [each widget gives back](../../ux-system-rust-port/EXPERIENCE.md#what-each-widget-gives-back). Its [glyph fallback table](../../ux-system-rust-port/DESIGN.md#typography) is set. Owner: E03's `arch-epic`; before the first screen.
 - Open question: The contracts this epic defines (Contract index): the Session in `airos-tui-flows`, and `bench.py`'s steps through the live screens. Owner: E03's `arch-epic`.
 - Open question: OQ-6 — what the program says and offers for an airOS 6 that answers only over HTTPS. Owner: E03's `arch-epic`, then E04's; before this epic.
 - Open question: Whether `bench.py` grades Memory and Live CPU with the Python or the Rust simulator; its default stays the Python's until then (E01's AD-29). Owner: E03's `arch-epic`; at this epic's first `bench.py` run.

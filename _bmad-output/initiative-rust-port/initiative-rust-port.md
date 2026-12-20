@@ -133,7 +133,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 - Decision: 2026-12-13 — A 0.x whose key result falls below Passable does not hold its epic open: each 0.x measures and records the key results, and the maintainer decides only at 3.0.0 (OQ-1).
 - Decision: 2026-12-17 — Nothing goes to crates.io before 3.0.0: the 0.x are GitHub releases with `rust-v` tags (the maintainer; AD-20, E02's AD-45). This replaces the "and crates.io" of the PRD's Epic map for E02, corrected in its 1.5.1 (2026-12-19).
 - Open question: OQ-1 — whether 3.0.0 is held when a key result of O1 is below Passable; owner: the maintainer; needed by E09.
-- Open question: OQ-3 — the screens' design: cutting long texts, showing a text whole, the Linux console's fonts; owner: Sally (UX designer); blocks E03, not E01 or E02.
+- Decision: 2026-12-20 — OQ-3, the screens' design, is settled by the [UX system](ux-system-rust-port/ux-system-rust-port.md) (Sally, with the maintainer). It no longer blocks E03.
 - Open question: OQ-6 — what the Rust version says and offers for an airOS 6 that answers only over HTTPS, and when a change would leave one so; owner: E03's `arch-epic`, then E04's; needed before E03.
 - Open question: OQ-7 — whether `emu6` serves airOS 6.3.26's web over plain HTTP; owner: E03.
 - Open question: OQ-9 — TLS on airOS 8 releases older than 8.7.25; owner: the maintainer, from a local image with no real device; needed by E02 to word AD-13's message, not blocking.

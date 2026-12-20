@@ -1,0 +1,364 @@
+ 1 · Connect
+ airos-tui 3.0.0                                                                  sin conexión
+
+ ─ Recientes ────────────────────────────────────────────────────────────────────────────────────
+   192.168.1.20              ubnt
+   192.168.1.21              ubnt
+   10.3.0.12:8443            admin
+
+ ─ Encontradas en tu red: 2 · hace 1 min ────────────────────────────────────────────────────────
+   AP-North-Tower            192.168.1.20          LiteBeam 5AC · AP · airOS 8.7.19
+   ubnt                      192.168.1.35          NanoStation M5 · Estación · airOS 6.3.16
+
+ ─ Otras formas ─────────────────────────────────────────────────────────────────────────────────
+   Escribir una dirección…
+   Buscar otra vez en tu red
+   Buscar en otra red o en un rango…
+   Olvidar los recientes
+   Programa: colores y ayuda
+
+
+
+
+
+ ────────────────────────────────────────────────────────────────────────────────────────────────
+  Intro pide la contraseña de ubnt en 192.168.1.20.
+  Se recuerdan la dirección y el usuario, nunca la contraseña.
+
+ ↑↓ elegir   Intro conectar   Esc salir
+ 2 · Status, live, beside the panel
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20               -58 dBm    sin cambios
+                  │
+ Estado           │ ─ Enlace con Client-North-01 ────────────────────────────────────────────────
+ Estaciones       │  Señal local    -58 dBm   ████████████████████████████████░░░░░░░░
+ Gráficas         │  Señal remota   -60 dBm   ██████████████████████████████░░░░░░░░░░
+ Alinear          │  CINR           +28 dB                Ruido          -92 dBm
+ airView          │  Capacidad ↓/↑  210 / 190 Mbps        Distancia      1.2 km
+                  │  Latencia       2 ms                  Conectado hace 1 h 30 min
+ Ajustes rápidos  │
+ Inalámbrico      │ ─ Inalámbrico ───────────────────────────────────────────────────────────────
+ Red              │  Modo           AP PtMP               SSID           North-Tower
+ Servicios        │  Frecuencia     5745 MHz              Canal          20 MHz
+ Sistema          │  Seguridad      WPA2                  Potencia       20 dBm
+                  │
+ Herramientas     │ ─ Equipo ────────────────────────────────────────────────────────────────────
+ Todas las claves │  Encendido      3 d 0 h               CPU / memoria  12 % / 69 %
+                  │  Red            Puente                LAN            Conectado
+ Cambios          │  NTP            ! desactivado         UISP           sin configurar
+ Programa         │
+                  │  ↓ 14 líneas más
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+ ↑↓ bajar   ← secciones   Tab panel   c colores   ? ayuda
+ 3 · A section, with a change
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                 1 cambio sin aplicar
+                  │
+ Estado           │ ─ Inalámbrico ───────────────────────────────────────────────────────────────
+ Estaciones       │    Radio (WLAN0)         activado
+ Gráficas         │    Modo                  Punto de acceso PtMP
+ Alinear          │  * SSID                  South-Tower               antes: North-Tower
+ airView          │    Ocultar SSID          no
+                  │    País                  Mexico (484)
+ Ajustes rápidos *│    Ancho de canal        20 MHz
+ Inalámbrico     *│    Frecuencia            5745 MHz
+ Red              │    Lista de frecuencias  desactivada
+ Servicios        │    Antena                Built in - 16 dBi
+ Sistema          │    Límite EIRP           calculado
+                  │    Potencia de salida    20 dBm
+ Herramientas     │    Distancia             1.5 km
+ Todas las claves │    Duración de la trama  Flexible
+                  │    Seguridad             WPA2 personal (PSK)
+ Cambios (1)      │    Acceso por MAC        desactivado (0 MAC)
+ Programa         │    Ajustes avanzados     …
+                  │
+                  │
+                  │
+                  │ ─────────────────────────────────────────────────────────────────────────────
+                  │  Más ancho da más caudal y recoge más ruido.
+                  │  Los dos extremos deben usar el mismo.
+                  │
+ ↑↓ elegir   Intro cambiar   ← secciones   Tab panel   ? ayuda
+ 4 · One value, and going back to the one before
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                 1 cambio sin aplicar
+                  │
+ Estado           │ ─ Inalámbrico ───────────────────────────────────────────────────────────────
+ Estaciones       │    Radio (WLAN0)         activado
+ Gráficas         │    Modo                  Punto de acceso PtMP
+ Alinear          │  * SSID                  S┌─ SSID ───────────────────────────────────────┐
+ airView          │    Ocultar SSID          n│                                              │
+                  │    País                  M│  South-Tower                                 │
+ Ajustes rápidos *│    Ancho de canal        2│                                              │
+ Inalámbrico     *│    Frecuencia            5│   Aceptar      Volver a North-Tower          │
+ Red              │    Lista de frecuencias  d│                                              │
+ Servicios        │    Antena                B└──────────────────────────────────────────────┘
+ Sistema          │    Límite EIRP           calculado
+                  │    Potencia de salida    20 dBm
+ Herramientas     │    Distancia             1.5 km
+ Todas las claves │    Duración de la trama  Flexible
+                  │    Seguridad             WPA2 personal (PSK)
+ Cambios (1)      │    Acceso por MAC        desactivado (0 MAC)
+ Programa         │    Ajustes avanzados     …
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+ escribe para cambiarlo   ↓ botones   Intro aceptar   Esc dejarlo como estaba
+ 5 · A form, with an error
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                          sin cambios
+                  │
+ Estado           │ ─ Red · IP de gestión ───────────────────────────────────────────────────────
+ Estaciones       │
+ Gráficas         │  Modo          Estática                  Intro abre la lista
+ Alinear          │
+ airView          │  IP            192.168.1.300
+                  │  ! «192.168.1.300» no es una dirección IPv4 válida (por ejemplo 192.168.1.20).
+ Ajustes rápidos  │  Máscara       255.255.255.0
+ Inalámbrico      │
+ Red              │  Gateway       192.168.1.1
+ Servicios        │
+ Sistema          │  DNS 1         8.8.8.8
+                  │
+ Herramientas     │  DNS 2
+ Todas las claves │
+                  │
+ Cambios          │    Aceptar      Cancelar     Aceptar espera a que no haya errores
+ Programa         │
+                  │
+                  │
+                  │
+                  │ ─────────────────────────────────────────────────────────────────────────────
+                  │  Ahora entras por 192.168.1.20. Al aplicar, el programa seguirá a la
+                  │  antena a su dirección nueva.
+                  │
+ ↑↓ campo   escribe para cambiarlo   Intro siguiente   Esc dejarlo como estaba
+ 6 · A long confirmation, in the first setup
+ 192.168.1.20  LiteBeam 5AC · airOS 8.7.19                               primera configuración
+
+ ─ Primera configuración ────────────────────────────────────────────────────────────────────────
+
+  País            Mexico (484) · con licencia
+  Idioma          Español
+
+                 ┌─ Términos de uso ────────────────────────────────────────────┐
+                 │                                                              │
+                 │  Has elegido un país «licenciado» (licensed) del firmware  █ │
+                 │  airOS. Ten en cuenta que el uso del firmware licenciado   █ │
+                 │  está sujeto a que cumplas en todo momento los términos y  █ │
+                 │  restricciones del Acuerdo de Usuario del Firmware         █ │
+                 │  Licenciado (LFUA), incluido haber recibido autorización   █ │
+                 │  válida de las autoridades gubernamentales                 ░ │
+                 │  correspondientes para configurar y usar productos de      ░ │
+                 │  Ubiquiti más allá de sus ajustes de radiofrecuencia       ░ │
+                 │  ↓ sigue                                                     │
+                 │                                                              │
+                 │    Cancelar      Acepto                                      │
+                 └──────────────────────────────────────────────────────────────┘
+
+
+
+
+
+ ↑↓ leer   Intro bajar   ←→ botón   Esc cancelar   ? ayuda
+ 7 · Changes
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                2 cambios sin aplicar
+                  │
+ Estado           │ ─ Cambios sin aplicar ───────────────────────────────────────────────────────
+ Estaciones       │
+ Gráficas         │   Inalámbrico  SSID             North-Tower   →  South-Tower
+ Alinear          │   Inalámbrico  Ancho de canal   20 MHz        →  40 MHz
+ airView          │
+                  │   Intro sobre un cambio: ir a él o deshacerlo.
+ Ajustes rápidos *│
+ Inalámbrico     *│ ─ Qué hacer ─────────────────────────────────────────────────────────────────
+ Red              │
+ Servicios        │   Probar 3 minutos     si no confirmas, la antena vuelve sola a lo de antes
+ Sistema          │   Aplicar sin prueba   queda guardado en el momento
+                  │   Descartarlos todos   la antena no se entera
+ Herramientas     │
+ Todas las claves │
+                  │
+ Cambios (2)      │
+ Programa         │
+                  │
+                  │
+                  │
+                  │ ─────────────────────────────────────────────────────────────────────────────
+                  │  Al cambiar el canal, el enlace se corta unos segundos.
+                  │
+                  │
+ ↑↓ elegir   Intro abrir   ← secciones   ? ayuda
+ 8 · Test mode
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20               -58 dBm    PRUEBA 2:41
+                  │
+ Estado           │ ┌─ Cambios en prueba ───────────────────────────────────────────────────────┐
+ Estaciones       │ │                                                                           │
+ Gráficas         │ │ La antena ya usa estos cambios, pero todavía no los ha guardado:          │
+ Alinear          │ │                                                                           │
+ airView          │ │   SSID             North-Tower   →  South-Tower                           │
+                  │ │   Ancho de canal   20 MHz        →  40 MHz                                │
+ Ajustes rápidos  │ │                                                                           │
+ Inalámbrico      │ │ Si no eliges nada en 2:41 vuelve sola a lo de antes.                      │
+ Red              │ │ █████████████████████████████████████████████████████████████████░░░░░░░░ │
+ Servicios        │ │                                                                           │
+ Sistema          │ │   Mantener      Volver a lo de antes                                      │
+                  │ │                                                                           │
+ Herramientas     │ └───────────────────────────────────────────────────────────────────────────┘
+ Todas las claves │
+                  │ ─ Enlace, en vivo ───────────────────────────────────────────────────────────
+ Prueba 2:41      │  Señal local    -58 dBm               antes          -58 dBm
+ Programa         │  Señal remota   -60 dBm               antes          -60 dBm
+                  │  Enlaces        1                     antes          1
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+ ←→ botón   Intro elegir   Esc secciones   ? ayuda
+ 9 · The antenna does not answer
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20                 1 cambio sin aplicar
+                  │
+ Estado           │  ! Sin respuesta desde hace 12 s. Sigo intentándolo; tu cambio sigue aquí.
+ Estaciones       │
+ Gráficas         │ ─ Enlace con Client-North-01 · de hace 12 s ─────────────────────────────────
+ Alinear          │  Señal local    -58 dBm               Señal remota   -60 dBm
+ airView          │  CINR           +28 dB                Ruido          -92 dBm
+                  │  Capacidad ↓/↑  210 / 190 Mbps        Distancia      1.2 km
+ Ajustes rápidos *│
+ Inalámbrico     *│
+ Red              │
+ Servicios        │
+ Sistema          │
+                  │
+ Herramientas     │
+ Todas las claves │
+                  │
+ Cambios (1)      │
+ Programa         │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+                  │
+ ↑↓ bajar   ← secciones   Tab panel   ? ayuda
+ 10 · Alignment, dark
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20               -58 dBm    sin cambios
+
+ ─ LOCAL ──────────────────────────────────────    ─ REMOTA ─────────────────────────────────────
+
+               ████████████  ████████████                        ████████████  ████████████
+               ████████████  ████████████                        ████████████  ████████████
+               ████          ████    ████                        ████          ████    ████
+               ████          ████    ████                        ████          ████    ████
+     ████████  ████████████  ████████████              ████████  ████████████  ████    ████
+     ████████  ████████████  ████████████              ████████  ████████████  ████    ████
+                       ████  ████    ████                        ████    ████  ████    ████
+                       ████  ████    ████                        ████    ████  ████    ████
+               ████████████  ████████████                        ████████████  ████████████
+               ████████████  ████████████ dBm                    ████████████  ████████████ dBm
+
+  █████████████████████████████████████░░░░░░░      ██████████████████████████████████░░░░░░░░░░
+  -90                                      -50      -90                                      -50
+
+  mejor    -57 dBm     te faltan  1 dB              mejor    -57 dBm     te faltan  3 dB
+  cadenas  -59 / -62 dBm                            cadenas  -61 / -63 dBm
+
+ ────────────────────────────────────────────────────────────────────────────────────────────────
+  Ruido -96 dBm    CINR 28 / 27 dB    Capacidad 210 / 190 Mbps    Enlace con Client-North-01
+
+
+
+ Esc volver   Tab panel   c colores   ? ayuda
+ 11 · Alignment, light
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20               -58 dBm    sin cambios
+
+ ─ LOCAL ──────────────────────────────────────    ─ REMOTA ─────────────────────────────────────
+
+               ████████████  ████████████                        ████████████  ████████████
+               ████████████  ████████████                        ████████████  ████████████
+               ████          ████    ████                        ████          ████    ████
+               ████          ████    ████                        ████          ████    ████
+     ████████  ████████████  ████████████              ████████  ████████████  ████    ████
+     ████████  ████████████  ████████████              ████████  ████████████  ████    ████
+                       ████  ████    ████                        ████    ████  ████    ████
+                       ████  ████    ████                        ████    ████  ████    ████
+               ████████████  ████████████                        ████████████  ████████████
+               ████████████  ████████████ dBm                    ████████████  ████████████ dBm
+
+  █████████████████████████████████████░░░░░░░      ██████████████████████████████████░░░░░░░░░░
+  -90                                      -50      -90                                      -50
+
+  mejor    -57 dBm     te faltan  1 dB              mejor    -57 dBm     te faltan  3 dB
+  cadenas  -59 / -62 dBm                            cadenas  -61 / -63 dBm
+
+ ────────────────────────────────────────────────────────────────────────────────────────────────
+  Ruido -96 dBm    CINR 28 / 27 dB    Capacidad 210 / 190 Mbps    Enlace con Client-North-01
+
+
+
+ Esc volver   Tab panel   c colores   ? ayuda
+ 12 · airView
+ AP-North-Tower  LiteBeam 5AC · airOS 8.7.19 · 192.168.1.20               -58 dBm    sin cambios
+  Forma de onda    Cascada    Ruido por minuto    Ruido por hora
+ Probabilidad: · 0.5  ░ 0.6  ▒ 0.7  ▓ 0.8  █ 0.9-1    • la potencia de este momento
+   -60 ┤
+       │                                                             • •
+       │                                                              •
+       │                                                             ░░░
+   -70 ┤                                     • •                     ▒▒▒
+       │                                         •                   ▓▓▓
+       │                                     ·•·• •                  ███
+       │                                     ▒░▒░░░                  ███
+   -80 ┤                                     ▓▒▓▒▒▒                  ███
+       │                                     █▓█▓▓▓                  ███
+       │                                     ██████                  ███
+       │   •           •                     ██████        •     •   ███     •     •
+   -90 ┤         •           •  •  •     •   ██████  •               ███        •     •  •
+       │•  ░  •    ░•  ░░ •     ░     •░░  ░•██████   ░ • ░░ ░•  ░  •███  •  ░ ░░░ ░  ░    ░
+       │···▒·······▒···▒▒·······▒······▒▒··▒·██████···▒···▒▒·▒···▒···███·····▒·▒▒▒·▒··▒····▒
+       │▒▒▒▓▒▒▒▒▒▒▒▓▒▒▒▓▓▒▒▒▒▒▒▒▓▒▒▒▒▒▒▓▓▒▒▓▒██████▒▒▒▓▒▒▒▓▓▒▓▒▒▒▓▒▒▒███▒▒▒▒▒▓▒▓▓▓▒▓▒▒▓▒▒▒▒▓
+  -100 ┤████████████████████████████████████████████████████████████████████████████████████
+       │████████████████████████████████████████████████████████████████████████████████████
+       │████████████████████████████████████████████████████████████████████████████████████
+       │████████████████████████████████████████████████████████████████████████████████████
+  -110 ┤████████████████████████████████████████████████████████████████████████████████████
+       └────────────────────────────────────────────────────────────────────────────────────
+        5100      5200      5300      5400      5500      5600      5700      5800      5900 MHz
+ ←→ vista   Esc volver   Tab panel   ? ayuda
+ 13 · 60x18, the smallest window
+
+┌────────────────────────────────────────────────────────────┐
+│ AP-North-Tower · 192.168.1.20                   1 cambio   │  ← abre las secciones a
+│─ Inalámbrico ──────────────────────────────────────────────│  pantalla completa:
+│   Radio (WLAN0)         activado                           │
+│   Modo                  Punto de acceso PtMP               │   Estado
+│ * SSID                  South-Tower                        │   Estaciones
+│   Ocultar SSID          no                                 │   Gráficas
+│   País                  Mexico (484)                       │   Alinear
+│   Ancho de canal        20 MHz                             │   airView
+│   Frecuencia            5745 MHz                           │   Ajustes rápidos  *
+│   Lista de frecuencias  desactivada                        │   Inalámbrico      *
+│   Antena                Built in - 16 dBi                  │   Red
+│   Límite EIRP           calculado                          │   Servicios
+│   Potencia de salida    20 dBm                             │   Sistema
+│   Distancia             1.5 km                             │   Herramientas
+│  ↓ 4 más                                                   │   Todas las claves
+│────────────────────────────────────────────────────────────│   Cambios (1)
+│ SSID: South-Tower · antes: North-Tower                     │   Programa
+│ ↑↓ elegir   Intro cambiar   ← secciones   ? ayuda          │
+└────────────────────────────────────────────────────────────┘
+
+
+
+
+
+

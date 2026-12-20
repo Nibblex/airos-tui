@@ -1,7 +1,7 @@
 ---
 title: "airos-tui in Rust"
 template: prd
-version: 1.5.2
+version: 1.5.3
 status: final
 created: "2026-12-12"
 updated: "2026-12-20"
@@ -276,7 +276,7 @@ Saved for this epic:
 |---|---|---|---|
 | **OQ-1 — A key result below Passable** | Whether 3.0.0 is held when a key result of O1 is below Passable | The maintainer | The 3.0.0 release (E09) |
 | **OQ-2 — The interface library** | Which terminal interface library replaces `dialog` (ratatui or another). **Settled:** ratatui on crossterm (the spine's AD-15) | The architect | Before E03 |
-| **OQ-3 — The screens' design** | How the new screens look and fit a small terminal: cutting long texts, showing a text whole, the Linux console's fonts | The UX designer | Before E03 |
+| **OQ-3 — The screens' design** | How the new screens look and fit a small terminal: cutting long texts, showing a text whole, the Linux console's fonts. **Settled:** the [UX system](../ux-system-rust-port/ux-system-rust-port.md) | The UX designer | Before E03 |
 | **OQ-4 — How the units are cut** | rust-anything's [decisions D1 to D3](../research/rust-anything-analyze.md#decisions-for-the-user): D1, the app's shape (it reads a TUI as a server); D2, whether error texts must match byte for byte; D3, porting the tangled `airos_tui/`, `device/` and `screens/` as one piece. Also moving `__version__` to `core/`, so `device/` and `screens/` become separate units, and the rule for dict and set order, string offsets and regexes. **Settled:** the spine's AD-1 to AD-9 | The architect | Before E01 |
 | **OQ-5 — The HTTPS stack** | Which TLS library, now that airOS 6 over HTTPS is out; the active scan of E02 already asks airOS 8 webs over HTTPS. **Settled:** rustls with ring (the spine's AD-13 and AD-14) | The architect | Before E02 |
 | **OQ-6 — An airOS 6 that only answers over HTTPS** | What the Rust version says and offers when it meets one, and when a change it applies would leave an airOS 6 answering only over HTTPS | E03, then E04 | Before E03 |

@@ -50,6 +50,7 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - After a test moves the antenna's address, port or protocol, the program finds the same antenna by its MAC and points at where it answers.
 - The journals of those runs by the Python and by the Rust airos-tui against the Rust simulator match (AD-12, INV-1).
 - Searching and editing any configuration key, and each quick setting, run against the simulator with matching journals.
+- Kicking one station or all of them and, on a station, reconnecting to its access point run against the simulator with matching journals.
 - A panic during a user action keeps Pending changes (AD-18).
 - The local backup is written in the Python's format with mode 0600 (INV-4, INV-5).
 - Its 0.x pre-release is on GitHub, with `bench.py` run on it.
@@ -71,6 +72,9 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 
 ## Notes
 
+- Decision: 2026-12-20 (the maintainer) — This epic owns kicking stations and reconnecting to the access point (`_kick`, `airos_tui/screens/stations.py`; `kick_station`, `airos_tui/device/client.py`). No ticket had them, and E03, which builds the Stations screen, only reads. They are sent at once: they are not Pending changes and need no Test mode.
+- Decision: 2026-12-20 (the maintainer) — While a test waits for an answer, its box reads the status every second, where the Python reads it once. It goes in `docs/design.md`, with the change that brings it.
+- From the UX system: "Changes" lists settings by their name, not keys. This epic defines the map from keys to names, and each settings epic fills its part ([Changes](../../ux-system-rust-port/EXPERIENCE.md#changes)).
 - Decision: 2026-12-13 — This epic owns the whole follow plan (address, DHCP or PPPoE fallback, network mode, uploaded backup): the apply flow is its first user (`apply.py:283`), and E06 and E08 reuse it (`system.py:900`), so E08 needs no E06.
 - Open question: Pending changes and Test mode in flows (Contract index). Owner: E04's `arch-epic`; before the first flow.
 - Open question: OQ-6, its second half — what the program does when a change it applies would leave an airOS 6 answering only over HTTPS. Owner: E04's `arch-epic`.

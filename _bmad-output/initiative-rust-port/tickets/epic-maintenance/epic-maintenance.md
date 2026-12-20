@@ -67,4 +67,5 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 
 ## Notes
 
+- From the UX system: what the antenna says [just after connecting](../../ux-system-rust-port/EXPERIENCE.md#just-connected) about a backup or a firmware waiting gets its buttons here, and so does the emergency notice (`emergency_notice`, `airos_tui/screens/system.py`), which no ticket named. The daily check for a firmware is here too (`firmware_startup`, `airos_tui/screens/firmware.py`).
 - Open question: Proxy variables (`HTTPS_PROXY`) toward Ubiquiti, which the Python's `urllib` honors. Owner: E08's `arch-epic`; at the firmware download.

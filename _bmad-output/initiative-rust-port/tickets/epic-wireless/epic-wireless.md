@@ -49,6 +49,7 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - UJ-2 runs against the simulator with a change of frequency and of power, on airOS 8 and on airOS 6 over HTTP.
 - The journals of those runs by the Python and by the Rust airos-tui against the Rust simulator match (AD-12, INV-1).
 - Every other setting of the Wireless section — mode, SSID, country, security, MAC ACL and the radio on or off — runs against the simulator with matching journals.
+- Choosing an access point of the site survey, with "Select" or "Lock to AP", prepares its settings as Pending changes, and runs against the simulator with matching journals.
 - `device-firewall`, `device-dhcp`, `device-advnet` and `device-radio` pass `rust-anything gate` (INV-2).
 - Its 0.x pre-release is on GitHub, with `bench.py` run on it.
 
@@ -67,5 +68,6 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 
 ## Notes
 
+- Decision: 2026-12-20 (the maintainer) — This epic owns choosing an access point of the site survey (`_survey_use`, `airos_tui/screens/tools.py`), as it prepares the settings of the Wireless page. No ticket had it, and E03, which builds the list, only reads.
 - Open question: The spine sets no decision for this epic; E05's `arch-epic` covers its page flows and screens. Owner: E05's `arch-epic`; at this epic's start.
 - From E02: its four modules have no `__all__` yet. Each needs one before its `bridge`, which drops a `_name` with no message, and its `_names` in this epic's `contract.yaml` (E02's AD-37).
