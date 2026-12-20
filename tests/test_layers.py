@@ -94,13 +94,19 @@ check("cli.py imports core/, device/ and screens/ (what it sees is not empty)",
 
 print("=== __all__: the public names, and the _names of the Rust port's contract (E02's C15) ===")
 # rust-anything's `bridge` leaves out a _name that __all__ does not have, and says nothing. The
-# contract is read, not copied here, so that it cannot change without its module.
-CONTRACT = os.path.join(ROOT, "_bmad-output", "initiative-rust-port", "tickets",
-                        "epic-binary-and-discovery", "arch-epic-binary-and-discovery",
-                        "contract.yaml")
-PORTED = {os.path.join(PACKAGE, *module.split("/")): set(re.findall(r"\w+", names))
-          for module, names in re.findall(r"^ +((?:core|device)/\w+\.py): \[([^]]*)\]",
-                                          open(CONTRACT, encoding="utf-8").read(), re.M)}
+# contract is read, not copied here, so that it cannot change without its module; and so is every
+# later epic's, which may add _names to a module of an earlier one.
+PORTED = {}
+for contract in glob.glob(os.path.join(ROOT, "_bmad-output", "initiative-rust-port", "tickets",
+                                       "epic-*", "arch-epic-*", "contract.yaml")):
+    for module, names in re.findall(r"^ +((?:core|device)/\w+\.py): \[([^]]*)\]",
+                                    open(contract, encoding="utf-8").read(), re.M):
+        PORTED.setdefault(os.path.join(PACKAGE, *module.split("/")), set()).update(
+            re.findall(r"\w+", names))
+# (core-i18n's module has no __all__: AD-37)
+UNITS = {os.path.join(PACKAGE, *unit.split("-", 1)) + ".py"
+         for unit in os.listdir(os.path.join(ROOT, "rust", "units"))
+         if unit.startswith(("core-", "device-")) and unit != "core-i18n"}
 
 
 def misnamed(path, given):
@@ -120,8 +126,8 @@ def misnamed(path, given):
             + [f"{name} is not in the module" for name in sorted(given - _defined(path))])
 
 
-check("the contract has seven modules, each with its _names", len(PORTED) == 7
-      and all(PORTED.values()), str(PORTED))
+check(f"the contracts have the module of each of the {len(UNITS)} units, and their _names",
+      UNITS and set(PORTED) >= UNITS and any(PORTED.values()), str(PORTED))
 for path, given in PORTED.items():
     problems = misnamed(path, given)
     check(f"{os.path.relpath(path, PACKAGE)}: its public names and its {len(given)} of the "

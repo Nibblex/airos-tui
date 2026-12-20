@@ -49,14 +49,14 @@ airos_client:                       # C9: airos-tui-io's AirOS
     probe: "which scheme and port answer (GET /, 6 s, HTTPS first), as _detect_scheme; sets `http_fallback`; an unsupported TLS ends as AD-39 says, also when its own port answers in the clear. After an error, the scheme and the port are those of the address again"
     base: "scheme://host[:port], brackets for IPv6, the default port left out"
   state: [cookies, csrf, scheme, port, http_fallback, notes]
-  one_at_a_time: "one lock a client; `raw` does not take it, the calls that may log in again do (E03)"
+  one_at_a_time: "only the session has a lock, held just to read it or to write it. The one that leaves a single call at a time to log in again, as the Python's `_lock`, comes with `login` (E03); `raw` does not take it"
   left_to_others: [login, connect, status, configuration, "each page's calls"]
 
 errors:                             # C10: airos-tui-io's error enum
   consumers: ["airos-tui-flows and airos-tui, from E03"]
   variants:
     AirOS: "message: shown as it is"
-    Auth: "message; detail: what the device said, or empty"
+    Auth: "message; detail: what the device said, or empty. A unit's text does not have it, so `from_unit` leaves it empty: `login` gives it (E03)"
     SetupRefused: "message"
     Io: "message; the C8 error behind it"
     Bug: "class; message: a slip of this program, which E03 reports as the Python reports an unexpected error (`KeyError: 'n'`)"
@@ -137,7 +137,7 @@ discovery_seam:                     # C15 / AD-37, AD-41: what the units give, u
     target_problem: "target, interfaces, resolve(name) -> first IPv4 or its error"
     scan_ranges: "target, interfaces, resolve"
     on_loopback: "target, resolve: with no IPv4 address, such a target is still searched"
-    parse_arp: "the text of /proc/net/arp (read_arp opens the file)"
+    parse_arp: "the bytes of /proc/net/arp (read_arp opens the file)"
     airos6_mac: "the Set-Cookie values and the Location, not a header object"
   networks: "an IPv4Network crosses between Rust functions as one type of device-network: address and prefix length"
   io_gives: "every IPv4 address of each interface, as (index, name, address, netmask), or that they cannot be read; the resolver, the ARP text, datagrams and frames with their source"

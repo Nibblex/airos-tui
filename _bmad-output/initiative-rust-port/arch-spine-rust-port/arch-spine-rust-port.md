@@ -44,7 +44,7 @@ This spine is the build substrate of [initiative-rust-port](../initiative-rust-p
 | Invariant | Held by |
 |---|---|
 | Same behavior toward the antenna (INV-1) | AD-5, AD-9, AD-11, AD-12, AD-14 |
-| Done at the gate (INV-2) | AD-1, AD-2: no gate check is loosened by plan, but for `core-config`'s `size`, signed by the maintainer (AD-4) |
+| Done at the gate (INV-2) | AD-1, AD-2: no gate check is loosened by plan. Only the maintainer can sign a `size` over its budget (AD-4), and none is signed |
 | No traffic to real devices (INV-3) | AD-8; tests on 127.0.0.x (conventions) |
 | No secrets in files (INV-4) | AD-8, AD-18; conventions "Logging and secrets", "Data folder" |
 | Same data folder (INV-5) | Convention "Data folder" |
@@ -176,7 +176,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** Gate's `size` allows 3 times the Python module's lines plus 50: counted as gate counts them, without blank lines and comments: 764 for `core-config` and 1,211 for `sim-data`, which takes 1,127 (measured on 2026-12-17). IF a builder finds that a port with its helpers exceeds that, THEN the builder stops and the maintainer decides on a `[[size]]` decision.
 - **Rule:** Python's `repr()` of a text lives once, in `airos-tui-core-i18n`'s `src/port/repr.rs`, because `tr()` needs it for `{name!r}`. `core-config` and `sim-data` call it (amended in 1.1.0, from E01's design).
 - **Rule:** A builder who adds a helper runs `core-config`'s gate again.
-- **Note (1.3.0, 2026-12-17):** the port of `core-config` with its helpers takes 856 lines, measured. The maintainer accepted a `[[size]]` decision of 4 times the original, 1,002 lines, and the unit writes no JSON: [E02's AD-34](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-34--core-config-keeps-its-own-helpers-over-its-budget). It was not needed: gate counted 735 lines, with a budget of 785 (`core/config.py` has 245 lines with its `__all__`), so the maintainer signed none. IF a later unit's helpers take `core-config` over that budget, THEN the builder stops and asks for it.
+- **Note (1.3.0, 2026-12-17):** the port of `core-config` with its helpers takes 856 lines, measured. The maintainer accepted a `[[size]]` decision of 4 times the original, 1,002 lines, and the unit writes no JSON: [E02's AD-34](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-34--core-config-keeps-its-own-helpers-over-its-budget). It was not needed: gate counted 735 lines (756 since E02's story 3), with a budget of 785 (`core/config.py` has 245 lines with its `__all__`), so the maintainer signed none. IF a later unit's helpers take `core-config` over that budget, THEN the builder stops and asks for it.
 
 ### AD-5 — Errors and messages keep their text (D2)
 - **Binds:** all
@@ -371,6 +371,7 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 | rustix | 1.1.6 | Opens E02's packet sockets with their protocols |
 | dns-lookup | 4.0.2 | `getaddrinfo` for IPv4 alone, as the Python's discovery asks it, from E02 (2026-12-18) |
 | signal-hook | 0.3.18 | Ctrl+C as a flag, from E02 |
+| jiff | 1.1.1 | Local time: the simulator's (E01's AD-31), the debug log's and `last-error.txt`'s (E02) |
 | pnet_datalink | 0.35.0 | The simulator's CDP and LLDP frames (E01's AD-30) |
 | Python | 3.10+ | The reference until E09; the test scripts and `bench.py` also after E09 |
 
@@ -381,7 +382,7 @@ Versions checked on crates.io on 2026-12-12; each is the latest stable release. 
 ```text
 rust/                         Cargo workspace root, and rust-anything's folder
   Cargo.toml                  members: airos-tui, crates/*; exclude: units
-  RULES.md audit.jsonl app-cases/     (rust-anything; from E02 also DECISIONS.md and obligations-decisions.toml)
+  RULES.md audit.jsonl app-cases/     (rust-anything; DECISIONS.md and obligations-decisions.toml, only once a decision is signed)
   units/                      one rust-anything crate per Python module
     core-i18n/ core-config/ core-validation/ core-debuglog/
     device-network/ ... device-radio/

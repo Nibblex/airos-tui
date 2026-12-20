@@ -204,7 +204,7 @@ Three situations of a real network, in both programs:
 - Non-goal: logging in, and the requests of each page (`AirOS`'s `login` and `connect`: E03, then each epic).
 - Touch point: `airos-tui-simulator` and its `--journal` — every test of this epic runs against it; owner: epic-simulator-in-rust.
 - Touch point: GitHub releases — the maintainer pushes the `rust-v<version>` tag and publishes the draft (AD-45).
-- Touch point: `.github/workflows/publish.yml` — fails on every Rust release tag, because it checks the tag against the Python's `__version__`; owner: this epic, with the musl release workflow (AD-20).
+- Touch point: `.github/workflows/publish.yml` — failed on every Rust release tag, as it checked it against the Python's `__version__`; since story 10 it builds nothing for a tag that does not start with `v` (E02-REQ-59); owner: this epic, with the musl release workflow (AD-20).
 - Touch point: README.md — its install instructions gain the binary and `cargo install --git`; owner: this epic.
 - Touch point: the seven modules of `airos_tui/` that this epic ports — each gains an `__all__`, only on `rust-port` (AD-37); owner: this epic.
 - Touch point: the branch `main`, with the Python program and its releases on PyPI — story 13 works there; the maintainer approves its push and its release.

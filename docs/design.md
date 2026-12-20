@@ -555,6 +555,9 @@ goes here, with the maintainer's yes, in the change that brings it.
   of them another way. These are examples: `Network unreachable`, `Host is unreachable`, `Operation
   timed out`, `Address in use` and `Out of memory`, where Python says `Network is unreachable`, `No
   route to host`, `Connection timed out`, `Address already in use` and `Cannot allocate memory`.
+- **Ctrl+C while a name is being resolved** (`--discover antenna.example`) ends the program at once, by
+  the signal, and with `--debug` it does not say where the log is. Python says it, but only obeys when
+  the resolver gives up (10 s with a DNS server that does not answer), and then under a traceback.
 - **A list that cannot be written** (`--discover`, to a closed pipe or on a full disk) ends the
   program with 1, and it says why. Python ends with 120, under the lines of an internal error.
 - **What is said of a command line that both refuse**, with nothing on standard output and the exit

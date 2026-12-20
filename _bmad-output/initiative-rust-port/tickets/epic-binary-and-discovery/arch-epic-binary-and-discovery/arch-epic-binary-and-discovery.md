@@ -112,11 +112,11 @@ flowchart BT
   CLI["device-client"] --> CFG
   DIS["device-discovery"] --> CLI
   IO["<b>airos-tui-io</b>: transport, TLS, AirOS, discovery's sockets, Data folder, debug log, errors, clock"] --> DIS
-  IO --> LIM
   IO --> DBG
   CAT["<b>airos-tui-catalog</b>: es.json"]
   BIN["airos-tui: command line, both binaries"] --> IO
   BIN --> CAT
+  BIN --> LIM
   SIM["airos-tui-sim"] --> CAT
   BIN -->|"feature simulator"| SIM
   IO -.->|dev-dependency| SIM
@@ -180,7 +180,7 @@ An address with an `absent` or a `''` is asked once more in the second round; th
 **Build order** (sequencing only; `bmad-build` plans the tasks):
 
 1. The ground: a target folder per unit (AD-33), `airos-tui-catalog` (AD-35), `__all__` (AD-37); the four units of E01 gated again.
-2. `core-config`, with the maintainer's `[[size]]` decision (AD-34).
+2. `core-config` (AD-34; it needed no `[[size]]` decision).
 3. `core-debuglog` and `core-validation`; then `device-network`, `device-limits`, `device-client` and `device-discovery`, in that order.
 4. `airos-tui-io`: errors, clock, Data folder, debug log, transport, TLS, `AirOS`.
 5. Discovery's sockets, then the active search.
@@ -194,7 +194,7 @@ Local decisions go on from E01's AD-32. Each was checked against the Passable an
 | Decision | Invariant | How it holds |
 |---|---|---|
 | AD-38, AD-39, AD-41, AD-43 | Same behavior toward the antenna (INV-1) | The same headers, order and `Host`; both programs' journals compared |
-| AD-34, AD-36, AD-37 | Done at the gate (INV-2) | One check is loosened, `core-config`'s `size`, signed by the maintainer. Live tests cover what gate does not see |
+| AD-34, AD-36, AD-37 | Done at the gate (INV-2) | No check is loosened: `core-config` fitted its budget (AD-34's note). Live tests cover what gate does not see |
 | AD-40, AD-42 | No traffic to real devices (INV-3) | Namespaces and 127.0.0.0/8 |
 | AD-44 | No secrets in files (INV-4), same data folder (INV-5) | One owner of the folder, 0700 and 0600; redaction in the unit |
 | AD-45 | Nothing else to install (INV-6) | Static musl binaries |
@@ -212,11 +212,11 @@ Local decisions go on from E01's AD-32. Each was checked against the Passable an
 - **Binds:** E02 to E08; amends AD-4's budget
 - **Prevents:** a program that shares Python's helpers with the simulator, where no comparison of both would see a fault.
 - **Rule:** `core-config`'s `src/port/py.rs` holds the helpers of the program's units. It starts as a copy of what `core/` and `device/` need of `sim-data`'s. AD-19 stays as it is.
-- **Rule:** `rust/obligations-decisions.toml` gives `core-config` a `[[size]]` with `max = 4`, 1,002 lines, and `rust/DECISIONS.md` its `ADR-001`. The maintainer accepted it on 2026-12-17, and confirms the entry at the unit's first gate, because the tool reserves that file for a person.
+- **Rule:** IF `core-config` goes over its budget, THEN `rust/obligations-decisions.toml` gives it a `[[size]]` with `max = 4`, 1,002 lines, and `rust/DECISIONS.md` its `ADR-001`. The maintainer accepted it on 2026-12-17, and confirms the entry at the unit's first gate, because the tool reserves that file for a person.
 - **Rule:** IF the unit exceeds 1,002 lines, THEN the builder stops and asks.
 - **Rule:** Each helper is compared with CPython in `tests/`, as `sim-data`'s are.
 - **Rule:** No JSON writer goes in: no module of `core/` or `device/` writes JSON. serde_json's `PrettyFormatter` writes `recent.json` (indent 1, in `airos-tui-io`) and the `--json` list (indent 2, in `airos-tui`) as the Python does. `auto-update.json`, in one line and in ASCII, is E08's.
-- **Note (2026-12-17, story 1):** the `[[size]]` is not signed. `core-config` passed gate with 735 lines, and the budget with no decision is 785: 3 times the 245 lines of `core/config.py`, its `__all__` included, plus 50. The maintainer decided to keep the normal budget, and is asked again when a later unit's helpers go over it. `max = 4` would now allow 1,030 lines; the 1,002 above is the figure they accepted.
+- **Note (2026-12-17, story 1):** the `[[size]]` is not signed. Neither file exists. `core-config` passed gate with 735 lines (756 since story 3), and the budget with no decision is 785: 3 times the 245 lines of `core/config.py`, its `__all__` included, plus 50. The maintainer decided to keep the normal budget, and is asked again when a later unit's helpers go over it. `max = 4` would now allow 1,030 lines; the 1,002 above is the figure they accepted.
 - **Why:** 856 lines measured, and about 90 more for the later units. A plain crate of helpers would count in every unit, and the simulator's unit would tie the program to it. The cost is about 400 repeated lines.
 
 ### AD-35 — The catalog lives in a crate, and the binaries install it
@@ -376,7 +376,7 @@ webpki-roots waits for E08, its first user. `pnet_datalink` stays in the simulat
 
 | What changes | Why |
 |---|---|
-| AD-4: `core-config`'s budget is 1,002 lines, signed; it writes no JSON | AD-34 |
+| AD-4: `core-config` may take 1,002 lines with a signed `[[size]]`, not needed so far; it writes no JSON | AD-34 |
 | AD-5: the inputs of a unit that takes `Config` come from a domain | AD-36 |
 | AD-13: the provider's deprecation; the failed handshake's texts | AD-39 |
 | AD-17, AD-19, and the convention "Gated again": the catalog is `airos-tui-catalog`'s, and the simulator may take it | AD-35 |

@@ -68,3 +68,4 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 ## Notes
 
 - Open question: The spine sets no decision for this epic; E05's `arch-epic` covers its page flows and screens. Owner: E05's `arch-epic`; at this epic's start.
+- From E02: its four modules have no `__all__` yet. Each needs one before its `bridge`, which drops a `_name` with no message, and its `_names` in this epic's `contract.yaml` (E02's AD-37).

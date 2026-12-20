@@ -110,7 +110,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 - Touch point: Ubiquiti's update server — called only when the user asks (INV-8); owner: E08.
 - Touch point: GitHub releases — the first 0.x in E02, with a `rust-v` tag, and 3.0.0 in E09; crates.io — 3.0.0 in E09, and nothing before (AD-20); the maintainer publishes.
 - Touch point: PyPI — the last Python release with its notice; owner: E09; the maintainer publishes.
-- Touch point: `.github/workflows/` — `tests.yml` gets the Rust CI jobs (owner: E01). `publish.yml` runs on every published GitHub release and fails on a tag that is not `v` plus the Python's `__version__`, so it trips on each Rust release (owner: E02, with the musl release workflow of AD-20).
+- Touch point: `.github/workflows/` — `tests.yml` gets the Rust CI jobs (owner: E01). `publish.yml` runs on every published GitHub release: it fails on a `v` tag that is not the Python's `__version__`, and builds nothing for a Rust one, `rust-v` (E02, with the musl release workflow of AD-20).
 - Touch point: README.md — its install instructions change with the first 0.x (E02) and with 3.0.0 (E09).
 - Touch point: docs/design.md — where AGENTS.md says a deviation from a web is recorded, and the Data folder's contract (Contract index); owner: the epic that deviates, E02 for the Data folder.
 

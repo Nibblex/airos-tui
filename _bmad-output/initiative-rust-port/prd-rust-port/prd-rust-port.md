@@ -1,10 +1,10 @@
 ---
 title: "airos-tui in Rust"
 template: prd
-version: 1.5.1
+version: 1.5.2
 status: final
 created: "2026-12-12"
-updated: "2026-12-19"
+updated: "2026-12-20"
 sources: [_bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md, _bmad-output/initiative-rust-port/research/rust-anything-analyze.md, README.md, docs/design.md, AGENTS.md]
 ---
 
@@ -121,7 +121,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 | **Limits** | What the web checks a value against: the board's power range, the country's table, channels and widths | read | The antenna (`board.info`, the country tables) | E04, E05 |
 | **Backup** | A configuration file: the antenna's own (airOS 8) or airos-tui's | saved, uploaded, loaded as pending changes | The data folder | E04, E08 |
 | **Data folder** | `~/.local/share/airos-tui/`: backups, firmware, recent devices, debug log, last error | — | The user's computer | E02–E08 |
-| **Message catalog** | Every user-facing text, in English and Spanish | — | The repository (`locales/es.json`) | All |
+| **Message catalog** | Every user-facing text, in English and Spanish | — | The repository: `airos_tui/locales/es.json`, and the Rust's copy in `airos-tui-catalog` | All |
 | **Simulator** | The fake airOS 8 and airOS 6 antenna the tests run against, shipped as `airos-tui-simulator` | — | The repository | All |
 | **Unit** | A piece of the Python version ported with rust-anything: its recording, its Rust port and its gate | recorded, ported, gated | The repository (`rust/`) | All |
 
@@ -275,10 +275,10 @@ Saved for this epic:
 | ID | Decision or question | Who settles it | Needed by |
 |---|---|---|---|
 | **OQ-1 — A key result below Passable** | Whether 3.0.0 is held when a key result of O1 is below Passable | The maintainer | The 3.0.0 release (E09) |
-| **OQ-2 — The interface library** | Which terminal interface library replaces `dialog` (ratatui or another) | The architect | Before E03 |
+| **OQ-2 — The interface library** | Which terminal interface library replaces `dialog` (ratatui or another). **Settled:** ratatui on crossterm (the spine's AD-15) | The architect | Before E03 |
 | **OQ-3 — The screens' design** | How the new screens look and fit a small terminal: cutting long texts, showing a text whole, the Linux console's fonts | The UX designer | Before E03 |
-| **OQ-4 — How the units are cut** | rust-anything's [decisions D1 to D3](../research/rust-anything-analyze.md#decisions-for-the-user): D1, the app's shape (it reads a TUI as a server); D2, whether error texts must match byte for byte; D3, porting the tangled `airos_tui/`, `device/` and `screens/` as one piece. Also moving `__version__` to `core/`, so `device/` and `screens/` become separate units, and the rule for dict and set order, string offsets and regexes | The architect | Before E01 |
-| **OQ-5 — The HTTPS stack** | Which TLS library, now that airOS 6 over HTTPS is out; the active scan of E02 already asks airOS 8 webs over HTTPS | The architect | Before E02 |
+| **OQ-4 — How the units are cut** | rust-anything's [decisions D1 to D3](../research/rust-anything-analyze.md#decisions-for-the-user): D1, the app's shape (it reads a TUI as a server); D2, whether error texts must match byte for byte; D3, porting the tangled `airos_tui/`, `device/` and `screens/` as one piece. Also moving `__version__` to `core/`, so `device/` and `screens/` become separate units, and the rule for dict and set order, string offsets and regexes. **Settled:** the spine's AD-1 to AD-9 | The architect | Before E01 |
+| **OQ-5 — The HTTPS stack** | Which TLS library, now that airOS 6 over HTTPS is out; the active scan of E02 already asks airOS 8 webs over HTTPS. **Settled:** rustls with ring (the spine's AD-13 and AD-14) | The architect | Before E02 |
 | **OQ-6 — An airOS 6 that only answers over HTTPS** | What the Rust version says and offers when it meets one, and when a change it applies would leave an airOS 6 answering only over HTTPS | E03, then E04 | Before E03 |
 | **OQ-7 — `emu6` over HTTP** | Can `emu6` serve the real airOS 6.3.26 web over plain HTTP, to test the Rust version? | E03 | E03 |
 

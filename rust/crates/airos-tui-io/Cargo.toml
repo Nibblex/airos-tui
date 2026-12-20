@@ -1,7 +1,7 @@
 [package]
 name = "airos-tui-io"
 version = "0.0.0"
-description = "What airos-tui reads and writes outside itself: its Data folder, its debug log, its errors and its clock (E02: AD-38 to AD-44)"
+description = "What airos-tui reads and writes outside itself: an antenna's web over HTTP and TLS, both searches, its Data folder, its debug log, its errors and its clock (E02: AD-38 to AD-44)"
 publish = false
 edition.workspace = true
 rust-version.workspace = true

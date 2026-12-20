@@ -75,3 +75,5 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Open question: Pending changes and Test mode in flows (Contract index). Owner: E04's `arch-epic`; before the first flow.
 - Open question: OQ-6, its second half — what the program does when a change it applies would leave an airOS 6 answering only over HTTPS. Owner: E04's `arch-epic`.
 - Open question: The apply review warns that the radio turns off through `radio_on` of `device-radio`, which the spine ports in E05 (the Source conflict in the initiative's Notes). Owner: the maintainer; before the first flow.
+- From E02: the body of an upload (`_multipart`, `airos_tui/device/client.py`) is not ported. The write on airOS 6 is its first user, as it uploads the whole configuration; E08 uploads backups and firmware with it.
+- From E02: C12, the comparison of the journals, leaves to this epic's design what the program dates. On airOS 8 the write puts the time in its body (`system.cfg.editor.webui`, inside `cfgData`), so two journals of one write differ each second, in `form` and in `body_sha256`. The name of a backup has its time too.
