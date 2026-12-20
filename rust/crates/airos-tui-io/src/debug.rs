@@ -151,7 +151,12 @@ fn write(log: &mut Option<Open>, text: &str) {
     }
 }
 
-/// An exchange as the file shows it.
+/// `_CONTROLS`: each control character but the tab.
+fn is_control(c: char) -> bool {
+    c.is_control() && c != '\t'
+}
+
+/// An exchange as the file shows it: each control character of a line, a space.
 fn entry(exchange: &Exchange<'_>) -> String {
     let Exchange {
         method,
@@ -178,6 +183,9 @@ fn entry(exchange: &Exchange<'_>) -> String {
         let came = headers.iter().find(|(k, _)| is_type(k));
         show(&mut lines, "  < ", headers, data, came);
     }
+    let lines: Vec<String> = (lines.iter())
+        .map(|line| line.replace(is_control, " "))
+        .collect();
     lines.join("\n") + "\n\n"
 }
 

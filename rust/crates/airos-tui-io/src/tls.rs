@@ -3,7 +3,7 @@
 //! check it with; Ubiquiti's servers are asked with a TLS that does check theirs (E08).
 
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::{Ipv4Addr, TcpStream};
+use std::net::Ipv4Addr;
 use std::sync::{Arc, LazyLock};
 
 use rustls::client::Resumption;
@@ -14,15 +14,21 @@ use rustls::{
 };
 
 use crate::failure::{Failure, Source, rustls_error};
+use crate::wire::Wire;
 
 /// A connection over TLS. It ends where its bytes end, also with no `close_notify`, which the webs
 /// of many devices do not send: whoever reads it tells whether something is missing, as with
 /// Python's `suppress_ragged_eofs`.
-pub struct Stream<'a>(StreamOwned<ClientConnection, &'a TcpStream>);
+pub struct Stream<'a>(StreamOwned<ClientConnection, Wire<'a>>);
 
 impl Read for Stream<'_> {
+    /// It has the time of one read for a whole record, as in Python's `ssl`, however that comes.
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        match self.0.read(buffer) {
+        let wire = self.0.sock;
+        self.0.sock = wire.for_one_step();
+        let read = self.0.read(buffer);
+        self.0.sock = wire;
+        match read {
             Err(error) if error.kind() == ErrorKind::UnexpectedEof => Ok(0),
             read => read,
         }
@@ -45,9 +51,10 @@ impl Write for Stream<'_> {
     }
 }
 
-/// Makes the handshake over `stream`, whose timeouts are set. `name` is the host in ASCII: it goes
-/// in the SNI, unless it is an address or rustls takes it for no name (`127.1`, `a-`).
-pub fn open<'a>(stream: &'a TcpStream, name: &str) -> Result<Stream<'a>, Failure> {
+/// Makes the handshake over `wire`, all of it in the time of one read, as Python's `ssl` does.
+/// `name` is the host in ASCII: it goes in the SNI, unless it is an address or rustls takes it for no
+/// name (`127.1`, `a-`).
+pub fn open<'a>(wire: Wire<'a>, name: &str) -> Result<Stream<'a>, Failure> {
     let config = CONFIG
         .as_ref()
         .map_err(|error| Failure::from_tls(error, false))?;
@@ -55,9 +62,9 @@ pub fn open<'a>(stream: &'a TcpStream, name: &str) -> Result<Stream<'a>, Failure
     let name = ServerName::try_from(name.to_owned()).unwrap_or(Ipv4Addr::UNSPECIFIED.into());
     let mut connection = ClientConnection::new(Arc::clone(config), name)
         .map_err(|error| Failure::from_tls(&error, false))?;
-    let mut wire = stream;
+    let mut handshake = wire.for_one_step();
     while connection.is_handshaking() {
-        match connection.complete_io(&mut wire) {
+        match connection.complete_io(&mut handshake) {
             Ok(_) => {}
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
             // (it closed in the middle: an `SSLError` in the Python too)
@@ -72,7 +79,7 @@ pub fn open<'a>(stream: &'a TcpStream, name: &str) -> Result<Stream<'a>, Failure
             }
         }
     }
-    Ok(Stream(StreamOwned::new(connection, stream)))
+    Ok(Stream(StreamOwned::new(connection, wire)))
 }
 
 /// Made once, and with no session to resume: a Python context keeps none either.

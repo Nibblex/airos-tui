@@ -523,6 +523,7 @@
  "The device answers again.": "El equipo volvió a responder.",
  "No answer may be because:\n  · the antenna has discovery turned off (in its web: Services → Discovery);\n  · it is on another network behind a router: search for it by its IP or by that network's range (for example 10.3.0.0/24);\n  · a firewall on your PC blocks UDP 10001.": "Sin respuesta puede ser porque:\n  · la antena tiene apagado el descubrimiento (en su web: Services → Discovery);\n  · está en otra red detrás de un router: búscala por su IP o por el rango de esa red (por ejemplo 10.3.0.0/24);\n  · un firewall de tu PC bloquea UDP 10001.",
  "The active search ({active}) also finds antennas with discovery off: it asks each address for its web, without a user or password.": "La búsqueda activa ({active}) encuentra también las antenas con el descubrimiento apagado: pregunta a cada dirección por su web, sin usuario ni contraseña.",
+ "This computer has no IPv4 address, so it cannot search a network: connect it to one and give it an address (by DHCP or by hand).": "Este PC no tiene ninguna dirección IPv4, así que no puede buscar en ninguna red: conéctalo a una y dale una dirección (por DHCP o a mano).",
  "your networks": "tus redes",
  "\"{target}\" is not an IP or a name that can be resolved.": "«{target}» no es una IP ni un nombre que se pueda resolver.",
  "Looking for Ubiquiti antennas on {where} (about {seconds} s)…": "Buscando antenas Ubiquiti en {where} (unos {seconds} s)…",

@@ -199,6 +199,7 @@ pub fn get<'a>(at: SocketAddr, host: &'a str, path: &'a str) -> Request<'a> {
         body: None,
         connect_timeout: PATIENT,
         read_timeout: PATIENT,
+        answer_timeout: None,
         body_limit: None,
         stream: None,
     }
@@ -269,6 +270,30 @@ impl Web {
         let mut got = self.got.lock().map_err(told("the web"))?;
         Ok(std::mem::take(&mut got))
     }
+}
+
+/// A web that gives each connection, once it has asked, these pieces, one `every` so long: without an
+/// end, it never ends its answer. Each connection has a thread of its own.
+pub fn little_by_little<P>(at: &str, every: Duration, pieces: P) -> R<SocketAddr>
+where
+    P: Iterator<Item = Vec<u8>> + Clone + Send + 'static,
+{
+    let listener = TcpListener::bind(at).map_err(told(at))?;
+    let at = listener.local_addr().map_err(told(at))?;
+    std::thread::spawn(move || {
+        for mut client in listener.incoming().flatten() {
+            let pieces = pieces.clone();
+            std::thread::spawn(move || -> std::io::Result<()> {
+                read_request(&mut client)?;
+                for piece in pieces {
+                    client.write_all(&piece)?;
+                    std::thread::sleep(every);
+                }
+                Ok(())
+            });
+        }
+    });
+    Ok(at)
 }
 
 /// The bytes of one request, with its body; of anything else, what came first.

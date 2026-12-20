@@ -14,7 +14,7 @@ use airos_tui_core_i18n::port::catalog::{Arg, n_, tr};
 use airos_tui_device_discovery::port::airos_only;
 use airos_tui_device_discovery::port::device::{Device, merge_active, merge_neighbors};
 use airos_tui_device_discovery::port::plans::{
-    BROADCAST, Interface, discovery_host, scan_addresses, scan_ranges, target_problem,
+    BROADCAST, Interface, discovery_host, on_loopback, scan_addresses, scan_ranges, target_problem,
 };
 use airos_tui_device_discovery::port::texts::{discovery_json, discovery_table};
 use airos_tui_device_limits::port::limits::fmt_g;
@@ -22,7 +22,7 @@ use airos_tui_io::active::{self, OldTls};
 use airos_tui_io::clock::{Stop, SystemClock};
 use airos_tui_io::error::{Error, strerror};
 use airos_tui_io::found::Found;
-use airos_tui_io::interfaces::local_ipv4;
+use airos_tui_io::interfaces::read_ipv4;
 use airos_tui_io::neighbors::{NEIGHBOR_LISTEN, listen_neighbors, neighbor_sockets};
 use airos_tui_io::resolver::resolve;
 use serde_json::Value;
@@ -45,6 +45,11 @@ const NOBODY_HINT: &str = n_(concat!(
 const ACTIVE_HINT: &str = n_(concat!(
     "The active search ({active}) also finds antennas with discovery off: it asks ",
     "each address for its web, without a user or password."
+));
+/// `NO_IPV4`: said instead of both when this computer has no IPv4 address, before it searches.
+const NO_IPV4: &str = n_(concat!(
+    "This computer has no IPv4 address, so it cannot search a network: connect it to one ",
+    "and give it an address (by DHCP or by hand)."
 ));
 /// How long the searches have to end by themselves once they are stopped. With `STEP`, it is under
 /// the half second in which the list is shown (C11).
@@ -71,6 +76,18 @@ struct Ears {
     seconds: f64,
 }
 
+/// How it searched, which says what goes with its list.
+struct How<'a> {
+    place: &'a str,
+    json: bool,
+    /// Actively too.
+    active: bool,
+    /// It listened for CDP and LLDP.
+    listens: bool,
+    /// With no IPv4 address, which it said before searching.
+    alone: bool,
+}
+
 /// What each search has found, as it finds it.
 #[derive(Default)]
 struct Results {
@@ -89,7 +106,8 @@ where
     let given = options.target.as_deref().unwrap_or(BROADCAST);
     // (`IP:port` or a URL: its host)
     let target = discovery_host(given).unwrap_or_else(|| py_strip(given).to_owned());
-    let ifaces = local_ipv4();
+    let read = read_ipv4();
+    let ifaces = read.clone().unwrap_or_default();
     let plan = match checked(&target, &ifaces, options.active_scan) {
         Ok(plan) => plan,
         Err(status) => return status,
@@ -99,6 +117,10 @@ where
     if let Err(error) = stop_at_ctrl_c(&stop) {
         return failed(&Error::from_io(&error));
     }
+    let alone = no_address_for(&target, read.as_deref());
+    if alone {
+        say(&tr(NO_IPV4, &[]));
+    }
     let everywhere = target == BROADCAST;
     let ears = open_ears(options.listen, everywhere);
     let place = if everywhere {
@@ -107,10 +129,17 @@ where
         target.clone()
     };
     if !options.json {
-        announce(options, &place, plan.as_ref(), ears.as_ref());
+        let asks = |plan: &&Plan| !alone || !plan.addresses.is_empty();
+        announce(options, &place, plan.as_ref().filter(asks), ears.as_ref());
     }
 
-    let (active, listens) = (plan.is_some(), ears.is_some());
+    let how = How {
+        place: &place,
+        json: options.json,
+        active: plan.is_some(),
+        listens: ears.is_some(),
+        alone,
+    };
     let results = Results::default();
     let (seconds, into, flag) = (options.timeout, results.found.clone(), stop.clone());
     let asking = move || ask(seconds, &target, &into, &flag);
@@ -133,7 +162,14 @@ where
     for note in notes {
         say(&note);
     }
-    listed(&results, options.json, &place, active, listens)
+    listed(&results, &how)
+}
+
+/// `no_address_for`: whether this computer cannot search `target` because it has no IPv4 address
+/// other than loopback's, with which it does search loopback. `read` is what `read_ipv4` gave: one
+/// whose addresses cannot be read may have some.
+fn no_address_for(target: &str, read: Option<&[Interface]>) -> bool {
+    read.is_some_and(<[_]>::is_empty) && !on_loopback(target, resolve)
 }
 
 /// What the active search asks, if there is one, once the target is one that can be searched.
@@ -257,18 +293,17 @@ fn listening(ears: Ears, heard: &Found, stop: &Stop) -> Search {
 }
 
 /// Joins what the searches have found and shows it, with the addresses whose TLS is too old; the
-/// exit code. `active`: it searched actively too. `listens`: it listened for CDP and LLDP.
-fn listed(results: &Results, json: bool, place: &str, active: bool, listens: bool) -> u8 {
+/// exit code.
+fn listed(results: &Results, how: &How<'_>) -> u8 {
     let heard = results.heard.devices();
     // (before the webs: an address leaves it once its antenna is among them)
     let old_tls = results.old_tls.addresses();
-    let webs = active.then(|| results.webs.by_address());
+    let webs = how.active.then(|| results.webs.by_address());
     let found = match antennas(&results.found.by_address(), &heard, webs.as_deref()) {
         Ok(found) => found,
         Err(error) => return failed(&Error::from_unit(&error)),
     };
-    let silent = listens && heard.is_empty();
-    let status = show(&found, json, place, active, silent);
+    let status = show(&found, how, how.listens && heard.is_empty());
     let webs = webs.unwrap_or_default();
     note_old_tls(old_tls, found.iter().chain(&webs));
     status
@@ -371,10 +406,10 @@ fn antennas(
     Ok(antennas.into_iter().filter_map(device).collect())
 }
 
-/// The list on standard output, and what goes with it on standard error; the exit code. `active`: it
-/// searched actively too. `silent`: it listened, and nobody announced itself.
-fn show(found: &[Device], json: bool, place: &str, active: bool, silent: bool) -> u8 {
-    let list = if json {
+/// The list on standard output, and what goes with it on standard error; the exit code. `silent`: it
+/// listened, and nobody announced itself.
+fn show(found: &[Device], how: &How<'_>, silent: bool) -> u8 {
+    let list = if how.json {
         let list: Result<Vec<Value>, String> = found.iter().map(discovery_json).collect();
         list.and_then(|list| serde_json::to_string_pretty(&list).map_err(|e| e.to_string()))
             .map(Some)
@@ -394,7 +429,7 @@ fn show(found: &[Device], json: bool, place: &str, active: bool, silent: bool) -
         say(&tr("The list could not be written: {error}", &values));
         return 1;
     }
-    if json {
+    if how.json {
         return u8::from(found.is_empty());
     }
     if !found.is_empty() {
@@ -402,12 +437,14 @@ fn show(found: &[Device], json: bool, place: &str, active: bool, silent: bool) -
         say(&format!("\n{}", tr("{count} device(s).", &count)));
         return 0;
     }
-    let place = [("where", Arg::Str(place))];
+    let place = [("where", Arg::Str(how.place))];
     say(&tr("No airOS antenna answered on {where}.", &place));
-    say(&tr(NOBODY_HINT, &[]));
-    if !active {
-        let option = [("active", Arg::Str("--active-scan"))];
-        say(&tr(ACTIVE_HINT, &option));
+    if !how.alone {
+        say(&tr(NOBODY_HINT, &[]));
+        if !how.active {
+            let option = [("active", Arg::Str("--active-scan"))];
+            say(&tr(ACTIVE_HINT, &option));
+        }
     }
     if silent {
         say(&tr("No CDP or LLDP announcement was heard either.", &[]));

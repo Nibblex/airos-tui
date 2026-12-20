@@ -174,6 +174,7 @@ An address with an `absent` or a `''` is asked once more in the second round; th
 | `cargo test` of `airos-tui-io` | The transport, `AirOS`, TLS's failures, the stop flag, file modes | Locally and in CI |
 | `tests/compare_journals.py` (AD-43) | The requests and datagrams of `--discover` (INV-1) | Locally and in CI |
 | `tests/test_neighbors_netns.py` with the Rust program | CDP, LLDP and the broadcast, with no traffic on the host's networks (INV-3) | Locally and in CI |
+| `tests/test_networks_netns.py` with the Rust program | C15's networks, with several addresses on an interface; no IPv4 address; webs that never end their answer | Locally and in CI |
 | `bench.py --only start,size` on the released binary | Start and Size | The uConsole, at the release |
 
 **Build order** (sequencing only; `bmad-build` plans the tasks):
@@ -303,7 +304,7 @@ Local decisions go on from E01's AD-32. Each was checked against the Passable an
 - **Prevents:** parsing or merging written again beside the sockets, and a search that Ctrl+C cannot stop.
 - **Rule:** `device-discovery` holds what has no I/O: parsing, plans, merging, the list and its JSON. `airos-tui-io::discovery` opens the sockets and calls it. C15 lists the functions between both.
 - **Rule:** A Python function that mixes both stays in the unit, and takes its I/O as a parameter: a resolver, the interfaces, the text of the ARP table.
-- **Rule:** The interfaces come from nix's `getifaddrs`: the first IPv4 of each interface, in index order, leaving out 127.* addresses.
+- **Rule:** The interfaces come from nix's `getifaddrs`: every IPv4 address of each interface, by interface in index order and then in the kernel's, leaving out 127.* addresses. An address is of the interface that its label names, up to its `:`. No address at all, which the program says, is told apart from addresses that cannot be read.
 - **Rule:** The port's states are the Python's five and `tls` (AD-39), as the flowchart of [a port](#component-and-state-flows) has them. A redirect to its own HTTPS is followed once: IF that fails with neither a timeout nor an unsupported TLS, THEN the port is another web.
 - **Rule:** One stop flag ends a search. signal-hook sets it at the first Ctrl+C; the second one ends the program with status 130.
 - **Rule:** Each worker puts what it finds in a shared list as it finds it. With the flag set, the main thread stops waiting within 0.5 s and shows that list.

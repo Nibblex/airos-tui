@@ -27,13 +27,13 @@
 # doing. It is red too when the Rust one panics, when a page of either version gives no 200 in the
 # whole run, or when no device of one gives back a configuration it was sent. Then it sees that
 # comparison fail, with another password in the Rust one. And it runs the Rust `airos-tui` in network
-# namespaces: the namespace suite with it (AIROS_TUI_BIN), and tests/compare_programs.py, which
+# namespaces: both namespace suites with it (AIROS_TUI_BIN), and tests/compare_programs.py, which
 # compares what both programs print for the same searches and is then seen to fail too.
 # tests/compare_journals.py compares what both send: every request, with its
 # headers in order, and every datagram (E02's AD-43). Last, tests/compare_random.py compares all of it
 # (exit codes, outputs, debug.log and what is sent) on random webs, over HTTP and HTTPS, datagrams and
 # command lines, the same at every push; it is red too when its searches list no antenna. The suites
-# see those two fail (tests/test_compare_journals.py, tests/test_compare_random.py). The four refuse a
+# see those two fail (tests/test_compare_journals.py, tests/test_compare_random.py). The five refuse a
 # binary that is older than its sources.
 #
 # The actions are pinned to their commits (their version, beside them).
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - name: Allow unprivileged user namespaces (test_neighbors_netns and the test_compare_* ones run in them)
+      - name: Allow unprivileged user namespaces (the test_*_netns and test_compare_* suites run in them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run the suites
         env:
@@ -97,7 +97,7 @@ jobs:
         run: cargo build -p airos-tui --bin airos-tui-simulator --locked
       - name: Install tmux and dialog (the e2e scenarios)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tmux dialog
-      - name: Allow unprivileged user namespaces (test_neighbors_netns and the test_compare_* ones run in them)
+      - name: Allow unprivileged user namespaces (the test_*_netns and test_compare_* suites run in them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run the suites and the e2e scenarios
         env:
@@ -237,6 +237,11 @@ jobs:
           AIROS_TUI_BIN: rust/target/debug/airos-tui
           AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
         run: python -u tests/test_neighbors_netns.py
+      - name: The suite of this computer's networks with the Rust program (E02-REQ-87.1)
+        env:
+          AIROS_TUI_BIN: rust/target/debug/airos-tui
+          AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
+        run: python -u tests/test_networks_netns.py
       - name: Both programs print the same for the same search
         run: python -u tests/compare_programs.py
       - name: The comparison fails when the Rust program asks nobody

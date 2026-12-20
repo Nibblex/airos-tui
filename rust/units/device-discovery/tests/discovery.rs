@@ -2,8 +2,8 @@
 //! `python3 -I` (AD-37): `target_problem` and `scan_ranges` with `getaddrinfo` replaced on both
 //! sides, so no name goes to the network (INV-3); `read_arp` on tables of bytes; `_airos6_mac` on a
 //! web's headers; what takes or gives an `IPv4Network` (`target_range`, `_local_for`, `query_plan`,
-//! `_in_range`, `scan_addresses`); and what the recording holds. Every MAC, name and address is
-//! made up (INV-4).
+//! `_in_range`, `scan_addresses`); `_once_per_network`, and `_on_loopback` with the same resolver;
+//! and what the recording holds. Every MAC, name and address is made up (INV-4).
 
 use std::net::Ipv4Addr;
 
@@ -45,7 +45,7 @@ fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
     let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
     assert!(!text.contains(r#""$object""#), "an object, not a dict");
     let (mut cut, mut whole, mut oversized, mut sets, mut empty) = (0, 0, 0, 0, [0, 0]);
-    let mut webs = 0;
+    let mut webs = [0, 0];
     for line in text.lines() {
         let case: Value = serde_json::from_str(line).expect(line);
         for (i, name) in ["parse_discovery", "parse_neighbor_frame"]
@@ -68,7 +68,9 @@ fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
         }
         if case["fn"] == "_active_entry" {
             let model = case["args"][2]["model"].as_str().unwrap_or_default();
-            webs += usize::from(model.contains(char::is_control));
+            for (count, odd) in webs.iter_mut().zip(['\u{1b}', '\u{202e}']) {
+                *count += usize::from(model.contains(odd));
+            }
         }
         let mut found = Vec::new();
         devices(&case, &mut found);
@@ -87,21 +89,54 @@ fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
     );
     assert!(sets > 5000, "{sets} devices");
     assert!(empty.iter().all(|&n| n > 0), "{empty:?} empty");
-    assert!(webs > 0, "no web's model has a control character");
+    assert!(
+        webs.iter().all(|&n| n > 0),
+        "{webs:?} webs' models with a control character and with one of no width"
+    );
 }
 
-/// Each character that a terminal obeys is a space in what a device announces, as in the Python:
-/// every one of C0, DEL and C1, and no other.
+/// What the Python makes a space in what a device announces, by the number of its first and last
+/// character: C0, DEL and C1, and the characters with no width of their own.
+const SPACES: [(u32, u32); 11] = [
+    (0, 0x1f),
+    (0x7f, 0x9f),
+    (0xad, 0xad),
+    (0x61c, 0x61c),
+    (0x180e, 0x180e),
+    (0x200b, 0x200f),
+    (0x2028, 0x202e),
+    (0x2060, 0x206f),
+    (0xfeff, 0xfeff),
+    (0xfff9, 0xfffb),
+    (0xe0000, 0xe007f),
+];
+
+/// Each character of those sets is a space in what a device announces, and no other is.
 #[test]
 fn control_characters_are_spaces() {
-    let all: Vec<char> = (0..0x300).filter_map(char::from_u32).collect();
-    for c in all {
-        let control = matches!(c, '\0'..='\x1f' | '\x7f'..='\u{9f}');
+    for c in '\0'..=char::MAX {
+        let number = u32::from(c);
+        let control = (SPACES.iter()).any(|(first, last)| (*first..=*last).contains(&number));
         let expected = if control { ' ' } else { c };
         let (said, shown) = (format!("a{c}b"), format!("a{expected}b"));
-        assert_eq!(packets::plain(&said), shown, "U+{:04X}", u32::from(c));
+        assert_eq!(packets::plain(&said), shown, "U+{number:04X}");
     }
     assert_eq!(packets::plain("\u{1b}[2J one\r\ntwo\0\n"), "[2J one  two");
+    assert_eq!(packets::plain("\u{feff}\u{202e}evil\u{202c}"), "evil");
+}
+
+/// `SPACES` are the characters that the Python's `_plain` makes a space.
+#[test]
+fn the_characters_that_are_spaces_are_the_pythons() {
+    let script = r#"
+from airos_tui.device.discovery import _plain
+for _ in lines():
+    say([n for n in range(0x110000) if _plain(f"a{chr(n)}b") != f"a{chr(n)}b" or n == 32])
+"#;
+    let spaces = SPACES.iter().flat_map(|&(first, last)| first..=last);
+    let mut spaces: Vec<u32> = spaces.chain([0x20]).collect();
+    spaces.sort_unstable();
+    assert_eq!(python(script, &[json!(null)]), [json!(spaces)]);
 }
 
 /// E02-REQ-13.1, as the Python reads them (`discovery.py`): a v1 answer cut inside a field keeps
@@ -151,16 +186,23 @@ fn bad_packets_give_what_came_before() {
     }
 }
 
-/// The interfaces the live tests draw from: a /16, a /25, a /30 and a /24, a /31 and a /32 (which
-/// are not searched), two of one network, one too big to sweep, and one that is no network.
-const INTERFACES: [(i64, &str, &str, &str); 10] = [
+/// The addresses the live tests draw from: a /16, a /25, a /30 and a /24, a /31 and a /32 (which
+/// are not searched), two interfaces on one network, one too big to sweep, and one that is no
+/// network. Some interfaces have more: two in a network inside their first one's, one in the same
+/// network as the first one, and two that make no network.
+const INTERFACES: [(i64, &str, &str, &str); 15] = [
     (2, "eth0", "10.3.0.9", "255.255.0.0"),
+    (2, "eth0", "10.3.0.11", "255.255.255.0"),
+    (2, "eth0", "10.3.0.12", "255.255.255.0"),
     (3, "wlan1", "192.168.1.100", "255.255.255.128"),
+    (3, "wlan1", "192.168.1.101", "255.255.255.128"),
     (4, "br0", "192.0.2.6", "255.255.255.252"),
     (5, "eth0.10", "172.16.5.1", "255.255.255.254"),
     (6, "ppp0", "10.9.9.9", "255.255.255.255"),
     (7, "tun0", "10.3.0.10", "16"),
     (8, "x", "x", "255.0.0.0"),
+    (8, "x", "x", "255.255.0.0"),
+    (8, "x", "y", "255.0.0.0"),
     (9, "big", "10.200.0.1", "255.0.0.0"),
     (10, "eth1", "192.168.2.50", "255.255.255.0"),
     (11, "eth2", "10.4.0.1", "0.0.3.255"),
@@ -184,10 +226,11 @@ fn as_list(i: &Interface) -> Value {
 }
 
 /// The names that both resolvers know.
-const NAMES: [(&str, &str); 3] = [
+const NAMES: [(&str, &str); 4] = [
     ("antena-1.example", "192.0.2.10"),
     ("torre-sur.example", "10.3.0.77"),
     ("own.example", "10.3.0.9"),
+    ("own-loopback.example", "127.0.1.1"),
 ];
 
 /// `getaddrinfo` in place of the system's, for the Python: an address as it is, a name of `NAMES`,
@@ -322,6 +365,75 @@ for case in lines():
     );
 }
 
+/// E02-REQ-82, E02-REQ-83: `_once_per_network` on any of those addresses, in any order, and
+/// `_on_loopback` on targets inside 127.0.0.0/8, outside, around it and that do not resolve.
+#[test]
+fn networks_once_and_loopback_are_pythons() {
+    let script = format!(
+        "{}{}",
+        resolver(),
+        r#"
+from airos_tui.device import discovery
+for case in lines():
+    if isinstance(case, str):
+        say(discovery._on_loopback(case))
+    else:
+        say(discovery._once_per_network([tuple(i) for i in case]))
+"#
+    );
+    let mut rng = Rng(0x0ce1_4e70);
+    let lists: Vec<Vec<Interface>> = (0..300)
+        .map(|_| {
+            let mut some = some_interfaces(&mut rng);
+            some.extend(some_interfaces(&mut rng));
+            some
+        })
+        .collect();
+    let long = format!("{}.example", "x".repeat(64));
+    // (each with whether it is)
+    let targets = [
+        ("127.0.0.1", true),
+        ("127.255.255.255", true),
+        ("own-loopback.example", true),
+        ("127.0.0.0/8", true),
+        ("127.3.0.0/30", true),
+        ("127.0.0.9 / 255.255.255.0", true),
+        ("127.0.0.1/32", true),
+        ("126.255.255.255", false),
+        ("128.0.0.0", false),
+        ("126.0.0.0/7", false),
+        ("0.0.0.0/0", false),
+        ("128.0.0.0/8", false),
+        ("10.3.0.0/24", false),
+        (BROADCAST, false),
+        ("antena-1.example", false),
+        ("nowhere.example", false),
+        ("bad\0name", false),
+        ("127.0.0.0/33", false),
+        ("::1", false),
+        ("", false),
+        (&long, false),
+    ];
+    let mut inputs: Vec<Value> = (lists.iter())
+        .map(|list| list.iter().map(as_list).collect())
+        .collect();
+    inputs.extend(targets.map(|(target, _)| json!(target)));
+    let answers = python(&script, &inputs);
+    let (once, loopback) = answers.split_at(lists.len());
+    let mut left_out = 0;
+    for (list, answer) in lists.iter().zip(once) {
+        let ours = plans::once_per_network(list);
+        left_out += list.len() - ours.len();
+        let ours: Vec<Value> = ours.iter().map(as_list).collect();
+        assert_eq!(json!(ours), *answer, "{list:?}");
+    }
+    assert!(left_out > 300, "{left_out} left out");
+    for ((target, expected), answer) in targets.into_iter().zip(loopback) {
+        assert_eq!(plans::on_loopback(target, resolve), expected, "{target:?}");
+        assert_eq!(json!(expected), *answer, "{target:?}");
+    }
+}
+
 /// E02-REQ-15.1: `target_range`, `_local_for`, `query_plan`, `_in_range` and `scan_addresses` on
 /// ranges inside, equal to and outside this computer's networks, past 1,024 addresses, a /31 and a
 /// /32, with this computer's own addresses among them.
@@ -388,7 +500,7 @@ for case in lines():
     let mut rng = Rng(0x00e7_4a1d);
     let mut cases = Vec::new();
     for target in targets {
-        for _ in 0..8 {
+        for _ in 0..32 {
             let infos: Vec<Value> = (0..4)
                 .map(|_| {
                     let addrs: Vec<&str> =
@@ -405,9 +517,12 @@ for case in lines():
             json!({"target": target, "ifaces": ifaces, "infos": infos})
         })
         .collect();
-    let (mut local, mut inside) = (0, 0);
+    let (mut local, mut inside, mut narrowed) = (0, 0, 0);
     for ((target, ifaces, infos), answer) in cases.iter().zip(python(script, &inputs)) {
         let plan = plans::query_plan(target, ifaces).map(|(dests, per_iface, within)| {
+            // (an interface in the range itself is not asked from its address in a wider one)
+            let all = plans::target_range(target).map(|net| plans::local_for(&net, ifaces));
+            narrowed += usize::from(all.is_some_and(|all| all.len() > per_iface.len()));
             let per_iface: Vec<Value> = per_iface.iter().map(as_list).collect();
             json!([dests, per_iface, within.map(|net| net.to_string())])
         });
@@ -426,7 +541,10 @@ for case in lines():
         };
         assert_eq!(rust, answer, "{target:?} {ifaces:?} {infos:?}");
     }
-    assert!(local > 20 && inside > 50, "{local} local, {inside} inside");
+    assert!(
+        local > 20 && inside > 50 && narrowed > 3,
+        "{local} local, {inside} inside, {narrowed} narrowed"
+    );
 }
 
 /// An ARP table of `/proc/net/arp`, or almost one: complete and incomplete entries, MACs of zeros

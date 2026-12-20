@@ -110,6 +110,10 @@ jobs:
         env:
           AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
         run: python -u tests/test_neighbors_netns.py
+      - name: The suite of this computer's networks with the Rust program
+        env:
+          AIROS_TEST_WORK: ${{ runner.temp }}/airos-tui-tests
+        run: python -u tests/test_networks_netns.py
       - name: The interfaces are the Python's, also with labels
         working-directory: rust
         env:

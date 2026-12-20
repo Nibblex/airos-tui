@@ -27,7 +27,8 @@ NAME, PROGRAM = "airos-tui-simulator", "airos-tui"
 # What runs PROGRAM: these comparisons, each with one of its cases, also run the Rust simulator
 COMPARISONS = {"compare_programs.py": "by its web: airOS 8, --active-scan --json",
                "compare_journals.py": "airOS 8, over HTTP at the usual ports"}
-PROGRAM_CHECKS = ("test_neighbors_netns.py", "compare_random.py", *COMPARISONS)
+PROGRAM_SUITES = ("test_neighbors_netns.py", "test_networks_netns.py")
+PROGRAM_CHECKS = (*PROGRAM_SUITES, "compare_random.py", *COMPARISONS)
 MISSING = "skipped: missing qemu-arm-static"            # (as the QEMU suites say it)
 BUILT = "2026-01-02 03:04"                              # when the box's binaries were
 PYTHON = {"AIROS_SIM": "python"}
@@ -269,7 +270,7 @@ def old_program():
         for script in PROGRAM_CHECKS if name == PROGRAM else COMPARISONS:
             code, out = run(script, **named)
             check(f"{script}, {what}: it fails, says so and how to build it, and starts nothing",
-                  code == (1 if script == "test_neighbors_netns.py" else 2) and said in out
+                  code == (1 if script in PROGRAM_SUITES else 2) and said in out
                   and f"cargo build -p airos-tui --bin {name} --locked" in out
                   and not os.path.exists(ran), flat(code, out))
 

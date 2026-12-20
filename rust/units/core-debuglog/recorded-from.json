@@ -1,10 +1,10 @@
 {
   "unit": "airos_tui/core/debuglog.py",
   "files": 2,
-  "fingerprint": "d74a332d9bbc3ee2",
+  "fingerprint": "a8572546d279efd2",
   "file_sha256": {
     "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
-    "airos_tui/core/debuglog.py": "ba2c81b2f42b38d7ce0c66cf11d5f41b1c0e5fd50a6f033e50909060baddf8fb"
+    "airos_tui/core/debuglog.py": "95d8217dde9ec2bf723dd37625fdbdf84fe2a930af44e166988c1363d7ae0d8d"
   },
   "closure": 2,
   "loosened": {

@@ -9,7 +9,7 @@
     {
       "name": "hide_secrets",
       "file": "airos_tui/core/debuglog.py",
-      "line": 37,
+      "line": 38,
       "params": [
         {
           "name": "text",
@@ -27,7 +27,7 @@
     {
       "name": "_headers",
       "file": "airos_tui/core/debuglog.py",
-      "line": 54,
+      "line": 55,
       "params": [
         {
           "name": "items",
@@ -45,7 +45,7 @@
     {
       "name": "_body",
       "file": "airos_tui/core/debuglog.py",
-      "line": 72,
+      "line": 73,
       "params": [
         {
           "name": "data",
@@ -72,25 +72,25 @@
     {
       "name": "start_debug",
       "file": "airos_tui/core/debuglog.py",
-      "line": 93,
+      "line": 94,
       "reason": "uses state outside its arguments (`global`): a port would own a second copy"
     },
     {
       "name": "stop_debug",
       "file": "airos_tui/core/debuglog.py",
-      "line": 109,
+      "line": 110,
       "reason": "uses state outside its arguments (`global`): a port would own a second copy"
     },
     {
       "name": "debugging",
       "file": "airos_tui/core/debuglog.py",
-      "line": 117,
+      "line": 118,
       "reason": "only reads the module's global, which a port would own a second copy of"
     },
     {
       "name": "debug_request",
       "file": "airos_tui/core/debuglog.py",
-      "line": 147,
+      "line": 148,
       "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
     }
   ],

@@ -484,7 +484,7 @@ fn it_sends_what_the_python_sends() {
 /// The Python's times, workers and pace.
 const LIMITS: &str = "
 from airos_tui.device import discovery as d
-say([d.CONNECT_SECONDS, d.READ_SECONDS, d.ACTIVE_WORKERS, 1 / d.ACTIVE_RATE])
+say([d.CONNECT_SECONDS, d.READ_SECONDS, d.ANSWER_SECONDS, d.ACTIVE_WORKERS, 1 / d.ACTIVE_RATE])
 ";
 
 /// E02-REQ-73.
@@ -492,8 +492,9 @@ say([d.CONNECT_SECONDS, d.READ_SECONDS, d.ACTIVE_WORKERS, 1 / d.ACTIVE_RATE])
 fn its_limits_are_the_pythons() {
     let scratch = Scratch::new("active-limits").unwrap();
     let theirs = python(LIMITS, &scratch.path("python"), &[]).unwrap();
-    let (connect, read) = (active::CONNECT.as_secs_f64(), active::READ.as_secs_f64());
-    let ours = json!([connect, read, active::WORKERS, active::GAP]);
+    let times = [active::CONNECT, active::READ, active::ANSWER];
+    let [connect, read, answer] = times.map(|time| time.as_secs_f64());
+    let ours = json!([connect, read, answer, active::WORKERS, active::GAP]);
     assert_eq!(theirs, [ours]);
 }
 

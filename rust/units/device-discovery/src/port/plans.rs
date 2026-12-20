@@ -30,8 +30,8 @@ static RANGE: Pattern = Pattern::new(r"\A(?:[0-9.]+\s*/\s*[0-9.]+)\z");
 /// `_AIROS6_COOKIE`.
 static AIROS6_COOKIE: Pattern = Pattern::new(r"AIROS_([0-9A-Fa-f]{12})=");
 
-/// One of this computer's interfaces with IPv4, as `local_ipv4` gives it: its index, name, IP and
-/// netmask.
+/// An IPv4 address of one of this computer's interfaces, as `local_ipv4` gives it: the interface's
+/// index and name, its IP and its netmask. One with several addresses has an `Interface` for each.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Interface {
     pub index: i64,
@@ -144,10 +144,34 @@ pub fn target_range(target: &str) -> Option<Network> {
     Network::parse(&text)
 }
 
+/// `_on_loopback`: whether a target is in 127.0.0.0/8: a range whole, an IP, or a name by the address
+/// that `resolve` gives it (as in `target_problem`). One that does not resolve is not.
+pub fn on_loopback(
+    target: &str,
+    mut resolve: impl FnMut(&str) -> Result<Ipv4Addr, String>,
+) -> bool {
+    match target_range(target) {
+        Some(net) => net.first().is_loopback() && net.last().is_loopback(),
+        None => resolve(target).is_ok_and(|ip| ip.is_loopback()),
+    }
+}
+
 /// `_local_for`: the interfaces whose network holds the whole range.
 pub fn local_for(net: &Network, ifaces: &[Interface]) -> Vec<Interface> {
     let holds = |i: &&Interface| i.searched().is_some_and(|own| inside(net, &own));
     ifaces.iter().filter(holds).cloned().collect()
+}
+
+/// `_once_per_network`: of the addresses of an interface in the same network, only the first one.
+pub fn once_per_network(ifaces: &[Interface]) -> Vec<Interface> {
+    let mut seen = HashSet::new();
+    let first = ifaces.iter().filter(|&i| {
+        let net = i.network();
+        // (one that makes no network is by itself)
+        let alone = net.is_none().then_some(i.ip.as_str());
+        seen.insert((i.index, net, alone))
+    });
+    first.cloned().collect()
 }
 
 /// `probe_plan`: where the query goes and through which interfaces. The general broadcast through
@@ -171,17 +195,24 @@ pub fn probe_plan(target: &str, ifaces: &[Interface]) -> (String, Vec<Interface>
 pub type QueryPlan = (Vec<String>, Vec<Interface>, Option<Network>);
 
 /// `query_plan`: `probe_plan` for any target, ranges too. A range inside one of this computer's
-/// networks goes as that network's broadcast, through its interface (a part of it keeps the
-/// answers from that part); any other, address by address, `ValueError` past `MAX_SWEEP`.
+/// networks goes as that network's broadcast, through its interface, and not from its address in a
+/// wider network too (a part of it keeps the answers from that part); any other, address by address,
+/// `ValueError` past `MAX_SWEEP`.
 pub fn query_plan(target: &str, ifaces: &[Interface]) -> Result<QueryPlan, String> {
     let Some(net) = target_range(target) else {
         let (dest, per_iface) = probe_plan(target, ifaces);
         return Ok((vec![dest], per_iface, None));
     };
-    let mine = local_for(&net, ifaces);
+    let mut mine = local_for(&net, ifaces);
     if !mine.is_empty() {
-        let whole = mine.iter().any(|i| i.network() == Some(net));
-        return Ok((vec![BROADCAST.to_owned()], mine, (!whole).then_some(net)));
+        let is_whole = |i: &Interface| i.network() == Some(net);
+        // (the interfaces in it)
+        let whole: HashSet<i64> = (mine.iter().filter(|i| is_whole(i)))
+            .map(|i| i.index)
+            .collect();
+        mine.retain(|i| !whole.contains(&i.index) || is_whole(i));
+        let within = whole.is_empty().then_some(net);
+        return Ok((vec![BROADCAST.to_owned()], mine, within));
     }
     if net.size() > MAX_SWEEP {
         let size = net.size();

@@ -17,6 +17,7 @@ use airos_tui_core_i18n::port::repr::repr;
 
 use crate::address::{Zone, host_port, unless};
 use crate::error::{Transport, strerror};
+use crate::wire::Wire;
 use crate::{idna, tls};
 
 pub use crate::failure::{Failure, Source};
@@ -59,8 +60,12 @@ pub struct Request<'a> {
     pub headers: &'a [(String, String)],
     pub body: Option<&'a [u8]>,
     pub connect_timeout: Duration,
-    /// For each read and each write, not for the whole answer.
+    /// For each read and each write, not for the whole answer. Over TLS, a read is that of a whole
+    /// record, and the handshake counts as one.
     pub read_timeout: Duration,
+    /// For the whole exchange since its connection opened, if it has a limit: each read of a web that
+    /// sends its answer little by little is in time.
+    pub answer_timeout: Option<Duration>,
     /// The most bytes of the answer's body to read. With a limit, a body shorter than its
     /// `Content-Length` is given as it came.
     pub body_limit: Option<usize>,
@@ -138,14 +143,12 @@ pub fn request(request: Request<'_>) -> Result<Answer, Failure> {
             &opened
         }
     };
-    let set = stream
-        .set_read_timeout(Some(request.read_timeout))
-        .and_then(|()| stream.set_write_timeout(Some(request.read_timeout)));
-    set.map_err(|error| Failure::from_io(&error))?;
+    let wire = Wire::new(stream, request.read_timeout, request.answer_timeout);
+    let wire = wire.map_err(|error| Failure::from_io(&error))?;
     if request.tls {
-        exchange(tls::open(stream, &name)?, &head, &request)
+        exchange(tls::open(wire, &name)?, &head, &request)
     } else {
-        exchange(stream, &head, &request)
+        exchange(wire, &head, &request)
     }
 }
 

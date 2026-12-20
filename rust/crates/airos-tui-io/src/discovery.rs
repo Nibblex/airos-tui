@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use airos_tui_device_discovery::port::packets::parse_discovery;
 use airos_tui_device_discovery::port::plans::{
-    BROADCAST, Interface, in_range, local_iface_for, query_plan,
+    BROADCAST, Interface, in_range, local_iface_for, once_per_network, query_plan,
 };
 use nix::libc;
 use nix::sys::socket::{ControlMessage, MsgFlags, SockaddrIn, sendmsg};
@@ -33,11 +33,13 @@ const SWEEP: f64 = 0.8;
 /// `discover`: looks for Ubiquiti devices at `target` for that long, or until `stop` is set, and
 /// puts each one in `found` by its MAC. What it asks, through which interfaces and whose answers
 /// count is `query_plan`'s: a range of no local network is asked address by address, each one twice
-/// (a query can get lost; not again once it answered), over the first 80 % of the time.
+/// (a query can get lost; not again once it answered), over the first 80 % of the time. Each query
+/// leaves once through each network of an interface, from this computer's first address there.
 pub fn discover(seconds: f64, target: &str, found: &Found, stop: &Stop) -> Result<(), Error> {
     let from_unit = |error: String| Error::from_unit(&error);
     let ifaces = local_ipv4();
     let (dests, through, within) = query_plan(target, &ifaces).map_err(from_unit)?;
+    let through = once_per_network(&through);
     let one = dests.len() == 1;
     let sweep: Vec<&String> = if one {
         Vec::new()

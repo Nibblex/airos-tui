@@ -250,7 +250,9 @@ Three situations of this computer and its network:
 
 What a device says of itself (its name, model, SSID, firmware and port) comes with no login,
 and --discover writes it on the terminal: each control character in it becomes a space, so that
-no device of the network can clear the list or change its rows.
+no device of the network can clear the list or change its rows. So does each character with no width
+of its own, such as those that turn the text around, with which a name could pass for another. In
+debug.log each control character but the tab is a space too.
 
 ## Validations
 
@@ -587,13 +589,14 @@ that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, whic
 
 ## The Rust program's searches against the Python's
 
-The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Four checks run it,
+The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Five checks run it,
 all in network namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
 
 - `tests/compare_programs.py` runs the same search with both programs, each with a simulator of its
   own, and compares their exit codes, all that they print and the entries of their `debug.log`: the
   table, the JSON, the errors, in both languages, a range asked address by address, the active search
-  of airOS 8 and 6, one with no privilege for CDP and LLDP, and two ended with Ctrl+C. Its docstring
+  of airOS 8 and 6, one with no privilege for CDP and LLDP, a computer with no IPv4 address, a web
+  that never ends its answer beside the antenna, and two ended with Ctrl+C. Its docstring
   lists what may differ: an uptime, the usage that argparse writes above an error, the path of the
   Data folder and, in `debug.log`, the times, the version and the words of a failure. Each case also
   says what must come of it, as two programs that find nothing print the same.
@@ -627,8 +630,14 @@ all in network namespaces of their own (`unshare -rn`), so that nothing leaves t
   at what the search of every network sends through each link. With either program, it runs the
   active search on a link of its own, with real ARP: the MAC that it gives, whom it asks (never this
   computer), and the note on a network that is too big.
+- `tests/test_networks_netns.py`, with `AIROS_TUI_BIN`, does the same with the three situations of
+  this computer and its network (Discovery, above): several addresses, at the other end of whose links
+  it sees what each search asks and from which address, none, and webs that never end their answer,
+  over HTTP and HTTPS, with the time that each one took in `debug.log`. Its antenna is its own, as
+  the Rust simulator takes addresses of 127.0.0.0/8 only. What looks inside the Python program, and
+  its screen, it checks of that one alone.
 
-The four refuse a binary that is older than a source it was built from, as the battery does with the
+The five refuse a binary that is older than a source it was built from, as the battery does with the
 simulator, also one that `AIROS_TUI_BIN` names. None goes in the battery with the Rust program: CI's
 `rust` job runs them, and sees the first one fail when the Rust program asks nobody; a release runs
 all but the random one on its own binaries (The releases of the Rust programs, below). That the
@@ -646,6 +655,7 @@ differ.
 ```sh
 (cd rust && cargo build -p airos-tui)                # the program and the simulator
 AIROS_TUI_BIN=rust/target/debug/airos-tui python3 tests/test_neighbors_netns.py
+AIROS_TUI_BIN=rust/target/debug/airos-tui python3 tests/test_networks_netns.py
 python3 tests/compare_programs.py                    # every case, at the same time
 python3 tests/compare_programs.py "Ctrl+C" Spanish   # the ones whose names hold one of these
 python3 tests/compare_programs.py --rust-flags "--timeout 0"   # to see it fail: exit code 1
@@ -675,9 +685,9 @@ its builder's home. The tag that the maintainer pushes starts it:
 1. The tag must be the version of `rust/airos-tui/Cargo.toml`. If it is not, nothing is built.
 2. Each architecture is built on a runner of its own, with the release profile of `rust/Cargo.toml`.
    `tests/check_release.py` looks at both binaries: static, with no path of a person's home, and
-   they run; `airos-tui --version` says that version. `compare_programs.py`, `compare_journals.py`
-   and `test_neighbors_netns.py` then run on those same files, and the test of `airos-tui-io` on
-   this computer's interfaces, built for musl.
+   they run; `airos-tui --version` says that version. `compare_programs.py`, `compare_journals.py`,
+   `test_neighbors_netns.py` and `test_networks_netns.py` then run on those same files, and the test
+   of `airos-tui-io` on this computer's interfaces, built for musl.
 3. A draft takes the files that were proved, with the notes of `rust/release-notes.md`.
 
 A push to `rust-port` that changes anything in `rust/` but its documents (`.md`), the workflow or

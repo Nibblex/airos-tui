@@ -2,7 +2,12 @@
 namespace (unshare -rn, no sudo): with several addresses, with none, and beside webs that never
 end their answer. Two veth pairs (v0-v1, w0-w1) have their other ends in a namespace of their
 own, in a thread of this suite: there it hears what the program asks, and there is an antenna.
-Nothing goes out to your networks: in these namespaces there are only lo and the veth pairs."""
+Nothing goes out to your networks: in these namespaces there are only lo and the veth pairs.
+
+With AIROS_TUI_BIN it checks the Rust program that it names, in the place of the Python one
+(E02-REQ-87.1), but for what only the Python one has (its screen) and what is looked at from inside
+it: the list of this computer's addresses, a system that does not let it read them, and its
+threads."""
 import collections
 import concurrent.futures
 import contextlib
@@ -25,7 +30,9 @@ if os.environ.get("AIROS_NETNS") != "1":          # start again inside the isola
     os.environ["AIROS_NETNS"] = "1"
     os.execvp("unshare", ["unshare", "-rn", sys.executable, os.path.abspath(__file__)])
 
-from _common import check, fails, FakeUI, ROOT, suite, TUI  # noqa: E402
+from _common import check, fails, FakeUI, program, ROOT, suite, TUI  # noqa: E402
+TUI_CMD = program()
+RUST_TUI = TUI_CMD != [sys.executable, TUI]
 T, S, XDG = suite("networks")
 tr = T.tr
 
@@ -121,9 +128,10 @@ def asked():
 
 
 def antenna():
-    """An airOS 8 at the other end: its web, and its answer to the general broadcast."""
-    srv = S.make_server(8, WEB, mgmt_ip=ANTENNA)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    """An airOS 8 at the other end: its web, and its answer to the general broadcast. It is this
+    suite's own, as the Rust simulator takes addresses of 127.0.0.0/8 only."""
+    dev = S.Device(8, "ubnt", "ubnt", 1, 10, mgmt_ip=ANTENNA)
+    serve(("", WEB), whole)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(("", 10001))
 
@@ -132,7 +140,7 @@ def antenna():
             data, addr = s.recvfrom(2048)
             if data == T.DISCOVERY_QUERY:
                 with contextlib.suppress(OSError):           # (no route to another network)
-                    s.sendto(srv.dev.discovery_reply(), addr)
+                    s.sendto(dev.discovery_reply(), addr)
     threading.Thread(target=loop, daemon=True).start()
 
 
@@ -153,7 +161,7 @@ def announce():
     threading.Thread(target=loop, daemon=True).start()
 
 
-# -- webs of this end ----------------------------------------------------------------------
+# -- webs ----------------------------------------------------------------------------------
 
 def serve(at, answer, tls=None):
     """A web at at: answer(connection) to each request."""
@@ -203,9 +211,9 @@ Run = collections.namedtuple("Run", "code out err")
 
 
 def start(*command, lang="es", data=XDG):
-    return subprocess.Popen([sys.executable, *command], stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, encoding="utf-8", env=dict(
-                                os.environ, AIROS_LANG=lang, XDG_DATA_HOME=data, PYTHONUTF8="1"))
+    return subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            encoding="utf-8", env=dict(os.environ, AIROS_LANG=lang,
+                                                      XDG_DATA_HOME=data, PYTHONUTF8="1"))
 
 
 def end(p, seconds=60.0):
@@ -219,11 +227,11 @@ def end(p, seconds=60.0):
 
 
 def run(*args, **kw):
-    return end(start(TUI, *args, **kw))
+    return end(start(*TUI_CMD, *args, **kw))
 
 
 def run_here(*args):
-    """The same in this process, where a suite can change what the program uses."""
+    """The same of the Python one in this process, where a suite can change what it uses."""
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = T.main(list(args))
@@ -232,7 +240,7 @@ def run_here(*args):
 
 def together(*runs):
     """Several at the same time (each one, its arguments and its language)."""
-    return [end(p) for p in [start(TUI, *args, lang=lang) for args, lang in runs]]
+    return [end(p) for p in [start(*TUI_CMD, *args, lang=lang) for args, lang in runs]]
 
 
 def devices(r):
@@ -282,28 +290,31 @@ serve(("127.0.0.5", 443), in_body, tls)
 serve(("127.0.0.6", 80), late)
 serve(("127.0.0.7", 443), late, tls)
 slow_data = os.path.join(XDG, "slow")
-slow = start(TUI, "--active-scan", "--target", "127.0.0.0/28", "--timeout", "0", "--debug",
+slow = start(*TUI_CMD, "--active-scan", "--target", "127.0.0.0/28", "--timeout", "0", "--debug",
              "--json", data=slow_data)
-# (and from the library, to see what it leaves behind)
-threads = start("-c", f"import sys, threading; sys.path.insert(0, {ROOT!r})\n"
-                "from airos_tui.device.discovery import active_scan\n"
-                "active_scan('127.0.0.3', [80], interfaces=[])\n"
-                "print([t.name for t in threading.enumerate()])")
+# (and from the Python one's library, to see what it leaves behind)
+threads = None if RUST_TUI else start(
+    sys.executable, "-c", f"import sys, threading; sys.path.insert(0, {ROOT!r})\n"
+    "from airos_tui.device.discovery import active_scan\n"
+    "active_scan('127.0.0.3', [80], interfaces=[])\n"
+    "print([t.name for t in threading.enumerate()])")
 slow_ends = time.monotonic() + 60
 
 here = []                                          # (this computer's addresses asked for a web)
 serve(("", WEB), lambda c: here.append(c.getsockname()[0]))
 try:
-    print("=== this computer's addresses ===")
-    many = [f"10.9.{n}.1/24" for n in range(60)]
-    give(w0=many, v0=["10.0.0.5/30", "192.168.1.2/29 label v0:x", "192.168.1.3/29"])
-    v0, w0 = socket.if_nametoindex("v0"), socket.if_nametoindex("w0")
-    check("every one of each interface, with its netmask: by interface, and as the kernel has them",
-          T.local_ipv4() == [(v0, "v0", "10.0.0.5", "255.255.255.252"),
-                             (v0, "v0", "192.168.1.2", "255.255.255.248"),
-                             (v0, "v0", "192.168.1.3", "255.255.255.248")]
-          + [(w0, "w0", a.partition("/")[0], "255.255.255.0") for a in many],
-          str(T.local_ipv4()[:5]))
+    if not RUST_TUI:
+        print("=== this computer's addresses ===")
+        many = [f"10.9.{n}.1/24" for n in range(60)]
+        give(w0=many, v0=["10.0.0.5/30", "192.168.1.2/29 label v0:x", "192.168.1.3/29"])
+        v0, w0 = socket.if_nametoindex("v0"), socket.if_nametoindex("w0")
+        check("every one of each interface, with its netmask: by interface, and as the kernel has "
+              "them",
+              T.local_ipv4() == [(v0, "v0", "10.0.0.5", "255.255.255.252"),
+                                 (v0, "v0", "192.168.1.2", "255.255.255.248"),
+                                 (v0, "v0", "192.168.1.3", "255.255.255.248")]
+              + [(w0, "w0", a.partition("/")[0], "255.255.255.0") for a in many],
+              str(T.local_ipv4()[:5]))
 
     print("=== two networks on one interface ===")
     give(v0=["10.0.0.5/30", "192.168.1.2/29"])
@@ -404,30 +415,32 @@ try:
                   NO_IPV4[lang], tr(LOOKING, where=mine, seconds="0.3"),
                   tr(LISTENING, ifaces="v0, w0", seconds="1"), tr(NOBODY, where=mine),
                   tr(NOT_HEARD))) + "\n"), str(r))
-    asked()
-    T.DISCOVERY_SECONDS = 0.3
-    for lang in both:
-        T.set_language(lang)
-        ui = FakeUI([("menu", "a"), ("input", ""), ("input", "80"), ("menu", None)])
-        T.discovery_screen(ui)
-        lists = [text for kind, _, text in ui.log if kind == "menu"]
-        check(f"{lang}: the discovery screen says it, without the causes", len(lists) == 2
-              and all(text == tr(NOBODY, where=tr("your networks")) + "\n\n" + NO_IPV4[lang]
-                      for text in lists), str(lists))
-        check("  and its active search, that asks nothing", [x for x in ui.log if x[0] == "msgbox"]
-              == [("msgbox", tr("Active search"), NO_IPV4[lang])] and not ui.gauges, str(ui.log))
-    check("  nor does the screen", asked() == ({}, set()))
+    if not RUST_TUI:
+        asked()
+        T.DISCOVERY_SECONDS = 0.3
+        for lang in both:
+            T.set_language(lang)
+            ui = FakeUI([("menu", "a"), ("input", ""), ("input", "80"), ("menu", None)])
+            T.discovery_screen(ui)
+            lists = [text for kind, _, text in ui.log if kind == "menu"]
+            check(f"{lang}: the discovery screen says it, without the causes", len(lists) == 2
+                  and all(text == tr(NOBODY, where=tr("your networks")) + "\n\n" + NO_IPV4[lang]
+                          for text in lists), str(lists))
+            check("  and its active search, that asks nothing", [
+                x for x in ui.log if x[0] == "msgbox"] == [
+                    ("msgbox", tr("Active search"), NO_IPV4[lang])] and not ui.gauges, str(ui.log))
+        check("  nor does the screen", asked() == ({}, set()))
 
-    def arrives():                                 # (while the list is on the screen)
-        give(v0=["192.168.1.2/29"])
-        return "a"
-    ui = FakeUI([("menu", arrives), ("input", None), ("menu", "r"), ("menu", None)])
-    T.discovery_screen(ui)
-    lists = [(NO_IPV4["es"] in text, bool(causes(text)), len(items)) for (_, _, text), (
-        _, items, _) in zip([x for x in ui.log if x[0] == "menu"], ui.menus)]
-    check("  an address that arrives later: the list says the same until it searches again, and "
-          "then there is the antenna", lists == [(True, False, 3)] * 2 + [(False, False, 4)],
-          str(lists))
+        def arrives():                                 # (while the list is on the screen)
+            give(v0=["192.168.1.2/29"])
+            return "a"
+        ui = FakeUI([("menu", arrives), ("input", None), ("menu", "r"), ("menu", None)])
+        T.discovery_screen(ui)
+        lists = [(NO_IPV4["es"] in text, bool(causes(text)), len(items)) for (_, _, text), (
+            _, items, _) in zip([x for x in ui.log if x[0] == "menu"], ui.menus)]
+        check("  an address that arrives later: the list says the same until it searches again, "
+              "and then there is the antenna",
+              lists == [(True, False, 3)] * 2 + [(False, False, 4)], str(lists))
     give()
 
     print("=== no IPv4 address: targets that need none, or are not valid ===")
@@ -439,10 +452,11 @@ try:
     check("127.0.0.1, its name and its range: searched, with nothing else to say",
           [(r.code, r.err, list(devices(r))) for r in runs] == [(0, "", ["127.0.0.60"])] * 3,
           str(runs))
-    ui = FakeUI([("menu", None)])
-    T.discovery_screen(ui, "127.0.0.9")
-    check("  and on the screen: there, no answer is for the usual causes",
-          NO_IPV4["es"] not in ui.log[-1][2] and len(causes(ui.log[-1][2])) == 5, str(ui.log))
+    if not RUST_TUI:
+        ui = FakeUI([("menu", None)])
+        T.discovery_screen(ui, "127.0.0.9")
+        check("  and on the screen: there, no answer is for the usual causes",
+              NO_IPV4["es"] not in ui.log[-1][2] and len(causes(ui.log[-1][2])) == 5, str(ui.log))
     big = {way: tr(text, range="10.0.0.0/8", count=2 ** 24, most=1024) for way, text in (
         ("--discover", "{range} has {count} addresses: outside your networks discovery asks them "
                        "one by one, {most} at most (a /22). Search a smaller range."),
@@ -454,44 +468,60 @@ try:
     check("a range too big, or what is no address: only that, and exit code 2",
           runs == [Run(2, "", said + "\n") for way in big for said in (big[way], bad)], str(runs))
 
-    print("=== the addresses cannot be read ===")
+    if not RUST_TUI:
+        print("=== the addresses cannot be read ===")
 
-    def unreadable():
-        raise OSError("not in this test")
-    names, socket.if_nameindex = socket.if_nameindex, unreadable
-    try:
-        r = run_here("--active-scan", "--timeout", "0.3", "--listen", "0")
-        give(v0=["192.168.1.2/29"])
-        ip("route add default dev v0")
-        asked()
-        plain = run_here("--discover", "--timeout", "0.5", "--listen", "0", "--json")
-    finally:
-        socket.if_nameindex = names
-    ioctl = fcntl.ioctl
-
-    def no_netmask(fd, code, arg):                 # (as with a label that is no interface's name)
-        if code == 0x891B:
+        def unreadable():
             raise OSError("not in this test")
-        return ioctl(fd, code, arg)
-    fcntl.ioctl = no_netmask
-    try:
-        unplaced = (T.local_ipv4(), T.no_address_for(T.BROADCAST))
-    finally:
-        fcntl.ioctl = ioctl
+        names, socket.if_nameindex = socket.if_nameindex, unreadable
+        try:
+            r = run_here("--active-scan", "--timeout", "0.3", "--listen", "0")
+            give(v0=["192.168.1.2/29"])
+            ip("route add default dev v0")
+            asked()
+            plain = run_here("--discover", "--timeout", "0.5", "--listen", "0", "--json")
+        finally:
+            socket.if_nameindex = names
+        ioctl = fcntl.ioctl
+
+        def no_netmask(fd, code, arg):             # (as with a label that is no interface's name)
+            if code == 0x891B:
+                raise OSError("not in this test")
+            return ioctl(fd, code, arg)
+        fcntl.ioctl = no_netmask
+        try:
+            unplaced = (T.local_ipv4(), T.no_address_for(T.BROADCAST))
+        finally:
+            fcntl.ioctl = ioctl
+        mine = tr("your networks")
+        check("the usual search and its causes, without saying that there is none",
+              r == Run(1, "", "\n".join((
+                  tr(LOOKING, where=mine, seconds="0.3"), tr(ASKING, count=0, ports="443, 80"),
+                  tr(NOBODY, where=mine), tr(T.NOBODY_HINT))) + "\n"), str(r))
+        queries, _ = asked()
+        check("  a plain broadcast, where the default route says", set(queries) == {second}
+              and list(devices(plain)) == [ANTENNA], str(queries) + plain.out + plain.err)
+        check("  nor is there none when its label is no interface's name", unplaced == ([], False),
+              str(unplaced))
+
+    print("=== an address whose label is no interface's name: they cannot be read ===")
+    give(v0=["192.168.1.2/29 label v0x"])
+    r = run("--active-scan", "--timeout", "0.3", "--listen", "0")
     mine = tr("your networks")
-    check("the usual search and its causes, without saying that there is none",
+    check("the usual search and its causes, without saying that there is no address",
           r == Run(1, "", "\n".join((
               tr(LOOKING, where=mine, seconds="0.3"), tr(ASKING, count=0, ports="443, 80"),
               tr(NOBODY, where=mine), tr(T.NOBODY_HINT))) + "\n"), str(r))
+    ip("route add default dev v0")
+    asked()
+    r = run("--discover", "--timeout", "0.5", "--listen", "0", "--json")
     queries, _ = asked()
     check("  a plain broadcast, where the default route says", set(queries) == {second}
-          and list(devices(plain)) == [ANTENNA], str(queries) + plain.out + plain.err)
-    check("  nor is there none when its label is no interface's name", unplaced == ([], False),
-          str(unplaced))
+          and list(devices(r)) == [ANTENNA], str(queries) + r.out + r.err)
 finally:
     print("=== webs that never end their answer ===")
     r = end(slow, max(0.0, slow_ends - time.monotonic()))
-    left = end(threads, max(0.0, slow_ends - time.monotonic()))
+    left = threads and end(threads, max(0.0, slow_ends - time.monotonic()))
 found = devices(r)
 check("the search ends by itself, with the antenna beside them", r.code == 0
       and "127.0.0.2" in found, str(r))
@@ -504,7 +534,8 @@ for which, url in NEVER.items():
           [kind for kind, _ in given_up] == ["TimeoutError"] * 2
           and all(15 <= float(seconds) < 23 for _, seconds in given_up),
           str(given_up))
-check("no thread is left waiting for them", left == Run(0, "['MainThread']\n", ""), str(left))
+if threads:
+    check("no thread is left waiting for them", left == Run(0, "['MainThread']\n", ""), str(left))
 
 srv.cluster.shutdown()
 shutil.rmtree(XDG, ignore_errors=True)

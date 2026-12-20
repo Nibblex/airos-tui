@@ -9,7 +9,7 @@
     {
       "name": "norm_mac",
       "file": "airos_tui/device/discovery.py",
-      "line": 62,
+      "line": 69,
       "params": [
         {
           "name": "mac",
@@ -27,7 +27,7 @@
     {
       "name": "_ip_key",
       "file": "airos_tui/device/discovery.py",
-      "line": 68,
+      "line": 75,
       "params": [
         {
           "name": "ip",
@@ -45,7 +45,7 @@
     {
       "name": "airos_version",
       "file": "airos_tui/device/discovery.py",
-      "line": 91,
+      "line": 98,
       "params": [
         {
           "name": "fw",
@@ -63,7 +63,7 @@
     {
       "name": "parse_discovery",
       "file": "airos_tui/device/discovery.py",
-      "line": 97,
+      "line": 104,
       "params": [
         {
           "name": "data",
@@ -87,7 +87,7 @@
     {
       "name": "_local_iface_for",
       "file": "airos_tui/device/discovery.py",
-      "line": 171,
+      "line": 218,
       "params": [
         {
           "name": "ip",
@@ -111,7 +111,7 @@
     {
       "name": "probe_plan",
       "file": "airos_tui/device/discovery.py",
-      "line": 203,
+      "line": 259,
       "params": [
         {
           "name": "target",
@@ -135,7 +135,7 @@
     {
       "name": "discovery_host",
       "file": "airos_tui/device/discovery.py",
-      "line": 267,
+      "line": 325,
       "params": [
         {
           "name": "text",
@@ -153,7 +153,7 @@
     {
       "name": "parse_lldp",
       "file": "airos_tui/device/discovery.py",
-      "line": 390,
+      "line": 450,
       "params": [
         {
           "name": "data",
@@ -177,7 +177,7 @@
     {
       "name": "parse_cdp",
       "file": "airos_tui/device/discovery.py",
-      "line": 440,
+      "line": 500,
       "params": [
         {
           "name": "data",
@@ -201,7 +201,7 @@
     {
       "name": "parse_neighbor_frame",
       "file": "airos_tui/device/discovery.py",
-      "line": 465,
+      "line": 525,
       "params": [
         {
           "name": "frame",
@@ -219,7 +219,7 @@
     {
       "name": "merge_neighbors",
       "file": "airos_tui/device/discovery.py",
-      "line": 537,
+      "line": 597,
       "params": [
         {
           "name": "found",
@@ -243,7 +243,7 @@
     {
       "name": "protocols_label",
       "file": "airos_tui/device/discovery.py",
-      "line": 563,
+      "line": 623,
       "params": [
         {
           "name": "d",
@@ -261,7 +261,7 @@
     {
       "name": "_setup_warning",
       "file": "airos_tui/device/discovery.py",
-      "line": 580,
+      "line": 640,
       "params": [
         {
           "name": "d",
@@ -279,7 +279,7 @@
     {
       "name": "discovery_line",
       "file": "airos_tui/device/discovery.py",
-      "line": 593,
+      "line": 653,
       "params": [
         {
           "name": "d",
@@ -304,7 +304,7 @@
     {
       "name": "setup_legend",
       "file": "airos_tui/device/discovery.py",
-      "line": 612,
+      "line": 672,
       "params": [
         {
           "name": "found",
@@ -322,7 +322,7 @@
     {
       "name": "format_discovered",
       "file": "airos_tui/device/discovery.py",
-      "line": 632,
+      "line": 692,
       "params": [
         {
           "name": "d",
@@ -340,7 +340,7 @@
     {
       "name": "discovery_json",
       "file": "airos_tui/device/discovery.py",
-      "line": 674,
+      "line": 734,
       "params": [
         {
           "name": "d",
@@ -358,7 +358,7 @@
     {
       "name": "discovery_table",
       "file": "airos_tui/device/discovery.py",
-      "line": 686,
+      "line": 746,
       "params": [
         {
           "name": "found",
@@ -376,7 +376,7 @@
     {
       "name": "is_airos",
       "file": "airos_tui/device/discovery.py",
-      "line": 726,
+      "line": 789,
       "params": [
         {
           "name": "d",
@@ -394,7 +394,7 @@
     {
       "name": "airos_only",
       "file": "airos_tui/device/discovery.py",
-      "line": 732,
+      "line": 795,
       "params": [
         {
           "name": "found",
@@ -412,7 +412,7 @@
     {
       "name": "parse_ports",
       "file": "airos_tui/device/discovery.py",
-      "line": 736,
+      "line": 799,
       "params": [
         {
           "name": "text",
@@ -430,7 +430,7 @@
     {
       "name": "_https_port",
       "file": "airos_tui/device/discovery.py",
-      "line": 886,
+      "line": 979,
       "params": [
         {
           "name": "ip",
@@ -460,7 +460,7 @@
     {
       "name": "_active_entry",
       "file": "airos_tui/device/discovery.py",
-      "line": 979,
+      "line": 1072,
       "params": [
         {
           "name": "ip",
@@ -496,7 +496,7 @@
     {
       "name": "merge_active",
       "file": "airos_tui/device/discovery.py",
-      "line": 1070,
+      "line": 1163,
       "params": [
         {
           "name": "found",
@@ -523,85 +523,103 @@
     {
       "name": "local_ipv4",
       "file": "airos_tui/device/discovery.py",
-      "line": 131,
+      "line": 193,
       "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
+    },
+    {
+      "name": "_on_loopback",
+      "file": "airos_tui/device/discovery.py",
+      "line": 200,
+      "reason": "calls getaddrinfo; the port takes the resolver as a parameter (C15)"
+    },
+    {
+      "name": "no_address_for",
+      "file": "airos_tui/device/discovery.py",
+      "line": 212,
+      "reason": "reads this computer's addresses and calls getaddrinfo; airos-tui does it, on airos-tui-io's read_ipv4 and the port's on_loopback"
     },
     {
       "name": "target_range",
       "file": "airos_tui/device/discovery.py",
-      "line": 171,
+      "line": 233,
       "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
     },
     {
       "name": "_local_for",
       "file": "airos_tui/device/discovery.py",
-      "line": 182,
+      "line": 244,
       "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
+    },
+    {
+      "name": "_once_per_network",
+      "file": "airos_tui/device/discovery.py",
+      "line": 250,
+      "reason": "only discover, which opens a socket, calls it; the port gives it to airos-tui-io, and a live test compares it (C15)"
     },
     {
       "name": "query_plan",
       "file": "airos_tui/device/discovery.py",
-      "line": 200,
+      "line": 271,
       "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
     },
     {
       "name": "target_problem",
       "file": "airos_tui/device/discovery.py",
-      "line": 219,
+      "line": 292,
       "reason": "calls getaddrinfo; the port takes the resolver as a parameter (C15)"
     },
     {
       "name": "_in_range",
       "file": "airos_tui/device/discovery.py",
-      "line": 240,
+      "line": 313,
       "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
     },
     {
       "name": "discover",
       "file": "airos_tui/device/discovery.py",
-      "line": 267,
+      "line": 340,
       "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
     },
     {
       "name": "neighbor_sockets",
       "file": "airos_tui/device/discovery.py",
-      "line": 469,
+      "line": 540,
       "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
     },
     {
       "name": "listen_neighbors",
       "file": "airos_tui/device/discovery.py",
-      "line": 496,
+      "line": 567,
       "reason": "opens a socket; airos-tui-io does it (stories 7 and 8)"
     },
     {
       "name": "scan_ranges",
       "file": "airos_tui/device/discovery.py",
-      "line": 753,
+      "line": 827,
       "reason": "calls getaddrinfo and returns an ipaddress.IPv4Network; the port takes the resolver as a parameter (C15)"
     },
     {
       "name": "read_arp",
       "file": "airos_tui/device/discovery.py",
-      "line": 792,
+      "line": 866,
       "reason": "opens a file; the port reads its text (parse_arp) and airos-tui-io opens it (C15)"
     },
     {
       "name": "_airos6_mac",
       "file": "airos_tui/device/discovery.py",
-      "line": 863,
+      "line": 967,
       "reason": "takes an HTTP header object; the port takes the Set-Cookie values and the Location (C15)"
     },
     {
       "name": "scan_addresses",
       "file": "airos_tui/device/discovery.py",
-      "line": 980,
+      "line": 1085,
       "reason": "takes or returns an ipaddress.IPv4Network; the port uses device-network's Network (C15)"
     },
     {
       "name": "active_scan",
       "file": "airos_tui/device/discovery.py",
-      "line": 993,
+      "line": 1098,
       "reason": "calls its parameter `progress`: a callable"
     }
   ],

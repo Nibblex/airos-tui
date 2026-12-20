@@ -80,10 +80,18 @@ fn dotted(data: &[u8]) -> String {
     parts.join(".")
 }
 
-/// `_plain`: what a device says of itself, as it can be shown: each control character (C0, DEL and
-/// C1, which a terminal obeys), a space, and then its white space stripped.
+/// `_CONTROL`: what a terminal obeys (C0, DEL and C1), and the characters with no width of their own.
+fn is_control(c: char) -> bool {
+    matches!(c,
+        '\0'..='\x1f' | '\x7f'..='\u{9f}' | '\u{ad}' | '\u{61c}' | '\u{180e}'
+        | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'
+        | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+}
+
+/// `_plain`: what a device says of itself, as it can be shown: each character of `is_control`, a
+/// space, and then its white space stripped.
 pub fn plain(text: &str) -> String {
-    py::py_strip(&text.replace(char::is_control, " ")).to_owned()
+    py::py_strip(&text.replace(is_control, " ")).to_owned()
 }
 
 /// `_text`: a field's text.

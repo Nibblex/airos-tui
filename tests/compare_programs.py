@@ -20,9 +20,10 @@ one or more CASE, only the cases whose names hold one of them run.
 
 Each program of each case runs in a network namespace of its own (unshare -rn), with only
 127.0.0.0/8 and, where there is an antenna, a Rust simulator of its own: its web at 127.0.0.20:8080
-and Ubiquiti discovery at 127.0.0.1, where it always is, port 10001. Nothing leaves this computer
-(INV-3). All of them run at the same time, so the whole takes about as long as the longest. No case
-depends on how fast the computer is.
+and Ubiquiti discovery at 127.0.0.1, where it always is, port 10001. So the programs have no other
+IPv4 address there, which they say when a search needs one. Nothing leaves this computer (INV-3).
+All of them run at the same time, so the whole takes about as long as the longest. No case depends
+on how fast the computer is.
 
 The Rust program is rust/'s debug build, or AIROS_TUI_BIN, and the simulator the debug build, or
 AIROS_SIM_BIN. The first lines say which, and when each was built. Both must be today's code
@@ -68,6 +69,7 @@ SILENCE, SILENCE_TLS, CLOSES, SENDS = 8001, 18443, 8002, 8003
 NO_WEBS = {SILENCE: None, SILENCE_TLS: None, CLOSES: b"",
            SENDS: b"HTTP/1.1 302 Found\r\nLocation: https://"
            + f"{ANTENNA}:8004/\r\nContent-Length: 0\r\n\r\n".encode()}
+ENDLESS = "127.0.0.2"                 # the address of a web that never ends its answer (drip)
 
 
 class Case(NamedTuple):
@@ -87,6 +89,7 @@ class Case(NamedTuple):
     discovery: bool = True            # whether the simulator answers discovery
     stuck: bool = False               # whether webs that never answer are beside the antenna's
     no_webs: bool = False             # whether NO_WEBS are there
+    endless: bool = False             # whether ENDLESS is there
 
 
 def lists_it(r):
@@ -144,6 +147,12 @@ def logs_each_request(r):
             and all(line.startswith(f"(time) GET {start}") for line, start in zip(came, expected)))
 
 
+def no_address(*lines: str) -> Callable[[dict], object]:
+    """Whether it finds nobody and says those lines alone, the first of them that this computer has
+    no IPv4 address: with none of the usual causes, which would blame the antenna."""
+    return lambda r: r["out"] in ("", "[]\n") and r["err"].splitlines() == list(lines)
+
+
 WEB_ALONE = f"web http:{WEB}"
 lists_it_by_its_web = found_by(WEB_ALONE)
 ACTIVE, BOTH = ["--active-scan"], ["--discover", "--active-scan"]
@@ -156,6 +165,14 @@ NOT_HEARD = "No CDP or LLDP announcement was heard either."
 NO_ES = "No respondió ninguna antena airOS en 127.0.0.9."
 HINT = "The active search (--active-scan) also finds antennas with discovery off"
 HINT_ES = "La búsqueda activa (--active-scan) encuentra también las antenas"
+NO_IPV4 = ("This computer has no IPv4 address, so it cannot search a network: connect it to one "
+           "and give it an address (by DHCP or by hand).")
+NO_IPV4_ES = ("Este PC no tiene ninguna dirección IPv4, así que no puede buscar en ninguna red: "
+              "conéctalo a una y dale una dirección (por DHCP o a mano).")
+ALONE = {"en": (NO_IPV4, "Looking for Ubiquiti antennas on your networks (0 s)…",
+                "No airOS antenna answered on your networks."),
+         "es": (NO_IPV4_ES, "Buscando antenas Ubiquiti en tus redes (0 s)…",
+                "No respondió ninguna antena airOS en tus redes.")}
 NO_PORTS = "airos-tui: error: argument --ports: ports from 1 to 65535, separated by commas\n"
 NO_RANGE = "is not a valid range"
 NO_NAME = "is not an IP or a name that can be resolved"
@@ -214,6 +231,22 @@ CASES = [
     Case("a debug log that cannot be opened", [*TARGET, "--debug"], 1,
          says("Could not save <data>/airos-tui/debug.log: Not a directory"), antenna=False,
          data_is_a_file=True),
+    # (with no IPv4 address other than 127.0.0.1)
+    *(Case(f"no IPv4 address: {' '.join([*how, *more])}, {lang}",
+           ["--timeout", "0", "--listen", "0", "--lang", lang, *more], 1,
+           no_address(*(lines[:1] if more else lines)), antenna=False, how=how)
+      for lang, lines in ALONE.items() for how in (["--discover"], ACTIVE)
+      for more in ([], ["--json"])),
+    Case("no IPv4 address, nor the privilege to listen", ["--timeout", "0", "--listen", "1"], 1,
+         lambda r: r["err"].startswith(NO_IPV4 + "\n") and r["err"].count(NO_IPV4) == 1
+         and "that needs root (sudo) or the CAP_NET_RAW" in r["err"] and HINT not in r["err"],
+         antenna=False, no_raw=True),
+    Case("no IPv4 address, and localhost, which needs none",
+         ["--target", "localhost", "--timeout", "10"], 0,
+         lambda r: lists_it(r) and NO_IPV4 not in r["err"]),
+    *(Case(f"no IPv4 address, and a bad target: {' '.join(how)}", ["--target", "a..b"], 2,
+           lambda r: says(NO_NAME)(r) and NO_IPV4 not in r["err"], antenna=False, how=how)
+      for how in (["--discover"], ACTIVE)),
     # (the active search)
     *(Case(f"by its web: airOS {airos}, {' '.join([*how, *more])}", [*AT_WEB, *more], 0,
            found_by(WEB_ALONE, airos=str(airos)), how=how, airos=airos, discovery=False)
@@ -240,6 +273,10 @@ CASES = [
          ["--target", ANTENNA, "--timeout", "1", "--debug", "--ports",
           ",".join(str(port) for port in (*NO_WEBS, WEB))], 0, logs_each_request, how=ACTIVE,
          no_webs=True),
+    Case("a web that never ends its answer, beside the antenna",
+         ["--target", "127.0.0.0/27", "--ports", str(WEB), "--timeout", "10"], 0,
+         lambda r: found_by(f"Ubiquiti, {WEB_ALONE}", airos="8")(r) and r["endless"] == 2,
+         how=ACTIVE, endless=True),
     Case("Ctrl+C in the active search",
          ["--target", "127.0.0.0/27", "--ports", str(WEB), "--timeout", "600"], 0,
          lambda r: found_by(f"Ubiquiti, {WEB_ALONE}")(r) and INTERRUPTED in r["err"], how=ACTIVE,
@@ -270,12 +307,28 @@ def inside(folder: str, case: dict, command: list[str]) -> dict:
         if case["no_webs"]:
             for port, answer in NO_WEBS.items():
                 _apart.serve(ANTENNA, port, answer)
+        endless = _apart.serve(ENDLESS, WEB, b"", drip) if case["endless"] else []
         result = run(case, command, data, journal, stuck)
         log = os.path.join(data, "airos-tui", "debug.log")
         saved = os.path.exists(log)
         return {**result, "asked": asked(journal), "silent": silent,
+                "endless": len(endless),
                 "log": f"{stat.S_IMODE(os.stat(log).st_mode):04o}" if saved else "",
                 "entries": entries(open(log, encoding="utf-8").read()) if saved else ""}
+
+
+def drip(client: socket.socket, _peer: object) -> None:
+    """Answers with a byte every 2 s, for ever, in a thread of its own: each read is in time."""
+    client.recv(65536)
+    mine = client.dup()                           # (serve() closes its own)
+
+    def send():
+        with mine, contextlib.suppress(OSError):           # (who gives it up)
+            mine.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
+            while True:
+                mine.sendall(b"a")
+                time.sleep(2)
+    threading.Thread(target=send, daemon=True).start()
 
 
 # What differs between two logs of the same requests, whoever wrote them: when each line was

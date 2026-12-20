@@ -14,7 +14,7 @@ use airos_tui_io::error::{Error, Transport};
 use airos_tui_io::http::{self, Answer, Failure, Method, Request};
 use airos_tui_io::idna;
 use airos_tui_testing::{Scratch, left_out};
-use common::{Front, R, Web, get, ip, outside, python};
+use common::{Front, R, Web, get, ip, little_by_little, outside, python};
 use serde_json::{Value, json};
 
 /// Its limit in the Python (`_get`).
@@ -374,6 +374,69 @@ fn a_body_ends_with_the_connection_open() {
             assert_eq!(answer, Err(Transport::Timeout), "{path}, limit {limit:?}");
         }
     }
+}
+
+/// E02-REQ-84: with a limit for the whole exchange, a web that never ends its answer is a timeout
+/// wherever it is in it, though each read is in time; over TLS too.
+#[test]
+fn an_answer_that_never_ends_is_left_after_the_time_for_all_of_it() {
+    const SOON: Duration = Duration::from_millis(500);
+    let fronts = [
+        ("a status line", "HTTP/1.1 200 "),
+        ("a header", "HTTP/1.1 200 OK\r\nX: "),
+        ("a body", "HTTP/1.1 200 OK\r\n\r\n"),
+        (
+            "a body with its length",
+            "HTTP/1.1 200 OK\r\nContent-Length: 60000\r\n\r\n",
+        ),
+        (
+            "a chunk",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nea60\r\n",
+        ),
+    ];
+    let fronts = fronts.map(|(what, start)| {
+        let pieces = std::iter::once(start.into()).chain(std::iter::repeat(b"a".to_vec()));
+        let web = little_by_little("127.0.0.196:0", SOON / 10, pieces).unwrap();
+        let front = Front::start(what, "127.0.0.196:0", web, &[]).unwrap();
+        (what, web, front)
+    });
+    for (what, web, front) in &fronts {
+        for (tls, at) in [(false, *web), (true, front.at)] {
+            let failure = http::request(Request {
+                tls,
+                answer_timeout: Some(SOON),
+                body_limit: Some(LIMIT),
+                ..get(at, "127.0.0.196", "/")
+            });
+            let failure = failure.unwrap_err();
+            assert_eq!(failure.error, Transport::Timeout, "{what}, TLS {tls}");
+        }
+    }
+}
+
+/// E02-REQ-84.2: the requests of `AirOS` have no such limit. An answer of 16 s, with 2 s between its
+/// bytes, is read whole by a client that waits 8 s for each, over HTTP and over HTTPS.
+#[test]
+fn a_slow_answer_to_the_client_is_read_whole() {
+    let start = b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\n".to_vec();
+    let pieces = std::iter::once(start).chain(b"whole ok".iter().map(|&b| vec![b]));
+    let web = little_by_little("127.0.0.197:0", Duration::from_secs(2), pieces).unwrap();
+    let front = Front::start("slow-answer", "127.0.0.197:0", web, &[]).unwrap();
+    let started = Instant::now();
+    std::thread::scope(|scope| {
+        let asking = [format!("http://{web}"), format!("https://{}", front.at)].map(|target| {
+            scope.spawn(move || {
+                let answer = said(&target, "/", &[], 8.0);
+                (target, answer.map(|answer| answer.body))
+            })
+        });
+        for asked in asking {
+            let (target, body) = asked.join().unwrap();
+            assert_eq!(body.unwrap(), b"whole ok", "{target}");
+        }
+    });
+    let took = started.elapsed();
+    assert!(took >= Duration::from_secs(16), "{took:?}");
 }
 
 /// E02-REQ-72: a peer that stops reading. The time to read is also the time of each write.

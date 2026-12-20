@@ -40,6 +40,9 @@ pub const GAP: f64 = 1.0 / 40.0;
 pub const CONNECT: Duration = Duration::from_millis(1500);
 /// `READ_SECONDS`: the first HTTPS answer of an antenna can take some seconds.
 pub const READ: Duration = Duration::from_secs(8);
+/// `ANSWER_SECONDS`: for a whole answer since its connection opened, as a web that sends it little by
+/// little would never use up the time of a read.
+pub const ANSWER: Duration = Duration::from_secs(15);
 /// The most bytes of a body that it reads.
 const BODY: usize = 65536;
 /// `ARP_TABLE`.
@@ -383,6 +386,7 @@ impl Scan {
             body: None,
             connect_timeout: CONNECT,
             read_timeout: READ,
+            answer_timeout: Some(ANSWER),
             body_limit: Some(BODY),
             stream,
         };

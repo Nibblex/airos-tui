@@ -11,18 +11,22 @@ use std::net::UdpSocket;
 use std::thread;
 
 use airos_tui_device_discovery::port::device::Device;
+use airos_tui_device_discovery::port::plans::Interface;
 use airos_tui_io::clock::Stop;
 use airos_tui_io::discovery::{DISCOVERY_PORT, discover};
 use airos_tui_io::found::Found;
-use airos_tui_io::interfaces::local_ipv4;
+use airos_tui_io::interfaces::{local_ipv4, read_ipv4};
 use airos_tui_io::resolver::resolve;
 use airos_tui_testing::Scratch;
 use common::{ip, outside, python};
 use serde_json::{Value, json};
 
+/// This computer's addresses, or none when they cannot be read; and whether the list that the
+/// searches take is the same.
 const INTERFACES: &str = "
-from airos_tui.device.discovery import local_ipv4
-say(local_ipv4())
+from airos_tui.device import discovery
+read = discovery._read_ipv4()
+say([read, discovery.local_ipv4() == (read or [])])
 ";
 
 /// The first IPv4 address of each name, or the class of the error that `target_problem` catches.
@@ -35,6 +39,7 @@ for name in lines():
         say('UnicodeError' if isinstance(e, UnicodeError) else 'socket.gaierror')
 ";
 
+/// E02-REQ-82, E02-REQ-83. CI runs it with musl too, whose lists of names and of addresses are its own.
 #[test]
 fn the_interfaces_are_the_pythons() {
     if outside("the_interfaces_are_the_pythons").unwrap() {
@@ -50,8 +55,13 @@ fn the_interfaces_are_the_pythons() {
             &["link add v0 type veth peer name v1", "link set v0 up"],
         ),
         (
+            "one that has no interface's name in its label: they cannot be read",
+            &["addr add 10.1.0.1/24 dev v0 label v0x"],
+        ),
+        (
             "two addresses of a network, and one of another",
             &[
+                "addr flush dev v0",
                 "addr add 10.1.0.1/24 dev v0",
                 "addr add 10.1.0.2/24 dev v0",
                 "addr add 10.9.0.1/16 dev v0",
@@ -73,21 +83,69 @@ fn the_interfaces_are_the_pythons() {
             "a first address of 127.0.0.0/8",
             &["addr add 127.5.0.1/8 dev w1", "addr add 10.4.0.1/24 dev w1"],
         ),
+        (
+            "an address with two netmasks, and then one with a label of its own",
+            &[
+                "addr flush dev v0",
+                "addr add 10.5.0.1/16 dev v0",
+                "addr add 10.5.0.1/24 dev v0",
+                "addr add 10.5.0.1/28 dev v0 label v0:y",
+            ],
+        ),
+        (
+            "a point-to-point one",
+            &[
+                "addr flush dev v0",
+                "addr add 10.6.0.1 peer 10.7.0.1/30 dev v0",
+            ],
+        ),
+        (
+            "one whose label names no interface, beside others",
+            &["addr flush dev v0", "addr add 10.8.0.1/24 dev v0 label v0x"],
+        ),
     ] {
         for command in commands {
             ip(command).unwrap();
         }
-        let ours: Vec<Value> = (local_ipv4().into_iter())
-            .map(|i| json!([i.index, i.name, i.ip, i.mask]))
-            .collect();
+        let read = read_ipv4();
+        let same = local_ipv4() == read.clone().unwrap_or_default();
+        let listed = read.as_ref().map(|all| {
+            let one = |i: &Interface| json!([i.index, i.name, i.ip, i.mask]);
+            all.iter().map(one).collect::<Vec<_>>()
+        });
         let theirs = python(INTERFACES, &scratch.path(""), &[]).unwrap();
-        assert_eq!([json!(ours)], theirs[..], "{step}");
-        let names: Vec<String> = ours.iter().map(|i| format!("{} {}", i[1], i[2])).collect();
-        seen.push(names.join(", "));
+        assert_eq!([json!([listed, same])], theirs[..], "{step}");
+        assert!(same, "{step}");
+        let names = read.map(|all| {
+            let one = |i: &Interface| format!("{} {} {}", i.name, i.ip, i.mask);
+            all.iter().map(one).collect::<Vec<_>>().join(", ")
+        });
+        seen.push(names.unwrap_or("cannot be read".to_owned()));
     }
-    let (v0, w0) = (r#""v0" "10.1.0.1""#, r#""w0" "10.2.0.9""#);
-    let both = format!("{v0}, {w0}");
-    assert_eq!(seen, ["", "", v0, &both, &both, &both]);
+    let (wide, narrow) = ("255.255.0.0", "255.255.255.0");
+    // (the kernel has the second address of a network after the first one of each)
+    let v0 = format!("v0 10.1.0.1 {narrow}, v0 10.9.0.1 {wide}, v0 10.1.0.2 {narrow}");
+    let w0 = "w0 10.2.0.7 255.255.255.252, w0 10.2.0.9 255.255.255.248";
+    let (v1, w1) = (
+        format!("v1 10.3.0.1 {narrow}"),
+        format!("w1 10.4.0.1 {narrow}"),
+    );
+    // (by their index: v1, v0, w1 and w0, as a pair's second end comes first)
+    let rest = format!("{w1}, {w0}");
+    let twice = format!("v0 10.5.0.1 {wide}, v0 10.5.0.1 {wide}, v0 10.5.0.1 255.255.255.240");
+    let expected = [
+        String::new(),
+        String::new(),
+        "cannot be read".to_owned(),
+        v0.clone(),
+        format!("{v0}, {w0}"),
+        format!("{v1}, {v0}, {w0}"),
+        format!("{v1}, {v0}, {rest}"),
+        format!("{v1}, {twice}, {rest}"),
+        format!("{v1}, v0 10.6.0.1 255.255.255.252, {rest}"),
+        format!("{v1}, {rest}"),
+    ];
+    assert_eq!(seen, expected);
 }
 
 #[test]

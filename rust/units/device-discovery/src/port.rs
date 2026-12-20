@@ -9,12 +9,13 @@
 //! `tests/discovery.rs` compares with CPython what the recording does not reach (AD-37).
 //!
 //! What stays in Python opens a socket or a file, or calls a callable, and none of this does
-//! (E02-REQ-18): `local_ipv4`, `discover`, `neighbor_sockets`, `listen_neighbors` and `active_scan`
-//! (left out with a message, as are `target_problem`, `scan_ranges`, `read_arp` and `_airos6_mac`,
-//! which `port/plans.rs` gives with their I/O as a parameter, and `target_range`, `_local_for`,
-//! `query_plan`, `_in_range` and `scan_addresses`, which take or give device-network's `Network`);
-//! `_Pacer`, `_get`, `_identify`, `_probe_port` and `_probe_host` (with none, as no `__all__` names
-//! them) are airos-tui-io's in Rust.
+//! (E02-REQ-18): `local_ipv4`, `no_address_for`, `discover`, `neighbor_sockets`, `listen_neighbors`
+//! and `active_scan` (left out with a message, as are `target_problem`, `scan_ranges`,
+//! `_on_loopback`, `read_arp` and `_airos6_mac`, which `port/plans.rs` gives with their I/O as a
+//! parameter, `target_range`, `_local_for`, `query_plan`, `_in_range` and `scan_addresses`, which
+//! take or give device-network's `Network`, and `_once_per_network`, which `port/plans.rs` gives
+//! too); `_read_ipv4`, `_Pacer`, `_Answer`, `_get`, `_identify`, `_probe_port` and `_probe_host`
+//! (with none, as no `__all__` names them) are airos-tui-io's in Rust.
 
 #![forbid(unsafe_code)]
 

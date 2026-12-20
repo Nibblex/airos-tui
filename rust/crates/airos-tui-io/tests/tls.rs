@@ -4,14 +4,18 @@
 
 mod common;
 
-use std::io::Write as _;
-use std::net::{SocketAddr, TcpListener};
-use std::time::Duration;
+use std::io::{Read as _, Write as _};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use airos_tui_io::airos::{AirOS, Call};
 use airos_tui_io::error::{Error, Transport};
 use airos_tui_io::http::{self, Failure, Request, Source};
-use common::{Front, OLD_HELLO, PATIENT, R, Web, outside, simulator};
+use airos_tui_testing::Scratch;
+use common::{Front, OLD_HELLO, PATIENT, R, Web, little_by_little, outside, python, simulator};
+use serde_json::json;
 
 const OK: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
 
@@ -193,6 +197,119 @@ fn a_failed_handshake_is_told_by_its_type() {
     let reason = "received corrupt message of type InvalidContentType";
     assert_eq!(error, format!("TLS error with 127.0.0.193: {reason}"));
     assert_eq!(web.got().unwrap(), [b""; 0], "no request in the clear");
+}
+
+/// E02-REQ-84: the whole handshake has the time of one read, as with Python's `ssl`, though each of
+/// its bytes is in time; or what is left of the whole exchange, if that is less.
+#[test]
+fn a_handshake_that_never_ends_is_left_after_the_time_of_one_read() {
+    // (the head of a record of 16 KiB, and its bytes one by one)
+    let record = std::iter::once(b"\x16\x03\x03\x40\x00".to_vec());
+    let pieces = record.chain(std::iter::repeat(b"\x02".to_vec()));
+    let at = little_by_little("127.0.0.194:0", SOON / 10, pieces).unwrap();
+    for (who, read_timeout, answer_timeout) in [
+        ("AirOS", SOON, None),
+        ("the active search", SOON, Some(PATIENT)),
+        ("with less for it all", PATIENT, Some(SOON)),
+    ] {
+        let started = Instant::now();
+        let failure = http::request(Request {
+            read_timeout,
+            answer_timeout,
+            ..get_over_tls(at, "127.0.0.194", "/")
+        });
+        let failure = failure.unwrap_err();
+        assert_eq!(failure.error, Transport::Timeout, "{who}: {failure:?}");
+        // (at SOON, and not at PATIENT)
+        let took = started.elapsed();
+        assert!(took < PATIENT / 3, "{who}: {took:?}");
+    }
+    let dev = client(&format!("https://{at}"), SOON).unwrap();
+    let error = dev.raw(&Call::get("/")).unwrap_err().to_string();
+    assert_eq!(error, "127.0.0.194 did not answer in time.");
+}
+
+/// A relay to a web with TLS 1.3: what comes back goes through whole until the client sends its first
+/// encrypted record, which ends its handshake, and from then on a byte `every` so long.
+fn slow_records(at: &str, to: SocketAddr, every: Duration) -> R<SocketAddr> {
+    let listener = TcpListener::bind(at).map_err(|e| e.to_string())?;
+    let at = listener.local_addr().map_err(|e| e.to_string())?;
+    let relay = move |mut client: TcpStream| -> std::io::Result<()> {
+        let mut web = TcpStream::connect(to)?;
+        let (mut asks, mut asked) = (client.try_clone()?, web.try_clone()?);
+        let done = Arc::new(AtomicBool::new(false));
+        let slow = Arc::clone(&done);
+        std::thread::spawn(move || -> std::io::Result<()> {
+            let mut buffer = [0; 65536];
+            loop {
+                let size = asks.read(&mut buffer)?;
+                if size == 0 {
+                    return Ok(());
+                }
+                // (it may come after a ChangeCipherSpec, of 6 bytes, or that one alone before it)
+                let sent = &buffer[..size];
+                let sent_after = sent.strip_prefix(b"\x14\x03\x03\x00\x01\x01");
+                if sent_after.unwrap_or(sent).first() == Some(&0x17) {
+                    done.store(true, Ordering::SeqCst);
+                }
+                asked.write_all(sent)?;
+            }
+        });
+        let mut buffer = [0; 65536];
+        loop {
+            let size = web.read(&mut buffer)?;
+            if size == 0 {
+                return Ok(());
+            }
+            if !slow.load(Ordering::SeqCst) {
+                client.write_all(&buffer[..size])?;
+                continue;
+            }
+            for byte in &buffer[..size] {
+                client.write_all(std::slice::from_ref(byte))?;
+                std::thread::sleep(every);
+            }
+        }
+    };
+    std::thread::spawn(move || {
+        for client in listener.incoming().flatten() {
+            std::thread::spawn(move || relay(client));
+        }
+    });
+    Ok(at)
+}
+
+/// A read over TLS has its time for a whole record, as with Python's `ssl`, though each of the
+/// record's bytes is in time. The Python's client asks beside this one.
+#[test]
+fn a_record_that_comes_byte_by_byte_is_left_after_the_time_of_one_read() {
+    const ASK: &str = "
+from airos_tui.device import client
+for target in lines():
+    try:
+        client.AirOS(target, 'u', 'p', timeout=5)._raw('GET', '/')
+        say(None)
+    except client.AirOSError as e:
+        say(str(e))
+";
+    let web = Web::start("127.0.0.195:0", |_| OK.to_vec()).unwrap();
+    let tls = ["--min", "1.3", "--max", "1.3"];
+    let front = Front::start("records", "127.0.0.195:0", web.at, &tls).unwrap();
+    let every = Duration::from_millis(50);
+    let at = slow_records("127.0.0.195:0", front.at, every).unwrap();
+    let target = format!("https://{at}");
+    let scratch = Scratch::new("records-python").unwrap();
+    let (ours, theirs) = std::thread::scope(|scope| {
+        let theirs = scope.spawn(|| python(ASK, &scratch.path(""), &[json!(target)]).unwrap());
+        let dev = client(&target, Duration::from_secs(5)).unwrap();
+        (dev.raw(&Call::get("/")), theirs.join().unwrap())
+    });
+    let ours = ours.map(|answer| answer.status).map_err(|e| e.to_string());
+    let late = "127.0.0.195 did not answer in time.";
+    assert_eq!(theirs, [json!(late)]);
+    assert_eq!(ours, Err(late.to_owned()));
+    // (both had done their handshake, and their request arrived)
+    assert_eq!(web.got().unwrap().len(), 2);
 }
 
 /// What OpenSSL sees of the client: the host in the SNI when it is a name, nothing of an address or

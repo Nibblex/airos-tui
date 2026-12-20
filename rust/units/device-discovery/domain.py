@@ -59,9 +59,10 @@ def ip_bytes():
 
 
 def text(*words):
-    if rnd.random() < .1:                        # (what a terminal obeys, and a C1 character)
-        return pick("a\x1b[2Jb", "one\r\ntwo\nthree", "\x07\x7fx\x9b1m",
-                    "\x1d a\x00b \x85").encode()
+    if rnd.random() < .15:         # (what a terminal obeys, C1 too, and what has no width of its own)
+        return pick("a\x1b[2Jb", "one\r\ntwo\nthree", "\x07\x7fx\x9b1m", "\x1d a\x00b \x85",
+                    "\u202eevil\u202c", "a\u200bb\u00ad\u2028c", "\ufeff\U000e0041 x\u2064",
+                    "a\u061c\u180e\ufffbb").encode()
     return pick(*words, "ñandú", "made-up", "", " pad ", "a\x00", "x" * 40).encode() \
         if rnd.random() < .9 else pick(b"\xff\xfe", b"\xc3", b"bad\x80text")
 
@@ -187,7 +188,7 @@ def web(ip):
     airos = pick("8", "8", "6", "")
     return {"url": f"{scheme}://{ip}" + ("" if port in (443, 80) else f":{port}"), "scheme": scheme,
             "port": port, "airos": airos,
-            "model": pick("LiteBeam 5AC", "LiteBeam 5AC", "", "", " 5AC\x1b[0m\n")
+            "model": pick("LiteBeam 5AC", "LiteBeam 5AC", "", " 5AC\x1b[0m\n", "Lite\u200b\u202e5AC")
             if airos == "8" else "",
             "mac": ":".join(f"{b:02X}" for b in a_mac()) if airos == "6" and rnd.random() < .8
             else "", "first_setup": airos == "8" and rnd.random() < .3,

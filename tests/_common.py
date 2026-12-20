@@ -203,7 +203,7 @@ def suite(name, lang="es"):
 
 
 def program():
-    """How the suite that can check either program starts it (test_neighbors_netns): the Python one
+    """How a suite that can check either program starts it (both test_*_netns): the Python one
     or, with AIROS_TUI_BIN, the Rust binary that it names, which it says. That one must be today's
     code: if it is not, the suite ends here."""
     name = _binary.PROGRAM

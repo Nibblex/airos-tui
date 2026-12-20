@@ -34,7 +34,7 @@ pub enum Transport {
     Refused,
     /// No route to the host or to its network, or the host is down.
     Unreachable,
-    /// No connection, or no byte, in time.
+    /// No connection or byte in time; or an exchange, TLS handshake or record whose time ran out.
     Timeout,
     /// It answers with a TLS that this program does not support.
     UnsupportedTls,

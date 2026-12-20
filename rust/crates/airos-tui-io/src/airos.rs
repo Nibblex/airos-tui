@@ -210,6 +210,7 @@ impl AirOS {
             body: call.body,
             connect_timeout: timeout,
             read_timeout: timeout,
+            answer_timeout: None,
             body_limit: None,
             stream: None,
         };

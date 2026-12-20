@@ -242,6 +242,25 @@ fn the_log_is_the_pythons_without_its_secrets() {
             status: 500,
             ..Case::default()
         },
+        // What a terminal obeys, in each line that it may reach: a header of several lines too.
+        Case {
+            method: "GET",
+            url: "http://10.0.0.1/\u{1b}[2J".into(),
+            headers: pairs(&[("X-Odd", "a\u{1b}[0mb\tc")]),
+            status: 200,
+            headers_back: pairs(&[
+                ("Content-Type", "text/plain"),
+                ("X-Folded", "one\r\n two\u{9b}1m\u{7f}"),
+            ]),
+            data: "uno\r\ndos\t\u{9b}2J\u{85}tres\n".into(),
+            ..Case::default()
+        },
+        Case {
+            method: "GET",
+            url: "http://10.0.0.1/odd".into(),
+            error: Some("BadStatusLine: SSH\u{1b}]0;x\u{7}\r\n".into()),
+            ..Case::default()
+        },
         // A form with nothing to show.
         Case {
             method: "POST",
@@ -284,9 +303,54 @@ fn the_log_is_the_pythons_without_its_secrets() {
         " characters)\n\n",
         "  < <4 bytes (application/octet-stream): not shown>\n",
         " → 200 (0.00 s, 7654321 bytes)\n",
+        " GET http://10.0.0.1/ [2J → 200 (",
+        "  > X-Odd: a [0mb\tc\n",
+        "  < X-Folded: one   two 1m \n",
+        "  < uno \n  < dos\t 2J tres\n",
+        " → BadStatusLine: SSH ]0;x    (0.00 s)\n",
     ] {
         assert!(log.contains(shown), "{shown:?} is not in {log}");
     }
+}
+
+/// Each control character, but the tab, is a space in the log, and no other is: every one of C0, DEL
+/// and C1, and those beside them, as the Python writes them.
+#[test]
+fn control_characters_are_spaces_in_the_log() {
+    const CONTROLS: &str = "
+from airos_tui.core import debuglog
+say([n for n in range(0x110000) if debuglog._CONTROLS.sub(' ', chr(n)) != chr(n)])
+";
+    let scratch = Scratch::new("controls").unwrap();
+    let theirs = python(CONTROLS, &scratch.path("python"), &[]).unwrap();
+    let (kept, log) = (Shared::default(), DebugLog::new());
+    log.start_on(kept.clone());
+    let all = || (0..0x300).filter_map(char::from_u32);
+    let error: String = all().map(|c| format!("a{c}b")).collect();
+    let case = Case {
+        method: "GET",
+        url: "http://10.0.0.1/".into(),
+        error: Some(error),
+        ..Case::default()
+    };
+    log.request(&case.exchange());
+    let text = kept.text().unwrap();
+    let (_, shown) = text.split_once(" → ").unwrap();
+    let mut spaces = Vec::new();
+    let mut rest = shown;
+    for c in all() {
+        let mut came = rest.chars();
+        let three = [came.next(), came.next(), came.next()];
+        rest = came.as_str();
+        let is = |middle| three == [Some('a'), Some(middle), Some('b')];
+        if c != ' ' && is(' ') {
+            spaces.push(u32::from(c));
+        } else {
+            assert!(is(c), "U+{:04X}: {three:?}", u32::from(c));
+        }
+    }
+    assert_eq!([json!(spaces)], theirs[..]);
+    assert_eq!(spaces.len(), 64, "{spaces:?}");
 }
 
 #[test]
