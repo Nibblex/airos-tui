@@ -15,13 +15,12 @@ use std::process::{Child, Command as Process, Output, Stdio};
 use std::thread;
 
 use airos_tui::cli::{Command, Options, Parsed, Problem, parse};
-use airos_tui::{discover, guarded, search};
+use airos_tui::{discover, reported, search};
 use airos_tui_device_discovery::port::packets::parse_discovery;
 use airos_tui_io::clock::{Clock as _, Stop, SystemClock};
 use airos_tui_io::data::DataDir;
 use airos_tui_io::discovery::Found;
 use airos_tui_io::error::Error;
-use airos_tui_io::panic;
 
 type R<T> = Result<T, String>;
 
@@ -569,9 +568,10 @@ fn child_panics_in_a_worker() {
     let Some(dir) = in_child() else {
         return;
     };
-    panic::install(dir.clone());
     let options = options(&["--discover", "--target=127.0.0.1", "--json"]).unwrap();
-    let status = search(&options, &dir, |_, _, _, _| panic!("{TROUBLE}"));
+    let status = reported(&dir, || {
+        search(&options, &dir, |_, _, _, _| panic!("{TROUBLE}"))
+    });
     std::process::exit(status.into());
 }
 
@@ -581,11 +581,11 @@ fn child_panics_in_its_main_thread() {
     let Some(dir) = in_child() else {
         return;
     };
-    panic::install(dir.clone());
-    let status = guarded(&dir, || panic!("{TROUBLE}"));
+    let status = reported(&dir, || panic!("{TROUBLE}"));
     std::process::exit(status.into());
 }
 
+/// E02-REQ-74: by `reported`, which is all that `main` calls, so without the hook there is no report.
 #[test]
 fn a_panic_ends_in_a_report() {
     for (name, thread) in [

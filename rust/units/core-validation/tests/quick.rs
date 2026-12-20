@@ -1,7 +1,7 @@
 //! What gate does not see of `airos_tui/core/validation.py`, against the repository's `python3 -I`
 //! (AD-37): the quick settings, their constants and `SERVICE_PORTS`. A configuration is read from
-//! the text of a file on both sides. The texts use only characters that Unicode 15 (CI's Python
-//! 3.12) already had.
+//! the text of a file on both sides. The texts use only characters that Unicode 15 (Python
+//! 3.12's) already had.
 
 mod common;
 

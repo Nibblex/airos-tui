@@ -36,9 +36,15 @@ pub fn main() -> ExitCode {
         return ExitCode::from(printed(version));
     }
     let dir = DataDir::from_env();
-    panic::install(dir.clone());
     let language = language.as_deref();
-    ExitCode::from(guarded(&dir, || answer(language, command, &dir)))
+    ExitCode::from(reported(&dir, || answer(language, command, &dir)))
+}
+
+/// What `work` gives, with a panic of any thread reported in `dir` from now on: all that `main` does
+/// with a command line, so that a test can give it a panic (E02-REQ-74).
+pub fn reported(dir: &DataDir, work: impl FnOnce() -> u8) -> u8 {
+    panic::install(dir.clone());
+    guarded(dir, work)
 }
 
 /// Does what the command line asks for, in its language; the exit code.
@@ -111,7 +117,7 @@ fn close_log() {
 
 /// What `work` gives or, if it panics, 1 and where the report is, which the hook of `panic::install`
 /// has written (AD-18, AD-44).
-pub fn guarded(dir: &DataDir, work: impl FnOnce() -> u8) -> u8 {
+fn guarded(dir: &DataDir, work: impl FnOnce() -> u8) -> u8 {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
         let path = dir.path().join(panic::ERROR_FILE).display().to_string();
         say(&tr(

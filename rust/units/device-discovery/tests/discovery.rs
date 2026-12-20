@@ -657,7 +657,7 @@ for d in lines():
             attempt(texts::discovery_json(d)),
             attempt(texts::discovery_table(std::slice::from_ref(d)).map(Value::from)),
         ]);
-        // (a Python before 3.14, as CI's 3.12, says only `unhashable type: 'list'`)
+        // (a Python before 3.14 says only `unhashable type: 'list'`)
         let older = answer.to_string().contains("TypeError: unhashable type: ");
         let rust = if older { before_3_14(rust) } else { rust };
         assert_eq!(rust, answer, "{}", d["wmode"]);

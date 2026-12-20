@@ -536,6 +536,30 @@ goes here, with the maintainer's yes, in the change that brings it.
   route to host`, `Connection timed out`, `Address already in use` and `Cannot allocate memory`.
 - **A list that cannot be written** (`--discover`, to a closed pipe or on a full disk) ends the
   program with 1, and it says why. Python ends with 120, under the lines of an internal error.
+- **What is said of a command line that both refuse**, with nothing on standard output and the exit
+  code 2:
+  - Python writes the usage above the error. The program has the error alone.
+  - A flag with a value (`--json=1`, `--discover=`, `-h=x`) is `unrecognized arguments: --json=1`,
+    where Python says `argument --json: ignored explicit argument '1'`.
+  - The choices of `--lang` have no quotes (`choose from en, es`), and no `maybe you meant 'es'?`
+    goes before them.
+  - An unknown option is named without its value: `--nope` of `--nope=1`.
+  - With several unknown arguments, only the first one is named, where Python names them all.
+  - With several things wrong, the program tells the first one in the line's order. Python may tell
+    another: it leaves the unknown arguments for the end.
+- **`-hx`** is an error, as any flag with something after it. Python prints the help.
+- **An argument such as `-5` or `-.5`** that is no option's value is one that the program does not
+  know, and it ends with 2. Python takes it as DEVICE, as argparse does when no option looks like a
+  negative number; with `--target` too, it searches.
+- **A shortened option** (`--disc`) is one that the program does not know, and it ends with 2.
+  Python takes it when only one option begins so, as argparse does, and otherwise says `ambiguous
+  option`, also of `--=x`, as every option begins with `--`.
+- **A `--` that an option separates from the DEVICE before it** (`--discover 192.168.1.20 --json
+  --`) is one more unknown argument for Python, which names it first and ends with 2. For the
+  program it is as any other `--`: with nothing after it, it searches; with something, that is what
+  it names.
+- **A `--` before `--discover`** makes DEVICE of it, in both, and asks for the screens, which the
+  program does not have yet (E03): it says so and ends with 2.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers
@@ -544,7 +568,7 @@ that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, whic
 
 ## The Rust program's searches against the Python's
 
-The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Three checks run it,
+The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Four checks run it,
 all in network namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
 
 - `tests/compare_programs.py` runs the same search with both programs, each with a simulator of its
@@ -563,6 +587,21 @@ all in network namespaces of their own (`unshare -rn`), so that nothing leaves t
   differ is what the contract lists (C12), and nothing else: each line of it is in the script, beside
   what does it. A case also names the exit code and an entry of each journal: without them nothing is
   proved, and the script ends with 2, not with 0 or 1. Each later epic adds its journeys there.
+- `tests/compare_random.py` runs both programs on what nobody thought of writing as a case, and
+  compares their exit codes, both outputs, the entries of `debug.log` and all that they send. A seed
+  is one of four kinds: random webs, over HTTP and over HTTPS, random datagrams of discovery, both
+  together, or a random command line, most of them wrong. Its webs and its antennas are the script's
+  own, and it has no simulator. Of a command line it compares only what is sent over TCP, with webs
+  that hear it at the addresses and ports that the line may ask, and give no answer: how many
+  addresses of a range get a datagram in a `--timeout 1e-3` depends on the time, and the kinds with
+  datagrams compare those. Between the Python and the Rust it lets pass the times, the version, the
+  path of the Data folder and, of the list above (Where the Rust program differs from the Python
+  one), only the words of a failed request in `debug.log` and what is said of a command line that
+  both refuse: there the Rust's error must be that of the first thing wrong in the line's order,
+  which is the one that the Python's parser gives for the shortest start of the line that it
+  refuses. Its command lines leave out what that list has as done in another way: `-hx`, `-5`, a
+  shortened option, a `--` before `--discover` or that an option separates from DEVICE, and a host
+  in full-width digits. It ends with 2 when the searches of a kind list no antenna.
 - `tests/test_neighbors_netns.py`, with `AIROS_TUI_BIN`, checks the Rust program in the place of the
   Python one, with real CDP and LLDP frames between two interfaces. It then looks also at the four
   multicast groups in `/proc/net/dev_mcast` (frames arrive through a veth with no group joined) and
@@ -570,13 +609,20 @@ all in network namespaces of their own (`unshare -rn`), so that nothing leaves t
   active search on a link of its own, with real ARP: the MAC that it gives, whom it asks (never this
   computer), and the note on a network that is too big.
 
-The three refuse a binary that is older than a source it was built from, as the battery does with the
+The four refuse a binary that is older than a source it was built from, as the battery does with the
 simulator, also one that `AIROS_TUI_BIN` names. None goes in the battery with the Rust program: CI's
 `rust` job runs them, and sees the first one fail when the Rust program asks nobody; a release runs
-them on its own binaries (The releases of the Rust programs, below). That the second
-one sees each difference is proved in the battery, by `tests/test_compare_journals.py`: with journals
-written by hand and, with `AIROS_SIM=rust`, with the Python program in the Rust one's place, which
-must be equal, and with a copy of it that sends a header in another place, which must not.
+all but the random one on its own binaries (The releases of the Rust programs, below). That the
+second one sees each difference is proved in the battery, by `tests/test_compare_journals.py`: with
+journals written by hand and, with `AIROS_SIM=rust`, with the Python program in the Rust one's
+place, which must be equal, and with a copy of it that sends a header in another place, which must
+not. `tests/test_compare_random.py` does the same for the random one, with no Rust binary.
+
+CI's seeds are the same at every push. A seed that differs is told with its command line, both
+values and the command that repeats it, and it is not corrected, nor let pass, until the maintainer
+knows of it. With `--rust` twice, the script compares two builds of the Rust program, as a change
+that must alter nothing needs: then only the times, the version and the path of the Data folder may
+differ.
 
 ```sh
 (cd rust && cargo build -p airos-tui)                # the program and the simulator
@@ -586,7 +632,15 @@ python3 tests/compare_programs.py "Ctrl+C" Spanish   # the ones whose names hold
 python3 tests/compare_programs.py --rust-flags "--timeout 0"   # to see it fail: exit code 1
 python3 tests/compare_journals.py                    # every case (or CASE, as above)
 python3 tests/compare_journals.py --rust "python3 -m airos_tui"   # in the Rust one's place: equal
+python3 tests/compare_random.py                      # what CI runs: 270 seeds
+python3 tests/compare_random.py --kind cli --seed 1000 --count 50   # others
+python3 tests/compare_random.py --rust /path/to/the/old/one --rust rust/target/debug/airos-tui
 ```
+
+The tests of `rust/` that ask `python3` compare with the one in `PATH`. Where an older one answers
+otherwise (its Unicode, its `http.client`, its `urlsplit`), a test leaves that part out and says so
+on its standard error; with `AIROS_WHOLE_PROOF` set, as in CI's `rust` job, which installs 3.15.3
+before its first test, it fails instead.
 
 ## The releases of the Rust programs
 
@@ -601,14 +655,16 @@ its builder's home. The tag that the maintainer pushes starts it:
 
 1. The tag must be the version of `rust/airos-tui/Cargo.toml`. If it is not, nothing is built.
 2. Each architecture is built on a runner of its own, with the release profile of `rust/Cargo.toml`.
-   `tests/check_release.py` looks at both binaries: static, with no path of a person's home, and they
-   run; `airos-tui --version` says that version. The three checks of the section above then run on
-   those same files, and the test of `airos-tui-io` on this computer's interfaces, built for musl.
+   `tests/check_release.py` looks at both binaries: static, with no path of a person's home, and
+   they run; `airos-tui --version` says that version. `compare_programs.py`, `compare_journals.py`
+   and `test_neighbors_netns.py` then run on those same files, and the test of `airos-tui-io` on
+   this computer's interfaces, built for musl.
 3. A draft takes the files that were proved, with the notes of `rust/release-notes.md`.
 
-A push to `rust-port` that changes the workflow or `check_release.py` runs all but the draft.
-`tests/test_release.py`, a suite of the battery, checks `check_release.py`, with binaries made by
-hand, the release profile, that no package of `rust/` can go to crates.io, that README.md and the
+A push to `rust-port` that changes anything in `rust/` but its documents (`.md`), the workflow or
+`check_release.py` runs all but the draft, so a dependency that breaks the static build is seen
+then. `tests/test_release.py`, a suite of the battery, checks `check_release.py`, with binaries made
+by hand, the release profile, that no package of `rust/` can go to crates.io, that README.md and the
 notes name this version and no other, and `bench.py --only`.
 
 The maintainer measures the draft's aarch64 binary on the uConsole, on its charger and with nothing

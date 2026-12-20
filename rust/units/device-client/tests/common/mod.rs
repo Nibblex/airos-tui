@@ -68,6 +68,15 @@ pub fn python(script: &str, inputs: &[Value]) -> Vec<Value> {
     answers
 }
 
+/// Says that a test leaves out that part because of the Python that it found. Where the whole proof is
+/// asked for, as in CI (`AIROS_WHOLE_PROOF`), the test fails (E02-REQ-67).
+pub fn left_out(part: &str) {
+    let said = format!("left out, for what this python3 is: {part}");
+    assert!(std::env::var_os("AIROS_WHOLE_PROOF").is_none(), "{said}");
+    // (not with `eprintln!`, which cargo hides in a test that passes)
+    let _ = writeln!(std::io::stderr(), "{said}");
+}
+
 /// Runs this test binary again with an empty `PATH`: only the tests of `offline`, which compare
 /// nothing with the Python, may pass (E02-REQ-16). `itself` is the test that calls it.
 pub fn without_python(itself: &str, offline: &[&str]) {

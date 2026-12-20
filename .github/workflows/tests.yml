@@ -14,23 +14,27 @@
 # replay of the airOS 8 recording (rust/app-cases/) against the Rust simulator and against the
 # Python one it was recorded from (AD-28), rust-anything's `build` and `diff` of every unit crate
 # against its recorded cases, `map --check`, and that no `enable` block of rust-anything is
-# committed (AD-23). The units' tests and `diff` need the runner's python3. Each unit has a target
+# committed (AD-23). Its first step installs the Python that the port follows (3.15.3, the goldens'
+# own), so every `cargo test` and every `diff` compares with that one; and with AIROS_WHOLE_PROOF, a
+# test that leaves out a part because of the Python that it finds fails. Each unit has a target
 # folder of its own (rust/unit.sh; E02's AD-33) of some 0.5 to 1.1 GB, so the job ends with one
 # before it starts the next, and says what each took. Its rust-anything is the released one that
 # rust/install-rust-anything.sh installs, downloaded at each run, with no cache; the job also sees
 # that installer refuse another commit and another sha256. It never runs `gate`, whose held-out step
-# draws from the clock (INV-2): the builder runs it locally. At its end, with the Python that the
-# Rust simulator reproduces (3.15.3, the goldens' own; the steps before run on the runner's), it
-# checks that the command line's goldens still match airos_simulator/cli.py, and sends the same
-# random requests to both simulators (tests/compare_sims.py): the same devices at every push, so a
-# red run is the change's doing. It is red too when the Rust one panics, when a page of either
-# version gives no 200 in the whole run, or when no device of one gives back a configuration it was
-# sent. Then it sees that comparison fail, with another password in the Rust one. And it runs the
-# Rust `airos-tui` in network namespaces: the namespace suite with it (AIROS_TUI_BIN), and
-# tests/compare_programs.py, which compares what both programs print for the same searches and is
-# then seen to fail too. Last, tests/compare_journals.py compares what both send: every request, with
-# its headers in order, and every datagram (E02's AD-43); the suites see that one fail
-# (tests/test_compare_journals.py). The three refuse a binary that is older than its sources.
+# draws from the clock (INV-2): the builder runs it locally. At its end it checks that the command
+# line's goldens still match airos_simulator/cli.py, and sends the same random requests to both
+# simulators (tests/compare_sims.py): the same devices at every push, so a red run is the change's
+# doing. It is red too when the Rust one panics, when a page of either version gives no 200 in the
+# whole run, or when no device of one gives back a configuration it was sent. Then it sees that
+# comparison fail, with another password in the Rust one. And it runs the Rust `airos-tui` in network
+# namespaces: the namespace suite with it (AIROS_TUI_BIN), and tests/compare_programs.py, which
+# compares what both programs print for the same searches and is then seen to fail too.
+# tests/compare_journals.py compares what both send: every request, with its
+# headers in order, and every datagram (E02's AD-43). Last, tests/compare_random.py compares all of it
+# (exit codes, outputs, debug.log and what is sent) on random webs, over HTTP and HTTPS, datagrams and
+# command lines, the same at every push; it is red too when its searches list no antenna. The suites
+# see those two fail (tests/test_compare_journals.py, tests/test_compare_random.py). The four refuse a
+# binary that is older than its sources.
 #
 # The actions are pinned to their commits (their version, beside them).
 name: Tests
@@ -58,7 +62,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - name: Allow unprivileged user namespaces (test_neighbors_netns, test_compare_sims and test_compare_journals run in them)
+      - name: Allow unprivileged user namespaces (test_neighbors_netns and the test_compare_* ones run in them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run the suites
         env:
@@ -93,7 +97,7 @@ jobs:
         run: cargo build -p airos-tui --bin airos-tui-simulator --locked
       - name: Install tmux and dialog (the e2e scenarios)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tmux dialog
-      - name: Allow unprivileged user namespaces (test_neighbors_netns, test_compare_sims and test_compare_journals run in them)
+      - name: Allow unprivileged user namespaces (test_neighbors_netns and the test_compare_* ones run in them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run the suites and the e2e scenarios
         env:
@@ -123,10 +127,20 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      AIROS_WHOLE_PROOF: "1"  # a test that leaves out a part, for the Python it finds, fails
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - name: The Python that the port follows, for every step below (E02-REQ-66)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15.3"
+      - name: It is the one that the tests find
+        run: |
+          python3 --version
+          [ "$(python3 --version)" = "Python 3.15.3" ]
       - name: No enable block of rust-anything committed (AD-23)
         run: |
           status=0
@@ -206,10 +220,6 @@ jobs:
           done
       - name: rust-anything map --check
         run: rust-anything map --check
-      - name: The Python that the Rust simulator reproduces, for the steps below
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: "3.15.3"
       - name: The command line's goldens are what airos_simulator/cli.py says
         run: python rust/crates/airos-tui-sim/tests/golden/capture.py --check
       - name: Both simulators answer the same random requests alike
@@ -236,3 +246,6 @@ jobs:
           [ "$status" -eq 1 ]  # 0: no difference seen; 2: it could not compare
       - name: Both programs send the same for the same search (E02-REQ-54)
         run: python -u tests/compare_journals.py
+      - name: Both programs do the same on random antennas, webs and command lines (E02-REQ-68)
+        timeout-minutes: 5
+        run: python -u tests/compare_random.py

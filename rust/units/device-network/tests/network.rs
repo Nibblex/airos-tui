@@ -2,7 +2,7 @@
 //! (AD-37): `_network`, which stays in Python, and what the other units read of a network, from a
 //! crate that is not this one (E02-REQ-19). And what the recording holds: configurations that are
 //! plain dicts, with a router's `net_mode` (E02-REQ-13), and interfaces as the port writes them.
-//! The texts use only characters that Unicode 15 (CI's Python 3.12) already had.
+//! The texts use only characters that Unicode 15 (Python 3.12's) already had.
 
 mod common;
 

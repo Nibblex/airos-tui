@@ -33,13 +33,13 @@ use crate::http::{self, Answer, Failure, Method, Request};
 /// `ACTIVE_PORTS`: an antenna's web over HTTPS, and over HTTP (airOS 6, or one that sends to HTTPS).
 pub const ACTIVE_PORTS: [u16; 2] = [443, 80];
 /// `ACTIVE_WORKERS`: the most addresses asked at the same time.
-const WORKERS: usize = 64;
+pub const WORKERS: usize = 64;
 /// The seconds between two new connections: `1 / ACTIVE_RATE`.
-const GAP: f64 = 1.0 / 40.0;
+pub const GAP: f64 = 1.0 / 40.0;
 /// `CONNECT_SECONDS`: a first packet that is lost goes again after 1 s, and that one arrives.
-const CONNECT: Duration = Duration::from_millis(1500);
+pub const CONNECT: Duration = Duration::from_millis(1500);
 /// `READ_SECONDS`: the first HTTPS answer of an antenna can take some seconds.
-const READ: Duration = Duration::from_secs(8);
+pub const READ: Duration = Duration::from_secs(8);
 /// The most bytes of a body that it reads.
 const BODY: usize = 65536;
 /// `ARP_TABLE`.

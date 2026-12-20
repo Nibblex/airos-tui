@@ -30,8 +30,8 @@ whatever its exit code; when one checks nothing (no OK; of a group, none but its
 but for a QEMU suite that says why it is skipped; when --e2e finds no groups; and, in a whole run
 (no SUITE named), when a tests/test_*.py is not in SUITES.
 
-test_neighbors_netns, test_compare_sims, test_compare_journals and test_harness need unshare
-(isolated network namespaces, without privileges), and e2e needs tmux and dialog. AIROS_TUI_BIN,
+test_neighbors_netns, test_harness and the test_compare_* ones need unshare (isolated network
+namespaces, without privileges), and e2e needs tmux and dialog. AIROS_TUI_BIN,
 which has test_neighbors_netns check the Rust program, does not reach them: a battery proves the
 Python one.
 test_emu6 and test_emu6_pages test against the web of a real airOS 6, emulated
@@ -73,7 +73,7 @@ SUITES = ["test_client", "test_app", "test_actions", "test_limits", "test_networ
           "test_firmware", "test_stations", "test_router", "test_access", "test_system",
           "test_graphs", "test_advnet", "test_airview", "test_ui", "test_radio", "test_emu6",
           "test_emu6_pages", "test_emu8", "test_layers", "test_harness", "test_compare_sims",
-          "test_compare_journals", "test_release"]
+          "test_compare_journals", "test_compare_random", "test_release"]
 COVERED = SOURCES + SIM_SOURCES            # the modules of airos_tui/ and the simulator
 HEAVY = {"test_emu6", "test_emu6_pages", "test_emu8"}   # (QEMU: MAX_HEAVY at a time)
 MAX_HEAVY = int(os.environ.get("AIROS_TEST_HEAVY", "2"))

@@ -3,7 +3,7 @@
 //! locations, the NFKC chars that `_checknetloc` refuses, `html.unescape` with each of HTML5's
 //! 2,231 names and the numeric references, each code point before `id="username"`, and the two
 //! known differences of `_json`; and what the recording holds. The texts use only characters that
-//! Unicode 15 (CI's Python 3.12) already had; every value is made up (INV-4).
+//! Unicode 15 (Python 3.12's) already had; every value is made up (INV-4).
 
 mod common;
 
@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use airos_tui_core_config::port::py::{self, Kind};
 use airos_tui_device_client::port::{client, entities, html, json, url};
-use common::{Rng, python};
+use common::{Rng, left_out, python};
 use serde_json::{Value, json};
 
 #[test]
@@ -419,7 +419,7 @@ import sys
 from urllib.parse import urlsplit
 from airos_tui.device.client import _bracket_ipv6, _elsewhere
 for text in lines():
-    # (an IPvFuture with a capital V: 3.14 takes it, as the port's 3.15.3 does; CI's 3.12 does not)
+    # (an IPvFuture with a capital V: 3.14 takes it, as the port's 3.15.3 does; an older one does not)
     if "[V" in text and sys.version_info < (3, 14):
         say(None)
         continue
@@ -445,8 +445,12 @@ for text in lines():
     .to_vec();
     texts.extend((0..4000).map(|_| location(&mut rng)));
     let inputs: Vec<Value> = texts.iter().map(|text| json!(text)).collect();
+    let answers = python(script, &inputs);
+    if answers.contains(&Value::Null) {
+        left_out("the addresses with an IPvFuture whose V is a capital");
+    }
     let mut refused = 0;
-    for (text, answer) in texts.iter().zip(python(script, &inputs)) {
+    for (text, answer) in texts.iter().zip(answers) {
         if answer.is_null() {
             continue;
         }
@@ -509,8 +513,12 @@ for text in lines():
     let mut rng = Rng(0x0005_7e12);
     texts.extend((0..2000).map(|_| location(&mut rng)));
     let inputs: Vec<Value> = texts.iter().map(|text| json!(text)).collect();
+    let answers = python(script, &inputs);
+    if answers.contains(&Value::Null) {
+        left_out("the names of the addresses with an IPvFuture whose V is a capital");
+    }
     let mut named = 0;
-    for (text, answer) in texts.iter().zip(python(script, &inputs)) {
+    for (text, answer) in texts.iter().zip(answers) {
         if answer.is_null() {
             continue;
         }
@@ -697,9 +705,11 @@ say([n for n in codes if n not in found])
     assert!(!python.contains(&u32::from(' ')) && !python.contains(&u32::from('\n')));
     let missed: Vec<_> = python.difference(&rust).collect();
     assert!(missed.is_empty(), "{missed:x?}");
-    // (an older Unicode, such as CI's Python 3.12's, lacks the newest letters)
+    // (an older Unicode lacks the newest letters)
     if answer[0] == "17.0.0" {
         let more: Vec<_> = rust.difference(&python).collect();
         assert!(more.is_empty(), "{more:x?}");
+    } else {
+        left_out("the letters that the port has before the username and an older Unicode lacks");
     }
 }

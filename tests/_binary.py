@@ -1,7 +1,7 @@
 """The two Rust binaries, the simulator and the program: where each one is, when it was built and
-whether it is today's code. What run.py, _common.py, compare_sims.py, compare_programs.py and
-compare_journals.py know of them is here. It imports nothing of the tests, so that the three last
-can use it inside a network namespace too."""
+whether it is today's code. What run.py, _common.py, compare_sims.py, compare_programs.py,
+compare_journals.py and compare_random.py know of them is here. It imports nothing of the tests, so
+that the four last can use it inside a network namespace too."""
 from __future__ import annotations
 
 import os

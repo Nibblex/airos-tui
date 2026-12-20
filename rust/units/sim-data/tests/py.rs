@@ -1,10 +1,12 @@
 //! The Python-semantics helpers against the repository's `python3 -I` (E01-REQ-20.3, 20.5): its
 //! `int()`, `str.isspace`, decimal digits, `type()`, `str()`, `repr()`, `json.dumps` and float
-//! `repr()`. The texts use only characters that Unicode 15 (CI's Python 3.12) already had, with
+//! `repr()`. The texts use only characters that Unicode 15 (Python 3.12's) already had, with
 //! the properties they have today. They need Python 3.11 or newer: 3.10 words the digit limit's
 //! error `Exceeds the limit (4300) for …`, without the `digits` that the port writes.
 
 mod common;
+
+use std::io::Write as _;
 
 use airos_tui_sim_data::port::py::{self, DEFAULT_SEPARATORS, INT_TOO_LARGE};
 use serde_json::{Value, json};
@@ -32,6 +34,15 @@ def attempt(f):
     except Exception as e:
         return ["error", f"{type(e).__name__}: {e}"]
 "#;
+
+/// Says that a test leaves out that part because of the Python that it found. Where the whole proof is
+/// asked for, as in CI (`AIROS_WHOLE_PROOF`), the test fails (E02-REQ-67).
+fn left_out(part: &str) {
+    let said = format!("left out, for what this python3 is: {part}");
+    assert!(std::env::var_os("AIROS_WHOLE_PROOF").is_none(), "{said}");
+    // (not with `eprintln!`, which cargo hides in a test that passes)
+    let _ = writeln!(std::io::stderr(), "{said}");
+}
 
 #[test]
 fn py_int_reads_the_story_cases() {
@@ -158,7 +169,7 @@ fn every_decimal_digit_of_python_reads_as_its_value() {
             "U+{code:04X}"
         );
     }
-    // An older Unicode (CI's Python 3.12 has 15.0) lacks the newer digits; the same one, none.
+    // An older Unicode (Python 3.12 has 15.0) lacks the newer digits; the same one, none.
     let rust = (0..=0x10_ffff)
         .filter_map(char::from_u32)
         .filter(|&c| py::py_decimal(c).is_some())
@@ -167,6 +178,7 @@ fn every_decimal_digit_of_python_reads_as_its_value() {
         assert_eq!(rust, digits.len());
     } else {
         assert!(rust >= digits.len(), "Unicode {version}");
+        left_out("the digits that the port has and an older Unicode lacks");
     }
 }
 

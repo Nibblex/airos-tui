@@ -5,9 +5,10 @@ suite of a few lines, or a battery of them, that runs as a process in a folder o
 project's airos_tui and airos_simulator.
 
 run.py is checked with either simulator, as no suite of those batteries starts one, and so are
-rust/unit.sh, with a stand-in for rust-anything (E02-REQ-01, 02), and the three checks that run the
-Rust program, with stand-ins for it and for its simulator that are not today's code (E02-REQ-49.2,
-52.1, 52.2); the rest, what _common.py and sim_rust.py refuse, needs the Rust one (AIROS_SIM=rust).
+rust/unit.sh, with a stand-in for rust-anything (E02-REQ-01, 02), and the four checks that run the
+Rust program, with stand-ins for it and, where they run it, for its simulator that are not today's
+code (E02-REQ-49.2, 52.1, 52.2); the rest, what _common.py and sim_rust.py refuse, needs the Rust
+one (AIROS_SIM=rust).
 Ports: 19800 to 19819."""
 import os
 import re
@@ -23,10 +24,10 @@ from run import HEAVY, SUITES
 
 BOX = os.path.join(os.path.realpath(WORK), "harness")   # (the box runs in other folders)
 NAME, PROGRAM = "airos-tui-simulator", "airos-tui"
-# What runs PROGRAM: the comparisons, each with one of its cases, also run the Rust simulator
+# What runs PROGRAM: these comparisons, each with one of its cases, also run the Rust simulator
 COMPARISONS = {"compare_programs.py": "by its web: airOS 8, --active-scan --json",
                "compare_journals.py": "airOS 8, over HTTP at the usual ports"}
-PROGRAM_CHECKS = ("test_neighbors_netns.py", *COMPARISONS)
+PROGRAM_CHECKS = ("test_neighbors_netns.py", "compare_random.py", *COMPARISONS)
 MISSING = "skipped: missing qemu-arm-static"            # (as the QEMU suites say it)
 BUILT = "2026-01-02 03:04"                              # when the box's binaries were
 PYTHON = {"AIROS_SIM": "python"}
@@ -268,7 +269,7 @@ def old_program():
         for script in PROGRAM_CHECKS if name == PROGRAM else COMPARISONS:
             code, out = run(script, **named)
             check(f"{script}, {what}: it fails, says so and how to build it, and starts nothing",
-                  code == (2 if script in COMPARISONS else 1) and said in out
+                  code == (1 if script == "test_neighbors_netns.py" else 2) and said in out
                   and f"cargo build -p airos-tui --bin {name} --locked" in out
                   and not os.path.exists(ran), flat(code, out))
 

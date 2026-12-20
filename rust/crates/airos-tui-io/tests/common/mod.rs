@@ -111,6 +111,18 @@ pub fn python(script: &str, home: &Path, inputs: &[Value]) -> R<Vec<Value>> {
     answers.collect()
 }
 
+/// Says that a test leaves out that part because of the Python that it found. Where the whole proof is
+/// asked for, as in CI (`AIROS_WHOLE_PROOF`), it is an error (E02-REQ-67).
+pub fn left_out(part: &str) -> R<()> {
+    let said = format!("left out, for what this python3 is: {part}");
+    if std::env::var_os("AIROS_WHOLE_PROOF").is_some() {
+        return Err(said);
+    }
+    // (not with `eprintln!`, which cargo hides in a test that passes)
+    let _ = writeln!(std::io::stderr(), "{said}");
+    Ok(())
+}
+
 /// Names the folder of a child process, so that a child's test does nothing when it is run by
 /// itself (`cargo test -- --ignored`).
 const CHILD: &str = "AIROS_TUI_IO_TEST_HOME";

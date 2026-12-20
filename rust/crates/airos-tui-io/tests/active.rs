@@ -3,8 +3,9 @@
 //! compared by `tests/compare_programs.py`; ARP and this computer's own address need a link, which
 //! `tests/test_neighbors_netns.py` has.
 //!
-//! Every test runs in a network namespace (INV-3). But for the one of what it finds at once, each has
-//! a clock of its own, so none waits for the pace: only for an address that does not answer.
+//! Every test that opens a socket runs in a network namespace (INV-3). But for the one of what it
+//! finds at once, each has a clock of its own, so none waits for the pace: only for an address that
+//! does not answer.
 
 mod common;
 
@@ -17,11 +18,12 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use airos_tui_device_discovery::port::device::Device;
-use airos_tui_io::active::{OldTls, Search, scan};
+use airos_tui_io::active::{self, OldTls, Search, scan};
 use airos_tui_io::clock::{Clock, Stop, SystemClock};
+use airos_tui_io::debug;
 use airos_tui_io::discovery::Found;
 use airos_tui_io::error::Error;
-use common::{Front, R, Scratch, Web, ip, outside, python, simulator};
+use common::{Front, R, Scratch, Web, data_dir, ip, outside, python, simulator};
 use serde_json::{Value, json};
 
 const USER_AGENT: &str = "airos-tui/1.2.3";
@@ -341,6 +343,41 @@ fn each_port_is_what_the_chart_says() {
     drop(fronts);
 }
 
+/// E02-REQ-72.1: a web whose connection is reset in the middle of its body. The debug log has its
+/// reason alone (`docs/design.md`), and the antenna beside it is found.
+#[test]
+fn a_reset_in_a_body_is_told_and_the_search_goes_on() {
+    if outside("a_reset_in_a_body_is_told_and_the_search_goes_on").unwrap() {
+        return;
+    }
+    let cut = TcpListener::bind("127.0.0.2:8080").unwrap();
+    thread::spawn(move || {
+        for mut client in cut.incoming().flatten() {
+            // (who closes with some of the request unread resets the connection, and what it sent
+            // before is read first)
+            let _ = client.read_exact(&mut [0; 8]);
+            let _ = client.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 99\r\n\r\n{\"product_");
+        }
+    });
+    says("127.0.0.3:8080", &[Some(PUBLIC)]).unwrap();
+    let scratch = Scratch::new("active-reset").unwrap();
+    let log = debug::start(&data_dir(&scratch.path("data"))).unwrap();
+    let search = search(&[8080], Arc::new(Fast::default()));
+    let found = search.found.clone();
+    let addresses = ["127.0.0.2", "127.0.0.3"].map(str::to_owned).to_vec();
+    scan(search, addresses).unwrap();
+    debug::stop();
+    let log = std::fs::read_to_string(log).unwrap();
+    let said = " GET http://127.0.0.2:8080/api/info/public → Connection reset by peer (";
+    assert_eq!(log.matches(said).count(), 1, "{log}");
+    let devices = found.by_address();
+    let [device] = &devices[..] else {
+        panic!("{devices:?}");
+    };
+    assert_eq!(device["ip"], "127.0.0.3");
+    assert_eq!(web(device, "model"), "LiteBeam");
+}
+
 // -- what it sends ------------------------------------------------------------------------------
 
 /// The web of each antenna that the Python's search finds.
@@ -456,7 +493,23 @@ fn it_sends_what_the_python_sends() {
     drop(fronts);
 }
 
-// -- its pace ------------------------------------------------------------------------------------
+// -- its limits, and its pace --------------------------------------------------------------------
+
+/// The Python's times, workers and pace.
+const LIMITS: &str = "
+from airos_tui.device import discovery as d
+say([d.CONNECT_SECONDS, d.READ_SECONDS, d.ACTIVE_WORKERS, 1 / d.ACTIVE_RATE])
+";
+
+/// E02-REQ-73.
+#[test]
+fn its_limits_are_the_pythons() {
+    let scratch = Scratch::new("active-limits").unwrap();
+    let theirs = python(LIMITS, &scratch.path("python"), &[]).unwrap();
+    let (connect, read) = (active::CONNECT.as_secs_f64(), active::READ.as_secs_f64());
+    let ours = json!([connect, read, active::WORKERS, active::GAP]);
+    assert_eq!(theirs, [ours]);
+}
 
 /// E02-REQ-38: of 200 addresses that send from their main page to their HTTPS, three connections each.
 #[test]

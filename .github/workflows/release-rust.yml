@@ -6,13 +6,14 @@
 #
 # `build` runs once for each architecture, on a runner of its own: static binaries (musl) of
 # airos-tui and airos-tui-simulator, with the release profile of rust/Cargo.toml. What is proved is
-# the file that is uploaded, not another build: tests/check_release.py looks at both, and then the
-# three checks that tests.yml runs on the debug build run on them, all in network namespaces. The
-# interfaces whose addresses have a label are a test of airos-tui-io, built for musl too: its C
-# library may list them another way.
+# the file that is uploaded, not another build: tests/check_release.py looks at both, and then all
+# the checks that tests.yml runs on the debug build, but the random one, run on them, in network
+# namespaces. The interfaces whose addresses have a label are a test of airos-tui-io, built for musl
+# too: its C library may list them another way.
 #
-# A push to rust-port that changes this file or check_release.py runs all but the draft, so that a
-# release is not the first time that it runs. (GitHub does not look at `paths` for a tag.)
+# A push to rust-port that changes anything in rust/ but its documents, this file or check_release.py
+# runs all but the draft, so that what breaks the static build, as a dependency may, is seen then and
+# not on the day of a release. (GitHub does not look at `paths` for a tag.)
 #
 # The actions are pinned to their commits (their version, beside them).
 name: Release the Rust programs
@@ -22,6 +23,8 @@ on:
     tags: ["rust-v*"]
     branches: [rust-port]
     paths:
+      - rust/**
+      - "!rust/**/*.md"
       - .github/workflows/release-rust.yml
       - tests/check_release.py
 

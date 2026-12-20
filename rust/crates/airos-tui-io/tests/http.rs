@@ -5,6 +5,7 @@
 
 mod common;
 
+use std::io::Read as _;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
@@ -12,7 +13,7 @@ use airos_tui_io::airos::{AirOS, Call};
 use airos_tui_io::error::{Error, Transport};
 use airos_tui_io::http::{self, Answer, Failure, Method, Request};
 use airos_tui_io::idna;
-use common::{Front, R, Scratch, Web, ip, outside, python};
+use common::{Front, R, Scratch, Web, ip, left_out, outside, python};
 use serde_json::{Value, json};
 
 /// Its limit in the Python (`_get`).
@@ -66,8 +67,8 @@ for ip, port, path in lines():
 "#;
 
 /// The answers that a web may give. Those with `true` are read in another way by some other Python,
-/// older (CI has 3.12.3), patched by its distribution or newer, so they are compared only on exactly
-/// 3.15.3, the one that the program follows.
+/// older, patched by its distribution or newer, so they are compared only on exactly 3.15.3, the one
+/// that the program follows, which CI has.
 fn answers() -> Vec<(&'static str, bool, Vec<u8>)> {
     let ok = |rest: &[u8]| [b"HTTP/1.1 200 OK\r\n", rest].concat();
     let chunked = |rest: &[u8]| ok(&[b"Transfer-Encoding: chunked\r\n\r\n", rest].concat());
@@ -265,6 +266,11 @@ fn each_answer_is_read_as_the_python_reads_it() {
     let mut expected = python(ASK, &scratch.path("python"), &inputs.collect::<Vec<_>>()).unwrap();
     let is_followed = expected.remove(0) == json!(true);
     assert_eq!(expected.len(), answers.len());
+    if !is_followed {
+        let names = answers.iter().filter(|(_, only_there, _)| *only_there);
+        let names: Vec<&str> = names.map(|(name, _, _)| *name).collect();
+        left_out(&format!("the answers {names:?}, on 3.15.3 alone")).unwrap();
+    }
 
     let mut compared = 0;
     for (((name, only_there, _), path), expected) in answers.iter().zip(&paths).zip(&expected) {
@@ -384,6 +390,27 @@ fn a_body_ends_with_the_connection_open() {
             assert_eq!(answer, Err(Transport::Timeout), "{path}, limit {limit:?}");
         }
     }
+}
+
+/// E02-REQ-72: a peer that stops reading. The time to read is also the time of each write.
+#[test]
+fn a_body_that_nobody_reads_is_left_after_the_time_to_read() {
+    let peer = TcpListener::bind("127.0.0.195:0").unwrap();
+    let body = vec![b'x'; 16 << 20];
+    let request = Request {
+        method: Method::Post,
+        body: Some(&body),
+        read_timeout: Duration::from_millis(500),
+        ..get(peer.local_addr().unwrap(), "127.0.0.195", "/")
+    };
+    let failure = http::request(request).unwrap_err();
+    assert_eq!(failure.error, Transport::Timeout);
+    // (it was still sending, not waiting for an answer: the body did not come whole)
+    let mut came = Vec::new();
+    let (mut client, _) = peer.accept().unwrap();
+    client.read_to_end(&mut came).unwrap();
+    assert!(came.starts_with(b"POST / HTTP/1.1\r\n"));
+    assert!(came.len() < body.len(), "{} bytes", came.len());
 }
 
 /// INV-4: a panic that shows an answer writes it in `last-error.txt`.

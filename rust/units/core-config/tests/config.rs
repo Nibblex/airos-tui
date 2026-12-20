@@ -2,7 +2,7 @@
 //! (AD-37): `Config`, `_find`, `_merge`, the patterns, the Data folder's path, the list of
 //! `V8_OFF_BY_DEFAULT`, and the ints beyond `i64`, which the recording leaves out. And what the
 //! recording holds: plain dicts, each of which `Config::from_value` reads (AD-36). The texts use
-//! only characters that Unicode 15 (CI's Python 3.12) already had.
+//! only characters that Unicode 15 (Python 3.12's) already had.
 
 mod common;
 

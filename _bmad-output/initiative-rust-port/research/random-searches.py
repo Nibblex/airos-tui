@@ -6,8 +6,9 @@ usage: fuzz.py KIND FIRST COUNT [--workers N]      KIND: web, udp, both, cli
 Each seed is a case, in a network namespace of its own with only 127.0.0.0/8 (tests/_apart.py).
 Both programs run in it, one after the other, against the same things.
 
-As E02's retrospective ran it (2026-12-19). E02's story 11 makes a test of it; until then it needs a
-cert.pem beside it, with a key and a self-signed certificate (tests/tls_front.py makes one).
+As E02's retrospective ran it (2026-12-19), kept as its evidence. To compare the programs, run
+tests/compare_random.py, which E02's story 11 made of it: CI runs that one. This one needs a cert.pem
+beside it, with a key and a self-signed certificate (tests/tls_front.py makes one).
 """
 import json
 import os

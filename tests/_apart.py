@@ -1,11 +1,11 @@
-"""What compare_programs.py and compare_journals.py share: how they run a program apart, and how
-they say what came of it.
+"""What compare_programs.py, compare_journals.py and compare_random.py share: how they run a program
+apart, and how they say what came of it.
 
 Apart is in a network namespace of its own (unshare -rn), with only 127.0.0.0/8, so nothing leaves
-this computer (INV-3), and with a Rust simulator and a Data folder of its own. The script starts
-itself again there (result_of, and then its inside(), by run), since what listens beside a program,
-the simulator and the small webs of serve(), must be in its namespace too. It imports nothing of the
-tests but _binary.py."""
+this computer (INV-3), and with a Data folder of its own and, but for compare_random.py, a Rust
+simulator. The script starts itself again there (result_of, and then its inside(), by run), since
+what listens beside a program, the simulator and the small webs of serve(), must be in its namespace
+too. It imports nothing of the tests but _binary.py."""
 from __future__ import annotations
 
 import argparse

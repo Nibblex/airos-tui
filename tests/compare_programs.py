@@ -278,23 +278,25 @@ def inside(folder: str, case: dict, command: list[str]) -> dict:
                 "entries": entries(open(log, encoding="utf-8").read()) if saved else ""}
 
 
-# What differs between two logs of the same requests: when each line was written, how long an answer
-# took, the program's version, the simulator's date, what Python's _ssl says of no answer, and the
-# words of a failure, but those of no answer and of a connection refused.
-LOG = ((r"^(airos-tui --debug, )[\d: -]{19}:", r"\1(time):"),
-       (r"^\d\d:\d\d:\d\d\.\d{3} ", "(time) "),
-       (r"(?<=\()\d+\.\d\d(?= s(, \d+ bytes)?\)$)", "(time)"),
-       (r"(?<=User-Agent: airos-tui/)\S+$", "(version)"),
-       (r"(?<=  < Date: ).*$", "(date)"),
-       (r"(?<= → TimeoutError: )(_ssl\.c:\d+: The handshake|The read) operation timed out"
-        r"(?= \()", "timed out"),
-       (r"(?<= → )(?!\d{3} \(|TimeoutError: timed out \(|ConnectionRefusedError: \[Errno 111\] "
-        r"Connection refused \().*(?= \(\(time\) s\)$)", "(failed)"))
+# What differs between two logs of the same requests, whoever wrote them: when each line was
+# written, how long an answer took, the program's version and the simulator's date.
+TIMES = ((r"^(airos-tui --debug, )[\d: -]{19}:", r"\1(time):"),
+         (r"^\d\d:\d\d:\d\d\.\d{3} ", "(time) "),
+         (r"(?<=\()\d+\.\d\d(?= s(, \d+ bytes)?\)$)", "(time)"),
+         (r"(?<=User-Agent: airos-tui/)\S+$", "(version)"),
+         (r"(?<=  < Date: ).*$", "(date)"))
+# And between the Python's and the Rust's: what Python's _ssl says of no answer, and the words of a
+# failure, but those of no answer and of a connection refused. (The Python's may hold a line end.)
+WORDS = ((r"(?<= → TimeoutError: )(_ssl\.c:\d+: The handshake|The read) operation timed out"
+          r"(?= \()", "timed out"),
+         (r"(?<= → )(?!\d{3} \(|TimeoutError: timed out \(|ConnectionRefusedError: \[Errno 111\] "
+          r"Connection refused \()(?s:.*?)(?= \(\(time\) s\)$)", "(failed)"))
+LOG = TIMES + WORDS
 
 
-def entries(log: str) -> str:
+def entries(log: str, differs: tuple = LOG) -> str:
     """What is compared of a debug.log."""
-    for pattern, text in LOG:
+    for pattern, text in differs:
         log = re.sub(pattern, text, log, flags=re.M)
     return log
 

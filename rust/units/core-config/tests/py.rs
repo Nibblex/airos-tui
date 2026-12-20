@@ -1,14 +1,24 @@
 //! The helpers of `port/py.rs` against the repository's `python3 -I` (AD-34; E02-REQ-15.2). The
-//! texts use only characters that Unicode 15 (CI's Python 3.12) already had, with the properties
-//! they have today.
+//! texts use only characters that Unicode 15 (Python 3.12's) already had, with the properties they
+//! have today; those of every code point say what an older Unicode leaves out.
 
 mod common;
 
 use std::collections::BTreeSet;
+use std::io::Write as _;
 
 use airos_tui_core_config::port::py::{self, Pattern};
 use common::{Rng, attempted, python};
 use serde_json::{Value, json};
+
+/// Says that a test leaves out that part because of the Python that it found. Where the whole proof is
+/// asked for, as in CI (`AIROS_WHOLE_PROOF`), the test fails (E02-REQ-67).
+fn left_out(part: &str) {
+    let said = format!("left out, for what this python3 is: {part}");
+    assert!(std::env::var_os("AIROS_WHOLE_PROOF").is_none(), "{said}");
+    // (not with `eprintln!`, which cargo hides in a test that passes)
+    let _ = writeln!(std::io::stderr(), "{said}");
+}
 
 #[test]
 fn no_test_here_passes_without_python() {
@@ -240,6 +250,8 @@ say(unicodedata.unidata_version)
     if version == "17.0.0" {
         let more: Vec<_> = rust.difference(&words).collect();
         assert!(more.is_empty(), "{more:x?}");
+    } else {
+        left_out("the word characters and the digits that the port has and an older Unicode lacks");
     }
     // (what `port/py.rs` adds to the crate's own classes, while they lack it)
     let own = regex::Regex::new(r"[^\p{L}\p{N}_]+").expect("a pattern");
@@ -256,7 +268,7 @@ say(unicodedata.unidata_version)
         let c = digit[0].as_u64().and_then(|c| char::from_u32(c as u32));
         assert!(DIGIT.is_match(&c.expect("a char").to_string()), "{digit}");
     }
-    // (an older Unicode, such as CI's Python 3.12's, lacks the newest digits)
+    // (an older Unicode, which was told above, lacks the newest digits)
     if version == "17.0.0" {
         assert_eq!(rust.len(), digits.len());
     }
