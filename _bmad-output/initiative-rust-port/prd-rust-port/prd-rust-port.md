@@ -1,7 +1,7 @@
 ---
 title: "airos-tui in Rust"
 template: prd
-version: 1.5.3
+version: 1.6.0
 status: final
 created: "2026-12-12"
 updated: "2026-12-20"
@@ -14,7 +14,7 @@ sources: [_bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md, 
 
 - [Problem and users](#problem-and-users): why a Rust rewrite, the maintainer and other users
 - [OKRs](#okrs): O1, OKR-1 to OKR-4 (start, memory, live CPU, size), counter-metrics
-- [Scope and non-goals](#scope-and-non-goals): v1 (3.0.0), later, never, airOS 6 over HTTPS, what changes for users
+- [Scope and non-goals](#scope-and-non-goals): v1 (3.0.0), later, never, the TLS it opens, what changes for users
 - [Invariants](#invariants): INV-1 to INV-9
 - [Shared nouns and seams](#shared-nouns-and-seams): antenna, pending changes, test mode, data folder, unit; outside systems
 - [Journeys](#journeys): UJ-1 to UJ-5
@@ -53,7 +53,7 @@ Below Passable at 3.0.0, the maintainer decides then whether to hold the release
 **Counter-metrics:**
 
 - **Same refresh rate**, for Live CPU (OKR-3): the live screens read as each web reads (status every 1 s with its last 120 points; airView every 800 ms, or 400 ms when nothing was new, with its last 24 reads).
-- **Nothing left out**, for Memory (OKR-2) and Size (OKR-4): 3.0.0 does everything 2.1.1 does, except airOS 6 over HTTPS.
+- **Nothing left out**, for Memory (OKR-2) and Size (OKR-4): 3.0.0 does everything 2.1.1 does, except HTTPS toward a web with no TLS that rustls speaks.
 - **Time to the connection screen**, for Start (OKR-1): `bench.py` measures it alongside, as the median of 20 runs. It shall not be slower than the Python version's: 600 ms today.
 
 ## Scope and non-goals
@@ -61,7 +61,7 @@ Below Passable at 3.0.0, the maintainer decides then whether to hold the release
 **In v1 (3.0.0):**
 
 - Everything airos-tui 2.1.1 does toward airOS 8 antennas, with the same behavior.
-- Everything airos-tui 2.1.1 does toward airOS 6 antennas over plain HTTP (an antenna with its HTTPS off).
+- Everything airos-tui 2.1.1 does toward airOS 6 antennas, over plain HTTP and over HTTPS. airOS 6.3.26's web speaks TLS 1.2, which rustls opens (measured in `emu6` on 2026-12-20).
 - The discovery of airOS 8 and airOS 6 antennas: Ubiquiti discovery, CDP, LLDP and the active scan.
 - Its own terminal interface, redesigned freely, in English and Spanish.
 - The simulator, for airOS 8 and airOS 6: a second binary, `airos-tui-simulator`, in each release and in `cargo install`, as pip installs two commands today.
@@ -75,13 +75,13 @@ Below Passable at 3.0.0, the maintainer decides then whether to hold the release
 
 **Never:** nothing is ruled out. Managing fleets of antennas, devices other than airMAX, SSH to the antenna, a web or graphical interface and configuring several antennas at once by script all stay open, as new features after v1.
 
-**Narrows the brief:** airOS 6 over HTTPS is out of the Rust version, because its web only speaks TLS 1.0 with old ciphers. The last Python release on PyPI (2.x) stays the tool for it.
+**Narrows the brief:** the Rust version opens HTTPS only where the antenna's web speaks a TLS that rustls has: TLS 1.3, or TLS 1.2 with ECDHE and AES-GCM or ChaCha20. airOS 8.7.25 and airOS 6.3.26 do. Toward a web with only TLS 1.0 or older ciphers, the program says that it does not support its TLS and offers its HTTP address (the spine's AD-13). The last Python release on PyPI (2.x) stays the tool for such a web. Older releases were not tried: the spine's OQ-9 for airOS 8, E03's open question for airOS 6. Until 1.6.0 this line left all of airOS 6 over HTTPS out, on the belief that its web only spoke TLS 1.0; the maintainer took it in on 2026-12-20 ([E03's AD-59](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-59--an-airos-6-over-https-is-an-antenna-like-any-other)).
 
 **What changes for users of airos-tui 2.1.1:**
 
 | Stays | Changes | Removed |
 |---|---|---|
-| What is sent to and read from each antenna (airOS 8; airOS 6 over HTTP) | The interface: its own, no `dialog` or `whiptail` | airOS 6 over HTTPS (TLS 1.0) |
+| What is sent to and read from each antenna (airOS 8; airOS 6) | The interface: its own, no `dialog` or `whiptail` | HTTPS toward a web with only TLS 1.0 or older ciphers: the program offers its HTTP address |
 | The data folder `~/.local/share/airos-tui/` and its files, read and written | The command line and the `--json` output: no contract with scripts | The Python interpreter on the host |
 | English and Spanish | The version: 3.0.0 | |
 | | The install: a binary or crates.io; PyPI stays at the last Python version | |
@@ -92,7 +92,7 @@ Below Passable at 3.0.0, the maintainer decides then whether to hold the release
 
 Every epic inherits these rules. Three come from the brief's [success criteria](../brief-rust-port/brief-rust-port.md#success-criteria) and keep its ids beside their own; the rest come from [AGENTS.md](../../../AGENTS.md), the [README](../../../README.md#what-goes-where) and the maintainer's decisions.
 
-- **INV-1 — Same behavior toward the antenna** (brief SC-1): The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6 over HTTP.
+- **INV-1 — Same behavior toward the antenna** (brief SC-1): The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6.
 - **INV-2 — Done at the gate:** IF `rust-anything gate` has not passed on a unit, THEN the builder shall not mark that unit done.
 - **INV-3 — No traffic to real devices:** IF the maintainer has not authorized it for the current task, THEN the agent shall not send traffic to a real device or network.
 - **INV-4 — No secrets in files:**
@@ -142,7 +142,7 @@ stateDiagram-v2
 
 | System | What crosses | Owner of the other side |
 |---|---|---|
-| The antenna's web: airOS 8 API and CGIs; airOS 6 CGIs over HTTP | HTTP requests and answers, configuration files, firmware files | Ubiquiti's firmware |
+| The antenna's web: airOS 8 API and CGIs; airOS 6 CGIs | HTTP requests and answers, configuration files, firmware files | Ubiquiti's firmware |
 | Ubiquiti's update server and downloads | The firmware check (model, version, MAC's md5, language); the firmware, its license and release notes | Ubiquiti |
 | The local networks | Ubiquiti discovery (UDP 10001), CDP and LLDP (raw sockets, root), the ARP table, the interfaces' addresses | The Linux host |
 | The terminal | Keys in, screens out; over SSH or the Linux console and its fonts | The host |
@@ -278,9 +278,9 @@ Saved for this epic:
 | **OQ-2 — The interface library** | Which terminal interface library replaces `dialog` (ratatui or another). **Settled:** ratatui on crossterm (the spine's AD-15) | The architect | Before E03 |
 | **OQ-3 — The screens' design** | How the new screens look and fit a small terminal: cutting long texts, showing a text whole, the Linux console's fonts. **Settled:** the [UX system](../ux-system-rust-port/ux-system-rust-port.md) | The UX designer | Before E03 |
 | **OQ-4 — How the units are cut** | rust-anything's [decisions D1 to D3](../research/rust-anything-analyze.md#decisions-for-the-user): D1, the app's shape (it reads a TUI as a server); D2, whether error texts must match byte for byte; D3, porting the tangled `airos_tui/`, `device/` and `screens/` as one piece. Also moving `__version__` to `core/`, so `device/` and `screens/` become separate units, and the rule for dict and set order, string offsets and regexes. **Settled:** the spine's AD-1 to AD-9 | The architect | Before E01 |
-| **OQ-5 — The HTTPS stack** | Which TLS library, now that airOS 6 over HTTPS is out; the active scan of E02 already asks airOS 8 webs over HTTPS. **Settled:** rustls with ring (the spine's AD-13 and AD-14) | The architect | Before E02 |
-| **OQ-6 — An airOS 6 that only answers over HTTPS** | What the Rust version says and offers when it meets one, and when a change it applies would leave an airOS 6 answering only over HTTPS | E03, then E04 | Before E03 |
-| **OQ-7 — `emu6` over HTTP** | Can `emu6` serve the real airOS 6.3.26 web over plain HTTP, to test the Rust version? | E03 | E03 |
+| **OQ-5 — The HTTPS stack** | Which TLS library; the active scan of E02 already asks airOS 8 webs over HTTPS. **Settled:** rustls with ring (the spine's AD-13 and AD-14), which also opens airOS 6.3.26 over HTTPS ([E03's AD-59](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-59--an-airos-6-over-https-is-an-antenna-like-any-other)) | The architect | Before E02 |
+| **OQ-6 — An airOS 6 that only answers over HTTPS** | What the Rust version says and offers when it meets one, and when a change it applies would leave an airOS 6 answering only over HTTPS. **Settled, its first half:** it opens as any other antenna, where rustls can ([E03's AD-59](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-59--an-airos-6-over-https-is-an-antenna-like-any-other)). Open: the change, with E04's first flow | E03, then E04 | Before E03; then E04's first flow |
+| **OQ-7 — `emu6` over HTTP** | Can `emu6` serve the real airOS 6.3.26 web over plain HTTP, to test the Rust version? **Settled:** yes, with the two `$SERVER["socket"]` blocks left out of its `lighttpd.conf` (measured on 2026-12-20; E03's AD-60) | E03 | E03 |
 
 **Risks to the whole:**
 

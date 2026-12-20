@@ -35,7 +35,7 @@ Counter-metrics owned here: the live screens read at each web's rate (status eve
 
 Every epic inherits the initiative's invariants ([initiative](../../initiative-rust-port.md#invariants)).
 
-- **INV-1 — Same behavior toward the antenna:** The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6 over HTTP.
+- **INV-1 — Same behavior toward the antenna:** The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6.
 - **INV-2 — Done at the gate:** IF `rust-anything gate` has not passed on a unit, THEN the builder shall not mark that unit done.
 - **INV-3 — No traffic to real devices:** IF the maintainer has not authorized it for the current task, THEN the agent shall not send traffic to a real device or network.
 - **INV-4 — No secrets in files:**
@@ -66,7 +66,7 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Non-goal: deciding how the screens look and behave; the UX system settles it (OQ-3).
 - Non-goal: kicking stations and reconnecting (E04), and choosing an access point of the site survey (E05); here both are lists to read.
 - Touch point: `tests/bench/bench.py` — gets the steps through the new live screens; owner: this epic.
-- Touch point: `tests/emu/emu6.py` — OQ-7 is checked on it, with no real device.
+- Touch point: `tests/emu/emu6.py` — runs the Rust version over HTTP and over HTTPS, with no real device (OQ-7 settled: yes; E03's AD-60).
 - Touch point: `airos-tui-io` (the `AirOS` client, the error enum, `Clock`, the Data folder), the journal comparison script and the units gated in E02 — consumed; owner: epic-binary-and-discovery.
 - Touch point: the Session, the `Prompt` trait, the widgets and this epic's gated units — consumed by E04 to E08.
 
@@ -88,4 +88,4 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Decision: 2026-12-20 — E03's `arch-epic` settled every open question of this epic and every hand-off of E02 (its tables "The epic's open questions, settled here" and "What E02 left to this epic"): the `Prompt` and the widgets (AD-51, AD-54, C17), the Session and `bench.py`'s steps (C16, C22), OQ-6's first half (AD-59), the simulator that grades (AD-60), OQ-7 (yes, measured), the client's files, its lock and `Auth`'s `detail` (AD-46, AD-49), the eleven `__all__` (build step 1), forgetting the recent devices (C20), `reachable` (C9), and the active search's progress and a computer with no IPv4 address (AD-56).
 - Decision: 2026-12-20 (the maintainer) — The differences with the Python that E03's `arch-epic` lists (its table "Differences with the Python"): Status every second, `settings.json`, airOS 6 over HTTPS where rustls opens it, answers up to 16 MiB, the password asked again after connecting (a cancel stops a live section), control characters drawn as `?`, a failed read of the status or the configuration after the login that goes back to the list, and airView's tabs. Each goes in `docs/design.md` with the story that brings it.
 - Decision: 2026-12-20 (the maintainer) — No file of `src/` in `airos-tui`, `airos-tui-io` or `airos-tui-flows` has more than 600 lines (E03's AD-47).
-- Open question: INV-1 above says "on airOS 6 over HTTP", and the PRD leaves airOS 6 over HTTPS out. With AD-59 it reads "on airOS 8 and on airOS 6". Owner: John amends the PRD (its scope, non-goals, "Nothing left out", INV-1, OQ-5), then the product owner the initiative and this epic; before this epic's stories.
+- Decision: 2026-12-20 — INV-1 follows the PRD 1.6.0: on airOS 8 and on airOS 6, also over HTTPS where rustls opens its TLS (E03's AD-59).

@@ -31,13 +31,13 @@ A user of airos-tui 2.x moves to the Rust version with their recent devices and 
 | OKR-3 — Live CPU | Mean CPU of the program's process over each 60 s airView window (waveform, then waterfall), as a share of the Python version's; each window must meet the band | Waveform 14.7 %, waterfall 14.8 % of one core | ≤ 50 % of the Python's (about 7.4 % of one core) | ≤ 20 % of the Python's (about 2.9 %) | ≤ 10 % of the Python's (about 1.5 %) | `bench.py` on the uConsole, at each release from E03 on; the graphs (0.6 % today) are reported, not graded | — |
 | OKR-4 — Size | The stripped aarch64 `airos-tui` binary (the simulator's binary not counted), against Python 3.10+, `dialog` and the 2.9 MB package | Python 3.10+, `dialog` and the package | ≤ 15 MB | ≤ 8 MB | ≤ 4 MB | `bench.py`, at each release | — |
 
-The counter-metrics are graded here too: the same refresh rate, nothing of 2.1.1 left out except airOS 6 over HTTPS, and the time to the connection screen no slower than the Python's 600 ms.
+The counter-metrics are graded here too: the same refresh rate, nothing of 2.1.1 left out except HTTPS toward a web with no TLS that rustls speaks, and the time to the connection screen no slower than the Python's 600 ms.
 
 ## Invariants
 
 Every epic inherits the initiative's invariants ([initiative](../../initiative-rust-port.md#invariants)).
 
-- **INV-1 — Same behavior toward the antenna:** The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6 over HTTP.
+- **INV-1 — Same behavior toward the antenna:** The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6.
 - **INV-2 — Done at the gate:** IF `rust-anything gate` has not passed on a unit, THEN the builder shall not mark that unit done.
 - **INV-3 — No traffic to real devices:** IF the maintainer has not authorized it for the current task, THEN the agent shall not send traffic to a real device or network.
 - **INV-4 — No secrets in files:**

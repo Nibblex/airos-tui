@@ -16,7 +16,7 @@ risk: medium
 
 ## Description
 
-The Wireless section: mode, SSID, country, frequency, power, security, MAC ACL and the radio on or off, on airOS 8 and on airOS 6 over HTTP ([PRD, E05](../../prd-rust-port/prd-rust-port.md#e05-wireless)). It gates `device-firewall`, `device-dhcp`, `device-advnet` and `device-radio`: the radio row imports them ([spine, Capability map](../../arch-spine-rust-port/arch-spine-rust-port.md#capability-map)).
+The Wireless section: mode, SSID, country, frequency, power, security, MAC ACL and the radio on or off, on airOS 8 and on airOS 6 ([PRD, E05](../../prd-rust-port/prd-rust-port.md#e05-wireless)). It gates `device-firewall`, `device-dhcp`, `device-advnet` and `device-radio`: the radio row imports them ([spine, Capability map](../../arch-spine-rust-port/arch-spine-rust-port.md#capability-map)).
 
 ## Outcome
 
@@ -30,7 +30,7 @@ No key result of O1 moves here; INV-1 and the counter-metric "Nothing left out" 
 
 Every epic inherits the initiative's invariants ([initiative](../../initiative-rust-port.md#invariants)).
 
-- **INV-1 — Same behavior toward the antenna:** The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6 over HTTP.
+- **INV-1 — Same behavior toward the antenna:** The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6.
 - **INV-2 — Done at the gate:** IF `rust-anything gate` has not passed on a unit, THEN the builder shall not mark that unit done.
 - **INV-3 — No traffic to real devices:** IF the maintainer has not authorized it for the current task, THEN the agent shall not send traffic to a real device or network.
 - **INV-4 — No secrets in files:**

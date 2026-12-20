@@ -3,7 +3,7 @@ type: initiative
 title: "airos-tui in Rust"
 okrs: [OKR-1, OKR-2, OKR-3, OKR-4]
 sources: [_bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, _bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md]
-companions: [_bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md]
+companions: [_bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, _bmad-output/initiative-rust-port/ux-system-rust-port/ux-system-rust-port.md]
 risk: high
 ---
 
@@ -15,7 +15,7 @@ airos-tui 2.1.1 is rewritten in Rust as one executable with its own terminal int
 
 ## Outcome
 
-The maintainer configures airOS 8 antennas, and airOS 6 antennas over HTTP, from the uConsole with one Rust binary that sends each antenna what the Python version sends (INV-1), and that is lighter and faster than the Python (O1: OKR-1 to OKR-4).
+The maintainer configures airOS 8 and airOS 6 antennas from the uConsole with one Rust binary that sends each antenna what the Python version sends (INV-1), and that is lighter and faster than the Python (O1: OKR-1 to OKR-4).
 
 ## OKRs
 
@@ -31,7 +31,7 @@ O1 — Lighter and faster than the Python version; the maintainer grades it on t
 Counter-metrics, with their owners:
 
 - **Same refresh rate** (for OKR-3): the live screens read as each web reads: status every 1 s with its last 120 points; airView every 800 ms, or 400 ms when nothing was new, with its last 24 reads. Owner: E03.
-- **Nothing left out** (for OKR-2 and OKR-4): 3.0.0 does everything 2.1.1 does, except airOS 6 over HTTPS. Owners: E03 to E08 for their parts; E09 checks the whole.
+- **Nothing left out** (for OKR-2 and OKR-4): 3.0.0 does everything 2.1.1 does, except HTTPS toward a web with no TLS that rustls speaks. Owners: E03 to E08 for their parts; E09 checks the whole.
 - **Time to the connection screen** (for OKR-1): `bench.py` measures it as the median of 20 runs; it shall not be slower than the Python's 600 ms. Owner: E03, which builds the connection screen; E09 grades it.
 
 ## Capabilities
@@ -71,7 +71,7 @@ The epics go in this order. Each one from E02 on ends in a 0.x pre-release that 
 
 ## Invariants
 
-- **INV-1 — Same behavior toward the antenna** (brief SC-1): The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6 over HTTP.
+- **INV-1 — Same behavior toward the antenna** (brief SC-1): The Rust version shall send each antenna the requests, keys and values the Python version sends, on airOS 8 and on airOS 6.
 - **INV-2 — Done at the gate:** IF `rust-anything gate` has not passed on a unit, THEN the builder shall not mark that unit done.
 - **INV-3 — No traffic to real devices:** IF the maintainer has not authorized it for the current task, THEN the agent shall not send traffic to a real device or network.
 - **INV-4 — No secrets in files:**
@@ -96,7 +96,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 
 ## Boundaries
 
-- Non-goal: airOS 6 over HTTPS (its web speaks only TLS 1.0 with old ciphers); the last Python 2.x release on PyPI stays the tool for it. This narrows the brief.
+- Non-goal: HTTPS toward a web with only TLS 1.0 or older ciphers: the program says so and offers its HTTP address (AD-13); the last Python 2.x release on PyPI stays the tool for it. This narrows the brief. airOS 6.3.26 speaks TLS 1.2 and is in (PRD 1.6.0).
 - Non-goal: Windows and macOS, until after v1.
 - Non-goal: new features toward the antennas, until v1 matches the Python version.
 - Non-goal: a contract with scripts for the command line and the `--json` output.
@@ -106,7 +106,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 - Touch point: `airos_tui/locales/es.json` — seeds the Rust catalog; a msgid that a fix on `main` changes is changed in both (AD-17); owner: E01.
 - Touch point: the Python suites under `tests/` — run against the Rust simulator; owner: E01.
 - Touch point: `tests/bench/bench.py` — measures every key result; E03 adds the steps through the new live screens; owner: E03.
-- Touch point: `tests/emu/` (`emu6`, `emu8`) — E03 settles OQ-7 on it; E09 runs both against the Rust version.
+- Touch point: `tests/emu/` (`emu6`, `emu8`) — E03 runs `emu6` against the Rust version, over HTTP and over HTTPS (E03's AD-60); E09 runs both.
 - Touch point: Ubiquiti's update server — called only when the user asks (INV-8); owner: E08.
 - Touch point: GitHub releases — the first 0.x in E02, with a `rust-v` tag, and 3.0.0 in E09; crates.io — 3.0.0 in E09, and nothing before (AD-20); the maintainer publishes.
 - Touch point: PyPI — the last Python release with its notice; owner: E09; the maintainer publishes.
@@ -119,6 +119,7 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 - prd — _bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, sections OKRs, Invariants, Capabilities Matrix, Epic map, Deferred decisions and risks
 - brief — _bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md, section Success criteria
 - architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, sections Capability map, Contract index, Explicitly deferred decisions (AD-1 to AD-20)
+- ux — _bmad-output/initiative-rust-port/ux-system-rust-port/ux-system-rust-port.md, with its EXPERIENCE.md (behavior) and DESIGN.md (look)
 - research — _bmad-output/initiative-rust-port/research/rust-anything-analyze.md
 - project rules — AGENTS.md
 - project wiki — .wiki/pages/sintesis/port-rust.md
@@ -134,7 +135,6 @@ INV-7 covers the project's own code in the releases: not its dependencies, and n
 - Decision: 2026-12-17 — Nothing goes to crates.io before 3.0.0: the 0.x are GitHub releases with `rust-v` tags (the maintainer; AD-20, E02's AD-45). This replaces the "and crates.io" of the PRD's Epic map for E02, corrected in its 1.5.1 (2026-12-19).
 - Open question: OQ-1 — whether 3.0.0 is held when a key result of O1 is below Passable; owner: the maintainer; needed by E09.
 - Decision: 2026-12-20 — OQ-3, the screens' design, is settled by the [UX system](ux-system-rust-port/ux-system-rust-port.md) (Sally, with the maintainer). It no longer blocks E03.
-- Open question: OQ-6 — what the Rust version says and offers for an airOS 6 that answers only over HTTPS, and when a change would leave one so; owner: E03's `arch-epic`, then E04's; needed before E03.
-- Open question: OQ-7 — whether `emu6` serves airOS 6.3.26's web over plain HTTP; owner: E03.
+- Decision: 2026-12-20 — airOS 6 over HTTPS is in v1 where rustls opens its TLS, promised on airOS 6.3.26 (the maintainer; PRD 1.6.0, E03's AD-59). It settles OQ-6's first half, and answers OQ-8: that web speaks TLS 1.2. OQ-7 is settled too: `emu6` serves it over plain HTTP (E03's AD-60).
+- Open question: OQ-6, its second half — what a change does when it would leave an airOS 6 answering only over HTTPS; owner: E04's `arch-epic`; needed by its first flow.
 - Open question: OQ-9 — TLS on airOS 8 releases older than 8.7.25; owner: the maintainer, from a local image with no real device; needed by E02 to word AD-13's message, not blocking.
-- Parked: OQ-8 — whether airOS 6.3.26's web speaks TLS 1.2; no epic of v1 needs it; it bears on a revisit after v1.
