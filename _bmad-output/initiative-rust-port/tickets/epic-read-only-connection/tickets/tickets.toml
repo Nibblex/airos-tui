@@ -1,0 +1,263 @@
+# The stories of epic-read-only-connection (E03), in the build order of its arch-epic, with story 17 (E02's retrospective action 5) before the 0.x.
+# Table order is build order. `id` is permanent, never reused.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The ground of E03's code"
+description = "The rules of order hold for the three product crates, the searches take a `Clock` and report their progress, and the eleven Python modules list their public names. The unit stories, the client and the interface build on these rules, and story 12 shows the searches' progress."
+verify = "`modules.rs` fails on a planted circle, a file of 601 lines and a `ui/` module that uses the client; `test_layers.py` checks the eleven seam lines; the searches' tests wait for no real second."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-05", "E03-REQ-06", "E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-10", "E03-REQ-11", "E03-REQ-12", "E03-REQ-13", "E03-REQ-14"]
+invariants = ["INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "rust/airos-tui/tests/modules.rs", "tests/test_layers.py", "rust/RULES.md", "rust/clippy.toml", "rust/crates/airos-tui-io/src/active.rs", "rust/crates/airos-tui-io/src/discovery.rs", "rust/crates/airos-tui-io/src/neighbors.rs", "rust/crates/airos-tui-io/src/clock.rs", "rust/airos-tui/src/interrupt.rs"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = ["2.14"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "The interface's ground draws every screen's parts"
+description = "On story 1's rules for `ui/`, the terminal, the colors, the glyphs with their console fallback, the widgets, the bar and the panel draw at every window size in both languages, and the colors are remembered. Story 10 drives them through the channel, and the sections of stories 11 to 15 are made of them."
+verify = "`TestBackend` tests draw each widget, the bar and the panel at 98×30, 80×22 and 60×18 in both languages and both sets of colors; a caught panic leaves the terminal as it was; `settings.json` keeps the light colors."
+covers = ["E03-REQ-68", "E03-REQ-69", "E03-REQ-70", "E03-REQ-71", "E03-REQ-72", "E03-REQ-73", "E03-REQ-74", "E03-REQ-75", "E03-REQ-76", "E03-REQ-77", "E03-REQ-78", "E03-REQ-79", "E03-REQ-80", "E03-REQ-81", "E03-REQ-82", "E03-REQ-83", "E03-REQ-150"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-3", "INV-4", "INV-5", "INV-6", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "_bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md", "_bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md", "airos_tui/screens/ui.py", "rust/crates/airos-tui-io/src/panic.rs", "rust/crates/airos-tui-io/src/data.rs", "rust/Cargo.toml"]
+references = ["design — _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md#interaction-primitives", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md#responsive--platform", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#component-and-visual-deltas", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "device-templates, device-firmware and device-system pass gate"
+description = "On story 1's `__all__`, the antenna's templates, the firmware's version rules and the System page's model pass gate, with `device-system` recorded on a pinned clock and `device-firmware`'s I/O left in Python. Stories 4 and 5 build on these units."
+verify = "`sh rust/unit.sh <unit> gate` passes on the three units, recorded in `rust/audit.jsonl`; `device-system`'s recording used `--pin-clock`, and `device-firmware`'s six I/O functions are still the Python's."
+covers = ["E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-18", "E03-REQ-19", "E03-REQ-21", "E03-REQ-26", "E03-REQ-27"]
+invariants = ["INV-2", "INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "rust/RULES.md", "rust/unit.sh", "airos_tui/device/templates.py", "airos_tui/device/firmware.py", "airos_tui/device/system.py"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "device-wireless and device-netmode pass gate"
+description = "The Wireless page's model, the largest of the eleven, and the network mode's pass gate on story 3's `device-templates`, with what gives back a `Config` compared with the Python in live tests. Story 6's `device-services` and `device-status` build on them."
+verify = "`sh rust/unit.sh <unit> gate` passes on both units, recorded in `rust/audit.jsonl`; `wireless_save`, `netmode_template`, `switch_netmode` and `restore_network` match the Python in live tests."
+covers = ["E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-19", "E03-REQ-20", "E03-REQ-26", "E03-REQ-27"]
+invariants = ["INV-2", "INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "rust/RULES.md", "rust/unit.sh", "airos_tui/device/wireless.py", "airos_tui/device/netmode.py"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [3]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "device-graphs, device-airview and device-tools pass gate with the live screens' data"
+description = "On story 3's `device-system` and `device-firmware`, the data of the graphs, of airView and of the web's tools pass gate, and the four classes that gate never sees are ported with no I/O and proved against the Python with random answers. Story 9's live loop reads into these classes."
+verify = "`sh rust/unit.sh <unit> gate` passes on the three units, recorded in `rust/audit.jsonl`; the live tests of `ChartData`, `LinkGraphs`, `AirviewData` and `AirviewSession` match the Python's state and drawn text after every step."
+covers = ["E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-15", "E03-REQ-16", "E03-REQ-19", "E03-REQ-22", "E03-REQ-23", "E03-REQ-24", "E03-REQ-25", "E03-REQ-26", "E03-REQ-27"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "rust/RULES.md", "rust/unit.sh", "airos_tui/device/graphs.py", "airos_tui/device/airview.py", "airos_tui/device/tools.py"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [3]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "device-services, device-status and device-stations pass gate"
+description = "The Services page's model, Status's rows and the stations' rows pass gate on stories 3 and 4's units, the last three of the eleven. Story 8's `Session` reads the status through them."
+verify = "`sh rust/unit.sh <unit> gate` passes on the three units, recorded in `rust/audit.jsonl`; `network_back` matches the Python in a live test."
+covers = ["E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-19", "E03-REQ-20", "E03-REQ-26", "E03-REQ-27"]
+invariants = ["INV-2", "INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "rust/RULES.md", "rust/unit.sh", "airos_tui/device/services.py", "airos_tui/device/status.py", "airos_tui/device/stations.py"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [4]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "The client logs in, reads and runs the web's tools as the Python does"
+description = "In story 1's subfolders, `AirOS` gets a file for each group of pages, both logins, the reads of every screen and the web's tools, one request at a time and with the session renewed as the Python's `_req`. Stories 8 and 9 drive the antenna only through it."
+verify = "Against the same simulator, each new method sends the Python's requests and gives what the Python's gives; a body one byte past 16 MiB gives `BadAnswer`; forgetting removes `recent.json`."
+covers = ["E03-REQ-28", "E03-REQ-29", "E03-REQ-30", "E03-REQ-31", "E03-REQ-32", "E03-REQ-33", "E03-REQ-34", "E03-REQ-35", "E03-REQ-36", "E03-REQ-37", "E03-REQ-38", "E03-REQ-39", "E03-REQ-150"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "airos_tui/device/client.py", "rust/crates/airos-tui-io/src/airos.rs", "rust/crates/airos-tui-io/src/http.rs", "rust/crates/airos-tui-io/src/error.rs", "rust/crates/airos-tui-io/src/recent.rs", "docs/design.md"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "A Session connects as the Python does, asking through a Prompt"
+description = "`airos-tui-flows` starts under story 1's rules: the `Session` connects in C16's order with story 7's client and story 6's units, tells the notices and asks through `Prompt`, and a refused session asks for the password again. It defines `Prompt`, C18's events and C19's commands, which stories 9 and 10 use."
+verify = "With a scripted `Prompt` against the simulator, connecting sends C16's requests in order, a wrong password and an HTTP-only web ask as C16 says, and the field checks match `_ask_ip`, `_ask_mask` and `_ask_int`; `modules.rs` checks the new crate."
+covers = ["E03-REQ-01", "E03-REQ-03", "E03-REQ-40", "E03-REQ-41", "E03-REQ-42", "E03-REQ-43", "E03-REQ-44", "E03-REQ-45", "E03-REQ-46", "E03-REQ-47", "E03-REQ-48", "E03-REQ-49", "E03-REQ-50", "E03-REQ-51", "E03-REQ-52", "E03-REQ-53", "E03-REQ-54", "E03-REQ-55", "E03-REQ-56", "E03-REQ-62", "E03-REQ-63", "E03-REQ-150"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-7", "INV-8", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "airos_tui/cli.py", "airos_tui/screens/app.py", "airos_tui/screens/apply.py", "airos_tui/device/client.py", "tests/test_actions.py"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#connecting", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#just-connected", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#asked-again-for-the-password"]
+after = [6, 7]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Live readings and the web's tools run at the web's rates"
+description = "On story 8's `Session` and C18, one loop runs every repeated reading at AD-52's rates and ends with story 5's classes, and the tools' flows run as the Python's, with the speed test's pings on a helper thread. Stories 11, 13, 14 and 15 run their sections through it."
+verify = "With a test `Clock`, each section's loop starts its reads at AD-52's times and ends where the Python ends; a stopped speed test sends its stop; Device Discovery sleeps its pauses on the `Clock`."
+covers = ["E03-REQ-57", "E03-REQ-58", "E03-REQ-59", "E03-REQ-60", "E03-REQ-61", "E03-REQ-62", "E03-REQ-64", "E03-REQ-65", "E03-REQ-66", "E03-REQ-67"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-3", "INV-7"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "airos_tui/screens/ui.py", "airos_tui/screens/tools.py", "airos_tui/screens/nettools.py", "airos_tui/screens/airview.py", "airos_tui/screens/stations.py"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [5, 8]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "The interface talks to the session without waiting for the antenna"
+description = "The main thread draws story 2's screens and reads the keys while the session's thread runs story 8's numbered commands one at a time. The interface's `Prompt`, the panics on both threads, the signals and the interface's options hold as C14 and C19 say."
+verify = "With a scripted session thread and test keys, a left command's events are dropped, a cancelled question gives none, a panic on either thread leaves a usable terminal, and SIGTERM ends with 143; `--json` and `--timeout 5` are accepted and ignored, and `--http --https` exits with 2."
+covers = ["E03-REQ-49", "E03-REQ-53", "E03-REQ-84", "E03-REQ-85", "E03-REQ-86", "E03-REQ-87", "E03-REQ-88", "E03-REQ-89", "E03-REQ-90", "E03-REQ-91", "E03-REQ-92", "E03-REQ-93", "E03-REQ-94", "E03-REQ-95", "E03-REQ-97", "E03-REQ-98"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "_bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md", "airos_tui/cli.py", "rust/airos-tui/src/cli.rs", "rust/airos-tui/src/main.rs", "rust/airos-tui/src/interrupt.rs", "rust/crates/airos-tui-io/src/panic.rs"]
+references = ["design — _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md#interaction-primitives", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [2, 8]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "The user connects from the list and reads Status live"
+description = "From the recent devices or an address, the user logs in through one form, sees the notices and reads Status live through story 10's channel and story 9's loop, then disconnects to the list or leaves. `compare_journals.py` learns C21's journeys and proves these steps against the Python, in CI too; stories 12 to 16 add their cases to it, and story 17 changes the workflows after it."
+verify = "The journeys of a wrong password then the right one, an HTTP-only web refused and accepted, and a lost session with a changed password match the Python's journals, but for C21's named differences."
+covers = ["E03-REQ-46", "E03-REQ-58", "E03-REQ-78", "E03-REQ-79", "E03-REQ-96", "E03-REQ-99", "E03-REQ-100", "E03-REQ-108", "E03-REQ-109", "E03-REQ-110", "E03-REQ-111", "E03-REQ-112", "E03-REQ-113", "E03-REQ-114", "E03-REQ-115", "E03-REQ-116", "E03-REQ-117", "E03-REQ-118", "E03-REQ-119", "E03-REQ-120", "E03-REQ-122", "E03-REQ-137", "E03-REQ-138", "E03-REQ-139", "E03-REQ-141", "E03-REQ-142", "E03-REQ-143", "E03-REQ-144", "E03-REQ-145", "E03-REQ-146", "E03-REQ-147", "E03-REQ-148", "E03-REQ-149", "E03-REQ-150"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5", "INV-7", "INV-8", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "_bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "_bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md", "_bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt", "airos_tui/cli.py", "airos_tui/screens/app.py", "airos_tui/device/status.py", "tests/compare_journals.py", "docs/design.md"]
+references = ["design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#connect", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#writing-an-address", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#forgetting-the-recent-devices", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#connecting", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#just-connected", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#asked-again-for-the-password", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#status", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#program", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#disconnecting-and-leaving", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#component-and-visual-deltas", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#microcopy-and-accessibility", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [9, 10]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "The connection list searches the network"
+description = "The list searches the network, an address and every web with the active search, with story 1's progress in place, and shows each found device's data before connecting. Story 15's search from this computer uses these searches."
+verify = "The journeys of the search and of the active search match the Python's; Esc stops a search and keeps what answered; with no IPv4 address the list says `NO_IPV4`."
+covers = ["E03-REQ-14", "E03-REQ-78", "E03-REQ-101", "E03-REQ-102", "E03-REQ-103", "E03-REQ-104", "E03-REQ-105", "E03-REQ-106", "E03-REQ-107", "E03-REQ-137", "E03-REQ-140", "E03-REQ-141", "E03-REQ-142", "E03-REQ-143", "E03-REQ-144", "E03-REQ-145", "E03-REQ-146", "E03-REQ-147", "E03-REQ-148", "E03-REQ-150"]
+invariants = ["INV-1", "INV-3", "INV-7", "INV-8", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "_bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "airos_tui/screens/discovery.py", "airos_tui/cli.py", "rust/crates/airos-tui-io/src/active.rs", "rust/crates/airos-tui-io/src/discovery.rs", "tests/compare_journals.py"]
+references = ["design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#connect", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#searching", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#a-found-device", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#lists-in-a-narrow-window", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#microcopy-and-accessibility", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [11]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 13
+type = "story"
+title = "Stations and Graphs show the link's other ends"
+description = "Stations lists the stations, or the access point, with each one's data, and Graphs draws both ends' capacity, throughput and latency live with story 5's classes and story 9's loop. It owns the choice of a station, which story 14's Alignment uses."
+verify = "The journeys of Stations and of Graphs match the Python's; with two stations or more Graphs asks which one first."
+covers = ["E03-REQ-78", "E03-REQ-121", "E03-REQ-123", "E03-REQ-124", "E03-REQ-125", "E03-REQ-137", "E03-REQ-138", "E03-REQ-140", "E03-REQ-141", "E03-REQ-142", "E03-REQ-143", "E03-REQ-144", "E03-REQ-145", "E03-REQ-146", "E03-REQ-147", "E03-REQ-148"]
+invariants = ["INV-1", "INV-3", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "_bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "airos_tui/screens/stations.py", "airos_tui/device/stations.py", "airos_tui/device/graphs.py", "tests/compare_journals.py"]
+references = ["design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#stations", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#graphs", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#lists-in-a-narrow-window", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#component-and-visual-deltas", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#microcopy-and-accessibility", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [12]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 14
+type = "story"
+title = "Alignment and airView complete UJ-1"
+description = "The user aims the dish with both big figures, their meters and how far each is below its best, and watches the spectrum in airView's four tabs, with story 13's choice of a station, story 5's classes and story 9's loop. UJ-1 then runs whole against the Python, on airOS 8 and on airOS 6."
+verify = "C21's UJ-1 journey (recent devices, an address, the password, Status, Alignment, airView, leaving) and its airOS 6 journey, over HTTP and through the TLS front, match the Python's journals; a side turns yellow 3 dB below its best."
+covers = ["E03-REQ-78", "E03-REQ-121", "E03-REQ-125", "E03-REQ-126", "E03-REQ-127", "E03-REQ-128", "E03-REQ-129", "E03-REQ-137", "E03-REQ-138", "E03-REQ-141", "E03-REQ-142", "E03-REQ-143", "E03-REQ-144", "E03-REQ-145", "E03-REQ-146", "E03-REQ-147", "E03-REQ-148", "E03-REQ-149", "E03-REQ-150", "E03-REQ-151"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-3", "INV-7", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "_bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt", "airos_tui/screens/tools.py", "airos_tui/screens/airview.py", "airos_tui/device/tools.py", "airos_tui/device/airview.py", "tests/compare_journals.py", "tests/tls_front.py"]
+references = ["design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#alignment", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#airview", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#key-flows", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#component-and-visual-deltas", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#microcopy-and-accessibility", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [13]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 15
+type = "story"
+title = "Tools run the web's tools and the search from this computer"
+description = "Tools runs the site survey, Device Discovery, ping, traceroute and the speed test in place with story 9's tool flows, and the search from this computer with story 12's searches, from which the user can switch to another antenna."
+verify = "The journeys of each tool, ping with `ipscan.cgi`'s addresses included, match the Python's; switching to an antenna that this computer does not reach keeps the session."
+covers = ["E03-REQ-63", "E03-REQ-67", "E03-REQ-78", "E03-REQ-121", "E03-REQ-130", "E03-REQ-131", "E03-REQ-132", "E03-REQ-133", "E03-REQ-134", "E03-REQ-135", "E03-REQ-136", "E03-REQ-137", "E03-REQ-140", "E03-REQ-141", "E03-REQ-142", "E03-REQ-143", "E03-REQ-144", "E03-REQ-145", "E03-REQ-146", "E03-REQ-147", "E03-REQ-148", "E03-REQ-150"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-7", "INV-8", "INV-9"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "_bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "airos_tui/screens/tools.py", "airos_tui/screens/nettools.py", "airos_tui/device/tools.py", "tests/compare_journals.py"]
+references = ["design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#tools", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#site-survey", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#device-discovery", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#ping-traceroute-and-speed-test", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#discovery-from-your-pc", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#connecting-to-another-antenna", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/EXPERIENCE.md#lists-in-a-narrow-window", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#component-and-visual-deltas", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#microcopy-and-accessibility", "design — _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/mockups/screens.txt", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
+after = [14]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 17
+type = "story"
+title = "The release proves what it ships"
+description = "A release carries the licenses of what its binaries link, and refuses a commit whose tests failed or a crate with an advisory that no written reason excuses; its notes and commands name no stale version. It changes the workflows after story 11 does, and story 16's 0.x is the first release that it guards."
+verify = "The release's files hold the third-party licenses; `test_release.py` shows the release refusing a commit whose `tests.yml` failed, and failing on a fixed tag in `docs/design.md`'s commands; CI names a planted advisory, and passes one with a written reason; `rust/release-notes.md` no longer calls its version the first."
+covers = ["E03-REQ-163", "E03-REQ-164", "E03-REQ-165", "E03-REQ-166", "E03-REQ-167", "E03-REQ-168", "E03-REQ-169", "E03-REQ-170"]
+invariants = ["INV-3", "INV-4", "INV-6"]
+context = [".github/workflows/release-rust.yml", ".github/workflows/tests.yml", "tests/test_release.py", "tests/check_release.py", "rust/release-notes.md", "docs/design.md", "rust/Cargo.toml", "AGENTS.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/epic-binary-and-discovery-retrospective.md", "_bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md", "_bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-45--the-0x-releases", "architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md#ad-20--release-artifacts-and-profile", "retrospective — _bmad-output/initiative-rust-port/tickets/epic-binary-and-discovery/epic-binary-and-discovery-retrospective.md#action-items"]
+after = [11]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 16
+type = "story"
+title = "airOS 6 over HTTPS, the measures and E03's 0.x"
+description = "The Rust program runs on a real airOS 6.3.26 web over HTTP and HTTPS in `emu6`, `bench.py` measures the live screens, and the maintainer releases E03's 0.x and walks UJ-1 in the field. Story 17 guards its release."
+verify = "`test_emu6.py` passes, with no skip, with the Rust program over both protocols; the 0.x's notes give Memory, each airView window's Live CPU, the read rates and the median start beside the Python's 600 ms, from the uConsole; the maintainer walked UJ-1 on a real antenna and answered the ux-epic's open question."
+covers = ["E03-REQ-148", "E03-REQ-150", "E03-REQ-151", "E03-REQ-152", "E03-REQ-153", "E03-REQ-154", "E03-REQ-155", "E03-REQ-156", "E03-REQ-157", "E03-REQ-158", "E03-REQ-159", "E03-REQ-160", "E03-REQ-161", "E03-REQ-162"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-3", "INV-6", "INV-7", "INV-8"]
+context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md", "tests/emu/emu6.py", "tests/test_emu6.py", "tests/bench/bench.py", "tests/compare_journals.py", "rust/release-notes.md", "docs/design.md"]
+references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "design — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ux-epic-read-only-connection/ux-epic-read-only-connection.md#open-questions"]
+after = [15, 17]
+hitl = true
+risk = "medium"
+refine = true
