@@ -210,24 +210,43 @@ airOS 8, the device's own file; if it cannot be written, it asks whether to go o
 
 Discovery (finding the antennas) needs no user or password: it uses Ubiquiti discovery (the
 query of its official tool, UDP 10001), which every antenna answers with its name, model,
-firmware, mode, SSID, uptime and addresses. It asks on every network interface of this
-computer (not only the one with the default route), or a specific IP, which works across
-routers, or a range in CIDR notation (10.3.0.0/24): one of this computer's networks with its
-broadcast, any other address by address (up to a /22). Leave the IP empty on the connection
-screen, open it in Tools while connected to a device (it marks that one), or use --discover
-without opening the interface (table or --json). --discover also listens for the CDP and
-LLDP announcements the antennas of your own link send by themselves (about once a minute; it
-needs root), and says which protocols found each device. With --active-scan (or its option
-on the screen) it also finds those that do not announce themselves (discovery, CDP and LLDP
-off): it asks each address of your networks, or of a range, for its web, with no user or
-password (airOS 8 tells its model at /api/info/public, and whether it waits for its first
-setup or keeps the factory password; airOS 6, its MAC in its session cookie), and on your
-networks ARP gives their MAC. Only airOS antennas are listed (not other devices that answer
-discovery, CDP or LLDP, nor other webs). Tools also has the web's Device Discovery (airOS
-8): the antenna itself asks on its networks (/discovery.cgi, as its web: 0.5, 1 and 5
-seconds) and lists what it finds with the columns of its web. From either list, connecting
-to another device leaves the one connected, as exiting does, once this computer reaches its
-web.
+firmware, mode, SSID, uptime and addresses. It asks on every network interface of this computer
+(not only the one with the default route), on each of its IPv4 networks if it has several
+addresses, or a specific IP, which works across routers, or a range in CIDR notation
+(10.3.0.0/24): one of this computer's networks with its broadcast, any other address by address
+(up to a /22). Leave the IP empty on the connection screen, open it in Tools while connected to
+a device (it marks that one), or use --discover without opening the interface (table or
+--json). --discover also listens for the CDP and LLDP announcements the antennas of your own
+link send by themselves (about once a minute; it needs root), and says which protocols found
+each device. With --active-scan (or its option on the screen) it also finds those that do not
+announce themselves (discovery, CDP and LLDP off): it asks each address of your networks, or of
+a range, for its web, with no user or password (airOS 8 tells its model at /api/info/public,
+and whether it waits for its first setup or keeps the factory password; airOS 6, its MAC in its
+session cookie), and on your networks ARP gives their MAC. Only airOS antennas are listed (not
+other devices that answer discovery, CDP or LLDP, nor other webs). Tools also has the web's
+Device Discovery (airOS 8): the antenna itself asks on its networks (/discovery.cgi, as its
+web: 0.5, 1 and 5 seconds) and lists what it finds with the columns of its web. From either
+list, connecting to another device leaves the one connected, as exiting does, once this
+computer reaches its web.
+
+Three situations of this computer and its network:
+
+- Several addresses (a second one, to reach an antenna with factory settings): both searches
+  cover the network of each address, but for those of 127.0.0.0/8. Ubiquiti discovery sends each
+  query once through each network of each interface, from this computer's first address there;
+  with one of those networks as the target, only there. The active search asks each address of
+  them once, never this computer's own, and leaves out the networks over a /22 (it says so) and
+  those of a /31 or a /32.
+- No IPv4 address (a cable with no DHCP): the program says so instead of the usual causes of no
+  answer, which would blame the antenna, another network or a firewall: --discover on standard
+  error, before it searches, and the screen in its list and in its active search, which then ask
+  nothing. --discover still listens for CDP and LLDP, which need no address. A target in
+  127.0.0.0/8 is searched as always. Where the addresses cannot be read (a system that is not
+  Linux), it searches with a plain broadcast, without saying that there is none.
+- A web that never ends its answer: each read waits 8 s at most, and a whole request of the
+  active search, 15 s since its connection opened (an antenna with a slow TLS needs a few). Past
+  that it is as one that did not answer in time: asked again in the second round, and then given
+  up, so one web cannot hold the search.
 
 What a device says of itself (its name, model, SSID, firmware and port) comes with no login,
 and --discover writes it on the terminal: each control character in it becomes a space, so that

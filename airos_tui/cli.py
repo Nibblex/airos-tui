@@ -20,13 +20,14 @@ from .device.client import AirOS, setup_steps
 from .device.discovery import (ACTIVE_PORTS, active_scan, airos_only, BROADCAST, discover,
                                discovery_host, discovery_json, discovery_table, listen_neighbors,
                                local_ipv4, merge_active, merge_neighbors, NEIGHBOR_LISTEN,
-                               neighbor_sockets, parse_ports, scan_addresses, scan_ranges,
-                               target_problem)
+                               neighbor_sockets, no_address_for, parse_ports, scan_addresses,
+                               scan_ranges, target_problem)
 from .device.system import (backup_kind, DEFAULT_PASSWORD, DEFAULT_USER, password_problem,
                             SETUP_FIELD_MAX, setup_username_problem, v6_password_problem,
                             v6_username_problem)
 from .screens.ui import UI
-from .screens.discovery import ACTIVE_HINT, discovery_screen, DISCOVERY_SECONDS, NOBODY_HINT, _where
+from .screens.discovery import (ACTIVE_HINT, discovery_screen, DISCOVERY_SECONDS, NO_IPV4,
+                                NOBODY_HINT, _where)
 from .screens.system import BACKUP_MAX, pick_backup, read_local_file
 from .screens.app import App
 
@@ -50,6 +51,9 @@ def cli_discover(args) -> int:
     if problem:
         print(problem, file=sys.stderr)
         return 2
+    alone = no_address_for(target)
+    if alone:                          # (before searching: listening takes over a minute)
+        print(tr(NO_IPV4), file=sys.stderr)
     listen = getattr(args, "listen", None)
     listen = max(0.0, listen if listen is not None else
                  NEIGHBOR_LISTEN if target == BROADCAST else 0.0)
@@ -67,7 +71,7 @@ def cli_discover(args) -> int:
     if not args.json:
         print(tr("Looking for Ubiquiti antennas on {where} ({seconds} s)…", where=where,
                  seconds=f"{args.timeout:g}"), file=sys.stderr)
-        if active:
+        if active and (addresses or not alone):
             print(tr("Active search: asking {count} addresses for their web (ports {ports}); "
                      "Ctrl+C to stop earlier…", count=len(addresses),
                      ports=", ".join(str(p) for p in ports)), file=sys.stderr)
@@ -134,10 +138,11 @@ def cli_discover(args) -> int:
         print(discovery_table(found))
         print("\n" + tr("{count} device(s).", count=len(found)), file=sys.stderr)
     else:
-        print(tr("No airOS antenna answered on {where}.", where=where) + "\n" + tr(NOBODY_HINT),
-              file=sys.stderr)
-        if not active:
-            print(tr(ACTIVE_HINT, active="--active-scan"), file=sys.stderr)
+        print(tr("No airOS antenna answered on {where}.", where=where), file=sys.stderr)
+        if not alone:                  # (if it is, why was said before searching)
+            print(tr(NOBODY_HINT), file=sys.stderr)
+            if not active:
+                print(tr(ACTIVE_HINT, active="--active-scan"), file=sys.stderr)
         if socks and not heard:
             print(tr("No CDP or LLDP announcement was heard either."), file=sys.stderr)
     return 0 if found else 1

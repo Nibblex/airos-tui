@@ -6,8 +6,8 @@ from __future__ import annotations
 from ..core.i18n import N_, tr
 from ..device.discovery import (ACTIVE_PORTS, active_scan, airos_only, BROADCAST, discover,
                                 discovery_host, discovery_line, format_discovered, local_ipv4,
-                                merge_active, parse_ports, scan_ranges, setup_legend,
-                                _setup_warning, target_problem)
+                                merge_active, no_address_for, parse_ports, scan_ranges,
+                                setup_legend, _setup_warning, target_problem)
 
 
 DISCOVERY_SECONDS = 3.0
@@ -21,6 +21,9 @@ NOBODY_HINT = N_("No answer may be because:\n"
 # active: how to start it there (--active-scan, or the discovery screen's option a).
 ACTIVE_HINT = N_("The active search ({active}) also finds antennas with discovery off: it asks "
                  "each address for its web, without a user or password.")
+# Said instead of both when this computer has no IPv4 address (no_address_for): nothing was asked.
+NO_IPV4 = N_("This computer has no IPv4 address, so it cannot search a network: connect it to one "
+             "and give it an address (by DHCP or by hand).")
 
 
 def _where(target: str) -> str:
@@ -32,6 +35,8 @@ def _scan(ui, target: str, port: int | None = None) -> list[dict] | None:
     if problem:
         ui.msgbox(tr("Discovery"), problem)
         return None
+    if no_address_for(target):                   # (the list says so: it has nobody to ask)
+        return []
     ui.infobox(tr("Discovery"), tr("Looking for Ubiquiti antennas on {where} (about {seconds} "
                                    "s)…", where=_where(target),
                                    seconds=f"{DISCOVERY_SECONDS:.0f}"))
@@ -89,6 +94,9 @@ def _active_screen(ui, target: str, ports: list[int]):
     except ValueError as e:
         ui.msgbox(title, str(e))
         return None
+    if no_address_for(where):
+        ui.msgbox(title, tr(NO_IPV4))
+        return None
     gauge, shown = ui.gauge(title, tr("Asking each address for its web…")), [-1]
 
     def progress(done: int, total: int, again: bool) -> None:
@@ -115,6 +123,8 @@ def discovery_screen(ui, target: str = BROADCAST, port: int | None = None,
     connected to (marked, and not offered); ports: those the active search proposes."""
     target = discovery_host(target) or target.strip()       # (as --target came: IP:port too)
     found = _scan(ui, target, port) or []
+    # (as it was when it searched: not once an address arrives, and the list is drawn again)
+    alone = no_address_for(target)
     ports, scanned = list(ports), None
     while True:
         where = _where(target)
@@ -135,8 +145,8 @@ def discovery_screen(ui, target: str = BROADCAST, port: int | None = None,
                       "password needed.", count=len(shown), where=where) + legend
         else:
             text = (tr("No airOS antenna answered on {where}.", where=where) + "\n\n"
-                    + tr(NOBODY_HINT))
-            if scanned is None:                  # (not once it was asked that way)
+                    + tr(NO_IPV4 if alone else NOBODY_HINT))
+            if scanned is None and not alone:    # (not once it was asked that way)
                 text += "\n\n" + tr(ACTIVE_HINT, active="a")
         choice = ui.menu(tr("Discovery"), text, items,
                          default="1" if shown else "r", ok=tr("View"), cancel=tr("Back"))
@@ -146,7 +156,7 @@ def discovery_screen(ui, target: str = BROADCAST, port: int | None = None,
             result = _active_screen(ui, scanned or target, ports)
             if result is not None:
                 active, notes, scanned, ports = result
-                found = merge_active(found, active)
+                found, alone = merge_active(found, active), no_address_for(target)
                 if notes:
                     ui.msgbox(tr("Active search"), "\n\n".join(notes))
             continue
@@ -168,6 +178,7 @@ def discovery_screen(ui, target: str = BROADCAST, port: int | None = None,
             result = _scan(ui, where_to, port)
             if result is not None:               # (an address that is not one changes nothing)
                 target, found, scanned = where_to, result, None
+                alone = no_address_for(target)
             continue
         d = shown[int(choice) - 1]
         name = d["hostname"] or d["ip"]

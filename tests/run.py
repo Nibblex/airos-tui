@@ -17,8 +17,9 @@ it ends. Each suite (and each scenario) uses its own ports (127.0.0.x): one shar
 when they run at the same time.
 
 They all use the simulator on 127.0.0.x, with no traffic to your networks, and leave their
-temporary files in /tmp/airos-tui-tests (or in AIROS_TEST_WORK). test_neighbors_netns needs
-unshare (an isolated network namespace, without privileges), and e2e needs tmux and dialog.
+temporary files in /tmp/airos-tui-tests (or in AIROS_TEST_WORK). test_neighbors_netns and
+test_networks_netns need unshare (an isolated network namespace, without privileges), and e2e
+needs tmux and dialog.
 test_emu6 and test_emu6_pages test against the web of a real airOS 6, emulated
 (emu/emu6.py), and test_emu8 against the API of a real airOS 8 (emu/emu8.py, which also
 compares the simulator with it): they need qemu-user and qemu-user-binfmt, unsquashfs and the
@@ -49,10 +50,10 @@ from _common import HERE, ROOT, SIM_SOURCES, SOURCES, WORK
 
 SUITES = ["test_client", "test_app", "test_actions", "test_limits", "test_network",
           "test_pppoe", "test_netmode", "test_discovery", "test_i18n", "test_services",
-          "test_neighbors", "test_neighbors_netns", "test_wireless", "test_tools",
-          "test_firmware", "test_stations", "test_router", "test_access", "test_system",
-          "test_graphs", "test_advnet", "test_airview", "test_ui", "test_radio", "test_emu6",
-          "test_emu6_pages", "test_emu8"]
+          "test_neighbors", "test_neighbors_netns", "test_networks_netns", "test_wireless",
+          "test_tools", "test_firmware", "test_stations", "test_router", "test_access",
+          "test_system", "test_graphs", "test_advnet", "test_airview", "test_ui", "test_radio",
+          "test_emu6", "test_emu6_pages", "test_emu8"]
 COVERED = SOURCES + SIM_SOURCES            # the modules of airos_tui/ and the simulator
 HEAVY = {"test_emu6", "test_emu6_pages", "test_emu8"}   # (QEMU: MAX_HEAVY at a time)
 MAX_HEAVY = int(os.environ.get("AIROS_TEST_HEAVY", "2"))
