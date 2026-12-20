@@ -6,7 +6,7 @@ covers: [E03, CAP-3, CAP-4, CAP-5]
 okrs: [OKR-2, OKR-3]
 invariants: [INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-7, INV-8, INV-9]
 sources: [_bmad-output/initiative-rust-port/initiative-rust-port.md]
-companions: []
+companions: [_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml]
 after: []
 refined: false
 risk: high
@@ -75,6 +75,7 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - parent — _bmad-output/initiative-rust-port/initiative-rust-port.md, sections OKRs, Capabilities, Invariants
 - prd — _bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, sections Epic map E03, Journeys (UJ-1), Deferred decisions and risks (OQ-3, OQ-6, OQ-7)
 - architecture — _bmad-output/initiative-rust-port/arch-spine-rust-port/arch-spine-rust-port.md, sections Capability map, Contract index, Explicitly deferred decisions (AD-11, AD-12, AD-15)
+- architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md and its contract.yaml: AD-46 to AD-61, C16 to C22, the build order
 - ux — _bmad-output/initiative-rust-port/ux-system-rust-port/ux-system-rust-port.md, with its EXPERIENCE.md (behavior) and DESIGN.md (look)
 - benchmark — tests/bench/bench.py
 
@@ -83,13 +84,8 @@ Every epic inherits the initiative's invariants ([initiative](../../initiative-r
 - Decision: 2026-12-20 (the maintainer) — OQ-3 is settled by the [UX system](../../ux-system-rust-port/ux-system-rust-port.md). It no longer blocks this epic.
 - Decision: 2026-12-20 (the maintainer) — Status reads the status every second while open, where the Python reads it once. The comparison of journals needs to know it. It goes in `docs/design.md`, "Where the Rust program differs from the Python one", with the change that brings it.
 - From the UX system: of what the antenna says [just after connecting](../../ux-system-rust-port/EXPERIENCE.md#just-connected), this epic shows what is waiting and has no button that writes. Those of a test come with E04; those of a backup, an emergency and a firmware, and the daily check, with E08.
-- Decision: 2026-12-20 (the maintainer) — The program remembers the dark or the light colors, in a new file of the Data folder. Owner of its name and format: this epic's `arch-epic`. It goes in the same list of `docs/design.md`.
-- Open question: The `Prompt` trait and the widget set (menu, form, text and password input, confirmation, scrollable text), from what the UX system says [each widget gives back](../../ux-system-rust-port/EXPERIENCE.md#what-each-widget-gives-back). Its [glyph fallback table](../../ux-system-rust-port/DESIGN.md#typography) is set. Owner: E03's `arch-epic`; before the first screen.
-- Open question: The contracts this epic defines (Contract index): the Session in `airos-tui-flows`, and `bench.py`'s steps through the live screens. Owner: E03's `arch-epic`.
-- Open question: OQ-6 — what the program says and offers for an airOS 6 that answers only over HTTPS. Owner: E03's `arch-epic`, then E04's; before this epic.
-- Open question: Whether `bench.py` grades Memory and Live CPU with the Python or the Rust simulator; its default stays the Python's until then (E01's AD-29). Owner: E03's `arch-epic`; at this epic's first `bench.py` run.
-- Open question: OQ-7 — whether `emu6` serves airOS 6.3.26's web over plain HTTP, to test the Rust version. Owner: this epic.
-- From E02's story 13: with no IPv4 address on this computer, the Python's discovery screen and its active search say so, and blame neither the antenna nor the network (E02-REQ-83.2). This epic ports that with the screen.
-- From E02: what it left to this epic's screens. "Forget these devices", on the connection screen, which removes `recent.json` (`forget_devices`, `airos_tui/cli.py`). Whether this computer reaches a web, asked before leaving an antenna for another one of Device Discovery (`reachable`, `airos_tui/device/client.py`). The active search's progress: addresses asked, of how many, and whether it is the second round (`progress` of `active_scan`, `airos_tui/device/discovery.py`).
-- From E02: what comes with the login (its [contract](../epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml), C9 and C10). The lock that leaves a single call at a time to log in again: today only the session has one. `Auth`'s `detail`, what the device said, which is always empty today.
-- From E02: its eleven modules have no `__all__` yet. Each needs one before its `bridge`, which drops a `_name` with no message, and its `_names` in this epic's `contract.yaml` (E02's AD-37). `tests/test_layers.py` reads the contract of every epic.
+- Decision: 2026-12-20 (the maintainer) — The program remembers the dark or the light colors, in a new file of the Data folder: `settings.json` (E03's AD-55, C20). It goes in the same list of `docs/design.md`.
+- Decision: 2026-12-20 — E03's `arch-epic` settled every open question of this epic and every hand-off of E02 (its tables "The epic's open questions, settled here" and "What E02 left to this epic"): the `Prompt` and the widgets (AD-51, AD-54, C17), the Session and `bench.py`'s steps (C16, C22), OQ-6's first half (AD-59), the simulator that grades (AD-60), OQ-7 (yes, measured), the client's files, its lock and `Auth`'s `detail` (AD-46, AD-49), the eleven `__all__` (build step 1), forgetting the recent devices (C20), `reachable` (C9), and the active search's progress and a computer with no IPv4 address (AD-56).
+- Decision: 2026-12-20 (the maintainer) — The differences with the Python that E03's `arch-epic` lists (its table "Differences with the Python"): Status every second, `settings.json`, airOS 6 over HTTPS where rustls opens it, answers up to 16 MiB, the password asked again after connecting (a cancel stops a live section), control characters drawn as `?`, a failed read of the status or the configuration after the login that goes back to the list, and airView's tabs. Each goes in `docs/design.md` with the story that brings it.
+- Decision: 2026-12-20 (the maintainer) — No file of `src/` in `airos-tui`, `airos-tui-io` or `airos-tui-flows` has more than 600 lines (E03's AD-47).
+- Open question: INV-1 above says "on airOS 6 over HTTP", and the PRD leaves airOS 6 over HTTPS out. With AD-59 it reads "on airOS 8 and on airOS 6". Owner: John amends the PRD (its scope, non-goals, "Nothing left out", INV-1, OQ-5), then the product owner the initiative and this epic; before this epic's stories.

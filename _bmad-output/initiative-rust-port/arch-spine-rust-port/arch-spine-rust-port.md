@@ -1,10 +1,10 @@
 ---
 title: "airos-tui in Rust: architecture spine"
 template: arch-spine
-version: 1.3.0
+version: 1.4.0
 status: final
 created: "2026-12-12"
-updated: "2026-12-17"
+updated: "2026-12-20"
 sources: [_bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, _bmad-output/initiative-rust-port/brief-rust-port/brief-rust-port.md, _bmad-output/initiative-rust-port/research/rust-anything-analyze.md, _bmad-output/initiative-rust-port/initiative-rust-port.md, AGENTS.md, docs/design.md, .wiki/pages/sintesis/port-rust.md, airos_tui/device/client.py, airos_tui/core/debuglog.py, tests/emu/emu6.py, tests/emu/emu8.py, tests/_common.py]
 ---
 
@@ -22,13 +22,13 @@ sources: [_bmad-output/initiative-rust-port/prd-rust-port/prd-rust-port.md, _bma
 - [Contract index](#contract-index): cross-epic contracts and their owners
 - [Capability map](#capability-map): epics, crates, the units each epic ports
 - [Explicitly deferred decisions](#explicitly-deferred-decisions): what each epic's `arch-epic` settles
-- [Open questions](#open-questions): OQ-8 and OQ-9, TLS on other airOS releases
+- [Open questions](#open-questions): OQ-9, TLS on older airOS 8 releases; OQ-8, answered
 
 ## Context and inherited invariants
 
 This spine is the build substrate of [initiative-rust-port](../initiative-rust-port.md). It builds on the [PRD](../prd-rust-port/prd-rust-port.md) (final), the [brief](../brief-rust-port/brief-rust-port.md) and [rust-anything's analysis](../research/rust-anything-analyze.md). It settles the PRD's three questions for the architect: how the units are cut (OQ-4), the HTTPS stack (OQ-5) and the interface library (OQ-2). No parent `arch-enterprise` exists.
 
-**Settled by the PRD, not reopened:** E01 (the simulator) first; airOS 6 over plain HTTP only; the simulator as a second binary, `airos-tui-simulator`; one executable without Python or `dialog`; no `unsafe` in what ships (the temporary PyO3 bridge excluded); Linux on aarch64 and x86_64; the key results below.
+**Settled by the PRD, not reopened:** E01 (the simulator) first; airOS 6 over plain HTTP only, which the maintainer reopened on 2026-12-20 (amended in 1.4.0: [E03's AD-59](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-59--an-airos-6-over-https-is-an-antenna-like-any-other) opens an airOS 6 over HTTPS where rustls can, tried on 6.3.26, and the PRD follows); the simulator as a second binary, `airos-tui-simulator`; one executable without Python or `dialog`; no `unsafe` in what ships (the temporary PyO3 bridge excluded); Linux on aarch64 and x86_64; the key results below.
 
 **Key results** ([OKRs](../prd-rust-port/prd-rust-port.md#okrs), measured by [bench.py](../../../tests/bench/bench.py) on the uConsole):
 
@@ -176,6 +176,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** Gate's `size` allows 3 times the Python module's lines plus 50: counted as gate counts them, without blank lines and comments: 764 for `core-config` and 1,211 for `sim-data`, which takes 1,127 (measured on 2026-12-17). IF a builder finds that a port with its helpers exceeds that, THEN the builder stops and the maintainer decides on a `[[size]]` decision.
 - **Rule:** Python's `repr()` of a text lives once, in `airos-tui-core-i18n`'s `src/port/repr.rs`, because `tr()` needs it for `{name!r}`. `core-config` and `sim-data` call it (amended in 1.1.0, from E01's design).
 - **Rule:** A builder who adds a helper runs `core-config`'s gate again.
+- **Note (1.4.0, 2026-12-20):** from E03, a helper goes to the first place that serves: Rust's std, when it gives the same for every value that can arrive; a module of the unit, when only that unit needs it; `core-config`, while it fits its budget; else the lowest unit that all its users already depend on. IF none serves, THEN the maintainer decides on a `[[size]]` decision ([E03's AD-48](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-48--where-a-helper-of-python-goes)).
 - **Note (1.3.0, 2026-12-17):** the port of `core-config` with its helpers takes 856 lines, measured. The maintainer accepted a `[[size]]` decision of 4 times the original, 1,002 lines, and the unit writes no JSON: [E02's AD-34](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-34--core-config-keeps-its-own-helpers-over-its-budget). It was not needed: gate counted 735 lines (756 since E02's story 3), with a budget of 785 (`core/config.py` has 245 lines with its `__all__`), so the maintainer signed none. IF a later unit's helpers take `core-config` over that budget, THEN the builder stops and asks for it.
 
 ### AD-5 — Errors and messages keep their text (D2)
@@ -255,7 +256,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Rule:** Toward an antenna, a custom verifier accepts any certificate and any handshake signature, with no host name check: what the Python's `CERT_NONE` does.
 - **Rule:** Toward Ubiquiti's servers, rustls's standard verifier checks the chain against `webpki-roots` and checks the host name.
 - **Rule:** IF a handshake with an antenna fails because of the TLS that it offers, THEN the program says that it does not support that antenna's TLS, and offers its HTTP address. The message, and how a failure is told from another, are in [E02's AD-39](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md#ad-39--tls-toward-an-antenna).
-- **Why:** airOS 8.7.25 offers TLS 1.3 and TLS 1.2 with ECDHE and AES-GCM (verified, see Context); airOS 6 over HTTPS is out (PRD). Not verifying the signature also accepts a self-signed RSA key under 2,048 bits, which ring refuses to verify. Bundled roots need no certificate store on the host. Older airOS 8 releases are OQ-9.
+- **Why:** airOS 8.7.25 offers TLS 1.3 and TLS 1.2 with ECDHE and AES-GCM (verified, see Context); airOS 6.3.26 offers TLS 1.2 with ECDHE-RSA and AES-GCM and refuses TLS 1.3, so E03 opens it (amended in 1.4.0: [E03's AD-59](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-59--an-airos-6-over-https-is-an-antenna-like-any-other)). Not verifying the signature also accepts a self-signed RSA key under 2,048 bits, which ring refuses to verify. Bundled roots need no certificate store on the host. Older airOS 8 releases are OQ-9.
 
 ### AD-14 — HTTP: one client of our own
 - **Binds:** E02 to E09
@@ -297,7 +298,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 - **Prevents:** a bug that loses Pending changes or leaves the terminal in raw mode.
 - **Rule:** Release builds unwind (`panic = "unwind"`).
 - **Rule:** The TUI runs each user action under `catch_unwind`. After a panic it restores the screen, says what happened and keeps Pending changes.
-- **Rule:** A panic hook writes `last-error.txt` (mode 0600) in the Data folder.
+- **Rule:** A panic hook writes `last-error.txt` (mode 0600) in the Data folder. It is the only one: the program never calls `ratatui::init`, `ratatui::run` or `ratatui::restore`, whose hook leaves the screen also at a panic that `catch_unwind` catches. A guard of the program's own enters and leaves the terminal (amended in 1.4.0: [E03's AD-53](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-53--the-terminal-and-what-a-panic-leaves)).
 - **Why:** the Python does this for an unexpected error ([design](../../../docs/design.md#test-mode-and-safe-writes)). The unwind tables cost size, counted under OKR-4.
 
 ### AD-19 — The simulator stands apart
@@ -321,7 +322,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 | Concern | Convention |
 |---|---|
 | Unit crates | Folder `rust/units/<package>-<module>/` (`core-config`, `device-radio`, `sim-cfgfile`); crate `airos-tui-<package>-<module>`; end state `scaffold` (AD-1). Each keeps its own `Cargo.lock`. |
-| Product crates | `airos-tui-io`, `airos-tui-flows` and `airos-tui-sim` under `rust/crates/`; `airos-tui` under `rust/airos-tui/`. The modules of a crate import each other with no circle, its root included (`rust/airos-tui/tests/modules.rs`). No function of `airos-tui` or `airos-tui-io` has more than 100 lines, but the help's text (clippy's `too_many_lines`, denied in their roots). |
+| Product crates | `airos-tui-io`, `airos-tui-flows` and `airos-tui-sim` under `rust/crates/`; `airos-tui` under `rust/airos-tui/`. The modules of a crate import each other with no circle, its root and its subfolders included (`rust/airos-tui/tests/modules.rs`). In `airos-tui`, `airos-tui-io` and `airos-tui-flows`: no function has more than 100 lines, but the help's text (clippy's `too_many_lines`, denied in their roots); no file of `src/` has more than 600 lines; and the modules of `airos-tui/src/ui/` use no antenna client (amended in 1.4.0: [E03's AD-47](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-47--the-rules-of-order-hold-for-every-product-crate)). `airos-tui-sim` keeps E01-REQ-64 and E01-REQ-65: no file of more than 900 lines but `http.rs` and `argparse.rs`. |
 | Names in Rust | A unit's Rust module and functions keep the Python names, without the leading underscore. Shared nouns keep the PRD's words (`Session`, `PendingChanges`, `TestMode`). |
 | Port rules | E01 writes these conventions into `rust/RULES.md` with `rust-anything rules --add`, because every porting prompt reads that file. The spine stays the source: a commit that changes a convention also updates `RULES.md`. |
 | Dicts | `IndexMap` where order can reach a request, a file, the screen, JSON or a recording. `del` and `pop` become `shift_remove`, never `swap_remove`. `HashMap` only for lookups. |
@@ -334,7 +335,7 @@ The architect checked each decision against the Passable and Good bounds of OKR-
 | Messages | Every user-facing text goes through `tr()` or `N_()` of `airos-tui-core-i18n`, with `{name}` placeholders as in Python. One that the Python writes in pieces, one a line, is a `concat!` of the same pieces: whole, gate's `literals` takes it for a recorded value. A new text gets its Spanish entry in the same change. |
 | Clock and random | Units that read the clock or random numbers record with `--pin-clock` and read `src/port/pinned.rs`. `airos-tui-io` defines a `Clock` trait (E02) for product code that tests need to drive; the simulator keeps its own. |
 | Logging and secrets | Only the `airos-tui-io` HTTP client writes request or response text, to `debug.log`, through `core-debuglog`'s redaction (INV-4). |
-| Data folder | `airos-tui-io` owns the Data folder's files and formats (INV-5). It takes the path from one function in `core-config`'s port (`$XDG_DATA_HOME/airos-tui/`, else `~/.local/share/airos-tui/`). It creates the Data folder and the backups folder with mode 0700. It opens backups, `debug.log`, `recent.json` and `last-error.txt` with mode 0600 (`OpenOptionsExt::mode`), then sets 0600 on the open file (`File::set_permissions`), as the Python's `fchmod` does. |
+| Data folder | `airos-tui-io` owns the Data folder's files and formats (INV-5). It takes the path from one function in `core-config`'s port (`$XDG_DATA_HOME/airos-tui/`, else `~/.local/share/airos-tui/`). It creates the Data folder and the backups folder with mode 0700. It opens backups, `debug.log`, `recent.json`, `last-error.txt` and, from E03, `settings.json` (the colors; [E03's C20](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml)) with mode 0600 (`OpenOptionsExt::mode`), then sets 0600 on the open file (`File::set_permissions`), as the Python's `fchmod` does. |
 | Lints | Every product crate has `#![forbid(unsafe_code)]`; every unit's `src/port.rs` keeps the `#![forbid(unsafe_code)]` that rust-anything writes, which also covers `src/port/`. Workspace clippy denies `unwrap_used`, `expect_used`, `panic`, `todo` and `unimplemented` outside tests. CI runs `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo clippy --manifest-path rust/units/<unit>/Cargo.toml --all-targets -- -D warnings` on every unit, as it is and again with `--features python-module`, which covers its Python bindings (INV-7). |
 | Tests | `cargo test` for Rust, including flows against `airos-tui-sim` in-process on 127.0.0.160 to 127.0.0.199, which no Python suite uses. What the tests of two crates share (the repository's Python, `left_out`, `Rng`, `Scratch`) is in `airos-tui-testing`, under `rust/crates/`, which a crate names only in its `[dev-dependencies]`: no program links it. Whole-program scenarios are Python scripts that drive tmux, under `tests/e2e/`, with no third-party Python packages. |
 | Screen markers | A screen that `bench.py` or an e2e scenario drives keeps a stable title and key path. A change to either updates the script in the same commit. |
@@ -427,7 +428,8 @@ rust-anything's optional steps `shadow` and `enable` run inside the Python app, 
 - The simulator: `app replay` at 100 %.
 - Discovery and each journey: the journal comparison (AD-12) and the tmux scenario.
 - Each 0.x: `bench.py` on the released binary.
-- At E09: `emu6` and `emu8` against the Rust version.
+- From E03: `emu6` against the Rust version, over HTTP and over HTTPS (E03's AD-60; amended in 1.4.0).
+- At E09: `emu8` against the Rust version.
 
 **Core entities** (names and relationships only):
 
@@ -458,12 +460,15 @@ erDiagram
 | Request journal: line format (AD-12 lists the minimum fields) | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C2) |
 | How the Python suites run against the Rust simulator | Settled | E01 | [contract.yaml](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/contract.yaml) (C3, C4) |
 | Journal comparison script | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C12) |
-| HTTP transport, antenna client (`AirOS`), error enum, `Clock` and stop flag in `airos-tui-io` | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C8 to C11, C15) |
-| Command line of `airos-tui` in the 0.x | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C14) |
-| Data folder: files and formats | Inherited (INV-5) | E02 | [docs/design.md](../../../docs/design.md#the-connection-screen-first-setup-and-the-interface) |
-| Session in `airos-tui-flows` | To define | E03 | E03's `arch-epic` |
-| `Prompt` trait between flows and the TUI | To define | E03 | E03's `arch-epic` |
-| `bench.py` steps through the live screens | To define | E03 | [tests/bench/bench.py](../../../tests/bench/bench.py) |
+| HTTP transport, antenna client (`AirOS`), error enum, `Clock` and stop flag in `airos-tui-io` | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C8 to C11, C15); amended by [E03's](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (`http_transport`, `airos_client`, `errors`, `searches`, `unit_seam`) |
+| Command line of `airos-tui` in the 0.x | Settled | E02 | [contract.yaml](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/contract.yaml) (C14); the interface's, [E03's](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (`command_line`) |
+| Data folder: files and formats | Inherited (INV-5) | E02 | [docs/design.md](../../../docs/design.md#the-connection-screen-first-setup-and-the-interface); `settings.json` and forgetting the recent devices, [E03's](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (C20) |
+| Session in `airos-tui-flows` | Settled | E03 | [contract.yaml](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (C16) |
+| `Prompt` trait between flows and the TUI | Settled | E03 | [contract.yaml](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (C17) |
+| Live readings: one loop for every reading that repeats | Settled | E03 | [contract.yaml](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (C18) |
+| Commands and events between the interface and the session's thread | Settled | E03 | [contract.yaml](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (C19) |
+| Journeys: how the journal comparison drives both interfaces | Settled | E03 | [contract.yaml](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (C21) |
+| `bench.py` steps through the live screens | Settled | E03 | [contract.yaml](../tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml) (C22); [tests/bench/bench.py](../../../tests/bench/bench.py) |
 | Pending changes and Test mode in flows | To define | E04 | E04's `arch-epic` |
 
 ## Capability map
@@ -484,7 +489,7 @@ Units go in import order (AD-1). E01 to E03 and E05 port units; E04 and E06 to E
 
 ## Explicitly deferred decisions
 
-[E01's design](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md) settled every row that E01 owns (its AD-21 to AD-32), on 2026-12-13. [E02's design](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md) settled the rows that E02 owns or that E01 left to it (its AD-33 to AD-45), on 2026-12-17.
+[E01's design](../tickets/epic-simulator-in-rust/arch-epic-simulator-in-rust/arch-epic-simulator-in-rust.md) settled every row that E01 owns (its AD-21 to AD-32), on 2026-12-13. [E02's design](../tickets/epic-binary-and-discovery/arch-epic-binary-and-discovery/arch-epic-binary-and-discovery.md) settled the rows that E02 owns or that E01 left to it (its AD-33 to AD-45), on 2026-12-17. [E03's design](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md) settled the rows that E03 owns, and the first half of OQ-6 (its AD-46 to AD-61), on 2026-12-20.
 
 | Decision | Owner | Revisit when |
 |---|---|---|
@@ -499,7 +504,7 @@ Units go in import order (AD-1). E01 to E03 and E05 port units; E04 and E06 to E
 | Local time and time zones (the simulator's status times, `debug.log`, `last-error.txt`, the daily firmware check): std only, or a date crate. E01's choice binds E02. | E01, binding E02 | The first local timestamp |
 | The release profile's values after `bench.py` (AD-20) | E02 | The first 0.x |
 | The message for an antenna whose TLS rustls does not support (AD-13) | E02 | The HTTPS client |
-| What the program says and offers for an airOS 6 that answers only over HTTPS (the PRD's OQ-6) | E03, then E04 | Before E03 |
+| What the program offers when a change would leave an airOS 6 only on HTTPS (the PRD's OQ-6, its second half; E03's AD-59 settled the first: such an antenna opens where rustls can) | E04 | Its first flow |
 | Whether `emu6` serves airOS 6.3.26's web over plain HTTP (the PRD's OQ-7) | E03 | E03 |
 | The `Prompt` trait, the widget set and the glyph fallback table | E03, with the screens' design (OQ-3) | Before E03's first screen |
 | Pending changes and Test mode in flows | E04 | Before E04's first flow |
@@ -510,5 +515,5 @@ Units go in import order (AD-1). E01 to E03 and E05 port units; E04 and E06 to E
 
 ## Open questions
 
-- **OQ-8 — airOS 6 over TLS 1.2:** emu6's root file system (airOS 6.3.26) has OpenSSL 1.0.2u and lighttpd 1.4.39, with the cipher list `aRSA+HIGH:!3DES:!kEDH:+kRSA:!kSRP:!kPSK`. That list keeps ECDHE-RSA with AES-GCM, so that web may speak TLS 1.2, which rustls speaks. The PRD's scope stays as it is. The maintainer can check it locally with `openssl s_client -tls1_2` inside emu6's namespace, with no real device. Needed by: no epic of v1; it bears on a revisit after v1.
+- **OQ-8 — airOS 6 over TLS 1.2 (answered on 2026-12-20):** airOS 6.3.26 in `emu6` speaks TLS 1.2 with `ECDHE-RSA-AES256-GCM-SHA384` when offered only what rustls has, and refuses TLS 1.3. The Rust search opens it and reads its web. The maintainer took airOS 6 over HTTPS into v1 ([E03's AD-59](../tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md#ad-59--an-airos-6-over-https-is-an-antenna-like-any-other)); the PRD follows. Older airOS 6 releases were not tried: E03's open question.
 - **OQ-9 — TLS on older airOS 8 releases:** only airOS 8.7.25 was checked. In TLS 1.2, rustls offers no RSA key exchange and no CBC suite, so an older web that allows only those fails the handshake (AD-13 then shows its message). Who: the maintainer, from any older airOS 8 image available locally (its lighttpd and OpenSSL configuration), with no real device. E02's message (its AD-39) does not depend on the answer; not blocking.

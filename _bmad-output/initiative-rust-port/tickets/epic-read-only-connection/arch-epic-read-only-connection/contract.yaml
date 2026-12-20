@@ -1,0 +1,238 @@
+# E03 — Read-only connection: the contracts later epics consume.
+# Companion of arch-epic-read-only-connection.md (C16 to C22, and what it changes of E02's C8, C9,
+# C10, C11, C12, C14 and C15). Owner: epic-read-only-connection.
+# Changing a field here is a contract change: the consumers listed under each section follow.
+schema: airos-tui/interface-contracts@1
+
+session:                            # C16: airos-tui-flows' Session, a connection to one antenna
+  consumers: ["E03 (every section)", "E04 to E08"]
+  holds:
+    device: "the AirOS client, shared with the helper thread of a command (the speed test's pings)"
+    status: "the last status read, and when"
+    original: "the configuration as the antenna gave it, a Config"
+    working: "its copy, which E04's changes are made on; here it is always equal to original"
+    limits: "DeviceLimits, or none if the antenna did not give them. Only the session's thread uses it: it may ask the antenna for a country's channels"
+    warnings: "what /api/warnings said (airOS 8), or empty"
+    tools: "what each tool was given, for as long as the connection lasts; a password only if the user asked, and only in memory"
+  connect:
+    in: "address, user, password, protocol asked for or none, the user agent `airos-tui/<version>` (C8), Prompt, Clock"
+    order:                          # as airos_tui/cli.py's connect_screen and _run, then App.load and App.run
+      - "AirOS::probe: GET /"
+      - "IF only HTTP answers and nobody asked for HTTP: a decision, before any password"
+      - "public_info: /api/info/public; with none (airOS 6), v6_first_login_info: its login page"
+      - "IF it waits for its first setup: it says so and goes back to the list (E08 brings it)"
+      - "user and password, those not given"
+      - "AirOS::connect: its probe does nothing after the first, as the Python's; login, then the status"
+      - "the status again, the configuration, the limits"
+      - "notice: repeated keys, if any"
+      - "notice: the client's notes, if any"
+      - "test mode; IF one is going on: the status again, and its notice"
+      - "airOS 8: /api/warnings; then the notices of a backup, an emergency, a firmware waiting"
+      - "the daily firmware check (POST /api/fw/update-check): the Python only, until E08"
+    reading_fails:                  # after the login, as App.load and App.run, but for the first line
+      status_or_configuration: "its notice, and back to the list. The Python ends the program (new, the maintainer, 2026-12-20)"
+      limits: "the session goes on with none"
+      test_mode: "its notice, and the session goes on"
+      warnings: "nothing is said; the session goes on with none"
+    notices:                        # each has "Got it" in E03; its other buttons come with their epic
+      repeated_keys: {later: none}
+      client_notes: {later: none}
+      test_going_on: {later: ["Keep", "Go back to what was there"], epic: E04}
+      backup_waiting: {later: ["Apply", "Discard"], epic: E08}
+      emergency: {later: ["Download the support info", "Dismiss", "Later"], epic: E08}
+      firmware_waiting: {later: ["Update", "Discard"], epic: E08}
+      daily_check: {later: "the request, and its notice", epic: E08}
+    then: "Connect gives Connected, a Snapshot, the notices as questions (tell), and Ended(Stay). The interface then sends Enter(Status)"
+    remembered: "recent.json, by the session's thread: once connected, and again as the session ends (C19's Disconnect)"
+  a_flow_gives:
+    Stay: "the session goes on"
+    Ended: "title and text: nothing is left to do on this antenna (the Python's SessionEnded; from E04)"
+    Switch: "another address to connect to (the Python's SwitchDevice), once `reachable` said that this computer gets there: Device Discovery and the search from Tools"
+  password_again: "after connecting, a Refused asks for the password (AD-49): the new one replaces the client's, behind its lock; then login, and the request once more"
+
+prompt:                             # C17 / AD-51: what a flow may ask
+  consumers: ["every flow of airos-tui-flows", "airos-tui's ui", "tests, which script it"]
+  calls:
+    choose: {gives: "the index of the row, or none (cancelled)", takes: "title, text, rows, the row where the focus starts; whether what is written filters them"}
+    fill: {gives: "every value, or none (cancelled); never some of them", takes: "title, text, fields, and a check of them all together"}
+    decide: {gives: "Button(index), Cancelled or TimedOut", takes: "title, text, warnings, two or three buttons with verbs, the one where the focus starts; a time limit or none; a reading every second, or none (built in E03, first shown by E04)"}
+    tell: {gives: "nothing: it was seen", takes: "title, text"}
+    progress: {gives: "whether to go on, or that the user stopped it", takes: "what it does now, how much is done if known, whether it can be stopped"}
+  field:
+    kinds: [text, password, "number, from and to", "one of a list", "yes or no"]
+    has: ["label", "the value where it starts", "help", "check: from its text to its error, or none", "shown: from the other values to whether it applies"]
+    empty_text: "is a text, not a cancel"
+  check_of_all:
+    gives: "a list of problems: {level: error or warning, text, fields: the fields it names, in order}"
+    error: "shown beside the first field that it names; fill gives nothing until no error is left"
+    warning: "on Accept, the interface asks \"Use this value anyway?\"; yes gives the values, no goes back to the form"
+  when_the_interface_is_gone: "choose and fill give none, decide gives Cancelled, progress says stopped"
+  not_here: "an antenna that does not answer, or a session that ends: an error of the flow"
+
+live_readings:                      # C18 / AD-52: airos-tui-flows' live
+  consumers: [Status, Graphs, Alignment, airView, "the site survey", ping, traceroute, "speed test", "E04 (the test box)"]
+  step: "one read, or the reads that go together (airView: the status, when it is due, and the spectrum)"
+  gives:
+    Reading: "its data, and when"
+    Failure: "the error, when, and whether it ends the loop"
+    Over: "the step says that it is done: the count of ping, the last hop, the end of the scan or of the speed test"
+  rate:
+    from_start: "seconds after the last read started; late, at once"
+    from_end: "seconds after the last read ended"
+    next: "what the step gives after each read, from its end (airView, from AirviewSession)"
+  ends: ["the Stop of its command", "Over", "a Failure that ends", "a time limit (the site survey: 60 s)"]
+  on_stop: "the read already sent ends; no other starts. The speed test then sends its stop, as the Python does"
+  auth_refused: "the loop asks for the password (AD-49) with no reading meanwhile, then goes on; a cancel ends it with the error"
+
+interface_channel:                  # C19 / AD-50: between the main thread and the session's
+  consumers: ["every section, from E03 to E08"]
+  commands:                         # each with its number and its Stop; one runs at a time
+    Connect: "what C16 takes"
+    Enter: "a section, or a view of it: its readings, or what today's screen reads"
+    Run: "a flow with what it was given: a tool, and from E04 a write"
+    Disconnect: "ends the command under way, writes recent.json, gives Ended, ends the thread"
+  events:                           # each with its command's number
+    Connected: "what the bar shows: name, model, firmware, address"
+    Snapshot: "after Connected, and at the end of each command that changed them: the status with its time, the configuration, the board. Not after each Reading"
+    Reading: "C18's; the bar takes its status, if it has one"
+    Failure: "C18's"
+    Over: "C18's"
+    Data: "what a command that is not live read"
+    Question: "C17's, with where its answer goes"
+    Progress: "C17's"
+    Ended: "Stay, Ended or Switch (C16), or an error, or a panic"
+  sections:                         # what each section of E03 sends, and what it gets
+    Status: {command: Enter, events: [Reading, Failure]}
+    Graphs: {command: Enter, events: [Question, Reading, Failure], note: "with several stations, it asks which one first"}
+    Alignment: {command: Enter, events: [Question, Reading, Failure], note: "as Graphs"}
+    airView: {command: Enter, events: [Reading, Failure], note: "one Enter and one AirviewSession for its four views; a tab is the interface's and sends nothing"}
+    Stations: {command: Enter, events: [Progress, Data], note: "the status twice, a second apart; Read them again is a new Enter"}
+    Site survey: {command: Run, events: [Progress, Data, Failure], note: "its readings, by C18's loop, are its Progress; its end gives the list as Data"}
+    Device Discovery: {command: Run, events: [Progress, Data, Question, Ended], note: "Ended gives Switch to connect to one"}
+    Ping, traceroute, speed test: {command: Run, events: [Question, Reading, Failure, Ended], note: "they ask what they need first; ping and the speed test offer ip_scan's addresses"}
+    Search from this computer: {command: Run, events: [Progress, Data, Question, Ended], note: "Ended gives Switch"}
+  before_connecting: "the connection screen's searches run on a thread of their own, with their own Stop; no session"
+  any_command: "may also give the Question of the password (AD-49)"
+  rule: "events of a command that the interface left are dropped, but for Ended. A question of one is cancelled"
+  one_session: "a new Connect, a search before connecting and the user's leaving wait for the last session's Ended. A signal does not wait (AD-56)"
+
+data_folder:                        # C20 / AD-55: what this epic adds to the Data folder
+  settings_file:
+    path: "settings.json; mode 0600; indent 1, non-ASCII as it is; through a new file that takes its place"
+    fields: {colors: "dark or light"}
+    unknown_names: "kept"
+    unreadable: "as with no file: dark"
+    python: "does not read it, nor delete it"
+  forget_devices: "airos-tui-io's recent::forget_devices removes recent.json, as the Python's forget_devices; the connection screen asks first, with the Python's text; only while no session lives"
+
+journeys:                           # C21 / AD-58: what E03 adds to C12
+  script: tests/compare_journals.py
+  consumers: ["E03 to E09"]
+  step:
+    name: text
+    keys: {python: "its keys", rust: "its keys"}
+    there: {python: "the text that its screen shows once it is there", rust: "the same, for the Rust"}
+    live: "seconds, or none"
+    differs: "the names of the differences below that this step has, with the count of each where it has one"
+  compares:
+    not_live: "the same entries, in the same order (C12's normalization)"
+    live: "the same distinct requests, each first in the same order; the mean time between two equal ones within 20 %"
+    own_sequences: "the speed test's pings (/pingtest_action.cgi while it lasts), as C12's datagrams"
+    differs: "the script takes each named difference out of both sequences, and compares the rest as above. It fails when a named one is not there, and on any other"
+  runs: "each program in a tmux of its own (-L, its own socket) of 98×30, inside its namespace"
+  cases:
+    - "UJ-1: recent devices, an address, the password, Status, Alignment, airView, leaving"
+    - "each other screen of this epic, on airOS 8: stations, graphs, site survey, Device Discovery, ping with ip_scan's addresses, traceroute, speed test, the search and the active search"
+    - "airOS 6: connecting, Status, Alignment; over HTTP and through the TLS front"
+    - "a wrong password, then the right one; an antenna with only HTTP, refused and accepted"
+    - "airOS 8: a web session that the antenna lost, and a password changed meanwhile: asked again, then accepted"
+  differences:                      # the only ones that a step may name. kind only: one program sends it, the other never in that step; kind more: both send it, and one sends it more times
+    status_every_second: {method: GET, path: /status.cgi, kind: more, program: rust, how_many: "one a second while Status is open; the Python, one on entering", why: "AD-52"}
+    daily_check: {method: POST, path: /api/fw/update-check, kind: only, program: python, why: "it comes with E08, which removes this entry"}
+    password_again_login: {method: POST, path: /api/auth, kind: more, program: rust, how_many: 1, why: "the login with the password asked again (AD-49)"}
+    password_again_request: {method: "the request that was refused", path: "its own", kind: more, program: rust, how_many: 1, why: "the request once more after that login (AD-49)"}
+
+bench_steps:                        # C22 / AD-60: tests/bench/bench.py
+  consumers: ["each 0.x, from E03"]
+  simulator: "the Rust one, for both programs, once the first run shows the Python version within 10 % on both; else the Python one"
+  window: 98x30
+  steps: ["the connection screen", "Status, through the address and AIROS_PASSWORD", "Graphs (reported, not graded)", "airView: waveform", "airView: waterfall", "leaving"]
+  reports: [Memory, "Live CPU of each airView window, each graded apart", "the mean time between reads of each live screen", "the time to the connection screen, median of 20"]
+  markers: "the title of each section, in English; the bar's address once connected. A change of one updates the script in the same commit"
+
+http_transport:                     # C8, amended / AD-61
+  body_limit: "the most bytes of the answer's body to read, or no limit"
+  past_the_limit: {cut: "the body ends there and the answer is given (the active search: 65536)", fail: "BadAnswer, and nothing is given (AirOS: 16 MiB; E08 gives the support file its own)"}
+
+airos_client:                       # C9, amended / AD-46, AD-49
+  files: {mod.rs: "address, raw, probe, request, reachable", login.rs: "E03", read.rs: "E03", tools.rs: "E03", write.rs: "E04", wireless.rs: "E05", network.rs: "E06", services.rs: "E07", maintenance.rs: "E08", setup.rs: "E08"}
+  built_in_E03:
+    request: "one request with the session, in its turn; if the session was lost, it logs in again once (the Python's _req)"
+    login: "airOS 8's, or airOS 6's where there is none; not in a turn of its own"
+    connect: "probe (nothing after the first), login, the status, the firmware and its flavor, the notes"
+    before_login: [public_info, "v6_first_login_info: here, only whether it waits for its first login; its lists, with E08"]
+    read: [status, get_config, board_info, regdomain, device_limits, test_mode_info, warnings, full_version]
+    tools: [airview_data, site_survey, device_discovery, ip_scan, ping_once, traceroute_hop, speed_test]
+    reachable: "whether this computer connects to a web's port, with no request (the Python's module function)"
+  later: {ping: E04, status_at: E04}
+  web_session: "the cookies and the CSRF token: WebSession, which was called Session"
+  one_at_a_time: "a lock for the turn, taken by request, and from E04 by ping and status_at; raw and login do not take it"
+  shared: "from connect on, every method takes &self"
+  locks: "each recovers from a panic that a thread had while it held it"
+
+errors:                             # C10, amended / AD-49
+  Auth:
+    message: "as it is"
+    detail: "what the device said, or empty"
+    which:
+      Refused: "any AuthError that a login raises, whatever its text; from_unit gives this one"
+      Rejected: "the AuthError of _req after a good login, and from E04 those of _v6_post_with_token and _v6_post_form"
+
+searches:                           # C11, amended / AD-56
+  clock: "discover and listen_neighbors take a Clock, as active::scan does"
+  progress: "active::scan calls a function with the addresses asked, of how many, and whether it is the second round"
+  stop: "each search of the interface has its own Stop; stop_at_ctrl_c serves only --discover"
+  no_ipv4: "with no IPv4 address on this computer, a search says NO_IPV4's text (E02-REQ-83.2)"
+
+command_line:                       # C14, amended: what the interface adds
+  with_discover: "as E02's C14: options, outputs and exit codes"
+  without_discover:
+    options:
+      - {name: DEVICE, positional: true, meaning: "the antenna to connect to"}
+      - {name: -u/--user, type: text}
+      - {name: --http, type: flag, not_with: --https}
+      - {name: --https, type: flag}
+      - {name: --target, type: text, meaning: "where the interface's searches look, as the Python"}
+      - {name: --ports, type: "comma-separated ports", meaning: "those that the active search of the interface proposes"}
+      - {name: --lang, choices: [en, es]}
+      - {name: --debug, type: flag}
+      - {name: --version, type: flag}
+      - {name: -h/--help, type: flag}
+    environment: [AIROS_PASSWORD, AIROS_LANG, XDG_DATA_HOME, TERM, TMUX, COLORTERM]
+    later: {--wait: "E04, with the first write"}
+    gone: "C14's text that sends to the Python version"
+    accepted_and_ignored: "--timeout, --listen and --json, as the Python does; --wait too, until E04 uses it"
+    exit_codes: {0: "the user left, or a SIGINT from outside", 1: "no terminal, an error that ends it, or a second panic with no drawing between both", 2: "a bad option or target, as C14", 129: SIGHUP, 143: SIGTERM}
+    signals: "SIGHUP and SIGTERM are caught only where they are at their default, as the Python's ending_signals. Each signal ends at once, waits for no session and writes no recent.json"
+
+unit_seam:                          # C15, amended / AD-37: this epic's modules
+  consumers: [airos-tui-flows, "E05 (dhcp, advnet, the wireless pages)", "E07 (the services page)"]
+  rule: >-
+    tests/test_layers.py reads every epic's arch-epic-*/contract.yaml, the lines that start with
+    spaces and then core/ or device/. These lines start with `#` until build step 1, which takes
+    the `#` off all eleven and gives each module its __all__, in one commit. A later _name follows
+    C15's rule.
+  exported_underscore_names:        # what each module's `__all__` adds to its public names
+    # device/templates.py: []
+    # device/netmode.py: [_BRIDGE_EBTABLES, _in_sections, _renumber]
+    # device/services.py: [_DMZ_SERVICES]
+    # device/wireless.py: [_v_wpa_psk, _v6_country, _v6_page]
+    # device/firmware.py: []
+    # device/system.py: []
+    # device/status.py: []
+    # device/stations.py: []
+    # device/graphs.py: []
+    # device/airview.py: []
+    # device/tools.py: []
+  stays_in_python:                  # bridge --keep "<name>: I/O"
+    device-firmware: [update_answer, _http, check_update_here, firmware_file, file_md5, download_firmware]
