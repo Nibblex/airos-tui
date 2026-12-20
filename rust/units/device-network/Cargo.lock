@@ -51,9 +51,17 @@ dependencies = [
  "airos-tui-core-config",
  "airos-tui-core-i18n",
  "airos-tui-core-validation",
+ "airos-tui-testing",
  "mimalloc",
  "pyo3",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-testing"
+version = "0.0.0"
+dependencies = [
  "serde_json",
 ]
 

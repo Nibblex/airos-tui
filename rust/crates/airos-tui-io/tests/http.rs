@@ -13,28 +13,12 @@ use airos_tui_io::airos::{AirOS, Call};
 use airos_tui_io::error::{Error, Transport};
 use airos_tui_io::http::{self, Answer, Failure, Method, Request};
 use airos_tui_io::idna;
-use common::{Front, R, Scratch, Web, ip, left_out, outside, python};
+use airos_tui_testing::{Scratch, left_out};
+use common::{Front, R, Web, get, ip, outside, python};
 use serde_json::{Value, json};
 
 /// Its limit in the Python (`_get`).
 const LIMIT: usize = 65536;
-
-fn get<'a>(at: SocketAddr, host: &'a str, path: &'a str) -> Request<'a> {
-    Request {
-        method: Method::Get,
-        host,
-        port: at.port(),
-        tls: false,
-        path,
-        host_default_port: 80,
-        headers: &[],
-        body: None,
-        connect_timeout: Duration::from_secs(30),
-        read_timeout: Duration::from_secs(30),
-        body_limit: None,
-        stream: None,
-    }
-}
 
 /// What came of a request, as the Python script below tells it.
 fn told(result: Result<Answer, Failure>) -> Value {
@@ -269,7 +253,7 @@ fn each_answer_is_read_as_the_python_reads_it() {
     if !is_followed {
         let names = answers.iter().filter(|(_, only_there, _)| *only_there);
         let names: Vec<&str> = names.map(|(name, _, _)| *name).collect();
-        left_out(&format!("the answers {names:?}, on 3.15.3 alone")).unwrap();
+        left_out(&format!("the answers {names:?}, on 3.15.3 alone"));
     }
 
     let mut compared = 0;

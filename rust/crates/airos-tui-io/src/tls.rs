@@ -13,8 +13,7 @@ use rustls::{
     ClientConfig, ClientConnection, DigitallySignedStruct, Error, SignatureScheme, StreamOwned,
 };
 
-use crate::error::Transport;
-use crate::http::{Failure, Source};
+use crate::failure::{Failure, Source, rustls_error};
 
 /// A connection over TLS. It ends where its bytes end, also with no `close_notify`, which the webs
 /// of many devices do not send: whoever reads it tells whether something is missing, as with
@@ -49,11 +48,13 @@ impl Write for Stream<'_> {
 /// Makes the handshake over `stream`, whose timeouts are set. `name` is the host in ASCII: it goes
 /// in the SNI, unless it is an address or rustls takes it for no name (`127.1`, `a-`).
 pub fn open<'a>(stream: &'a TcpStream, name: &str) -> Result<Stream<'a>, Failure> {
-    let config = CONFIG.as_ref().map_err(|error| failed(error, false))?;
+    let config = CONFIG
+        .as_ref()
+        .map_err(|error| Failure::from_tls(error, false))?;
     // (an address goes with no SNI, and nothing else looks at it)
     let name = ServerName::try_from(name.to_owned()).unwrap_or(Ipv4Addr::UNSPECIFIED.into());
-    let mut connection =
-        ClientConnection::new(Arc::clone(config), name).map_err(|error| failed(&error, false))?;
+    let mut connection = ClientConnection::new(Arc::clone(config), name)
+        .map_err(|error| Failure::from_tls(&error, false))?;
     let mut wire = stream;
     while connection.is_handshaking() {
         match connection.complete_io(&mut wire) {
@@ -65,36 +66,13 @@ pub fn open<'a>(stream: &'a TcpStream, name: &str) -> Result<Stream<'a>, Failure
             }
             Err(error) => {
                 return Err(match rustls_error(&error) {
-                    Some(error) => failed(error, true),
+                    Some(error) => Failure::from_tls(error, true),
                     None => Failure::from_io(&error),
                 });
             }
         }
     }
     Ok(Stream(StreamOwned::new(connection, stream)))
-}
-
-/// rustls's error inside one of a connection, if it is what went wrong.
-pub fn rustls_error(error: &io::Error) -> Option<&Error> {
-    error.get_ref()?.downcast_ref()
-}
-
-/// What rustls's error is, by its type and never by its text: the table of AD-39, which is about
-/// the handshake.
-pub fn failed(error: &Error, handshake: bool) -> Failure {
-    let reason = error.to_string();
-    let error = match error {
-        Error::AlertReceived(_) | Error::PeerIncompatible(_) if handshake => {
-            Transport::UnsupportedTls
-        }
-        Error::InvalidMessage(_) if handshake => Transport::NotTls,
-        _ => return Failure::other(reason, Source::Tls),
-    };
-    Failure {
-        error,
-        reason,
-        source: Source::Tls,
-    }
 }
 
 /// Made once, and with no session to resume: a Python context keeps none either.

@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use airos_tui_io::airos::{AirOS, Call};
 use airos_tui_io::error::{Error, Transport};
-use airos_tui_io::http::{self, Failure, Method, Request, Source};
-use common::{Front, OLD_HELLO, R, Web, outside, simulator};
+use airos_tui_io::http::{self, Failure, Request, Source};
+use common::{Front, OLD_HELLO, PATIENT, R, Web, outside, simulator};
 
 const OK: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
 
@@ -19,25 +19,16 @@ fn client(target: &str, timeout: Duration) -> Result<AirOS, Error> {
     AirOS::new(target, "ubnt", "ubnt", "airos-tui/0", None, timeout)
 }
 
-fn get<'a>(at: SocketAddr, host: &'a str, path: &'a str) -> Request<'a> {
+/// `common::get` over TLS, whose `Host` leaves out port 443.
+fn get_over_tls<'a>(at: SocketAddr, host: &'a str, path: &'a str) -> Request<'a> {
     Request {
-        method: Method::Get,
-        host,
-        port: at.port(),
         tls: true,
-        path,
         host_default_port: 443,
-        headers: &[],
-        body: None,
-        connect_timeout: PATIENT,
-        read_timeout: PATIENT,
-        body_limit: None,
-        stream: None,
+        ..common::get(at, host, path)
     }
 }
 
 const SOON: Duration = Duration::from_millis(500);
-const PATIENT: Duration = Duration::from_secs(30);
 
 /// E02-REQ-23 and 32.
 #[test]
@@ -104,7 +95,7 @@ fn a_web_that_closes_with_no_close_notify_is_read() {
         let body = |path: &str, body_limit| {
             let answer = http::request(Request {
                 body_limit,
-                ..get(front.at, "127.0.0.192", path)
+                ..get_over_tls(front.at, "127.0.0.192", path)
             });
             answer.map(|a| a.body).map_err(|f: Failure| f.error)
         };
@@ -185,7 +176,7 @@ fn a_failed_handshake_is_told_by_its_type() {
     ] {
         let request = Request {
             read_timeout: timeout,
-            ..get(at, "127.0.0.193", "/")
+            ..get_over_tls(at, "127.0.0.193", "/")
         };
         let failure = http::request(request).unwrap_err();
         assert_eq!(failure.error, expected, "{name}: {failure:?}");

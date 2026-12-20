@@ -12,7 +12,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use airos_tui_core_config::port::py::{self, Kind};
 use airos_tui_device_client::port::client::setup_steps;
@@ -23,11 +23,11 @@ use airos_tui_device_discovery::port::plans::{
 };
 use serde_json::{Value, json};
 
-use crate::airos::Scheme;
+use crate::address::{Scheme, unless, url};
 use crate::clock::{Clock, Stop};
-use crate::debug::{self, Exchange, Outcome};
-use crate::discovery::Found;
 use crate::error::{Error, Transport};
+use crate::exchange;
+use crate::found::Found;
 use crate::http::{self, Answer, Failure, Method, Request};
 
 /// `ACTIVE_PORTS`: an antenna's web over HTTPS, and over HTTP (airOS 6, or one that sends to HTTPS).
@@ -172,15 +172,12 @@ struct Web {
 impl Web {
     /// `_identify`'s dict, of the web at `ip`.
     fn to_value(&self, ip: &str) -> Value {
-        let mut url = format!("{}://{ip}", self.scheme.as_str());
-        if self.port != self.scheme.port() {
-            url.push_str(&format!(":{}", self.port));
-        }
+        let port = unless(self.scheme.port(), self.port);
         json!({
-            "url": url, "scheme": self.scheme.as_str(), "port": self.port, "airos": self.airos,
-            "model": self.model, "mac": self.mac, "first_setup": self.first_setup,
-            "factory_password": self.factory_password, "status": self.status,
-            "location": self.location,
+            "url": url(self.scheme, ip, port), "scheme": self.scheme.as_str(), "port": self.port,
+            "airos": self.airos, "model": self.model, "mac": self.mac,
+            "first_setup": self.first_setup, "factory_password": self.factory_password,
+            "status": self.status, "location": self.location,
         })
     }
 }
@@ -372,8 +369,9 @@ impl Scan {
             ("Connection", "close"),
         ];
         let headers = headers.map(|(name, value)| (name.to_owned(), value.to_owned()));
-        let started = Instant::now();
-        let answer = http::request(Request {
+        // (with its port always, as the Python writes it)
+        let address = url(scheme, ip, Some(port)) + path;
+        let request = Request {
             method: Method::Get,
             host: ip,
             port,
@@ -387,26 +385,8 @@ impl Scan {
             read_timeout: READ,
             body_limit: Some(BODY),
             stream,
-        });
-        if debug::debugging() {
-            let error = answer.as_ref().err().map(told).unwrap_or_default();
-            debug::request(&Exchange {
-                method: Method::Get.as_str(),
-                url: &format!("{}://{ip}:{port}{path}", scheme.as_str()),
-                headers: &headers,
-                body: &[],
-                seconds: started.elapsed().as_secs_f64(),
-                outcome: match &answer {
-                    Ok(answer) => Outcome::Answer {
-                        status: answer.status,
-                        headers: &answer.headers,
-                        data: &answer.body,
-                        size: None,
-                    },
-                    Err(_) => Outcome::Failed(&error),
-                },
-            });
-        }
+        };
+        let answer = exchange::send(request, &address, |failure| Some(told(failure)));
         answer.map_err(|failure| failure.error)
     }
 }

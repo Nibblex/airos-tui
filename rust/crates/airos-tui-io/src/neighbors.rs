@@ -12,8 +12,9 @@ use nix::net::if_::if_indextoname;
 use nix::sys::socket::{LinkAddr, recvfrom, setsockopt};
 use rustix::net::{AddressFamily, SocketFlags, SocketType, eth, socket_with};
 
-use crate::clock::{Clock as _, Stop, SystemClock};
-use crate::discovery::{Found, if_names, ready};
+use crate::clock::{Clock as _, Stop, SystemClock, ready};
+use crate::found::Found;
+use crate::interfaces::if_names;
 
 /// `NEIGHBOR_LISTEN`: the seconds of a whole period of announcements, with some margin.
 pub const NEIGHBOR_LISTEN: f64 = 65.0;

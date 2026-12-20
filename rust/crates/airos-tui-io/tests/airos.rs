@@ -14,10 +14,9 @@ use airos_tui_io::airos::{AirOS, Call, FORM, Scheme, Session};
 use airos_tui_io::debug;
 use airos_tui_io::error::{Error, Transport};
 use airos_tui_io::http::Method;
-use common::{Front, R, Scratch, Web, data_dir, ip, outside, python, simulator};
+use airos_tui_testing::Scratch;
+use common::{Front, PATIENT, R, Web, data_dir, ip, journal, outside, python, simulator};
 use serde_json::{Value, json};
-
-const PATIENT: Duration = Duration::from_secs(30);
 
 fn client(target: &str, user_agent: &str) -> Result<AirOS, Error> {
     AirOS::new(target, "ubnt", "made-up-1", user_agent, None, PATIENT)
@@ -489,20 +488,6 @@ fn probe_finds_what_the_python_finds() {
     }
     assert_eq!(connections(), theirs);
     drop((https, moved));
-}
-
-/// The journals' lines without what C12 ignores.
-fn journal(path: &Path) -> R<Vec<Value>> {
-    let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let line = |line: &str| -> R<Value> {
-        let mut line: Value = serde_json::from_str(line).map_err(|error| error.to_string())?;
-        let fields = line.as_object_mut().ok_or("no object")?;
-        for ignored in ["seq", "t", "peer"] {
-            fields.shift_remove(ignored).ok_or(ignored)?;
-        }
-        Ok(line)
-    };
-    text.lines().map(line).collect()
 }
 
 /// E02-REQ-25, INV-1: what the antenna sees, over HTTP and behind TLS.

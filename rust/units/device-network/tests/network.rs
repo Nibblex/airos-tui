@@ -4,8 +4,6 @@
 //! plain dicts, with a router's `net_mode` (E02-REQ-13), and interfaces as the port writes them.
 //! The texts use only characters that Unicode 15 (Python 3.12's) already had.
 
-mod common;
-
 use std::collections::BTreeSet;
 use std::net::Ipv4Addr;
 
@@ -13,13 +11,13 @@ use airos_tui_core_config::port::config::Config;
 use airos_tui_device_network::port::ipv4::{self, Network};
 use airos_tui_device_network::port::network::{self, Interface, Pppoe};
 use airos_tui_device_network::port::problems;
-use common::{Rng, attempted, python};
+use airos_tui_testing::{Rng, attempted, python, without_python};
 use serde_json::{Value, json};
 
 #[test]
 fn no_live_test_here_passes_without_python() {
     let offline = ["the_recording_is_of_dicts_and_routers"];
-    common::without_python("no_live_test_here_passes_without_python", &offline);
+    without_python("no_live_test_here_passes_without_python", &offline);
 }
 
 const ADDRESSES: [&str; 14] = [

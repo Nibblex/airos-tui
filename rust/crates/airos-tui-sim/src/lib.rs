@@ -2,8 +2,8 @@
 //! AD-22). It answers as `airos_simulator/` does, so that a journal of what airos-tui sends
 //! compares between the two (INV-1).
 //!
-//! Each module imports only from those named before it (`tests/modules.rs` checks that there is no
-//! circle):
+//! Each module imports only from those named before it (`airos-tui`'s `tests/modules.rs` checks that
+//! there is no circle):
 //!
 //! - `clock`, the wall clock and `time.sleep`; `stderr`, the lines for whoever runs it; `loopback`,
 //!   the addresses it may listen at; and what the units' helpers lack of Python: `pytext` (its

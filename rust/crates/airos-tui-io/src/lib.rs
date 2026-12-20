@@ -4,25 +4,38 @@
 //!   connected to lately (`recent.json`), `debug`, what `--debug` saves (`debug.log`), and `panic`,
 //!   the report of a panic (`last-error.txt`).
 //! - `error`, the one error type and how a unit's error becomes one (C10).
-//! - `clock`, the clock and the stop flag of what takes time (C11).
-//! - `http`, one request to a web (C8), with `tls`, the TLS toward an antenna, and `idna`, the name
-//!   of a host as the network takes it; on them, `airos`, the client of an antenna (C9).
-//! - `discovery`, the sockets of Ubiquiti discovery, with this computer's interfaces and the address
-//!   of a name (AD-41), `neighbors`, the raw ones that hear CDP and LLDP (AD-40), and `active`, the
-//!   search of the antennas' webs, address by address, which asks through `http` (AD-38, AD-41).
+//! - `clock`, the clock and the stop flag of what takes time, and the wait for a socket (C11).
+//! - `http`, one request to a web (C8), with `tls`, the TLS toward an antenna, `failure`, why there
+//!   was no answer, and `idna`, the name of a host as the network takes it. `address` writes a web's
+//!   address, and `exchange` sends a request and writes it in the debug log; on them, `airos`, the
+//!   client of an antenna (C9).
+//! - The three searches (AD-41): `discovery`, Ubiquiti's; `neighbors`, the raw sockets that hear CDP
+//!   and LLDP (AD-40); and `active`, the antennas' webs, address by address, through `exchange`
+//!   (AD-38). Each puts what it finds in a `found`; `interfaces` has this computer's, and `resolver`
+//!   the address of a name.
+//!
+//! No two modules import each other, nor more of them in a circle: `airos-tui`'s `tests/modules.rs`
+//! checks it.
 
 #![forbid(unsafe_code)]
+#![deny(clippy::too_many_lines)]
 
 pub mod active;
+mod address;
 pub mod airos;
 pub mod clock;
 pub mod data;
 pub mod debug;
 pub mod discovery;
 pub mod error;
+mod exchange;
+mod failure;
+pub mod found;
 pub mod http;
 pub mod idna;
+pub mod interfaces;
 pub mod neighbors;
 pub mod panic;
 pub mod recent;
+pub mod resolver;
 mod tls;

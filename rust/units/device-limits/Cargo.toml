@@ -21,6 +21,10 @@ airos-tui-core-i18n = { path = "../core-i18n", default-features = false }
 airos-tui-core-validation = { path = "../core-validation", default-features = false }
 airos-tui-device-network = { path = "../device-network", default-features = false }
 
+[dev-dependencies]
+# What the tests of the units share; no program links it (E02-REQ-81).
+airos-tui-testing = { path = "../../crates/airos-tui-testing" }
+
 [features]
 python-module = ["global-allocator"]
 global-allocator = []

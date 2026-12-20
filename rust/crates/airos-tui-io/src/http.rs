@@ -2,11 +2,12 @@
 //! answer is read are those of Python's `http.client`, on a connection of its own that ends with
 //! it. Nothing else in this crate opens a connection to a web, and no redirect is followed.
 //!
-//! It neither words its errors for the user nor writes them in the debug log: each caller does,
-//! since the Python's `AirOS` and its active search do it each in its way.
+//! It neither words its errors for the user nor writes them in the debug log: each caller words
+//! them, since the Python's `AirOS` and its active search do it each in its way, and `exchange`
+//! writes them.
 
 use std::fmt;
-use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
@@ -14,15 +15,16 @@ use airos_tui_core_config::port::config::is_digits;
 use airos_tui_core_config::port::py;
 use airos_tui_core_i18n::port::repr::repr;
 
+use crate::address::{Zone, host_port, unless};
 use crate::error::{Transport, strerror};
 use crate::{idna, tls};
+
+pub use crate::failure::{Failure, Source};
 
 /// `_MAXLINE`: the longest line of a head.
 const MAX_LINE: usize = 65536;
 /// `_MAXHEADERS` and `_MAXINTERIMRESPONSES`: the most headers, and the most `100 Continue`.
 const MAX_HEADERS: usize = 100;
-/// "Host is down", which `ErrorKind` does not name.
-const EHOSTDOWN: i32 = 112;
 
 /// What a request asks for. An antenna takes no other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,75 +102,6 @@ impl fmt::Debug for Answer {
     }
 }
 
-/// Why a request got no answer.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Failure {
-    pub error: Transport,
-    /// What the Python's exception says, or rustls.
-    pub reason: String,
-    pub source: Source,
-}
-
-/// What failed, where `Failure::error` does not tell it: the Python's class of exception.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Source {
-    /// The connection, or what came through it.
-    Wire,
-    /// `ssl.SSLError`.
-    Tls,
-    /// `ValueError`: a header that cannot be sent, which is a slip of the caller.
-    Caller,
-}
-
-impl Failure {
-    /// Any failure that C8 does not name.
-    pub fn other(reason: String, source: Source) -> Self {
-        Self {
-            error: Transport::Other(reason.clone()),
-            reason,
-            source,
-        }
-    }
-
-    /// `http.client`'s exception, as its `repr()`.
-    fn bad_answer(reason: String) -> Self {
-        Self {
-            error: Transport::BadAnswer(reason.clone()),
-            reason,
-            source: Source::Wire,
-        }
-    }
-
-    /// `UnicodeError`, or an `InvalidURL` of the host.
-    fn invalid_address(host: &str) -> Self {
-        Self {
-            error: Transport::InvalidAddress(host.to_owned()),
-            reason: host.to_owned(),
-            source: Source::Wire,
-        }
-    }
-
-    /// `OSError`.
-    pub fn from_io(error: &io::Error) -> Self {
-        if let Some(error) = tls::rustls_error(error) {
-            return tls::failed(error, false);
-        }
-        let reason = strerror(error);
-        let error = match error.kind() {
-            ErrorKind::ConnectionRefused => Transport::Refused,
-            ErrorKind::TimedOut | ErrorKind::WouldBlock => Transport::Timeout,
-            ErrorKind::HostUnreachable | ErrorKind::NetworkUnreachable => Transport::Unreachable,
-            _ if error.raw_os_error() == Some(EHOSTDOWN) => Transport::Unreachable,
-            _ => return Self::other(reason, Source::Wire),
-        };
-        Self {
-            error,
-            reason,
-            source: Source::Wire,
-        }
-    }
-}
-
 /// Gives a header its value: in its place if its name is there already, in any case, or after the
 /// others.
 pub fn set_header(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
@@ -237,15 +170,8 @@ fn head(request: &Request<'_>) -> Result<(Vec<u8>, String), Failure> {
         return Err(invalid());
     }
     let name = idna::encode(request.host).ok_or_else(invalid)?;
-    // (an IPv6 address in brackets, and without its zone)
-    let mut host = match name.split_once('%') {
-        _ if !name.contains(':') => name.clone(),
-        Some((address, _)) => format!("[{address}]"),
-        None => format!("[{name}]"),
-    };
-    if request.port != request.host_default_port {
-        host.push_str(&format!(":{}", request.port));
-    }
+    let port = unless(request.host_default_port, request.port);
+    let host = host_port(&name, Zone::LeftOut, port);
 
     let mut headers = Vec::new();
     set_header(&mut headers, "Host", &host);

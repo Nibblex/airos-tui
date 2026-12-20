@@ -10,7 +10,8 @@ use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
 use airos_tui_io::debug::{self, DEBUG_MAX, DebugLog, Exchange, Outcome};
-use common::{R, Scratch, data_dir, python};
+use airos_tui_testing::Scratch;
+use common::{R, data_dir, python};
 use serde_json::{Value, json};
 
 /// Writes each exchange of its input in its debug.log, as the client of the device does: the

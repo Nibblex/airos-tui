@@ -10,6 +10,7 @@ use serde::Serialize as _;
 use serde_json::ser::{PrettyFormatter, Serializer};
 use serde_json::{Value, json};
 
+use crate::address::{Scheme, Zone, host_port, unless};
 use crate::data::DataDir;
 
 /// `RECENT_FILE`'s name in the Data folder.
@@ -63,16 +64,11 @@ fn entry(item: &Value) -> Option<Recent> {
 /// not its scheme's; without its protocol, so that it is found out again (and, if only its HTTP
 /// answers, asked again before sending the password unencrypted).
 pub fn device_address(host: &str, scheme: &str, port: u16) -> String {
-    let host = if host.contains(':') {
-        format!("[{host}]")
-    } else {
-        host.to_owned()
+    let usual = match scheme {
+        "https" => Scheme::Https,
+        _ => Scheme::Http,
     };
-    if port == if scheme == "https" { 443 } else { 80 } {
-        host
-    } else {
-        format!("{host}:{port}")
-    }
+    host_port(host, Zone::Kept, unless(usual.port(), port))
 }
 
 /// `remember_device`: puts a device first among the recent ones, by its `device_address`, once. If

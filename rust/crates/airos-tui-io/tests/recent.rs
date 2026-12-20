@@ -6,7 +6,8 @@ mod common;
 use std::fs;
 
 use airos_tui_io::recent::{Recent, device_address, recent_devices, remember_device};
-use common::{Scratch, data_dir, python};
+use airos_tui_testing::Scratch;
+use common::{data_dir, python};
 use serde_json::{Value, json};
 
 /// Remembers each device of its input, and says its recent devices after the last one.

@@ -10,17 +10,18 @@ use std::fs::{self, File};
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{TcpListener, UdpSocket};
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command as Process, Output, Stdio};
 use std::thread;
 
 use airos_tui::cli::{Command, Options, Parsed, Problem, parse};
-use airos_tui::{discover, reported, search};
+use airos_tui::{interrupt, reported, search};
 use airos_tui_device_discovery::port::packets::parse_discovery;
 use airos_tui_io::clock::{Clock as _, Stop, SystemClock};
 use airos_tui_io::data::DataDir;
-use airos_tui_io::discovery::Found;
 use airos_tui_io::error::Error;
+use airos_tui_io::found::Found;
+use airos_tui_testing::Scratch;
 
 type R<T> = Result<T, String>;
 
@@ -30,25 +31,6 @@ const CHILD: &str = "AIROS_TUI_TEST_HOME";
 
 fn told<E: std::fmt::Display>(error: E) -> String {
     error.to_string()
-}
-
-/// An empty folder, removed at the end.
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new(name: &str) -> R<Self> {
-        let folder = format!("airos-tui-{}-{name}", std::process::id());
-        let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(folder);
-        fs::create_dir_all(&path).map_err(told)?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
-        let _ = fs::remove_dir_all(&self.0);
-    }
 }
 
 /// A process that speaks English unless `AIROS_LANG` says otherwise, with its Data folder in
@@ -623,7 +605,7 @@ fn child_waits_for_ctrl_c() {
     }
     let mut out = std::io::stderr();
     let stop = Stop::new();
-    discover::stop_at_ctrl_c(&stop).unwrap();
+    interrupt::stop_at_ctrl_c(&stop).unwrap();
     writeln!(out, "ready").unwrap();
     assert!(SystemClock.sleep(600.0, &stop));
     writeln!(out, "stopped").unwrap();

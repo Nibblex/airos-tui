@@ -10,7 +10,8 @@ use airos_tui_io::data::DataDir;
 use airos_tui_io::debug::DebugLog;
 use airos_tui_io::panic;
 use airos_tui_io::recent::{recent_devices, remember_device};
-use common::{R, Scratch, data_dir, in_child, mode, run_child, set_mode};
+use airos_tui_testing::Scratch;
+use common::{R, data_dir, in_child, mode, run_child, set_mode};
 
 /// The private files that this crate writes.
 const FILES: [&str; 3] = ["recent.json", "debug.log", "last-error.txt"];

@@ -115,7 +115,7 @@ On GitHub (2026-12-19), after the push of `c6d5361` with the maintainer's yes:
 
 - **CI run 50558033534, green in its five jobs.** Both `Rust` jobs, x86_64 and aarch64, show Python 3.15.3 before their first `cargo test` (E02-REQ-66), and no test says that it left out a part (E02-REQ-67). `compare_random.py`: 0 of 270 seeds differ, 0 could not be run, in 99 s on x86_64 and 94 s on aarch64 (E02-REQ-68: 5 minutes at most), with 41 antennas listed over HTTP, 26 over HTTPS, 31 by datagrams and 55 by both. The 25 `DIFFERENCE` lines of each log are of the two steps that must see one.
 - **The release workflow's run 50558033602**, started by `rust/**` with no tag: it built and proved the binaries on both architectures, and left no draft (E02-REQ-71).
-- `rust/RULES.md` went apart, in `f696c0a`: pushed with the commit of this note, with no other change in `rust/`, it is the proof that a `.md` alone does not start that workflow (E02-REQ-71.1), which is looked at after that push.
+- `rust/RULES.md` went apart, in `f696c0a`: pushed with the commit of this note, with no other change in `rust/`, it is the proof that a `.md` alone does not start that workflow (E02-REQ-71.1). Seen after that push (`f1020cf`): the only run of the commit is the tests', 50560203447, green in its five jobs.
 
 ## Plan Change Log
 

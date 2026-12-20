@@ -4,8 +4,6 @@
 //! cannot be read (E02-REQ-15.2); `Channel`'s parsers; and the known difference of a number past
 //! 64 bits. And what the recording holds (E02-REQ-13). Every value is made up (INV-4).
 
-mod common;
-
 use std::cell::RefCell;
 
 use airos_tui_core_config::port::config::Config;
@@ -17,18 +15,13 @@ use airos_tui_device_limits::port::limits::{
     V6_CAPS_KEY, check_config, fmt_g, new_problems,
 };
 use airos_tui_device_limits::port::regdomain::{Channel, parse_regdomain_v6, parse_regdomain_v8};
-use common::{Rng, python};
+use airos_tui_testing::{Rng, attempt, command, python, run, without_python};
 use serde_json::{Map, Value, json};
 
 #[test]
 fn no_live_test_here_passes_without_python() {
     let offline = ["the_recording_is_of_dicts_and_no_limits"];
-    common::without_python("no_live_test_here_passes_without_python", &offline);
-}
-
-/// What the Python's `attempt` writes of a result.
-fn attempt(result: Result<Value, String>) -> Value {
-    result.map_or_else(|e| json!(["error", e]), |v| json!(["ok", v]))
+    without_python("no_live_test_here_passes_without_python", &offline);
 }
 
 fn problems(found: Vec<Problem>) -> Value {
@@ -106,7 +99,7 @@ def fetcher(flavor, calls):
 fn table() -> (Map<String, Value>, Value) {
     let script =
         format!("{PRELUDE}say({{'table': TABLE, 'boards': {{'v8': BOARD[8], 'v6': BOARD[6]}}}})");
-    let answer = common::run(common::command(&script), &[]);
+    let answer = run(command(&script), &[]).expect("what python3 answers");
     let table = answer[0]["table"].as_object().expect("the table").clone();
     (table, answer[0]["boards"].clone())
 }
@@ -743,7 +736,7 @@ from airos_tui.device import limits as L
 say([list(L.GENERIC_TX_RANGE), sorted(L.FCC_COUNTRIES), sorted(L.FCC_COUNTRIES["v8"]),
      sorted(L.FCC_COUNTRIES["v6"]), L.LICENSED_CC, L.V6_CAPS_KEY, sorted(L.SYSTEM_PORTS.items())])
 "#;
-    let answer = common::run(common::command(script), &[]);
+    let answer = run(command(script), &[]).expect("what python3 answers");
     let sorted = |of: &[i64]| {
         let mut of = of.to_vec();
         of.sort_unstable();

@@ -3,16 +3,19 @@
 //! that need them (E03 to E08).
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use airos_tui_core_config::port::py;
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_device_client::port::client::bracket_ipv6;
 use airos_tui_device_client::port::url::urlsplit;
 
-use crate::debug::{self, Exchange, Outcome};
+use crate::address::{unless, url};
 use crate::error::{Error, Transport};
+use crate::exchange;
 use crate::http::{self, Answer, Failure, Method, Request, Source, set_header};
+
+pub use crate::address::Scheme;
 
 /// How long a request waits, unless it says otherwise: to connect, and for each read.
 pub const TIMEOUT: Duration = Duration::from_secs(12);
@@ -24,30 +27,6 @@ pub const SUPPORT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const FW_UPLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long each protocol has to answer in `probe`.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
-
-/// The protocol of a web.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Scheme {
-    Http,
-    Https,
-}
-
-impl Scheme {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Http => "http",
-            Self::Https => "https",
-        }
-    }
-
-    /// Its usual port, which an address leaves out.
-    pub fn port(self) -> u16 {
-        match self {
-            Self::Http => 80,
-            Self::Https => 443,
-        }
-    }
-}
 
 /// What the device knows its user by. Both are secret, so it has no `Debug`.
 #[derive(Clone, Default)]
@@ -196,19 +175,7 @@ impl AirOS {
     /// the Python's `_url` does in the debug log.
     pub fn base(&self) -> String {
         let scheme = self.scheme.unwrap_or(Scheme::Http);
-        let port = match self.port {
-            port if port == scheme.port() => String::new(),
-            port => format!(":{port}"),
-        };
-        format!("{}://{}{port}", scheme.as_str(), self.bracketed_host())
-    }
-
-    fn bracketed_host(&self) -> String {
-        if self.host.contains(':') {
-            format!("[{}]", self.host)
-        } else {
-            self.host.clone()
-        }
+        url(scheme, &self.host, unless(scheme.port(), self.port))
     }
 
     pub fn session(&self) -> Session {
@@ -232,8 +199,7 @@ impl AirOS {
         let headers = self.headers(call);
         let timeout = call.timeout.unwrap_or(self.timeout);
         let scheme = self.scheme.unwrap_or(Scheme::Http);
-        let started = Instant::now();
-        let answer = http::request(Request {
+        let request = Request {
             method: call.method,
             host: &self.host,
             port: self.port,
@@ -246,33 +212,13 @@ impl AirOS {
             read_timeout: timeout,
             body_limit: None,
             stream: None,
-        });
-        let seconds = started.elapsed().as_secs_f64();
-        let answer = answer.map_err(|failure| self.told(failure));
-        let error = match &answer {
-            Err(bug @ Error::Bug { .. }) => return Err(bug.clone()), // (nothing was sent)
-            Err(error) => error.to_string(),
-            Ok(_) => String::new(),
         };
-        if debug::debugging() {
-            debug::request(&Exchange {
-                method: call.method.as_str(),
-                url: &(self.base() + call.path),
-                headers: &headers,
-                body: call.body.unwrap_or_default(),
-                seconds,
-                outcome: match &answer {
-                    Ok(answer) => Outcome::Answer {
-                        status: answer.status,
-                        headers: &answer.headers,
-                        data: &answer.body,
-                        size: None,
-                    },
-                    Err(_) => Outcome::Failed(&error),
-                },
-            });
-        }
-        let answer = answer?;
+        let url = self.base() + call.path;
+        let answer = exchange::send(request, &url, |failure| match self.told(failure) {
+            Error::Bug { .. } => None, // (nothing was sent)
+            error => Some(error.to_string()),
+        });
+        let answer = answer.map_err(|failure| self.told(&failure))?;
         if call.auth {
             self.lock().keep(&answer);
         }
@@ -309,14 +255,14 @@ impl AirOS {
     }
 
     /// A failure in the Python's words, but for a TLS that this version does not support (AD-39).
-    fn told(&self, failure: Failure) -> Error {
+    fn told(&self, failure: &Failure) -> Error {
         let host = ("host", Arg::Str(&self.host));
         let reason = Arg::Str(&failure.reason);
         let message = match (&failure.error, failure.source) {
             (_, Source::Caller) => {
                 return Error::Bug {
                     class: "ValueError".to_owned(),
-                    message: failure.reason,
+                    message: failure.reason.clone(),
                 };
             }
             (Transport::InvalidAddress(_), _) => return self.invalid_address(),
@@ -341,7 +287,7 @@ impl AirOS {
         };
         Error::Io {
             message,
-            error: failure.error,
+            error: failure.error.clone(),
         }
     }
 
@@ -422,7 +368,7 @@ impl AirOS {
 
     /// AD-39's text, which offers its address over HTTP, without the port that was typed.
     fn unsupported_tls(&self) -> Error {
-        let url = format!("http://{}", self.bracketed_host());
+        let url = url(Scheme::Http, &self.host, None);
         Error::Io {
             message: tr(
                 "{host} answers over HTTPS with a TLS that this version does not support. Turn on \

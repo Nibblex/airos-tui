@@ -14,28 +14,22 @@
 //! read. The tests below that write such calls put them in scratch trees. The helpers return errors
 //! rather than panic: clippy.toml lets only the tests themselves unwrap.
 
+mod common;
+
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use airos_tui_testing::Scratch;
+use common::{Result, at, files, rust_dir};
 
 /// The Rust catalog, from `rust/`.
 const CATALOG: &str = "crates/airos-tui-catalog/locales/es.json";
 
 type Catalog = HashMap<String, String>;
-type Result<T> = std::result::Result<T, String>;
 
 /// The files rust-anything generates in a unit's `src/`, not read.
 const GENERATED: [&str; 4] = ["lib.rs", "js.rs", "pyconv.rs", "pynum.rs"];
-
-/// `rust/`, the folder above this package's.
-fn rust_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
-}
-
-/// `result`, its error led by `path`.
-fn at<T, E: std::fmt::Display>(path: &Path, result: std::result::Result<T, E>) -> Result<T> {
-    result.map_err(|e| format!("{}: {e}", path.display()))
-}
 
 fn read_catalog(path: &Path) -> Result<Catalog> {
     let text = at(path, fs::read_to_string(path))?;
@@ -115,28 +109,6 @@ fn sources(root: &Path) -> Result<Vec<PathBuf>> {
     files(root, |file| {
         file.extension().is_some_and(|extension| extension == "rs") && !generated(file)
     })
-}
-
-/// The files under `root` that `wanted` takes, relative to it and sorted, but those in a `target/`
-/// folder.
-fn files(root: &Path, wanted: impl Fn(&Path) -> bool) -> Result<Vec<PathBuf>> {
-    let mut files = Vec::new();
-    let mut folders = vec![PathBuf::new()];
-    while let Some(folder) = folders.pop() {
-        let path = root.join(&folder);
-        for entry in at(&path, fs::read_dir(&path))? {
-            let entry = at(&path, entry)?;
-            let relative = folder.join(entry.file_name());
-            let kind = at(&entry.path(), entry.file_type())?;
-            if kind.is_dir() && entry.file_name() != "target" {
-                folders.push(relative);
-            } else if kind.is_file() && wanted(&relative) {
-                files.push(relative);
-            }
-        }
-    }
-    files.sort();
-    Ok(files)
 }
 
 /// Whether `file`, relative to `rust/`, is one of the bindings that rust-anything writes in
@@ -388,35 +360,6 @@ impl Lexer {
             self.at += 2;
         }
         Ok(())
-    }
-}
-
-/// A folder under the system's temporary one, deleted when dropped. Not under the target's:
-/// a target folder inside `rust/` with another name than `target` would put the scratch trees
-/// where the real-tree test reads.
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new(name: &str) -> Result<Self> {
-        let folder = format!("airos-tui-catalog-{}-{name}", std::process::id());
-        let root = std::env::temp_dir().join(folder);
-        let _ = fs::remove_dir_all(&root);
-        at(&root, fs::create_dir_all(&root))?;
-        Ok(Scratch(root))
-    }
-
-    fn write(&self, file: &str, text: &str) -> Result<()> {
-        let path = self.0.join(file);
-        if let Some(folder) = path.parent() {
-            at(folder, fs::create_dir_all(folder))?;
-        }
-        at(&path, fs::write(&path, text))
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

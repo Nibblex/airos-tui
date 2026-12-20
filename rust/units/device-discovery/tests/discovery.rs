@@ -5,13 +5,11 @@
 //! `_in_range`, `scan_addresses`); and what the recording holds. Every MAC, name and address is
 //! made up (INV-4).
 
-mod common;
-
 use std::net::Ipv4Addr;
 
 use airos_tui_device_discovery::port::plans::{self, BROADCAST, Interface};
 use airos_tui_device_discovery::port::{packets, texts};
-use common::{Rng, python};
+use airos_tui_testing::{Rng, attempt, python, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -21,12 +19,7 @@ fn no_live_test_here_passes_without_python() {
         "control_characters_are_spaces",
         "the_recording_holds_sets_and_whole_cut_and_oversized_packets",
     ];
-    common::without_python("no_live_test_here_passes_without_python", &offline);
-}
-
-/// What the Python's `attempt` writes of a result.
-fn attempt(result: Result<Value, String>) -> Value {
-    result.map_or_else(|e| json!(["error", e]), |v| json!(["ok", v]))
+    without_python("no_live_test_here_passes_without_python", &offline);
 }
 
 /// Each dict of `v` that has MACs (a device), wherever it is.

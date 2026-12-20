@@ -5,19 +5,17 @@
 //! known differences of `_json`; and what the recording holds. The texts use only characters that
 //! Unicode 15 (Python 3.12's) already had; every value is made up (INV-4).
 
-mod common;
-
 use std::collections::BTreeSet;
 
 use airos_tui_core_config::port::py::{self, Kind};
 use airos_tui_device_client::port::{client, entities, html, json, url};
-use common::{Rng, left_out, python};
+use airos_tui_testing::{Rng, attempt, command, left_out, python, run, without_python};
 use serde_json::{Value, json};
 
 #[test]
 fn no_live_test_here_passes_without_python() {
     let offline = ["the_recording_holds_no_object"];
-    common::without_python("no_live_test_here_passes_without_python", &offline);
+    without_python("no_live_test_here_passes_without_python", &offline);
 }
 
 /// E02-REQ-13: the recording holds no `{"$object": …}`, which would stand for an object, not a
@@ -27,11 +25,6 @@ fn the_recording_holds_no_object() {
     let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
     assert!(!text.contains(r#""$object""#), "an object, not a dict");
-}
-
-/// What the Python's `attempt` writes of a result.
-fn attempt(result: Result<Value, String>) -> Value {
-    result.map_or_else(|e| json!(["error", e]), |v| json!(["ok", v]))
 }
 
 /// A decoded value as the Python's `canon` writes one: each number with its kind, floats as
@@ -543,7 +536,7 @@ def refused(c):
     return False
 say([n for n in range(0x80, 0x110000) if not 0xd800 <= n < 0xe000 and refused(chr(n))])
 "#;
-    let answer = common::run(common::command(script), &[]);
+    let answer = run(command(script), &[]).expect("what python3 answers");
     let rust: Vec<u32> = (0x80..0x11_0000)
         .filter_map(char::from_u32)
         .filter(|c| url::urlsplit(&format!("//a{c}")).is_err())
@@ -557,7 +550,7 @@ say([n for n in range(0x80, 0x110000) if not 0xd800 <= n < 0xe000 and refused(ch
 #[test]
 fn entities_are_pythons() {
     let script = "from html.entities import html5\nsay(list(html5.items()))";
-    let answer = common::run(common::command(script), &[]);
+    let answer = run(command(script), &[]).expect("what python3 answers");
     let names = answer[0].as_array().unwrap();
     assert_eq!((names.len(), entities::count()), (2231, 2231));
     for pair in names {
@@ -674,7 +667,7 @@ found = {int(m.group(1), 16) for m in REALNAME.finditer(text)}
 say(unicodedata.unidata_version)
 say([n for n in codes if n not in found])
 "#;
-    let answer = common::run(common::command(script), &[]);
+    let answer = run(command(script), &[]).expect("what python3 answers");
     let codes: Vec<char> = (0..=0x10_ffff).filter_map(char::from_u32).collect();
     let input = |c: &char| format!(r#"<input {c}id="username"realname="{:x}">"#, u32::from(*c));
     // (in a few threads, as a debug build's regex takes its time)

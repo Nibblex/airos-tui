@@ -12,8 +12,12 @@ use std::thread;
 
 use airos_tui_device_discovery::port::device::Device;
 use airos_tui_io::clock::Stop;
-use airos_tui_io::discovery::{DISCOVERY_PORT, Found, discover, local_ipv4, resolve};
-use common::{Scratch, ip, outside, python};
+use airos_tui_io::discovery::{DISCOVERY_PORT, discover};
+use airos_tui_io::found::Found;
+use airos_tui_io::interfaces::local_ipv4;
+use airos_tui_io::resolver::resolve;
+use airos_tui_testing::Scratch;
+use common::{ip, outside, python};
 use serde_json::{Value, json};
 
 const INTERFACES: &str = "

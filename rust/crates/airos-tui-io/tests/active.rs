@@ -12,7 +12,6 @@ mod common;
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read as _, Write as _};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -21,9 +20,10 @@ use airos_tui_device_discovery::port::device::Device;
 use airos_tui_io::active::{self, OldTls, Search, scan};
 use airos_tui_io::clock::{Clock, Stop, SystemClock};
 use airos_tui_io::debug;
-use airos_tui_io::discovery::Found;
 use airos_tui_io::error::Error;
-use common::{Front, R, Scratch, Web, data_dir, ip, outside, python, simulator};
+use airos_tui_io::found::Found;
+use airos_tui_testing::Scratch;
+use common::{Front, R, Web, data_dir, ip, journal, outside, python, simulator};
 use serde_json::{Value, json};
 
 const USER_AGENT: &str = "airos-tui/1.2.3";
@@ -386,20 +386,6 @@ from airos_tui.device import discovery
 for target, port, discovery.USER_AGENT in lines():
     say([d['web'] for d in discovery.active_scan(target, [port])[0]])
 ";
-
-/// The headers of each request that a simulator got, in its journal.
-fn journal(path: &Path) -> R<Vec<Value>> {
-    let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
-    let line = |line: &str| -> R<Value> {
-        let mut line: Value = serde_json::from_str(line).map_err(|error| error.to_string())?;
-        let fields = line.as_object_mut().ok_or("no object")?;
-        for ignored in ["seq", "t", "peer"] {
-            fields.shift_remove(ignored).ok_or(ignored)?;
-        }
-        Ok(line)
-    };
-    text.lines().map(line).collect()
-}
 
 /// E02-REQ-20, 37.1 and INV-1, INV-4: each web gets the Python's requests, byte by byte, with the port
 /// in `Host` unless it is 80, and no user, password or cookie; and it is the same antenna.

@@ -38,7 +38,7 @@ http_transport:                     # C8 / AD-38: airos-tui-io's `http` module
     InvalidAddress: "the host is no valid name or address: the Python's `Invalid address: {target!r}`. Also a path that is not ASCII or a header that is not Latin-1, as the Python's UnicodeError"
     Unresolved: "a valid name that does not resolve, with the system's text: the Python's `Could not connect to {host}:{port} ({reason}).`"
     Other: "any other failure, with the system's or rustls's text"
-  debug_log: "not here: each caller writes its own exchanges, with the answer or with its own words for the failure, when --debug is on"
+  debug_log: "not here: `http` writes no exchange. The crate's `exchange` writes them, in one place, when --debug is on; each caller gives it the address and its own words for a failure"
 
 airos_client:                       # C9: airos-tui-io's AirOS
   consumers: ["E03 (connect, login)", "E04 to E08 (each page's requests)"]

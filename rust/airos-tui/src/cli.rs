@@ -241,6 +241,10 @@ fn ports(parser: &mut lexopt::Parser) -> Result<Vec<u16>, Problem> {
 }
 
 /// `--help`: the usage, what the program does and each option.
+#[expect(
+    clippy::too_many_lines,
+    reason = "it is one text, with an entry for each option (E02-REQ-77)"
+)]
 pub fn help(dir: &DataDir) -> String {
     let (device, sec, ports) = (tr("DEVICE", &[]), tr("SEC", &[]), tr("PORTS", &[]));
     let usual = ACTIVE_PORTS.map(|port| port.to_string()).join(",");

@@ -3,19 +3,17 @@
 //! the text of a file on both sides. The texts use only characters that Unicode 15 (Python
 //! 3.12's) already had.
 
-mod common;
-
 use airos_tui_core_config::port::config::{Config, Flavor};
 use airos_tui_core_validation::port::validation::{
     QUICK_SETTINGS, QUICK_WIRELESS, QuickSetting, SERVICE_PORTS,
 };
-use common::{Rng, python};
+use airos_tui_testing::{Rng, python, without_python};
 use serde_json::{Value, json};
 
 #[test]
 fn no_test_here_passes_without_python() {
     let offline = ["a_new_ssid_and_a_wpa2_key_go_where_the_web_puts_them"];
-    common::without_python("no_test_here_passes_without_python", &offline);
+    without_python("no_test_here_passes_without_python", &offline);
 }
 
 /// What a value is for each validator: of every length that a limit has, odd characters, and

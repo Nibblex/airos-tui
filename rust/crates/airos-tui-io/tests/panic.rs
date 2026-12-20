@@ -5,7 +5,8 @@ mod common;
 use std::fs;
 
 use airos_tui_io::panic;
-use common::{Scratch, data_dir, in_child, mode, run_child, set_mode};
+use airos_tui_testing::Scratch;
+use common::{data_dir, in_child, mode, run_child, set_mode};
 
 #[test]
 #[ignore = "run in a process of its own by the test below: it panics"]

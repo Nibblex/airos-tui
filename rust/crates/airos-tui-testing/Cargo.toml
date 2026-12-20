@@ -1,0 +1,16 @@
+[package]
+name = "airos-tui-testing"
+version = "0.0.0"
+description = "What the tests of the units and of the product crates share (E02-REQ-81); no program links it"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# What the Python answers, a value a line, with each dict in its order, as the units read it.
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+
+[lints]
+workspace = true

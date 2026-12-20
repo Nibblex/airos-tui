@@ -28,7 +28,9 @@ dependencies = [
  "airos-tui-device-limits",
  "airos-tui-io",
  "airos-tui-sim",
+ "airos-tui-testing",
  "lexopt",
+ "regex",
  "serde_json",
  "signal-hook",
 ]
@@ -145,6 +147,7 @@ dependencies = [
  "airos-tui-device-client",
  "airos-tui-device-discovery",
  "airos-tui-sim",
+ "airos-tui-testing",
  "dns-lookup",
  "indexmap",
  "jiff",
@@ -207,6 +210,13 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-testing"
+version = "0.0.0"
+dependencies = [
  "serde_json",
 ]
 

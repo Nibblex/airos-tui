@@ -4,21 +4,18 @@
 //! recording holds: plain dicts, each of which `Config::from_value` reads (AD-36). The texts use
 //! only characters that Unicode 15 (Python 3.12's) already had.
 
-mod common;
-
-use std::path::PathBuf;
 use std::process::Command;
 
 use airos_tui_core_config::port;
 use airos_tui_core_config::port::config::{self, Config, Flavor, Updates};
 use airos_tui_core_config::port::py::Pattern;
-use common::{Rng, attempted, python};
+use airos_tui_testing::{Rng, Scratch, attempted, command, python, run, without_python};
 use serde_json::{Value, json};
 
 #[test]
 fn no_live_test_here_passes_without_python() {
     let offline = ["what_is_no_configuration_is_refused"];
-    common::without_python("no_live_test_here_passes_without_python", &offline);
+    without_python("no_live_test_here_passes_without_python", &offline);
 }
 
 /// A key as a file could have it, and what surrounds it there.
@@ -463,15 +460,6 @@ fn what_is_no_configuration_is_refused() {
     assert_eq!(cfg.get("$int"), Some("5"));
 }
 
-/// A folder under the system's temporary one, deleted when dropped.
-struct Scratch(PathBuf);
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
 /// Set in the process that `the_data_folder_is_pythons` starts.
 const CHILD: &str = "AIROS_TUI_CORE_CONFIG_DATA_DIR_CHILD";
 
@@ -482,10 +470,8 @@ fn the_data_folder_is_pythons() {
         println!("<{}>", config::data_dir().display());
         return;
     }
-    let folder = std::env::temp_dir().join(format!("airos-tui-core-config-{}", std::process::id()));
-    let folder = Scratch(folder);
-    std::fs::create_dir_all(&folder.0).expect("a folder");
-    let inside = |name: &str| folder.0.join(name).display().to_string();
+    let folder = Scratch::new("data-folder").expect("a folder");
+    let inside = |name: &str| folder.path(name).display().to_string();
     let (data, home) = (inside("data"), inside("home"));
     let script = "from airos_tui.core.config import DATA_DIR\nsay(DATA_DIR)";
     for (xdg, home) in [
@@ -514,7 +500,7 @@ fn the_data_folder_is_pythons() {
             .env(CHILD, "1");
         let output = within(child).output().expect("this binary starts");
         let output = String::from_utf8(output.stdout).expect("UTF-8");
-        let answer = common::run(within(common::command(script)), &[]);
+        let answer = run(within(command(script)), &[]).expect("what python3 answers");
         let python = answer[0].as_str().expect("a path");
         assert!(
             output.contains(&format!("<{python}>")),

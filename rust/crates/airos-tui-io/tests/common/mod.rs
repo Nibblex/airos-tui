@@ -1,7 +1,8 @@
-//! What the tests share: a scratch folder, the mode of a file, the repository's Python, this test
+//! What the tests share: the mode of a file, the repository's Python with a Data folder, this test
 //! binary run again as a process of its own, also in a network namespace, and the webs that the
-//! client asks: the simulator, one that a test writes, and TLS before either. No test opens the
-//! user's Data folder: each gives its path, and a child process gets an `XDG_DATA_HOME` of its own.
+//! client asks: the simulator, with its journal, one that a test writes, and TLS before either. No
+//! test opens the user's Data folder: each gives its path, and a child process gets an
+//! `XDG_DATA_HOME` of its own. What other crates' tests need too is `airos-tui-testing`'s.
 //!
 //! Every address is within 127.0.0.180 to 127.0.0.199, a test binary's tests each with its own, or
 //! in a namespace (INV-3).
@@ -14,15 +15,17 @@ use std::fs;
 use std::io::{BufRead as _, BufReader, Lines, Read as _, Write as _};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use airos_tui_io::data::DataDir;
+use airos_tui_io::http::{Method, Request};
 use airos_tui_sim::journal::Journal;
 use airos_tui_sim::pyint::Int;
 use airos_tui_sim::server::{Make, make_server};
+use airos_tui_testing::Scratch;
 use serde_json::Value;
 
 pub type R<T> = Result<T, String>;
@@ -30,29 +33,6 @@ pub type R<T> = Result<T, String>;
 /// `what` beside an error's text.
 fn told<E: std::fmt::Display>(what: impl std::fmt::Display) -> impl FnOnce(E) -> String {
     move |error| format!("{what}: {error}")
-}
-
-/// An empty folder, removed at the end.
-pub struct Scratch(PathBuf);
-
-impl Scratch {
-    /// `name` is the test's: each has a folder of its own.
-    pub fn new(name: &str) -> R<Self> {
-        let folder = format!("airos-tui-io-{}-{name}", std::process::id());
-        let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(folder);
-        fs::create_dir_all(&path).map_err(told(path.display()))?;
-        Ok(Self(path))
-    }
-
-    pub fn path(&self, name: &str) -> PathBuf {
-        self.0.join(name)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
 }
 
 /// The Data folder of a process whose `XDG_DATA_HOME` is `home`.
@@ -71,56 +51,12 @@ pub fn set_mode(path: &Path, mode: u32) -> R<()> {
     fs::set_permissions(path, mode).map_err(told(path.display()))
 }
 
-/// Puts the repository first on `sys.path` (`-I` leaves out both the current folder and
-/// `PYTHONPATH`), and gives every script what it reads and writes its lines with.
-const PRELUDE: &str = "
-import json, sys
-sys.path.insert(0, sys.argv[1])
-def lines():
-    return map(json.loads, sys.stdin)
-def say(x):
-    print(json.dumps(x))
-";
-
 /// What `script` answers on the repository's modules, a JSON value a line, to `inputs`, the same
-/// way. Its Data folder is in `home`. No stored file stands in for it: without `python3`, a test
-/// fails.
+/// way. Its Data folder is in `home`.
 pub fn python(script: &str, home: &Path, inputs: &[Value]) -> R<Vec<Value>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let mut child = Command::new("python3")
-        .args(["-I", "-c", &format!("{PRELUDE}{script}")])
-        .arg(root)
-        .env("XDG_DATA_HOME", home)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(told("python3 does not start"))?;
-    let input: String = inputs.iter().map(|v| format!("{v}\n")).collect();
-    let mut stdin = child.stdin.take().ok_or("no standard input")?;
-    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
-    let output = child.wait_with_output().map_err(told("python3"))?;
-    let sent = writer.join().map_err(|_| "the writer panicked")?;
-    if !output.status.success() {
-        return Err(format!("python3 ended with {}", output.status));
-    }
-    sent.map_err(told("python3 did not read it all"))?;
-    let output = String::from_utf8(output.stdout).map_err(told("python3"))?;
-    let answers = output
-        .lines()
-        .map(|line| serde_json::from_str(line).map_err(told(line)));
-    answers.collect()
-}
-
-/// Says that a test leaves out that part because of the Python that it found. Where the whole proof is
-/// asked for, as in CI (`AIROS_WHOLE_PROOF`), it is an error (E02-REQ-67).
-pub fn left_out(part: &str) -> R<()> {
-    let said = format!("left out, for what this python3 is: {part}");
-    if std::env::var_os("AIROS_WHOLE_PROOF").is_some() {
-        return Err(said);
-    }
-    // (not with `eprintln!`, which cargo hides in a test that passes)
-    let _ = writeln!(std::io::stderr(), "{said}");
-    Ok(())
+    let mut command = airos_tui_testing::command(script);
+    command.env("XDG_DATA_HOME", home);
+    airos_tui_testing::run(command, inputs)
 }
 
 /// Names the folder of a child process, so that a child's test does nothing when it is run by
@@ -231,6 +167,41 @@ pub fn simulator(version: i64, ip: &str, port: i64, journal: Option<&Path>) -> R
     });
     let simulator = simulator.map_err(|error| format!("{error:?}"))?;
     Ok(simulator.spawn().1)
+}
+
+/// The lines of a simulator's journal, without what C12 ignores.
+pub fn journal(path: &Path) -> R<Vec<Value>> {
+    let text = fs::read_to_string(path).map_err(told(path.display()))?;
+    let line = |line: &str| -> R<Value> {
+        let mut line: Value = serde_json::from_str(line).map_err(|error| error.to_string())?;
+        let fields = line.as_object_mut().ok_or("no object")?;
+        for ignored in ["seq", "t", "peer"] {
+            fields.shift_remove(ignored).ok_or(ignored)?;
+        }
+        Ok(line)
+    };
+    text.lines().map(line).collect()
+}
+
+/// How long a request waits for what comes at once.
+pub const PATIENT: Duration = Duration::from_secs(30);
+
+/// A GET of `path` in the clear at that address, whose `Host` leaves out port 80.
+pub fn get<'a>(at: SocketAddr, host: &'a str, path: &'a str) -> Request<'a> {
+    Request {
+        method: Method::Get,
+        host,
+        port: at.port(),
+        tls: false,
+        path,
+        host_default_port: 80,
+        headers: &[],
+        body: None,
+        connect_timeout: PATIENT,
+        read_timeout: PATIENT,
+        body_limit: None,
+        stream: None,
+    }
 }
 
 /// What a web with TLS 1.0 alone says to any client: its ServerHello, written by hand.

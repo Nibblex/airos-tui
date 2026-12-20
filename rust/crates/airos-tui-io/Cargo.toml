@@ -40,6 +40,8 @@ serde_json = { version = "1.0.157", features = ["preserve_order"] }
 [dev-dependencies]
 # The antennas of the tests, in their own process (AD-44).
 airos-tui-sim = { path = "../airos-tui-sim" }
+# What the tests share with other crates' (E02-REQ-81).
+airos-tui-testing = { path = "../airos-tui-testing" }
 
 [lints]
 workspace = true

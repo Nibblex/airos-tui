@@ -2,27 +2,15 @@
 //! texts use only characters that Unicode 15 (Python 3.12's) already had, with the properties they
 //! have today; those of every code point say what an older Unicode leaves out.
 
-mod common;
-
 use std::collections::BTreeSet;
-use std::io::Write as _;
 
 use airos_tui_core_config::port::py::{self, Pattern};
-use common::{Rng, attempted, python};
+use airos_tui_testing::{Rng, attempt, attempted, command, left_out, python, run, without_python};
 use serde_json::{Value, json};
-
-/// Says that a test leaves out that part because of the Python that it found. Where the whole proof is
-/// asked for, as in CI (`AIROS_WHOLE_PROOF`), the test fails (E02-REQ-67).
-fn left_out(part: &str) {
-    let said = format!("left out, for what this python3 is: {part}");
-    assert!(std::env::var_os("AIROS_WHOLE_PROOF").is_none(), "{said}");
-    // (not with `eprintln!`, which cargo hides in a test that passes)
-    let _ = writeln!(std::io::stderr(), "{said}");
-}
 
 #[test]
 fn no_test_here_passes_without_python() {
-    common::without_python("no_test_here_passes_without_python", &[]);
+    without_python("no_test_here_passes_without_python", &[]);
 }
 
 /// Numbers in text, what surrounds them, and what almost is one.
@@ -143,14 +131,6 @@ fn same(script: &str, texts: &[String], rust: impl Fn(&str) -> Value) {
     }
 }
 
-/// A result as `attempt` writes it.
-fn attempt(result: Result<Value, String>) -> Value {
-    result.map_or_else(
-        |error| json!(["error", error]),
-        |value| json!(["ok", value]),
-    )
-}
-
 #[test]
 fn py_int_is_pythons_int() {
     let script = "for text in lines():\n    say(attempt(lambda: int(text)))";
@@ -224,7 +204,7 @@ say([[ord(c), int(c)] for c in re.findall(r"\d", chars)])
 say([ord(c) for c in re.findall(r"\w", chars)])
 say(unicodedata.unidata_version)
 "#;
-    let answers = common::run(common::command(script), &[]);
+    let answers = run(command(script), &[]).expect("what python3 answers");
     let [spaces, matched, digits, words, version] = answers.as_slice() else {
         panic!("{} lines", answers.len());
     };

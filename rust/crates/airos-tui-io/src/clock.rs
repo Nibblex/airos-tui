@@ -1,8 +1,14 @@
 //! The clock and the stop flag of what takes time (C11): the searches, and later each wait of the
 //! program. A test gives a clock of its own, and waits for nothing.
 
+use std::os::fd::AsFd;
 use std::sync::{Arc, Condvar, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+
+/// The most milliseconds that a worker waits before it looks at the stop flag (C11).
+pub(crate) const LONGEST: u8 = 200;
 
 /// What tells the time and lets it go by.
 pub trait Clock: Send + Sync {
@@ -76,4 +82,19 @@ impl Stop {
         let waited = changed.wait_timeout_while(flag, longest, |set| !*set);
         *waited.unwrap_or_else(PoisonError::into_inner).0
     }
+}
+
+/// Which of `sockets` have something to read, once one has or `seconds` have passed: 0.2 at most
+/// (C11). None, at once, when a signal comes.
+pub(crate) fn ready(sockets: &[impl AsFd], seconds: f64) -> nix::Result<Vec<bool>> {
+    // (rounded up, as Python does; `as` takes what is past its ends to them)
+    let wait = ((seconds * 1000.0).ceil() as u8).min(LONGEST);
+    let mut polled: Vec<PollFd<'_>> = (sockets.iter())
+        .map(|socket| PollFd::new(socket.as_fd(), PollFlags::POLLIN))
+        .collect();
+    match poll(&mut polled, PollTimeout::from(wait)) {
+        Ok(_) | Err(nix::Error::EINTR) => {}
+        Err(error) => return Err(error),
+    }
+    Ok(polled.iter().map(|p| p.any().unwrap_or(false)).collect())
 }
