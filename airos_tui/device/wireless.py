@@ -13,6 +13,17 @@ from ..core.validation import _v_ssid
 from .network import net_mode
 from .limits import board_antennas, v6_active_antenna, V6_CAPS_KEY
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "ATPC_TARGET", "BULLET_AC_SYSIDS", "CHANBW_AUTO", "CHANBW_AUTO_AP", "ETSI_COUNTRIES",
+    "EU_LOCKED_CC", "GENERIC_ANTENNAS", "LIGHT_HALF", "MAC_RE", "NO_ACK_DISTANCE", "STA_PRIORITIES",
+    "TDD_DURATIONS", "V6_CAP_FAST_CLOCK", "V6_CAP_NO_HT40", "V6_FIXED_COUNTRIES", "V6_PAGES",
+    "V6_PAGE_ORDER", "V6_PAIRWISE", "V6_SAVERS", "V6_SECURITY", "V8_LOCKED_COUNTRIES", "V8_MIN_ACK",
+    "V8_RATES", "V8_UNLOCKED_COUNTRIES", "_v6_country", "_v6_page", "_v_wpa_psk", "plan_wireless",
+    "ssid_problem", "v6_ack_timings", "v6_band_a", "v6_max_distance", "v8_antenna_choices",
+    "v8_bands", "v8_ieee_mode", "v8_modes", "v8_station_widths", "v8_tdd_ratios", "v8_widths",
+    "width_number", "wireless_errors", "wireless_save", "wireless_state", "wireless_supported"]
+
 
 #
 # Each web is reproduced whole. wireless_state() reads the configuration the way the web

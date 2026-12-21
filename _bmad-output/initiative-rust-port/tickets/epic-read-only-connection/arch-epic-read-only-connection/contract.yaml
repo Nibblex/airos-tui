@@ -223,16 +223,16 @@ unit_seam:                          # C15, amended / AD-37: this epic's modules
     the `#` off all eleven and gives each module its __all__, in one commit. A later _name follows
     C15's rule.
   exported_underscore_names:        # what each module's `__all__` adds to its public names
-    # device/templates.py: []
-    # device/netmode.py: [_BRIDGE_EBTABLES, _in_sections, _renumber]
-    # device/services.py: [_DMZ_SERVICES]
-    # device/wireless.py: [_v_wpa_psk, _v6_country, _v6_page]
-    # device/firmware.py: []
-    # device/system.py: []
-    # device/status.py: []
-    # device/stations.py: []
-    # device/graphs.py: []
-    # device/airview.py: []
-    # device/tools.py: []
+    device/templates.py: []
+    device/netmode.py: [_BRIDGE_EBTABLES, _in_sections, _renumber]
+    device/services.py: [_DMZ_SERVICES]
+    device/wireless.py: [_v_wpa_psk, _v6_country, _v6_page]
+    device/firmware.py: []
+    device/system.py: []
+    device/status.py: []
+    device/stations.py: []
+    device/graphs.py: []
+    device/airview.py: []
+    device/tools.py: []
   stays_in_python:                  # bridge --keep "<name>: I/O"
     device-firmware: [update_answer, _http, check_update_here, firmware_file, file_md5, download_firmware]

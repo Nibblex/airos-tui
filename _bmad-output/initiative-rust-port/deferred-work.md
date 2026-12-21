@@ -73,3 +73,9 @@
   summary: `rust/RULES.md`'s Errors line, and the spine's convention "Errors", should name the fifth variant of `airos-tui-io`'s error enum, `Bug { class, message }`, which a unit's error of a class that C10 does not name becomes.
   evidence: `contract.yaml`'s C10 and `rust/crates/airos-tui-io/src/error.rs` have it since story 2.5, and both texts still list `AirOSError`, `AuthError`, `SetupRefused` and I/O errors only. Deferred because the fix edits a rules file that every porting prompt reads.
   resolved: 2026-12-18, the maintainer's yes — in `rust/RULES.md` and the spine's conventions, the Errors rule names `Bug`.
+
+## Deferred from: code review of story-the-ground-of-e03-s-code (2026-12-20)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-ground-of-e03-s-code-plan.md`
+  summary: `rust/RULES.md`'s "What gate does not see" should say that a module that an epic's contract lists has its `__all__` before its unit exists, and that no other module of the program has one, as `tests/test_layers.py`'s `unlisted()` now checks.
+  evidence: Story 3.1 gives the eleven modules of E03 their `__all__` with no unit yet, and adds the reverse check; the rule still reads "Each module of the program that has a unit has an `__all__`", true but incomplete. Deferred because the fix edits a rules file that every porting prompt reads.

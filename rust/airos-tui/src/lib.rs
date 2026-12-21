@@ -24,7 +24,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::ExitCode;
 
 use airos_tui_core_i18n::port::catalog::{Arg, detect_language, install, set_language, tr};
-use airos_tui_io::clock::Stop;
+use airos_tui_io::clock::{Stop, SystemClock};
 use airos_tui_io::data::DataDir;
 use airos_tui_io::discovery;
 use airos_tui_io::error::Error;
@@ -79,7 +79,10 @@ fn answer(language: Option<&str>, command: Result<Command, Problem>, dir: &DataD
         ));
         return 2;
     }
-    search(&options, dir, discovery::discover)
+    let ask = |seconds: f64, target: &str, found: &Found, stop: &Stop| {
+        discovery::discover(seconds, target, found, stop, &SystemClock)
+    };
+    search(&options, dir, ask)
 }
 
 /// The search with its debug log, if it was asked for, in `dir`, and where that is at its end, a

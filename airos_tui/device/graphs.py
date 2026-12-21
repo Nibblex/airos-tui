@@ -8,6 +8,11 @@ import math
 from ..core.i18n import N_, tr
 from ..core.config import _int, js_round, js_to_fixed
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "CHART_ROWS", "GRAPH_POINTS", "SERIES", "ChartData", "LinkGraphs", "chart_lines",
+    "fmt_chart_bps", "fmt_ms", "sparkline"]
+
 GRAPH_POINTS = 120              # its graphsTickCount
 SERIES = ("rx", "tx", "capacity_rx", "capacity_tx", "average_capacity_rx",
           "average_capacity_tx", "latency")

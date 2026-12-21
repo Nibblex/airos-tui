@@ -14,6 +14,16 @@ from .limits import SYSTEM_PORTS
 from .discovery import _ip_key
 from .firmware import web_fw_version
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "ANTENNA_DISCOVERY_SCANS", "CHAIN_DIFF_LIMIT", "PING_COUNT", "PING_SIZE", "PING_SIZE_RANGE",
+    "RSSI_MAX", "SIGNAL_OVERSATURATION_LIMIT", "SPEEDTEST_DIRECTIONS", "SPEEDTEST_DURATION",
+    "SPEEDTEST_DURATIONS", "SPEEDTEST_PORT", "TRACE_MAX_HOPS", "align_link", "align_text",
+    "format_found", "found_addresses", "found_line", "found_list", "found_mode", "merge_found",
+    "ms_to_time", "ping_problem", "ping_stats", "ping_text", "speedtest_done", "speedtest_problem",
+    "speedtest_text", "speedtest_values", "survey_aps", "survey_changes", "survey_frequency",
+    "survey_selectable", "trace_problem", "trace_row", "trace_text", "valid_ip"]
+
 # -- antenna alignment (airOS 8: the status model and AntennaAlignView) -----------------
 
 SIGNAL_OVERSATURATION_LIMIT = -25   # dBm: above it the signal saturates the receiver

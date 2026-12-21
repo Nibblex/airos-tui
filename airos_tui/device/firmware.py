@@ -19,6 +19,15 @@ from ..core.errors import AirOSError
 from ..core.config import Config, DATA_DIR, _int
 from ..core.debuglog import debug_request, debugging
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "AUTO_CHECK_EVERY", "DOWNLOADS_URL", "FW_CHECK_URL", "FW_DIR", "FW_EULA_URL", "FW_MAX",
+    "UPGRADE_MARGIN", "UPGRADE_POLL_DELAY", "UPGRADE_TIME", "check_update_here",
+    "download_firmware", "fetch_license", "fetch_text", "file_md5", "firmware_file",
+    "firmware_size", "fmt_version", "fw_build", "fw_compatible", "fw_error", "fw_prefix",
+    "fw_required", "fw_uploaded_text", "fw_version", "has_update", "update_answer",
+    "update_check_on", "update_query", "web_fw_version"]
+
 DOWNLOADS_URL = "https://www.ui.com/download/airmax/"
 FW_CHECK_URL = "https://callhome.svc.ui.com/update-fw/check.php"   # its fw_update_url
 FW_EULA_URL = "https://www.ubnt.com/eula/eula.html"                # its fw_eula_url

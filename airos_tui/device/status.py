@@ -12,6 +12,14 @@ from .services import unms_state
 from .wireless import NO_ACK_DISTANCE
 from .firmware import fmt_version
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "ATPC_LABELS", "DISTANCE_TOLERANCE", "EARTH_RADIUS", "MIN_DISTANCE", "PPPOE_ERRORS",
+    "WIRELESS_MODES", "coordinates", "distance_between", "distance_limit_reached", "ethernet_rows",
+    "fmt_bytes_if", "fmt_distance", "format_pppoe", "format_status", "gps_rows", "no_ack_distance",
+    "power_report", "pppoe_line", "remote_rows", "service_uptime", "short_status", "tdd_framing",
+    "wireless_mode_label", "wlan_disabled"]
+
 ATPC_LABELS = {1: N_("adjusting"), 2: N_("automatic"), 3: N_("automatic, failed"),
                4: N_("automatic, at the limit")}
 

@@ -15,7 +15,7 @@ use airos_tui_device_discovery::port::plans::{
 use nix::libc;
 use nix::sys::socket::{ControlMessage, MsgFlags, SockaddrIn, sendmsg};
 
-use crate::clock::{Clock as _, LONGEST, Stop, SystemClock, ready};
+use crate::clock::{Clock, LONGEST, Stop, ready};
 use crate::error::Error;
 use crate::found::Found;
 use crate::interfaces::local_ipv4;
@@ -30,12 +30,19 @@ const AGAIN: f64 = 0.8;
 /// The part of the time over which a range is asked.
 const SWEEP: f64 = 0.8;
 
-/// `discover`: looks for Ubiquiti devices at `target` for that long, or until `stop` is set, and
-/// puts each one in `found` by its MAC. What it asks, through which interfaces and whose answers
-/// count is `query_plan`'s: a range of no local network is asked address by address, each one twice
-/// (a query can get lost; not again once it answered), over the first 80 % of the time. Each query
-/// leaves once through each network of an interface, from this computer's first address there.
-pub fn discover(seconds: f64, target: &str, found: &Found, stop: &Stop) -> Result<(), Error> {
+/// `discover`: looks for Ubiquiti devices at `target` for that long by `clock`, or until `stop` is
+/// set, and puts each one in `found` by its MAC. What it asks, through which interfaces and whose
+/// answers count is `query_plan`'s: a range of no local network is asked address by address, each
+/// one twice (a query can get lost; not again once it answered), over the first 80 % of the time.
+/// Each query leaves once through each network of an interface, from this computer's first address
+/// there.
+pub fn discover(
+    seconds: f64,
+    target: &str,
+    found: &Found,
+    stop: &Stop,
+    clock: &dyn Clock,
+) -> Result<(), Error> {
     let from_unit = |error: String| Error::from_unit(&error);
     let ifaces = local_ipv4();
     let (dests, through, within) = query_plan(target, &ifaces).map_err(from_unit)?;
@@ -48,10 +55,10 @@ pub fn discover(seconds: f64, target: &str, found: &Found, stop: &Stop) -> Resul
     };
     let socket = open().map_err(|error| Error::from_io(&error))?;
     let (mut answered, mut buffer) = (HashSet::new(), [0; 4096]);
-    let start = SystemClock.monotonic();
+    let start = clock.monotonic();
     let (end, mut next, mut swept) = (start + seconds, start, 0);
-    while SystemClock.monotonic() < end && !stop.is_set() {
-        let now = SystemClock.monotonic();
+    while clock.monotonic() < end && !stop.is_set() {
+        let now = clock.monotonic();
         if !sweep.is_empty() {
             let part = sweep.len() as f64 * (now - start) / (seconds * SWEEP);
             let due = sweep.len().min((part as usize).saturating_add(1));

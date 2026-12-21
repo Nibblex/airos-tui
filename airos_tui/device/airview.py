@@ -20,6 +20,15 @@ from ..core.errors import AirOSError
 from ..core.config import js_round, js_str
 from .system import management_radio_up, provmode_state
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "AIRVIEW_IDLE", "AIRVIEW_READ", "AIRVIEW_RUNNING", "AIRVIEW_STATUS_EVERY", "AIRVIEW_VIEWS",
+    "CDF_FLOOR", "CDF_LEVELS", "INSTANT_GLYPH", "NOISE_NAMES", "NOISE_SERIES", "POWER_GLYPHS",
+    "POWER_STEPS", "PROB_GLYPHS", "PROB_TICKS", "WATERFALL_ROWS", "WAVEFORM_BOTTOM", "AirviewData",
+    "AirviewSession", "airview_enabled", "airview_off_text", "airview_running", "airview_state",
+    "airview_text", "airview_usable", "d3_ticks", "freq_axis", "management_radio_text",
+    "noise_lines", "power_legend", "seconds_to_hms", "waterfall_lines", "waveform_lines"]
+
 AIRVIEW_READ, AIRVIEW_IDLE = 0.8, 0.4   # its runInterval: 800 ms, 400 ms if nothing was new
 AIRVIEW_STATUS_EVERY = 1.0              # its statusReloadInterval (whether it is enabled…)
 AIRVIEW_RUNNING = 2                     # its services.airview: 0 off, 2 running (3: the

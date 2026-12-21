@@ -1,7 +1,7 @@
-//! The active search (E02-REQ-20, 37 to 40; AD-38, AD-39, AD-41): what it makes of each port, what it
-//! sends, against the repository's `active_scan`, and its pace. What the whole program prints is
-//! compared by `tests/compare_programs.py`; ARP and this computer's own address need a link, which
-//! `tests/test_neighbors_netns.py` has.
+//! The active search (E02-REQ-20, 37 to 40; E03-REQ-13; AD-38, AD-39, AD-41, AD-56): what it makes
+//! of each port, what it sends and what it tells as it goes, against the repository's `active_scan`,
+//! and its pace. What the whole program prints is compared by `tests/compare_programs.py`; ARP and
+//! this computer's own address need a link, which `tests/test_neighbors_netns.py` has.
 //!
 //! Every test that opens a socket runs in a network namespace (INV-3). But for the one of what it
 //! finds at once, each has a clock of its own, so none waits for the pace: only for an address that
@@ -24,6 +24,7 @@ use airos_tui_io::error::Error;
 use airos_tui_io::found::Found;
 use airos_tui_testing::Scratch;
 use common::{Front, R, Web, data_dir, ip, journal, outside, python, simulator};
+use rustix::net::{AddressFamily, SocketType};
 use serde_json::{Value, json};
 
 const USER_AGENT: &str = "airos-tui/1.2.3";
@@ -84,7 +85,7 @@ type Scanning = JoinHandle<Result<(), Error>>;
 
 /// Starts a search of those addresses in a thread of its own.
 fn start(search: Search, addresses: Vec<String>) -> Scanning {
-    thread::spawn(move || scan(search, addresses))
+    thread::spawn(move || scan(search, addresses, |_, _, _| {}))
 }
 
 /// The addresses 127.0.1.1 to 127.0.1.`last`.
@@ -304,7 +305,7 @@ fn each_port_is_what_the_chart_says() {
                 let clock = Arc::new(Fast::default());
                 let search = search(&ports, clock.clone());
                 let (found, old_tls) = (search.found.clone(), search.old_tls.clone());
-                scan(search, vec![ip.to_owned()]).unwrap();
+                scan(search, vec![ip.to_owned()], |_, _, _| {}).unwrap();
                 let mut what: Vec<String> = (found.devices().iter())
                     .map(|d| {
                         let text = |key| web(d, key).as_str().unwrap_or_default().to_owned();
@@ -365,7 +366,7 @@ fn a_reset_in_a_body_is_told_and_the_search_goes_on() {
     let search = search(&[8080], Arc::new(Fast::default()));
     let found = search.found.clone();
     let addresses = ["127.0.0.2", "127.0.0.3"].map(str::to_owned).to_vec();
-    scan(search, addresses).unwrap();
+    scan(search, addresses, |_, _, _| {}).unwrap();
     debug::stop();
     let log = std::fs::read_to_string(log).unwrap();
     let said = " GET http://127.0.0.2:8080/api/info/public → Connection reset by peer (";
@@ -431,7 +432,7 @@ fn it_sends_what_the_python_sends() {
     for ((target, port), theirs) in targets.into_iter().zip(theirs) {
         let search = search(&[port], Arc::new(Fast::default()));
         let found = search.found.clone();
-        scan(search, vec![target.to_owned()]).unwrap();
+        scan(search, vec![target.to_owned()], |_, _, _| {}).unwrap();
         let ours: Vec<Value> = found.devices().iter().map(|d| d["web"].clone()).collect();
         assert_eq!(json!(ours), theirs, "{target}");
     }
@@ -520,7 +521,7 @@ fn each_connection_waits_for_its_turn() {
     });
     let clock = Arc::new(Fast::default());
     let addresses = many(200);
-    scan(search(&[8080], clock.clone()), addresses).unwrap();
+    scan(search(&[8080], clock.clone()), addresses, |_, _, _| {}).unwrap();
     let connections = plain.unwrap().got().unwrap().len() + *closed.lock().unwrap();
     assert_eq!(connections, 600);
     assert_eq!(clock.turns(), connections);
@@ -575,6 +576,70 @@ fn it_asks_64_addresses_at_once_and_no_more() {
     }
     scanning.join().unwrap().unwrap();
     assert_eq!(found.devices().len(), 200);
+}
+
+// -- its progress ----------------------------------------------------------------------------------
+
+/// A port where nobody answers in time: a listener whose queue one connection fills, and that
+/// accepts none, so the kernel drops what comes after. A connection of a search there waits for its
+/// whole time (`CONNECT`), or, should the kernel queue it after all, for its read (`READ`).
+fn silent(at: &str) -> R<(TcpListener, TcpStream)> {
+    let told = |error: &dyn std::fmt::Display| format!("{at}: {error}");
+    let address: SocketAddr = at.parse().map_err(|error| told(&error))?;
+    let socket = rustix::net::socket(AddressFamily::INET, SocketType::STREAM, None);
+    let socket = socket.map_err(|error| told(&error))?;
+    rustix::net::bind(&socket, &address).map_err(|error| told(&error))?;
+    rustix::net::listen(&socket, 0).map_err(|error| told(&error))?;
+    let filler = TcpStream::connect(address).map_err(|error| told(&error))?;
+    Ok((TcpListener::from(socket), filler))
+}
+
+/// What the Python's search tells as it goes, through `progress`, of those addresses, which
+/// `scan_addresses` gives it.
+const PROGRESS: &str = "
+from airos_tui.device import discovery
+for addresses, port in lines():
+    discovery.scan_addresses = lambda ranges, ifaces: addresses
+    told = []
+    discovery.active_scan(addresses[0], [port], interfaces=[],
+                          progress=lambda *done: told.append(done))
+    say(told)
+";
+
+/// E03-REQ-13 and 13.1: at the start of each round, and after each address; the second round asks
+/// the two that did not answer. 127.0.0.2 is closed and 127.0.0.3 an antenna, which are final.
+#[test]
+fn it_tells_its_progress_as_the_pythons() {
+    if outside("it_tells_its_progress_as_the_pythons").unwrap() {
+        return;
+    }
+    says("127.0.0.3:8080", &[Some(PUBLIC)]).unwrap();
+    let _silent = ["127.0.0.4:8080", "127.0.0.5:8080"].map(|at| silent(at).unwrap());
+    let addresses: Vec<String> = (2..=5).map(|n| format!("127.0.0.{n}")).collect();
+    let scratch = Scratch::new("active-progress").unwrap();
+    let input = [json!([addresses, 8080])];
+    let (ours, theirs) = thread::scope(|scope| {
+        let theirs = scope.spawn(|| python(PROGRESS, &scratch.path("python"), &input));
+        let mut ours = Vec::new();
+        let search = search(&[8080], Arc::new(Fast::default()));
+        let found = search.found.clone();
+        let told = |done, total, again| ours.push((done, total, again));
+        scan(search, addresses.clone(), told).unwrap();
+        assert_eq!(found.devices().len(), 1);
+        (ours, theirs.join().unwrap().unwrap())
+    });
+    let expected = [
+        (0, 4, false),
+        (1, 4, false),
+        (2, 4, false),
+        (3, 4, false),
+        (4, 4, false),
+        (0, 2, true),
+        (1, 2, true),
+        (2, 2, true),
+    ];
+    assert_eq!(ours, expected);
+    assert_eq!(theirs, [json!(expected)]);
 }
 
 // -- Ctrl+C, and a panic ---------------------------------------------------------------------------

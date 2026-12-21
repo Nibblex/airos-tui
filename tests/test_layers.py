@@ -1,7 +1,8 @@
 """Tests of the package's layers: core/ → device/ → screens/ → the root (cli.py), each module
 importing only its own layer or earlier ones (AGENTS.md), the names that the modules of the Rust
-port's E02 list in __all__, the version, set in core/version.py and re-exported by the root as
-publish.yml reads it, and the recordings of the port's units, made from today's files."""
+port's contracts list in __all__, and no other module with one, the version, set in
+core/version.py and re-exported by the root as publish.yml reads it, and the recordings of the
+port's units, made from today's files."""
 import ast
 import glob
 import hashlib
@@ -92,7 +93,7 @@ cli = os.path.join(PACKAGE, "cli.py")
 check("cli.py imports core/, device/ and screens/ (what it sees is not empty)",
       {layer(mod) for _, mod in imported(cli)} == {0, 1, 2})
 
-print("=== __all__: the public names, and the _names of the Rust port's contract (E02's C15) ===")
+print("=== __all__: the public names, and the _names of the Rust port's contracts (C15) ===")
 # rust-anything's `bridge` leaves out a _name that __all__ does not have, and says nothing. The
 # contract is read, not copied here, so that it cannot change without its module; and so is every
 # later epic's, which may add _names to a module of an earlier one.
@@ -126,12 +127,32 @@ def misnamed(path, given):
             + [f"{name} is not in the module" for name in sorted(given - _defined(path))])
 
 
+def unlisted(paths):
+    """Those of paths whose module sets an __all__ that no contract lists: its _names would be
+    nobody's to keep (C15)."""
+    def sets_all(path):
+        for node in ast.parse(open(path, encoding="utf-8").read()).body:
+            if isinstance(node, ast.Assign):
+                targets = node.targets
+            elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+                targets = [node.target]
+            else:
+                continue
+            if any(isinstance(t, ast.Name) and t.id == "__all__" for t in targets):
+                return True
+        return False
+    return [path for path in paths if path not in PORTED and sets_all(path)]
+
+
 check(f"the contracts have the module of each of the {len(UNITS)} units, and their _names",
       UNITS and set(PORTED) >= UNITS and any(PORTED.values()), str(PORTED))
 for path, given in PORTED.items():
     problems = misnamed(path, given)
     check(f"{os.path.relpath(path, PACKAGE)}: its public names and its {len(given)} of the "
           "contract", not problems, "; ".join(problems))
+bare = unlisted(SOURCES)
+check(f"no module but those {len(PORTED)} has an __all__", not bare,
+      ", ".join(os.path.relpath(path, PACKAGE) for path in bare))
 
 # (the check itself, on a copy of a module)
 config = os.path.join(PACKAGE, "core", "config.py")
@@ -149,6 +170,14 @@ for what, old, new, said in [
         f.write(text.replace(old, new))
     problems = misnamed(copy, PORTED.get(config, set()))
     check(f"it sees {what}", text.count(old) == 1 and problems == [said], "; ".join(problems))
+# (the copy is no contract's: it is named with an __all__, and not without one)
+bare = {}
+for what, written in [("with", text), ("without", text.replace("__all__ = [", "names = ["))]:
+    with open(copy, "w", encoding="utf-8") as f:
+        f.write(written)
+    bare[what] = unlisted([config, copy])
+check("it names a module with an __all__ that no contract lists, and only that one",
+      bare == {"with": [copy], "without": []}, str(bare))
 
 print("=== the version: set in core/version.py, re-exported by the root ===")
 version = importlib.import_module("airos_tui.core.version")

@@ -98,7 +98,7 @@ struct Results {
 }
 
 /// Searches, shows the list, and gives the exit code (C14). `ask` is Ubiquiti discovery's search,
-/// `airos_tui_io::discovery::discover`, but in a test.
+/// `airos_tui_io::discovery::discover` on the computer's clock, but in a test.
 pub fn run<A>(options: &Options, ask: A) -> u8
 where
     A: FnOnce(f64, &str, &Found, &Stop) -> Result<(), Error> + Send + 'static,
@@ -276,7 +276,8 @@ fn scanning(
         old_tls: results.old_tls.clone(),
         stop: stop.clone(),
     };
-    Box::new(move || active::scan(search, addresses))
+    // (the command line shows no progress)
+    Box::new(move || active::scan(search, addresses, |_, _, _| {}))
 }
 
 /// The wait for CDP and LLDP. One that fails is told, and the list comes without it, as the Python's
@@ -284,7 +285,8 @@ fn scanning(
 fn listening(ears: Ears, heard: &Found, stop: &Stop) -> Search {
     let (into, flag) = (heard.clone(), stop.clone());
     Box::new(move || {
-        if let Err(error) = listen_neighbors(ears.seconds, &ears.sockets, &into, &flag) {
+        let (seconds, sockets) = (ears.seconds, &ears.sockets);
+        if let Err(error) = listen_neighbors(seconds, sockets, &into, &flag, &SystemClock) {
             into.clear();
             not_listened(&error);
         }

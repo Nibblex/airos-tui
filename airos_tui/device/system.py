@@ -14,6 +14,23 @@ from ..core.i18n import N_, tr
 from ..core.config import Config, gen3, _int, js_parse_int, looks_like_cfg, _model_bool
 from ..core.validation import _v_hostname
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "ADMIN_USER", "DATE_KEYS", "DEFAULT_PASSWORD", "DEFAULT_URL", "DEFAULT_USER", "DEVICE_NAME_KEY",
+    "DEVICE_NAME_MAX", "DEVICE_SWITCHES", "FEET_PER_METER", "LOCATION_FIELDS", "NTP_SERVER",
+    "PART_RE", "PASSWORD_MAX", "PROVMODE_DISABLED", "PROVMODE_KEY", "RESET_WAIT", "SETUP_FIELD_MAX",
+    "TDD_REPORTING", "TDD_REPORTING_KEY", "TIME_ZONES", "UI_LANGUAGE", "UI_LANGUAGE_KEY",
+    "USERNAME_MAX", "USERNAME_RE", "V6_USERNAME_MAX", "accounts", "admin_name_problem",
+    "airview_offered", "backup_config_part", "backup_filename", "backup_kind", "date_problem",
+    "date_settings", "device_name", "device_name_problem", "device_name_updates", "device_switches",
+    "height_saved", "height_shown", "imperial", "language_name", "location", "location_offered",
+    "location_problem", "management_radio_offered", "management_radio_up", "password_problem",
+    "plan_accounts", "plan_date", "plan_location", "provmode_startup", "provmode_state",
+    "reset_wait", "ro_name_problem", "ro_password_problem", "setup_username_problem",
+    "startup_date", "support_filename", "switch_on", "tdd_reporting", "tdd_reporting_editable",
+    "tdd_reporting_offered", "time_zones", "ui_language", "v6_password_problem",
+    "v6_password_verdict", "v6_username_problem", "zone_label", "zone_short"]
+
 # -- device name -------------------------------------------------------------------------
 
 DEVICE_NAME_KEY = "resolv.host.1.name"

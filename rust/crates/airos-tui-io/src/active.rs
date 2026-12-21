@@ -87,25 +87,42 @@ pub struct Search {
     pub stop: Stop,
 }
 
-/// Asks each of those addresses for its web, and once more, at the end, those that did not answer.
-/// Once `stop` is set it ends at once, and leaves behind what the network holds.
-pub fn scan(search: Search, addresses: Vec<String>) -> Result<(), Error> {
+/// Asks each of those addresses for its web, and once more, at the end, those that did not answer,
+/// if the search was not stopped. Once `stop` is set it ends at once, and leaves behind what the
+/// network holds.
+///
+/// `progress` is the Python's: at the start of each round and after each address, it is told how
+/// many of the round's addresses were asked, of how many, and whether it is the second round. This
+/// thread calls it.
+pub fn scan(
+    search: Search,
+    addresses: Vec<String>,
+    mut progress: impl FnMut(usize, usize, bool),
+) -> Result<(), Error> {
     let scan = Arc::new(Scan {
         search,
         turn: Mutex::new(f64::NEG_INFINITY),
     });
-    let mut again = round(&scan, addresses)?;
-    if !scan.search.stop.is_set() {
-        again.sort_by_cached_key(|ip| ip_key(ip));
-        round(&scan, again)?;
+    let mut retry = round(&scan, addresses, false, &mut progress)?;
+    if !retry.is_empty() && !scan.search.stop.is_set() {
+        retry.sort_by_cached_key(|ip| ip_key(ip));
+        round(&scan, retry, true, &mut progress)?;
     }
     Ok(())
 }
 
-/// `round_of`: asks `todo`, `WORKERS` addresses at a time, and gives those to ask again. A panic of
-/// a worker goes on in this thread.
-fn round(scan: &Arc<Scan>, todo: Vec<String>) -> Result<Vec<String>, Error> {
-    let (mut left, mut again) = (todo.len(), Vec::new());
+/// `round_of`: asks `todo`, `WORKERS` addresses at a time, and gives those to ask again. It tells
+/// `progress` how it goes, with `again` in the second round. A panic of a worker goes on in this
+/// thread.
+fn round(
+    scan: &Arc<Scan>,
+    todo: Vec<String>,
+    again: bool,
+    progress: &mut dyn FnMut(usize, usize, bool),
+) -> Result<Vec<String>, Error> {
+    let (total, mut retry) = (todo.len(), Vec::new());
+    progress(0, total, again);
+    let mut left = total;
     let workers = left.min(WORKERS);
     let queue = Arc::new(Mutex::new(todo.into_iter()));
     let (ended, ends) = channel();
@@ -130,16 +147,17 @@ fn round(scan: &Arc<Scan>, todo: Vec<String>) -> Result<Vec<String>, Error> {
         match ends.recv_timeout(STEP) {
             Ok((ip, Ok(end))) => {
                 if !end? {
-                    again.push(ip);
+                    retry.push(ip);
                 }
                 left -= 1;
+                progress(total - left, total, again);
             }
             Ok((_, Err(panic))) => resume_unwind(panic),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break, // (they were stopped)
         }
     }
-    Ok(again)
+    Ok(retry)
 }
 
 /// What the port of an address is (AD-41): the Python's five states, and `Tls`.

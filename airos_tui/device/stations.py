@@ -7,6 +7,10 @@ from ..core.config import _int, js_round, js_to_fixed
 from .firmware import fmt_version
 from .status import fmt_distance, remote_rows
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "BROADCAST_MAC", "fmt_bps", "fmt_elapsed", "link_potential", "station_rows", "station_text"]
+
 BROADCAST_MAC = "ff:ff:ff:ff:ff:ff"     # "Kick All": the web kicks this one
 
 

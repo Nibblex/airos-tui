@@ -13,6 +13,18 @@ from .network import main_iface, net_mode
 from .limits import SYSTEM_PORTS
 from .netmode import nat_devname, restore_network
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "LLDP_TRUE", "MAX_SSH_KEYS", "PWDOG_DELAY", "PWDOG_FAILURES", "PWDOG_SUPPORT",
+    "SSH_KEY_FILE_MAX", "UNMS_KEY_MIN", "_DMZ_SERVICES", "access_offered", "add_ssh_keys",
+    "discovery_settings", "dmz_mgmt_exceptions", "lldp_enabled", "lldp_offered", "network_back",
+    "parse_ssh_keys", "plan_discovery", "plan_snmp", "plan_ssh", "plan_ssh_keys", "plan_syslog",
+    "plan_telnet", "plan_watchdog", "plan_web", "service_port", "service_port_problem",
+    "services_offered", "snmp_problem", "snmp_settings", "ssh_key_shown", "ssh_keys",
+    "ssh_settings", "syslog_problem", "syslog_settings", "telnet_settings", "unms_key",
+    "unms_key_problem", "unms_key_shown", "unms_on", "unms_state", "watchdog_problem",
+    "watchdog_settings", "web_endpoint", "web_settings"]
+
 
 def services_offered(flavor: str | None, board: dict) -> bool:
     """airOS 8 does not offer discovery and CDP on airMAX Gen3 boards (feature.g3=1)."""

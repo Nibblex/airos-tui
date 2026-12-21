@@ -2,6 +2,9 @@
 changes (the sections it drops and the defaults of each mode)."""
 from __future__ import annotations
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = ["NETMODE_SECTIONS", "NETMODE_TEMPLATES"]
+
 
 #
 # Neither web changes the mode by touching single keys: they delete every network section

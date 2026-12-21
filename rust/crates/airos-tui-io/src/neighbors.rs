@@ -12,7 +12,7 @@ use nix::net::if_::if_indextoname;
 use nix::sys::socket::{LinkAddr, recvfrom, setsockopt};
 use rustix::net::{AddressFamily, SocketFlags, SocketType, eth, socket_with};
 
-use crate::clock::{Clock as _, Stop, SystemClock, ready};
+use crate::clock::{Clock, Stop, ready};
 use crate::found::Found;
 use crate::interfaces::if_names;
 
@@ -76,19 +76,20 @@ pub fn neighbor_sockets() -> io::Result<(Vec<OwnedFd>, Vec<String>)> {
     Ok((sockets, names))
 }
 
-/// `listen_neighbors`: puts in `heard` what CDP and LLDP announce for those seconds, or until `stop`
-/// is set: the last announcement of each device and protocol. What this computer itself sends is
-/// left out.
+/// `listen_neighbors`: puts in `heard` what CDP and LLDP announce for those seconds by `clock`, or
+/// until `stop` is set: the last announcement of each device and protocol. What this computer
+/// itself sends is left out.
 pub fn listen_neighbors(
     seconds: f64,
     sockets: &[OwnedFd],
     heard: &Found,
     stop: &Stop,
+    clock: &dyn Clock,
 ) -> io::Result<()> {
-    let end = SystemClock.monotonic() + seconds;
+    let end = clock.monotonic() + seconds;
     let mut buffer = vec![0; FRAME];
     while !stop.is_set() {
-        let left = end - SystemClock.monotonic();
+        let left = end - clock.monotonic();
         if left <= 0.0 {
             break;
         }

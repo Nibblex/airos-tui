@@ -1,8 +1,11 @@
 //! How the crates of the workspace are put together, read from their sources. In each, the modules
-//! import each other with no circle, its root included (E02-REQ-79; E01-REQ-64); nothing but the
-//! simulator's command line imports the command line's modules (E01-REQ-64.1); and no comment names
-//! Python's code by a line number, which moves (E01-REQ-70). And no program links the crate of the
-//! tests' helpers (E02-REQ-81.1).
+//! import each other with no circle, its root and its subfolders included (E02-REQ-79; E01-REQ-64;
+//! E03-REQ-01, 02); nothing but the simulator's command line imports the command line's modules
+//! (E01-REQ-64.1); and no comment names Python's code by a line number, which moves (E01-REQ-70).
+//! In the crates of the program, AD-47's rules hold too: no file of `src/` has more than 600 lines,
+//! each root denies clippy's `too_many_lines`, and the modules of `ui/` use no antenna client
+//! (E03-REQ-01.1, 03, 06). Only the command line stops at Ctrl+C (E03-REQ-14.1). And no program
+//! links the crate of the tests' helpers (E02-REQ-81.1).
 //!
 //! The tests below plant each fault in a copy of the sources, in memory, to see that it is found.
 
@@ -23,6 +26,15 @@ const ROOT: &str = "lib";
 const COMMAND_LINE: [&str; 2] = ["argparse", "cli"];
 /// The crate of the tests' helpers.
 const TESTING: &str = "airos-tui-testing";
+/// The crates of the program, which AD-47's rules hold for, by their folders; `airos-tui-flows`
+/// once E03's story 8 makes it. The simulator keeps E01's rules.
+const ORDERED: [&str; 3] = ["airos-tui", "crates/airos-tui-io", "crates/airos-tui-flows"];
+/// The most lines of a file of `src/` in those crates (AD-47).
+const LONGEST: usize = 600;
+/// The interface's folder of `airos-tui` (AD-47).
+const UI: &str = "ui";
+/// The antenna's client, of which the modules of `ui/` use only some (AD-47).
+const CLIENT: &str = "airos_tui_io";
 
 /// The folders of the workspace's members, as `rust/Cargo.toml` lists them: each by its path, or
 /// all those of a folder (`crates/*`).
@@ -47,27 +59,52 @@ fn members() -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// A crate's modules and its root, each with its source.
-type Modules = BTreeMap<String, String>;
+/// A crate's sources: each file of its `src/`, by its path there (`airos/login.rs`).
+type Sources = BTreeMap<String, String>;
 
-/// Those of the library in `src`. All of them are files of that folder, one per module. A binary
-/// there is a crate of its own, with no module.
-fn modules(src: &Path) -> Result<Modules> {
-    let mut out = Modules::new();
+fn sources(src: &Path) -> Result<Sources> {
+    let mut out = Sources::new();
     for file in files(src, |file| file.extension().is_some_and(|e| e == "rs"))? {
         let text = at(&file, fs::read_to_string(src.join(&file)))?;
-        let name = file.file_stem().unwrap_or_default().to_string_lossy();
-        let folder = file.parent().unwrap_or(Path::new(""));
-        if name == "main" || folder == Path::new("bin") {
-            let tokens = tokens(&text)?;
+        let parts: Vec<_> = file.iter().map(|part| part.to_string_lossy()).collect();
+        out.insert(parts.join("/"), text);
+    }
+    Ok(out)
+}
+
+/// Whether the file at `path` is a binary's: a crate of its own, with no module.
+fn is_binary(path: &str) -> bool {
+    path == "main.rs" || path.starts_with("bin/")
+}
+
+/// A crate's modules and its root, each by its name and with its source.
+type Modules = BTreeMap<String, String>;
+
+/// Those of the library in `sources`. Each file is a module named by its path, but `mod.rs`, which is
+/// its folder's: `airos/login.rs` is `airos/login`, and `airos/mod.rs` is `airos`. A binary is a
+/// crate of its own, with no module.
+fn modules(sources: &Sources) -> Result<Modules> {
+    let mut out = Modules::new();
+    let mut files: BTreeMap<&str, &str> = BTreeMap::new();
+    for (path, text) in sources {
+        if is_binary(path) {
+            let tokens = tokens(text)?;
             if tokens.windows(3).any(|t| t[0] == "mod" && t[2] == ";") {
-                return Err(format!("{}: a binary with modules", file.display()));
+                return Err(format!("{path}: a binary with modules"));
             }
-        } else if folder == Path::new("") {
-            out.insert(name.into_owned(), text);
-        } else {
-            return Err(format!("{}: not a file of src/", file.display()));
+            continue;
         }
+        let name = path.strip_suffix(".rs").ok_or(path)?;
+        let name = name.strip_suffix("/mod").unwrap_or(name);
+        if name == "mod" {
+            return Err(format!("{path}: the module of no folder"));
+        }
+        if let Some(other) = files.insert(name, path) {
+            return Err(format!(
+                "{name}: {other} and {path}, two files of one module"
+            ));
+        }
+        out.insert(name.to_owned(), text.clone());
     }
     Ok(out)
 }
@@ -93,18 +130,88 @@ fn tokens(source: &str) -> Result<Vec<&str>> {
         .collect())
 }
 
-/// The first name of each path that a source takes from the crate's root: `crate::a`, `crate::{a,
-/// b::c}` and, with a `super` for each module it is in, `super::a`. In the root itself, `is_root`,
-/// also `self::a`, what it has a `use` of, and the start of any other path, `a::b`.
-fn imports(source: &str, is_root: bool) -> Result<BTreeSet<String>> {
+/// Whether a token is a word: a name, a keyword or a number.
+fn is_word(token: &str) -> bool {
+    token
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_alphanumeric() || c == '_')
+}
+
+/// A path, by its words, and the name that `as` gives it, if any (`a::b as c`).
+type Expanded<'a> = (Vec<&'a str>, Option<&'a str>);
+
+/// The paths that start at `tokens[*i]`, past which it moves `i`: one, or one for each that a group
+/// holds, each with what goes before the group (`a::{b, c::{d, self}}` gives `a::b`, `a::c::d` and
+/// `a::c::self`). A path ends where neither a name nor `::` follows. In a `use` (`in_use`), `as`
+/// names it: `a::b as c` is `a::b`, named `c`. Elsewhere `as` is a cast or a qualified path's trait
+/// (`<a::B as c::D>`): the path ends before it, and what follows is another.
+fn expand<'a>(
+    tokens: &[&'a str],
+    i: &mut usize,
+    mut path: Vec<&'a str>,
+    in_use: bool,
+) -> Vec<Expanded<'a>> {
+    let at = |i: usize| tokens.get(i).copied().unwrap_or_default();
+    loop {
+        match at(*i) {
+            "{" => {
+                *i += 1;
+                let mut out = Vec::new();
+                while !matches!(at(*i), "}" | "") {
+                    let from = *i;
+                    let found = expand(tokens, i, path.clone(), in_use);
+                    if *i == from {
+                        *i += 1; // (a comma, or what is no path)
+                    } else {
+                        out.extend(found);
+                    }
+                }
+                *i += 1;
+                return out;
+            }
+            "::" if path.is_empty() => path.push("::"), // (another crate's)
+            "*" => {
+                path.push("*");
+                *i += 1;
+                return vec![(path, None)];
+            }
+            word if is_word(word) => {
+                path.push(word);
+                if at(*i + 1) != "::" {
+                    let alias = (in_use && at(*i + 1) == "as").then(|| at(*i + 2));
+                    *i += if alias.is_some() { 3 } else { 1 };
+                    return vec![(path, alias)];
+                }
+                *i += 1;
+            }
+            _ => return vec![(path, None)],
+        }
+        *i += 1;
+    }
+}
+
+/// A path that a source writes.
+struct Written<'a> {
+    words: Vec<&'a str>,
+    /// The name that `as` gives it.
+    alias: Option<&'a str>,
+    /// Whether a `use` takes it.
+    in_use: bool,
+    /// How many inline modules it is in.
+    inside: usize,
+}
+
+/// The paths that a source writes that may name a module of its crate: what a `use` takes, and each
+/// path that starts with `crate`, `super`, or a name and `::`.
+fn written(source: &str) -> Result<Vec<Written<'_>>> {
     let tokens = tokens(source)?;
     let at = |i: usize| tokens.get(i).copied().unwrap_or_default();
-    let mut out = BTreeSet::new();
+    let mut out = Vec::new();
     // the braces that are open, and how many were when each module inside this one began
     let (mut open, mut inside) = (0, Vec::new());
     let mut i = 0;
     while i < tokens.len() {
-        // where what it takes from the root starts
         let mut from = None;
         match at(i) {
             "{" => {
@@ -119,79 +226,183 @@ fn imports(source: &str, is_root: bool) -> Result<BTreeSet<String>> {
                     inside.pop();
                 }
             }
-            "crate" if at(i + 1) == "::" => from = Some(i + 2),
-            "crate" if at(i + 1) != ")" => return Err(format!("crate {}: not read", at(i + 1))),
-            "super" => {
-                let mut up = 0;
-                while at(i) == "super" && at(i + 1) == "::" {
-                    (up, i) = (up + 1, i + 2);
-                }
-                if at(i) == "super" && at(i + 1) != ")" {
-                    return Err(format!("super {}: not read", at(i + 1)));
-                }
-                let past = up > inside.len() || (is_root && up == inside.len());
-                from = past.then_some(i);
-                i -= usize::from(up > 0) * 2; // (to the last one)
-            }
-            "self" if is_root && inside.is_empty() && at(i + 1) == "::" => from = Some(i + 2),
-            "use" if is_root => from = Some(i + 1),
-            _ if is_root && at(i + 1) == "::" && (i == 0 || at(i - 1) != "::") => from = Some(i),
+            _ if i > 0 && at(i - 1) == "::" => {} // (the middle of a path)
+            "use" => from = Some(i + 1),
+            "crate" | "super" if at(i + 1) == ")" => {} // (a visibility)
+            "crate" | "super" => from = Some(i),
+            word if is_word(word) && at(i + 1) == "::" => from = Some(i),
             _ => {}
         }
-        if let Some(from) = from {
-            let names = first_names(tokens.get(from..).unwrap_or_default());
-            out.extend(names.into_iter().map(str::to_owned));
-        }
-        i += 1;
+        let Some(mut next) = from else {
+            i += 1;
+            continue;
+        };
+        let in_use = at(i) == "use";
+        let paths = expand(&tokens, &mut next, Vec::new(), in_use);
+        out.extend(paths.into_iter().map(|(words, alias)| Written {
+            words,
+            alias,
+            in_use,
+            inside: inside.len(),
+        }));
+        i = next.max(i + 1);
     }
     Ok(out)
 }
 
-/// The first name of a path, or of each path of the group that it is.
-fn first_names<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
-    if tokens.first() != Some(&"{") {
-        return tokens.iter().take(1).copied().collect();
+/// The module that holds `module`: its folder's, or the root.
+fn parent(module: &str) -> Option<&str> {
+    if module == ROOT {
+        return None;
     }
-    let (mut depth, mut out) = (0, Vec::new());
-    for pair in tokens.windows(2) {
-        match pair[0] {
-            "{" => depth += 1,
-            "}" => depth -= 1,
-            _ => {}
-        }
-        if depth == 0 {
-            break;
-        }
-        if depth == 1 && matches!(pair[0], "{" | ",") && pair[1] != "}" {
-            out.push(pair[1]);
-        }
-    }
-    out
+    Some(module.rsplit_once('/').map_or(ROOT, |(folder, _)| folder))
 }
 
-/// What each module imports, but itself.
-type Graph = BTreeMap<String, BTreeSet<String>>;
+/// The module `word` of `module`, if it has one.
+fn child(modules: &Modules, module: &str, word: &str) -> Option<String> {
+    let path = if module == ROOT {
+        word.to_owned()
+    } else {
+        format!("{module}/{word}")
+    };
+    (path != ROOT && modules.contains_key(&path)).then_some(path)
+}
 
-/// The modules that `source`, the one called `name`, imports. What a module takes from the crate
-/// and is none of its modules is the root's, but for a `*` or a `self`, which would hide the modules
-/// that it names afterwards; what the root names and is none is another crate's, or its own.
-fn imported_by(name: &str, source: &str, modules: &Modules) -> Result<BTreeSet<String>> {
-    let is_root = name == ROOT;
-    let names = imports(source, is_root).map_err(|e| format!("{name}: {e}"))?;
-    let mut out = BTreeSet::new();
-    for import in names {
-        if modules.contains_key(&import) {
-            out.insert(import);
-        } else if !is_root {
-            if matches!(import.as_str(), "*" | "self") {
-                return Err(format!("{name}: the root's {import}: not read"));
-            }
-            out.insert(ROOT.to_owned());
+/// Whether `module` has modules of its own.
+fn has_children(modules: &Modules, module: &str) -> bool {
+    modules.keys().any(|other| parent(other) == Some(module))
+}
+
+/// The deepest module that `path` goes through from `base`, and the word after it there.
+fn deepest<'a>(modules: &Modules, base: &str, path: &[&'a str]) -> (String, Option<&'a str>) {
+    let mut module = base.to_owned();
+    for word in path {
+        match child(modules, &module, word) {
+            Some(deeper) => module = deeper,
+            None => return (module, Some(word)),
         }
+    }
+    (module, None)
+}
+
+/// The modules that the names of a file stand for, which its `use`s bind: a name may stand for more
+/// than one, each bound in another inline module.
+type Bound = BTreeMap<String, BTreeSet<String>>;
+
+/// Where a path that the module `name` writes goes: from each module where it starts, the deepest
+/// that it goes through, and the word after it there. `crate` starts at the root; each `super`, past
+/// the inline modules that the path is in, one module up; `self` outside them, or a name of one of
+/// `name`'s modules, at `name`; and a name that `bound` has, at each of its modules. Any other path
+/// is another crate's, or an inline module's, and goes nowhere. Outside a `use`, the last word names
+/// an item (a function, a type, a constant, a macro), never a module: the path does not go into it.
+fn reached<'a>(
+    name: &str,
+    path: &Written<'a>,
+    modules: &Modules,
+    bound: &Bound,
+) -> Result<Vec<(String, Option<&'a str>)>> {
+    let not_read = |what: &str| Err(format!("{name}: {what}: not read"));
+    let (words, inside) = (path.words.as_slice(), path.inside);
+    let ups = words.iter().take_while(|word| **word == "super").count();
+    let (bases, rest) = match words {
+        ["crate"] => return not_read("crate"),
+        ["super", ..] if ups == words.len() => return not_read("super"),
+        ["crate", rest @ ..] => (vec![ROOT.to_owned()], rest),
+        ["super", ..] if ups < inside => return Ok(Vec::new()),
+        ["super", ..] => {
+            let mut base = name;
+            for _ in inside..ups {
+                base = parent(base).ok_or_else(|| format!("{name}: super past the root"))?;
+            }
+            (vec![base.to_owned()], &words[ups..])
+        }
+        ["self", ..] if inside > 0 => return Ok(Vec::new()),
+        ["self", rest @ ..] => (vec![name.to_owned()], rest),
+        [first, ..] if child(modules, name, first).is_some() => (vec![name.to_owned()], words),
+        [first, rest @ ..] => match bound.get(*first) {
+            Some(bases) => (bases.iter().cloned().collect(), rest),
+            None => return Ok(Vec::new()),
+        },
+        [] => return Ok(Vec::new()),
+    };
+    let rest = match rest.split_last() {
+        Some((_item, walked)) if !path.in_use => walked,
+        _ => rest,
+    };
+    Ok(bases
+        .iter()
+        .map(|base| deepest(modules, base, rest))
+        .collect())
+}
+
+/// What the `use`s of a file, of the module `name`, bind: a path that ends at a module binds it, in
+/// the whole file (a `use` has no order, and one in an inline module counts too: more edges, never
+/// fewer), to its last word, to its `as` name, or, for `…::{self}`, to the module's own name. `as _`
+/// binds nothing. A `use` may start with a name that another binds.
+fn bound(name: &str, paths: &[Written<'_>], modules: &Modules) -> Result<Bound> {
+    let mut out = Bound::new();
+    let count = |bound: &Bound| bound.values().map(BTreeSet::len).sum::<usize>();
+    loop {
+        let mut found = Vec::new();
+        for path in paths.iter().filter(|path| path.in_use) {
+            let last = path.words.last().copied().unwrap_or_default();
+            for (module, next) in reached(name, path, modules, &out)? {
+                let own = module.rsplit('/').next().unwrap_or_default().to_owned();
+                let named = match next {
+                    None => last.to_owned(),
+                    Some("self") => own,
+                    Some(_) => continue,
+                };
+                let named = path.alias.map_or(named, str::to_owned);
+                if named != "_" {
+                    found.push((named, module));
+                }
+            }
+        }
+        let before = count(&out);
+        for (named, module) in found {
+            out.entry(named).or_default().insert(module);
+        }
+        if count(&out) == before {
+            return Ok(out);
+        }
+    }
+}
+
+/// The modules that a path names, written in the module `name`: the deepest that it goes through. A
+/// `*` of another module, one with modules of its own, would bring their names in unbound and hide
+/// the paths that start with them: it is not read. A `self` hides none, as `bound` binds its module.
+fn resolved(
+    name: &str,
+    path: &Written<'_>,
+    modules: &Modules,
+    bound: &Bound,
+) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for (module, next) in reached(name, path, modules, bound)? {
+        if next == Some("*") && module != name && has_children(modules, &module) {
+            return Err(format!("{name}: * of {module}: not read"));
+        }
+        out.push(module);
+    }
+    Ok(out)
+}
+
+/// The modules that `source`, the one called `name`, imports: what it takes from the crate goes to
+/// the deepest module that its path goes through, the root's when it is none of theirs.
+fn imported_by(name: &str, source: &str, modules: &Modules) -> Result<BTreeSet<String>> {
+    let paths = written(source).map_err(|e| format!("{name}: {e}"))?;
+    let bound = bound(name, &paths, modules)?;
+    let mut out = BTreeSet::new();
+    for path in &paths {
+        out.extend(resolved(name, path, modules, &bound)?);
     }
     out.remove(name);
     Ok(out)
 }
+
+/// What each module imports, but itself.
+type Graph = BTreeMap<String, BTreeSet<String>>;
 
 fn graph(modules: &Modules) -> Result<Graph> {
     let imports = |(name, source): (&String, &String)| {
@@ -275,10 +486,105 @@ fn named(manifest: &str) -> (Vec<&str>, Vec<&str>) {
     (dev, others)
 }
 
+/// What a source uses of the antenna's client, which no module of `ui/` may (AD-47):
+/// `airos_tui_io::airos`, `airos_tui_io::http` and `DeviceLimits`; and what would hide them, a `*`
+/// or a `self` of `airos_tui_io`, or the crate whole, by its name or by another.
+fn client_in(source: &str) -> Result<BTreeSet<String>> {
+    let tokens = tokens(source)?;
+    let mut out = BTreeSet::new();
+    for (i, token) in tokens.iter().enumerate() {
+        if *token == "DeviceLimits" {
+            out.insert((*token).to_owned());
+        }
+        if *token != CLIENT {
+            continue;
+        }
+        let mut at = i;
+        // (as in a `use`: what `as` names is not read here, and each path of the client is read
+        // from its own first word)
+        for (path, _) in expand(&tokens, &mut at, Vec::new(), true) {
+            match path.get(1).copied() {
+                Some(part @ ("airos" | "http" | "*" | "self")) => {
+                    out.insert(format!("{CLIENT}::{part}"));
+                }
+                None => {
+                    out.insert(format!("{CLIENT} whole"));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// What breaks AD-47's rules in a crate of the program, but for a circle: a file of `src/` of more
+/// than `LONGEST` lines, and what a module of `ui/` uses of the client.
+fn unordered(sources: &Sources, modules: &Modules) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for (path, text) in sources {
+        let lines = text.lines().count();
+        if lines > LONGEST {
+            out.push(format!("{path}: {lines} lines"));
+        }
+    }
+    let of_ui = |name: &String| name == UI || name.starts_with(&format!("{UI}/"));
+    for (name, source) in modules.iter().filter(|(name, _)| of_ui(name)) {
+        let used = client_in(source).map_err(|e| format!("{name}: {e}"))?;
+        out.extend(used.into_iter().map(|what| format!("{name} uses {what}")));
+    }
+    Ok(out)
+}
+
+/// What is wrong with a crate's sources: how its modules import each other and, in a crate of the
+/// program (`ordered`), AD-47's rules. `command_line` has the modules that no other may import.
+fn wrong(sources: &Sources, ordered: bool, command_line: &[&str]) -> Result<Vec<String>> {
+    let modules = modules(sources)?;
+    let mut out = problems(&graph(&modules)?, command_line);
+    if ordered {
+        out.extend(unordered(sources, &modules)?);
+    }
+    Ok(out)
+}
+
+/// Whether a crate's root denies clippy's `too_many_lines` in all of it: a `deny` or a `forbid` that
+/// names it among the file's leading inner attributes, those before its first item, which Rust asks
+/// of a crate's; not an inline module's.
+fn denies_long_functions(source: &str) -> Result<bool> {
+    let tokens = tokens(source)?;
+    let mut at = 0;
+    while let ["#", "!", "[", ..] = tokens.get(at..).unwrap_or_default() {
+        // (to the `]` that closes it)
+        let mut depth = 0_usize;
+        let end = tokens.iter().skip(at + 2).position(|token| {
+            match *token {
+                "[" => depth += 1,
+                "]" => depth -= 1,
+                _ => {}
+            }
+            depth == 0
+        });
+        let end = end.ok_or("an attribute with no end")? + at + 2;
+        let lints = match tokens.get(at + 3..end).unwrap_or_default() {
+            ["deny" | "forbid", "(", lints @ ..] => lints,
+            _ => &[],
+        };
+        if lints
+            .windows(3)
+            .any(|lint| lint == ["clippy", "::", "too_many_lines"])
+        {
+            return Ok(true);
+        }
+        at = end + 1;
+    }
+    Ok(false)
+}
+
 fn source_of(member: &str) -> std::path::PathBuf {
     rust_dir().join(member).join("src")
 }
 
+/// E03-REQ-01.2 and 04, too: AD-47's rules hold for the crates of the program that there are, and
+/// the simulator keeps E01's, with files of more than 600 lines.
 #[test]
 fn no_crate_has_a_circle_and_no_comment_names_a_line() {
     let members = members().unwrap();
@@ -286,12 +592,17 @@ fn no_crate_has_a_circle_and_no_comment_names_a_line() {
         assert!(members.iter().any(|m| m == known), "{known}: {members:?}");
     }
     for member in &members {
-        let graph = graph(&modules(&source_of(member)).unwrap()).unwrap();
+        let sources = sources(&source_of(member)).unwrap();
+        let graph = graph(&modules(&sources).unwrap()).unwrap();
         assert!(graph.contains_key(ROOT), "{member}: {:?}", graph.keys());
         let is_simulator = member == "crates/airos-tui-sim";
         assert!(graph.len() > 20 || !is_simulator, "{:?}", graph.keys());
+        let longer = sources.values().any(|text| text.lines().count() > LONGEST);
+        assert!(longer || !is_simulator);
         let command_line = if is_simulator { &COMMAND_LINE[..] } else { &[] };
-        assert_eq!(problems(&graph, command_line), [""; 0], "{member}");
+        let ordered = ORDERED.contains(&member.as_str());
+        let found = wrong(&sources, ordered, command_line).unwrap();
+        assert_eq!(found, [""; 0], "{member}");
 
         let folder = rust_dir().join(member);
         let is_code = |file: &Path| file.extension().is_some_and(|e| e == "rs" || e == "py");
@@ -305,15 +616,40 @@ fn no_crate_has_a_circle_and_no_comment_names_a_line() {
 
 /// A copy of a crate, where a test plants its faults.
 struct Copy {
+    sources: Sources,
     modules: Modules,
     graph: Graph,
 }
 
 impl Copy {
     fn of(member: &str) -> Result<Self> {
-        let modules = modules(&source_of(member))?;
+        let sources = sources(&source_of(member))?;
+        let modules = modules(&sources)?;
         let graph = graph(&modules)?;
-        Ok(Self { modules, graph })
+        Ok(Self {
+            sources,
+            modules,
+            graph,
+        })
+    }
+
+    /// The source of one of its files.
+    fn source(&self, path: &str) -> Result<&str> {
+        let source = self.sources.get(path).ok_or(path)?;
+        Ok(source)
+    }
+
+    /// What is wrong with it as a crate of the program once each of those files has that source, or
+    /// is gone.
+    fn with(&self, files: &[(&str, Option<&str>)]) -> Result<Vec<String>> {
+        let mut sources = self.sources.clone();
+        for (path, source) in files {
+            match source {
+                Some(source) => sources.insert((*path).to_owned(), (*source).to_owned()),
+                None => sources.remove(*path),
+            };
+        }
+        wrong(&sources, true, &[])
     }
 
     /// What is wrong once each of those lines is added to its module.
@@ -343,6 +679,7 @@ fn each_fault_planted_in_a_copy_is_found() {
         "fn f<'a>(x: &'a str) -> char { crate::tools::f(x, \"//\", '\"', '\\'', b'{') }",
         "mod tests { mod more { use super::super::super::tools; } }",
         "mod tests { fn f() {} } use super::{clock, tools};",
+        "use crate::{self as root}; fn f() { root::tools::f() }",
     ] {
         assert_eq!(planted("device", line).unwrap(), circle, "{line}");
     }
@@ -359,6 +696,7 @@ fn each_fault_planted_in_a_copy_is_found() {
         "pub(crate) fn tools() {}",
         // (of the root, which names none of its modules)
         "use crate::nothing;",
+        "use crate::{self as root};",
     ] {
         assert_eq!(planted("device", line).unwrap(), [""; 0], "{line}");
     }
@@ -369,7 +707,6 @@ fn each_fault_planted_in_a_copy_is_found() {
     for line in [
         "use crate as root;",
         "use super as root;",
-        "use crate::{self as root};",
         "use crate::*;",
         "use super::*;",
     ] {
@@ -416,6 +753,313 @@ fn a_circle_through_the_root_is_found() {
     let circle = found.iter().find(|found| found.starts_with("a circle: "));
     let circle = circle.unwrap();
     assert!(circle.contains(" -> output -> lib"), "{circle}");
+}
+
+/// E03-REQ-01, 02 and 02.1: a module of a subfolder is named by its path, `mod.rs` is its folder's,
+/// and `super` names its parent. In a copy, `airos.rs` becomes `airos/mod.rs`, which names
+/// `airos/login` (`parent`), and that one names `airos` (`child`); `airos/read` names nothing.
+#[test]
+fn a_circle_through_a_subfolder_is_found() {
+    let copy = Copy::of("crates/airos-tui-io").unwrap();
+    let airos = copy.source("airos.rs").unwrap();
+    let moved = |parent: &str, child: &str| {
+        let parent = format!("{airos}\nmod login;\nmod read;\n{parent}\n");
+        copy.with(&[
+            ("airos.rs", None),
+            ("airos/mod.rs", Some(parent.as_str())),
+            ("airos/login.rs", Some(child)),
+            ("airos/read.rs", Some("pub fn status() {}\n")),
+        ])
+    };
+    let circle = ["a circle: airos -> airos/login -> airos".to_owned()];
+    for parent in [
+        "fn f() { login::f() }",
+        "use login::f;",
+        "pub use self::login::{f, g as h};",
+        "use crate::airos::login::f;",
+        "mod tests { use super::login::f; }",
+        "pub use login::*;",
+    ] {
+        assert_eq!(
+            moved(parent, "use super::AirOS;").unwrap(),
+            circle,
+            "{parent}"
+        );
+    }
+    for child in [
+        "fn f() -> super::AirOS { todo!() }",
+        "use crate::airos::AirOS;",
+        "use crate::airos;",
+        "mod tests { mod more { use super::super::super::AirOS; } }",
+        "use super::{AirOS, read::status};",
+        // (a `self` binds its module, which has modules of its own)
+        "use super::{self as up}; fn f() { up::read::status() }",
+    ] {
+        assert_eq!(moved("use login::f;", child).unwrap(), circle, "{child}");
+    }
+    for (parent, child) in [
+        ("", "use super::AirOS;"),
+        ("use login::f;", "mod tests { use super::*; }"),
+        ("use login::f;", "use super::read::status;"),
+        ("use login::f;", "use crate::error::Error;"),
+        // (another crate's, and an inline module's)
+        ("use std::io::login;", "use super::AirOS;"),
+        (
+            "mod login2 { pub fn f() {} } use login2::f;",
+            "use super::AirOS;",
+        ),
+        (
+            "mod tests { mod login { pub fn f() {} } use self::login::f; }",
+            "use super::AirOS;",
+        ),
+    ] {
+        assert_eq!(moved(parent, child).unwrap(), [""; 0], "{parent} / {child}");
+    }
+    for (child, said) in [
+        (
+            "use super::super::super::x;",
+            "airos/login: super past the root",
+        ),
+        ("use super::*;", "airos/login: * of airos: not read"),
+        ("use crate::*;", "airos/login: * of lib: not read"),
+        ("use super as up;", "airos/login: super: not read"),
+    ] {
+        assert_eq!(moved("", child).unwrap_err(), said, "{child}");
+    }
+    let twice = copy.with(&[("airos/mod.rs", Some(airos))]).unwrap_err();
+    assert_eq!(
+        twice,
+        "airos: airos.rs and airos/mod.rs, two files of one module"
+    );
+}
+
+/// E03-REQ-01: a module that a `use` binds, anywhere in the file, by its name, its `as` or its
+/// `self`, goes on to its own modules; and outside a `use`, a path's last word is an item, and `as`
+/// ends the path, before another. In a copy, `active` writes paths into `airos/`, whose `login`
+/// takes something of `active`'s.
+#[test]
+fn a_circle_through_a_bound_module_is_found() {
+    let copy = Copy::of("crates/airos-tui-io").unwrap();
+    let airos = format!("{}\nmod login;\n", copy.source("airos.rs").unwrap());
+    let active = copy.source("active.rs").unwrap();
+    let written = |line: &str| {
+        let active = format!("{active}\n{line}\n");
+        copy.with(&[
+            ("airos.rs", None),
+            ("airos/mod.rs", Some(airos.as_str())),
+            ("airos/login.rs", Some("use crate::active::Search;\n")),
+            ("active.rs", Some(active.as_str())),
+        ])
+    };
+    let circle = ["a circle: active -> airos/login -> active".to_owned()];
+    for line in [
+        "use crate::airos; fn f() { airos::login::g() }",
+        "use crate::airos as a; fn f() -> a::login::G { todo!() }",
+        "fn f() { a::login::g() } use crate::{airos as a, clock::Stop};",
+        "mod tests { use super::super::airos; } fn f() { airos::login::g() }",
+        "use a as b; use crate::airos as a; fn f() { b::login::g() }",
+        "use crate::airos; use airos::login as l; fn f() { l::g() }",
+        // (a `use` may end at a module)
+        "use crate::airos::login;",
+        // (a `self` binds its module, which has modules of its own)
+        "use crate::airos::{self, AirOS}; fn f() { airos::login::g() }",
+        "use crate::airos::{self as a}; fn f() { a::login::g() }",
+        // (outside a `use`, `as` is a cast or a qualified path's trait)
+        "fn f() { crate::N as crate::airos::login::Size }",
+        "fn f() { <crate::A as crate::airos::login::Reader>::read() }",
+    ] {
+        assert_eq!(written(line).unwrap(), circle, "{line}");
+    }
+    for line in [
+        "",
+        "use crate::airos as _; fn f() { airos::login::g() }",
+        "use crate::airos::AirOS; fn f() { AirOS::login::g() }",
+        "use std::io as airos; fn f() { airos::login::g() }",
+        // (`login`, an item beside the module)
+        "fn f() { crate::airos::login() }",
+        "use crate::airos; fn f() { airos::login() }",
+        "fn f() -> crate::airos::login { todo!() }",
+        "fn f() { crate::airos::login!() }",
+    ] {
+        assert_eq!(written(line).unwrap(), [""; 0], "{line}");
+    }
+}
+
+/// E03-REQ-01.1: a file of `src/` of more than 600 lines in a crate of the program, in a subfolder
+/// too, and a binary's.
+#[test]
+fn a_long_file_is_found() {
+    let copy = Copy::of("crates/airos-tui-io").unwrap();
+    let airos = format!("{}\nmod read;\n", copy.source("airos.rs").unwrap());
+    let long = |lines: usize| "//\n".repeat(lines);
+    let with_read = |lines: usize| {
+        copy.with(&[
+            ("airos.rs", None),
+            ("airos/mod.rs", Some(airos.as_str())),
+            ("airos/read.rs", Some(long(lines).as_str())),
+        ])
+    };
+    assert_eq!(with_read(601).unwrap(), ["airos/read.rs: 601 lines"]);
+    assert_eq!(with_read(600).unwrap(), [""; 0]);
+
+    let copy = Copy::of("airos-tui").unwrap();
+    let main = copy.source("main.rs").unwrap();
+    let lines = main.lines().count();
+    let main = long(601 - lines) + main;
+    let found = copy.with(&[("main.rs", Some(main.as_str()))]);
+    assert_eq!(found.unwrap(), ["main.rs: 601 lines"]);
+}
+
+/// E03-REQ-02.2: a binary is a crate of its own, which declares no module.
+#[test]
+fn a_binary_with_modules_is_refused() {
+    let copy = Copy::of("airos-tui").unwrap();
+    for path in ["main.rs", "bin/airos-tui-simulator.rs", "bin/other.rs"] {
+        let source = copy.source(path).unwrap_or("fn main() {}\n");
+        let source = format!("{source}mod x;\n");
+        let refused = copy.with(&[(path, Some(source.as_str()))]);
+        assert_eq!(
+            refused.unwrap_err(),
+            format!("{path}: a binary with modules")
+        );
+    }
+    let inline = format!("{}mod tests {{}}\n", copy.source("main.rs").unwrap());
+    assert_eq!(
+        copy.with(&[("main.rs", Some(inline.as_str()))]).unwrap(),
+        [""; 0]
+    );
+}
+
+/// E03-REQ-03: the root of each crate of the program, its library's and each binary's, denies
+/// clippy's `too_many_lines`, which CI's clippy enforces.
+#[test]
+fn the_ordered_crates_deny_long_functions() {
+    let members = members().unwrap();
+    let mut roots = Vec::new();
+    for member in ORDERED
+        .iter()
+        .filter(|member| members.contains(&(**member).to_owned()))
+    {
+        for (path, source) in sources(&source_of(member)).unwrap() {
+            if path == "lib.rs" || is_binary(&path) {
+                let root = format!("{member}/src/{path}");
+                assert!(denies_long_functions(&source).unwrap(), "{root}");
+                roots.push(root);
+            }
+        }
+    }
+    for known in [
+        "airos-tui/src/lib.rs",
+        "airos-tui/src/main.rs",
+        "airos-tui/src/bin/airos-tui-simulator.rs",
+        "crates/airos-tui-io/src/lib.rs",
+    ] {
+        assert!(roots.iter().any(|root| root == known), "{known}: {roots:?}");
+    }
+    for (source, denies) in [
+        ("#![deny(clippy::too_many_lines)]", true),
+        (
+            "#![forbid(unsafe_code)]\n#![deny(clippy::unwrap_used, clippy::too_many_lines)]",
+            true,
+        ),
+        ("#![forbid(clippy::too_many_lines)]", true),
+        ("// #![deny(clippy::too_many_lines)]", false),
+        ("#![allow(clippy::too_many_lines)]", false),
+        ("#![deny(clippy::too_many_arguments)]", false),
+        ("#[deny(clippy::too_many_lines)]\nfn f() {}", false),
+        (
+            "#![deny(clippy::panic)]\nconst X: &str = \"clippy::too_many_lines)]\";",
+            false,
+        ),
+        // (the file's leading inner attributes, not an inline module's)
+        (
+            "//! A crate.\n\n#![doc = \"]\"]\n#![cfg_attr(test, allow(dead_code))]\n\
+             #![deny(clippy::too_many_lines)]\n\nmod x;\n",
+            true,
+        ),
+        (
+            "#![forbid(unsafe_code)]\n\nmod x;\nmod tests {\n    #![deny(clippy::too_many_lines)]\n}\n",
+            false,
+        ),
+        (
+            "#![forbid(unsafe_code)]\n#[cfg(test)]\nmod tests {\n#![deny(clippy::too_many_lines)]\n}",
+            false,
+        ),
+    ] {
+        assert_eq!(denies_long_functions(source).unwrap(), denies, "{source}");
+    }
+    let open = denies_long_functions("#![deny(clippy::too_many_lines)");
+    assert_eq!(open.unwrap_err(), "an attribute with no end");
+}
+
+/// E03-REQ-06: no module of `ui/` uses the antenna's client, nor what would hide it from this test.
+#[test]
+fn the_interface_uses_no_client() {
+    let copy = Copy::of("airos-tui").unwrap();
+    let with = |path: &str, source: &str| {
+        copy.with(&[
+            ("ui/mod.rs", Some("pub mod theme;\n")),
+            (path, Some(source)),
+        ])
+    };
+    for (source, used) in [
+        ("use airos_tui_io::airos::AirOS;", "airos_tui_io::airos"),
+        (
+            "use airos_tui_io::{clock::Stop, http::Request};",
+            "airos_tui_io::http",
+        ),
+        ("fn f(_: &DeviceLimits) {}", "DeviceLimits"),
+        (
+            "use airos_tui_device_limits::port::limits::DeviceLimits as Limits;",
+            "DeviceLimits",
+        ),
+        (
+            "fn f() -> ::airos_tui_io::http::Answer { todo!() }",
+            "airos_tui_io::http",
+        ),
+        ("use {std::io, airos_tui_io::airos};", "airos_tui_io::airos"),
+        ("use airos_tui_io::*;", "airos_tui_io::*"),
+        ("use airos_tui_io::{self as io};", "airos_tui_io::self"),
+        ("use airos_tui_io;", "airos_tui_io whole"),
+        ("use airos_tui_io as io;", "airos_tui_io whole"),
+    ] {
+        let found = with("ui/theme.rs", source).unwrap();
+        assert_eq!(found, [format!("ui/theme uses {used}")], "{source}");
+    }
+    let found = copy.with(&[("ui/mod.rs", Some("use airos_tui_io::airos;\n"))]);
+    assert_eq!(found.unwrap(), ["ui uses airos_tui_io::airos"]);
+    for source in [
+        "// use airos_tui_io::airos::AirOS;",
+        "const X: &str = \"airos_tui_io::http::Request, DeviceLimits\";",
+        "use airos_tui_io::clock::{self, Stop};",
+        "use airos_tui_io::{clock::Clock, error::Error};",
+        "fn f() -> airos_tui_io::found::Found { todo!() }",
+    ] {
+        assert_eq!(with("ui/theme.rs", source).unwrap(), [""; 0], "{source}");
+    }
+    // (modules outside `ui/`)
+    for path in ["theme.rs", "uis/theme.rs"] {
+        let found = with(path, "use airos_tui_io::airos::AirOS;").unwrap();
+        assert_eq!(found, [""; 0], "{path}");
+    }
+}
+
+/// E03-REQ-14.1: of every file of the workspace's `src/`, only the command line's search and what
+/// Ctrl+C does there name `stop_at_ctrl_c`: each search of the interface has a stop of its own.
+#[test]
+fn only_the_command_line_stops_at_ctrl_c() {
+    let mut naming = Vec::new();
+    for member in members().unwrap() {
+        for (path, source) in sources(&source_of(&member)).unwrap() {
+            if tokens(&source).unwrap().contains(&"stop_at_ctrl_c") {
+                naming.push(format!("{member}/src/{path}"));
+            }
+        }
+    }
+    assert_eq!(
+        naming,
+        ["airos-tui/src/discover.rs", "airos-tui/src/interrupt.rs"]
+    );
 }
 
 /// E02-REQ-81.1.

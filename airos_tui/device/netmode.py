@@ -10,6 +10,14 @@ from .network import (bridge_of, default_route, dhcp_fallback, HW_DEVNAME, ip_mo
                       net_ifaces, net_mode, _network, plan_dhcp)
 from .templates import NETMODE_SECTIONS, NETMODE_TEMPLATES
 
+# Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
+__all__ = [
+    "DEFAULT_MTU", "MGMT_VLAN_RANGE", "SIDE_TEXT", "_BRIDGE_EBTABLES", "_in_sections", "_renumber",
+    "advanced_network", "board_netmodes", "bridge_firewall", "iface_side", "is_ap", "lan_range",
+    "mgmt_blocked", "mgmt_vlan", "mgmt_vlan_offered", "mgmt_vlan_problem", "nat_devname", "nat_on",
+    "netmode_template", "network_losses", "plan_block_mgmt", "plan_mgmt_vlan", "plan_nat",
+    "restore_network", "switch_netmode", "two_ports", "wpa_in_use"]
+
 
 def _in_sections(key: str, sections) -> bool:
     return any(key == s or key.startswith(s + ".") for s in sections)

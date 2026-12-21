@@ -12,7 +12,7 @@ use std::thread;
 
 use airos_tui_device_discovery::port::device::Device;
 use airos_tui_device_discovery::port::plans::Interface;
-use airos_tui_io::clock::Stop;
+use airos_tui_io::clock::{Stop, SystemClock};
 use airos_tui_io::discovery::{DISCOVERY_PORT, discover};
 use airos_tui_io::found::Found;
 use airos_tui_io::interfaces::{local_ipv4, read_ipv4};
@@ -233,7 +233,7 @@ fn a_search_shares_what_it_finds_and_ends_with_the_flag() {
     let (found, stop) = (Found::new(), Stop::new());
     let search = {
         let (found, stop) = (found.clone(), stop.clone());
-        thread::spawn(move || discover(600.0, "127.0.0.1", &found, &stop))
+        thread::spawn(move || discover(600.0, "127.0.0.1", &found, &stop, &SystemClock))
     };
     // (what it finds is seen while it goes on)
     while !texts(&found.devices(), "hostname").contains(&"new name".to_owned()) {
@@ -267,7 +267,7 @@ fn an_answer_from_outside_the_range_does_not_count() {
     let (found, stop) = (Found::new(), Stop::new());
     let search = {
         let (found, stop) = (found.clone(), stop.clone());
-        thread::spawn(move || discover(600.0, "127.0.0.0/30", &found, &stop))
+        thread::spawn(move || discover(600.0, "127.0.0.0/30", &found, &stop, &SystemClock))
     };
     while !texts(&found.devices(), "hostname").contains(&"inside".to_owned()) {
         assert!(!search.is_finished(), "{:?}", search.join());
@@ -284,7 +284,13 @@ fn a_range_too_big_is_an_error() {
     if outside("a_range_too_big_is_an_error").unwrap() {
         return;
     }
-    let failed = discover(600.0, "10.0.0.0/8", &Found::new(), &Stop::new());
+    let failed = discover(
+        600.0,
+        "10.0.0.0/8",
+        &Found::new(),
+        &Stop::new(),
+        &SystemClock,
+    );
     let error = failed.unwrap_err().to_string();
     assert_eq!(error, "10.0.0.0/8: 16777216 addresses, more than 1024");
 }
