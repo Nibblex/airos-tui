@@ -584,6 +584,18 @@ goes here, with the maintainer's yes, in the change that brings it.
   it names.
 - **A `--` before `--discover`** makes DEVICE of it, in both, and asks for the screens, which the
   program does not have yet (E03): it says so and ends with 2.
+- **The colors are remembered** (AD-55): `c` changes between the dark and the light ones, and the
+  program writes the choice in `settings.json`, in the Data folder, as it writes `recent.json`:
+  indent 1, mode 0600, through a new file that takes its place, keeping the names that it does not
+  know. The next start takes them from there. Any other `colors`, or a file that cannot be read, is
+  dark; a file that cannot be written leaves the change for this run. Neither says anything. Python
+  has one set of colors, dialog's, and neither reads nor deletes that file, so both programs go on
+  sharing the folder.
+- **A control character of the antenna is drawn as `?`, and a tab as a space** (AD-54), in every
+  text of the screen: U+0001 to U+001F, U+007F and U+0080 to U+009F. NUL goes away, as Python's
+  `_clean` does. In a paragraph a line feed ends the line, and `\r\n` is one line end; in a row both
+  are `?`. Python gives dialog those characters as they are, and ratatui would drop them with no
+  trace.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers

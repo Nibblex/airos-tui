@@ -4,8 +4,10 @@
 //! (E01-REQ-64.1); and no comment names Python's code by a line number, which moves (E01-REQ-70).
 //! In the crates of the program, AD-47's rules hold too: no file of `src/` has more than 600 lines,
 //! each root denies clippy's `too_many_lines`, and the modules of `ui/` use no antenna client
-//! (E03-REQ-01.1, 03, 06). Only the command line stops at Ctrl+C (E03-REQ-14.1). And no program
-//! links the crate of the tests' helpers (E02-REQ-81.1).
+//! (E03-REQ-01.1, 03, 06). What draws the screen stays in its place: no terminal of ratatui's own,
+//! the one panic hook in `airos-tui-io`'s `panic.rs`, no print in `ui/`, the colors in `ui/theme.rs`
+//! and the symbols in `ui/glyphs.rs` (E03-REQ-68, 70, 71, 73, 74.1). Only the command line stops at
+//! Ctrl+C (E03-REQ-14.1). And no program links the crate of the tests' helpers (E02-REQ-81.1).
 //!
 //! The tests below plant each fault in a copy of the sources, in memory, to see that it is found.
 
@@ -35,6 +37,52 @@ const LONGEST: usize = 600;
 const UI: &str = "ui";
 /// The antenna's client, of which the modules of `ui/` use only some (AD-47).
 const CLIENT: &str = "airos_tui_io";
+/// What of ratatui would make a terminal of its own, which installs its own panic hook (AD-53), or
+/// hide it from this test: `ratatui::init` and its kin; `DefaultTerminal` is read by itself.
+const RATATUI_TERMINAL: [&str; 9] = [
+    "init",
+    "try_init",
+    "init_with_options",
+    "try_init_with_options",
+    "run",
+    "restore",
+    "try_restore",
+    "*",
+    "self",
+];
+/// The one panic hook's place (AD-18, E03-REQ-70): its crate and its file.
+const HOOK: (&str, &str) = ("crates/airos-tui-io", "panic.rs");
+/// What a module of `ui/` may not print with, as the terminal is the screen's (E03-REQ-71).
+const PRINTS: [&str; 5] = ["print", "println", "eprint", "eprintln", "dbg"];
+/// Where the colors are (E03-REQ-73), and `Stylize`'s methods that give one.
+const THEME: &str = "ui/theme.rs";
+const COLOR_METHODS: [&str; 16] = [
+    "black",
+    "red",
+    "green",
+    "yellow",
+    "blue",
+    "magenta",
+    "cyan",
+    "gray",
+    "dark_gray",
+    "light_red",
+    "light_green",
+    "light_yellow",
+    "light_blue",
+    "light_magenta",
+    "light_cyan",
+    "white",
+];
+/// Where the symbols are (E03-REQ-74.1), and what of ratatui gives a set of them.
+const GLYPHS: &str = "ui/glyphs.rs";
+const SETS: [&str; 5] = [
+    "symbols",
+    "border_set",
+    "BorderType",
+    "highlight_symbol",
+    "divider",
+];
 
 /// The folders of the workspace's members, as `rust/Cargo.toml` lists them: each by its path, or
 /// all those of a folder (`crates/*`).
@@ -535,6 +583,66 @@ fn unordered(sources: &Sources, modules: &Modules) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// What `source`, the file at `path` of `member`, has out of the place that AD-53 and AD-54 give it:
+/// a terminal of ratatui's own anywhere; a panic hook out of `HOOK`; a print in `ui/`; a color out of
+/// `THEME`; a set of symbols out of `GLYPHS`.
+fn out_of_place(member: &str, path: &str, source: &str) -> Result<BTreeSet<String>> {
+    let tokens = tokens(source)?;
+    let at = |i: usize| tokens.get(i).copied().unwrap_or_default();
+    let mut out = BTreeSet::new();
+    for (i, token) in tokens.iter().copied().enumerate() {
+        let (before, next) = (i.checked_sub(1).map_or("", at), at(i + 1));
+        let color = token.strip_prefix("on_").unwrap_or(token);
+        let color_method = before == "." && next == "(" && COLOR_METHODS.contains(&color);
+        match token {
+            "ratatui" => {
+                let mut from = i;
+                for (words, alias) in expand(&tokens, &mut from, Vec::new(), true) {
+                    match (words.get(1), alias) {
+                        (Some(part), _) if RATATUI_TERMINAL.contains(part) => {
+                            out.insert(format!("ratatui::{part}"));
+                        }
+                        (None, Some(alias)) => {
+                            out.insert(format!("ratatui as {alias}"));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            "DefaultTerminal" => {
+                out.insert(token.to_owned());
+            }
+            "set_hook" | "take_hook" if (member, path) != HOOK => {
+                out.insert(token.to_owned());
+            }
+            _ if PRINTS.contains(&token) && next == "!" && path.starts_with("ui/") => {
+                out.insert(format!("{token}!"));
+            }
+            "Color" if path != THEME => {
+                out.insert(token.to_owned());
+            }
+            _ if color_method && path != THEME => {
+                out.insert(format!(".{token}()"));
+            }
+            _ if SETS.contains(&token) && path != GLYPHS => {
+                out.insert(token.to_owned());
+            }
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
+/// What the sources of `member` have out of their place, each named by its file.
+fn misplaced(member: &str, sources: &Sources) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for (path, source) in sources {
+        let found = out_of_place(member, path, source).map_err(|e| format!("{path}: {e}"))?;
+        out.extend(found.into_iter().map(|what| format!("{path} has {what}")));
+    }
+    Ok(out)
+}
+
 /// What is wrong with a crate's sources: how its modules import each other and, in a crate of the
 /// program (`ordered`), AD-47's rules. `command_line` has the modules that no other may import.
 fn wrong(sources: &Sources, ordered: bool, command_line: &[&str]) -> Result<Vec<String>> {
@@ -616,6 +724,7 @@ fn no_crate_has_a_circle_and_no_comment_names_a_line() {
 
 /// A copy of a crate, where a test plants its faults.
 struct Copy {
+    member: String,
     sources: Sources,
     modules: Modules,
     graph: Graph,
@@ -627,6 +736,7 @@ impl Copy {
         let modules = modules(&sources)?;
         let graph = graph(&modules)?;
         Ok(Self {
+            member: member.to_owned(),
             sources,
             modules,
             graph,
@@ -650,6 +760,15 @@ impl Copy {
             };
         }
         wrong(&sources, true, &[])
+    }
+
+    /// What is out of its place once each of those files has that source.
+    fn misplaced(&self, files: &[(&str, &str)]) -> Result<Vec<String>> {
+        let mut sources = self.sources.clone();
+        for (path, source) in files {
+            sources.insert((*path).to_owned(), (*source).to_owned());
+        }
+        misplaced(&self.member, &sources)
     }
 
     /// What is wrong once each of those lines is added to its module.
@@ -1041,6 +1160,166 @@ fn the_interface_uses_no_client() {
     for path in ["theme.rs", "uis/theme.rs"] {
         let found = with(path, "use airos_tui_io::airos::AirOS;").unwrap();
         assert_eq!(found, [""; 0], "{path}");
+    }
+}
+
+/// E03-REQ-68, E03-REQ-70, E03-REQ-71, E03-REQ-73, E03-REQ-74.1: what draws the screen stays in its
+/// place; each fault planted in a file is found, named, and none where it may be; and in a copy of
+/// a crate, each by its file.
+#[test]
+fn what_draws_the_screen_stays_in_its_place() {
+    let program = "airos-tui";
+    let found = |path: &str, source: &str| out_of_place(program, path, source).unwrap();
+    for (path, source, what) in [
+        (
+            "ui/planted.rs",
+            "fn f() { let _ = ratatui::init(); }",
+            "ratatui::init",
+        ),
+        (
+            "planted.rs",
+            "use ratatui::{Terminal, restore};",
+            "ratatui::restore",
+        ),
+        (
+            "planted.rs",
+            "fn f() { ::ratatui::run(|_| Ok(())) }",
+            "ratatui::run",
+        ),
+        (
+            "planted.rs",
+            "fn f() { ratatui::try_init_with_options(o); }",
+            "ratatui::try_init_with_options",
+        ),
+        ("planted.rs", "use ratatui::*;", "ratatui::*"),
+        ("planted.rs", "use ratatui::{self as tui};", "ratatui::self"),
+        ("planted.rs", "use ratatui as tui;", "ratatui as tui"),
+        (
+            "planted.rs",
+            "fn f(_: ratatui::DefaultTerminal) {}",
+            "DefaultTerminal",
+        ),
+        (
+            "planted.rs",
+            "fn f() { std::panic::set_hook(Box::new(|_| {})); }",
+            "set_hook",
+        ),
+        (
+            "ui/frame.rs",
+            "fn f() { let _ = std::panic::take_hook(); }",
+            "take_hook",
+        ),
+        ("ui/planted.rs", "fn f() { println!(\"x\"); }", "println!"),
+        (
+            "ui/planted.rs",
+            "fn f() { std::eprint!(\"x\"); }",
+            "eprint!",
+        ),
+        ("ui/planted.rs", "fn f() { dbg!(1); }", "dbg!"),
+        ("ui/planted.rs", "use ratatui::style::Color;", "Color"),
+        ("planted.rs", "fn f(c: ratatui::style::Color) {}", "Color"),
+        (
+            "ui/planted.rs",
+            "fn f(s: Style) -> Style { s.on_light_blue() }",
+            ".on_light_blue()",
+        ),
+        (
+            "ui/list.rs",
+            "fn f(s: &str) -> Span<'_> { s.red() }",
+            ".red()",
+        ),
+        ("ui/planted.rs", "use ratatui::symbols::border;", "symbols"),
+        (
+            "ui/planted.rs",
+            "fn f(b: Block) -> Block { b.border_set(SET) }",
+            "border_set",
+        ),
+        (
+            "ui/planted.rs",
+            "fn f(b: Block) -> Block { b.border_type(BorderType::Thick) }",
+            "BorderType",
+        ),
+        (
+            "ui/planted.rs",
+            "fn f(l: List) -> List { l.highlight_symbol(\">\") }",
+            "highlight_symbol",
+        ),
+        (
+            "ui/planted.rs",
+            "fn f(t: Tabs) -> Tabs { t.divider(\"|\") }",
+            "divider",
+        ),
+    ] {
+        assert_eq!(
+            found(path, source),
+            BTreeSet::from([what.to_owned()]),
+            "{source}"
+        );
+    }
+    for (path, source) in [
+        (
+            "ui/theme.rs",
+            "use ratatui::style::Color; fn f(s: Style) -> Style { s.on_blue() }",
+        ),
+        (
+            "ui/glyphs.rs",
+            "use ratatui::symbols::border; const B: border::Set = border::PLAIN;",
+        ),
+        (
+            "ui/planted.rs",
+            "// println!(\"x\"), Color, symbols, ratatui::init()",
+        ),
+        (
+            "ui/planted.rs",
+            "const X: &str = \"ratatui::init() set_hook Color .red() divider\";",
+        ),
+        (
+            "ui/planted.rs",
+            "fn f(t: &mut ratatui::Terminal<B>) { let _ = t.draw(|_| {}); }",
+        ),
+        (
+            "ui/planted.rs",
+            "fn f(s: Colors, t: Token) -> Look { s.other(); t.red }",
+        ),
+        ("planted.rs", "fn f() { println!(\"x\"); }"),
+    ] {
+        assert_eq!(found(path, source), BTreeSet::new(), "{source}");
+    }
+    let hook = "fn f() { std::panic::set_hook(Box::new(|_| {})); }";
+    assert_eq!(
+        found("panic.rs", hook),
+        BTreeSet::from(["set_hook".to_owned()])
+    );
+    assert_eq!(out_of_place(HOOK.0, HOOK.1, hook).unwrap(), BTreeSet::new());
+
+    let copy = Copy::of(program).unwrap();
+    assert_eq!(copy.misplaced(&[]).unwrap(), [""; 0]);
+    let theme = copy.source(THEME).unwrap();
+    let planted = copy.misplaced(&[("ui/frame.rs", theme), ("ui/text.rs", hook)]);
+    let names = ["ui/frame.rs has Color", "ui/text.rs has set_hook"];
+    assert_eq!(planted.unwrap(), names);
+    let io = Copy::of(HOOK.0).unwrap();
+    assert!(
+        tokens(io.source(HOOK.1).unwrap())
+            .unwrap()
+            .contains(&"set_hook")
+    );
+    assert_eq!(io.misplaced(&[]).unwrap(), [""; 0]);
+    let planted = io.misplaced(&[("data.rs", hook)]).unwrap();
+    assert_eq!(planted, ["data.rs has set_hook"]);
+}
+
+/// The same, in the sources of every crate of the program.
+#[test]
+fn nothing_that_draws_the_screen_is_out_of_its_place() {
+    let members = members().unwrap();
+    assert!(members.iter().any(|member| member == HOOK.0));
+    for member in members
+        .iter()
+        .filter(|member| ORDERED.contains(&member.as_str()))
+    {
+        let sources = sources(&source_of(member)).unwrap();
+        assert_eq!(misplaced(member, &sources).unwrap(), [""; 0], "{member}");
     }
 }
 

@@ -80,3 +80,15 @@
   summary: `rust/RULES.md`'s "What gate does not see" should say that a module that an epic's contract lists has its `__all__` before its unit exists, and that no other module of the program has one, as `tests/test_layers.py`'s `unlisted()` now checks.
   evidence: Story 3.1 gives the eleven modules of E03 their `__all__` with no unit yet, and adds the reverse check; the rule still reads "Each module of the program that has a unit has an `__all__`", true but incomplete. Deferred because the fix edits a rules file that every porting prompt reads.
   resolved: 2026-12-20, the maintainer's yes — in `rust/RULES.md` and the spine's conventions, the rule "What gate does not see" says that each module that an epic's contract lists has its `__all__` before its unit, and that no other has one.
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-interface-s-ground-draws-every-screen-s-parts-plan.md`
+  summary: `ui::text::wrap` gives a bullet's or a "label   value" line's next lines no hanging indent, as the Python's `wrap_lines` (`airos_tui/screens/ui.py`) does; decide it with the first section whose help text has bullets (stories 11 to 15).
+  evidence: `rust/airos-tui/src/ui/text.rs` `wrap_line` wraps between words only (E03-REQ-78.6); no help text exists in story 2, as each comes with its section.
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-interface-s-ground-draws-every-screen-s-parts-plan.md`
+  summary: The meter fills `round((done / of) * width)` half away from zero; the Python's `_bar` (`airos_tui/device/tools.py:87`) fills `round(percent * width / 100)` half to even, one column apart in 6 pairs of percent and width; decide it with Alignment (story 14).
+  evidence: `rust/airos-tui/src/ui/meter.rs`; the edge-case lens counted the pairs with python3 for percent 0 to 100 and width 1 to 120.
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-interface-s-ground-draws-every-screen-s-parts-plan.md`
+  summary: `rust/RULES.md`'s "Data folder" rule lists the files that `airos-tui-io` opens 0600 and does not name `settings.json`, which story 3.2 writes through `private_file` (INV-4, AD-55).
+  evidence: `rust/RULES.md:20`; `rust/crates/airos-tui-io/src/settings.rs` `remember_colors`.

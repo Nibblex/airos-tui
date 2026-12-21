@@ -1,0 +1,520 @@
+//! The widgets that stand in the content (E03-REQ-78 to 78.22): a heading, a list and its rows, the
+//! help line, the scroll mark, a meter, the keys row, tabs and a page. Each at 98×30, 80×22 and
+//! 60×18, in English and Spanish, with every look; `screens::drawn` checks every drawing's colors
+//! and symbols. The boxes are `tests/boxes.rs`'s.
+
+mod screens;
+
+use airos_tui::ui::heading::Heading;
+use airos_tui::ui::keys;
+use airos_tui::ui::list::{LABEL, List, Row};
+use airos_tui::ui::meter::Meter;
+use airos_tui::ui::page::Page;
+use airos_tui::ui::scroll::{self, Window};
+use airos_tui::ui::tabs::Tabs;
+use airos_tui::ui::text::{width, wrap};
+use airos_tui::ui::theme::Token;
+use airos_tui::ui::widget::{Answer, Draw as _, ESC, Hint, columns, enter};
+use airos_tui_core_i18n::port::catalog::{Arg, tr};
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::{Position, Rect};
+use screens::{DARK, Drawn, content, drawn, every, key, letter, said, speaking, spoken};
+
+/// The symbols down column `x`, from row `top` to `bottom`.
+fn down(screen: &Drawn, x: u16, rows: std::ops::Range<u16>) -> Vec<String> {
+    rows.map(|y| screen.cell(x, y).symbol().to_owned())
+        .collect()
+}
+
+/// `↓ {count} more lines`, as the case speaks.
+fn more(count: usize) -> String {
+    let count = count.to_string();
+    tr("↓ {count} more lines", &[("count", Arg::Str(&count))])
+}
+
+/// E03-REQ-78.3, E03-REQ-78.5: `─ Title ───` to the content's width, the title in
+/// `{colors.accent}` and the rule in `{colors.line}`; a title wider than its place is cut.
+#[test]
+fn a_heading_is_its_title_in_a_rule() {
+    every(|case| {
+        let area = content(case.size);
+        let heading = Heading::new("Inalámbrico");
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            heading.draw(area, buf, look)
+        });
+        let rule = "─".repeat(usize::from(area.width) - 14);
+        let row = screen.span(area.x, area.y, area.width);
+        assert_eq!(row, format!("─ Inalámbrico {rule}"));
+        assert!(screen.is((area.x, area.y), Token::Line, Token::Surface));
+        assert!(screen.is((area.x + 2, area.y), Token::Accent, Token::Surface));
+        assert!(screen.is((area.right() - 1, area.y), Token::Line, Token::Surface));
+        let long = Heading::new("x".repeat(200));
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            long.draw(area, buf, look)
+        });
+        let row = screen.span(area.x, area.y, area.width);
+        assert!(row.starts_with("─ x") && row.ends_with("x… ─"), "{row}");
+    });
+}
+
+/// Picture 3's rows, with one whose value does not fit.
+fn wireless() -> List {
+    let antenna = format!("Built in - 16 dBi {}", "y".repeat(100));
+    List::new(vec![
+        Row::new(["Radio (WLAN0)", "activado"]),
+        Row::new(["Modo", "Punto de acceso PtMP"]),
+        Row::new(["SSID", "South-Tower"])
+            .mark("*")
+            .help("El nombre de la red."),
+        Row::new(["Lista de frecuencias", "desactivada"]),
+        Row::new(["Antena", antenna.as_str()]),
+    ])
+}
+
+/// E03-REQ-78.3, E03-REQ-78.7, E03-REQ-78.8, E03-REQ-78.21: a row on one line, its mark, its
+/// label and its value; the values in one column; a long value cut with `…` in the list's last
+/// column; the focused row in `{components.row-focused}`, with the cursor on its text.
+#[test]
+fn a_list_has_its_values_in_one_column() {
+    every(|case| {
+        let area = content(case.size);
+        let list = wireless();
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        let text = area.x + 3;
+        // ("Lista de frecuencias" takes 20 columns, and 2 after it: `{spacing.label}`)
+        let values = text + columns(LABEL);
+        for (row, y) in list.rows().iter().zip(area.y..) {
+            let (label, value) = (&row.cells[0], &row.cells[1]);
+            assert_eq!(screen.span(text, y, columns(width(label))), *label);
+            assert_eq!(
+                screen.span(values, y, 8),
+                value.chars().take(8).collect::<String>()
+            );
+        }
+        let last = area.right() - 1;
+        assert_eq!(screen.cell(last, area.y + 4).symbol(), "…");
+        assert_eq!(screen.span(area.x, area.y + 2, 3), " * ");
+        assert!(screen.is((area.x, area.y), Token::OnAccent, Token::Accent));
+        assert!(screen.is((last, area.y), Token::OnAccent, Token::Accent));
+        assert!(screen.is((area.x, area.y + 1), Token::Ink, Token::Surface));
+        assert_eq!(screen.cursor, Some(Position::new(text, area.y)));
+        assert_eq!(screen.rows()[usize::from(area.y + 5)], "");
+    });
+}
+
+/// E03-REQ-78.7, E03-REQ-78.8: the labels take what the longest needs, from 22 columns to half of
+/// the row, and a longer label is cut with `…`.
+#[test]
+fn the_labels_take_from_22_columns_to_half_the_row() {
+    every(|case| {
+        let area = content(case.size);
+        let text = usize::from(area.width - 3);
+        let longer = "l".repeat(60);
+        let labels = [
+            ("IP", LABEL),
+            ("Duración de la trama larga", 28.min(text / 2)),
+            (longer.as_str(), text / 2),
+        ];
+        for (label, column) in labels {
+            let list = List::new(vec![
+                Row::new([label, "valor"]),
+                Row::new(["Red", "Puente"]),
+            ]);
+            assert_eq!(list.widths(text)[0], column, "{label}");
+            let screen = drawn(case.size, case.look, |_, buf, look| {
+                list.draw(area, buf, look)
+            });
+            let x = area.x + 3 + columns(column);
+            assert_eq!(screen.span(x, area.y, 5), "valor");
+            assert_eq!(screen.span(x, area.y + 1, 6), "Puente");
+            if width(label) > column - 2 {
+                assert_eq!(screen.span(x - 3, area.y, 3), "…  ");
+            }
+        }
+    });
+}
+
+/// E03-REQ-78.11: a list with columns has a heading row in `{colors.muted}`, each column as wide as
+/// it needs, and the last one the rest.
+#[test]
+fn a_list_with_columns_has_a_muted_heading_row() {
+    every(|case| {
+        let area = content(case.size);
+        let rows = vec![
+            Row::new([
+                "AP-North-Tower",
+                "192.168.1.20",
+                "LiteBeam 5AC · AP · airOS 8.7.19",
+            ]),
+            Row::new(["ubnt", "192.168.1.35", "NanoStation M5"]),
+        ];
+        let list = List::new(rows).with_columns(["Equipo", "Dirección", "Modelo"]);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        let x = area.x + 3;
+        assert_eq!(screen.span(x, area.y, 6), "Equipo");
+        assert_eq!(screen.span(x + 16, area.y, 9), "Dirección");
+        assert_eq!(screen.span(x + 30, area.y, 6), "Modelo");
+        assert!(screen.is((x, area.y), Token::Muted, Token::Surface));
+        assert_eq!(screen.span(x, area.y + 1, 14), "AP-North-Tower");
+        assert_eq!(screen.span(x + 16, area.y + 2, 12), "192.168.1.35");
+        assert_eq!(screen.span(x + 30, area.y + 2, 14), "NanoStation M5");
+        assert!(screen.is((x, area.y + 1), Token::OnAccent, Token::Accent));
+        assert_eq!(screen.cursor, Some(Position::new(x, area.y + 1)));
+    });
+}
+
+/// E03-REQ-78.12: a list taller than its place shows its scroll mark down its last column and what
+/// is left in its last row; its focused row stays in sight.
+#[test]
+fn a_long_list_shows_its_scroll_mark_and_what_is_left() {
+    every(|case| {
+        let area = content(case.size);
+        let rows = (1..=40).map(|i| Row::new([format!("Fila {i}"), i.to_string()]));
+        let mut list = List::new(rows.collect());
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        let shown = usize::from(area.height) - 1;
+        let left = more(40 - shown);
+        let bottom = area.bottom() - 1;
+        assert_eq!(screen.span(area.x + 3, bottom, columns(width(&left))), left);
+        assert!(screen.is((area.x + 3, bottom), Token::Muted, Token::Surface));
+        let mark = down(&screen, area.right() - 1, area.y..area.bottom());
+        assert_eq!(mark[0], "█");
+        assert_eq!(mark[mark.len() - 1], "░");
+        assert!(
+            mark.iter().all(|glyph| glyph == "█" || glyph == "░"),
+            "{mark:?}"
+        );
+        assert!(screen.is((area.right() - 1, area.y), Token::Muted, Token::Surface));
+        assert!(screen.is((area.right() - 1, bottom), Token::Line, Token::Surface));
+
+        assert_eq!(list.key(&key(KeyCode::End)), Answer::Going);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        assert_eq!(screen.cursor, Some(Position::new(area.x + 3, bottom - 1)));
+        assert_eq!(screen.span(area.x + 3, bottom - 1, 7), "Fila 40");
+        assert_eq!(screen.span(area.x + 3, bottom, 3), "   ");
+        assert_eq!(
+            down(&screen, area.right() - 1, bottom..area.bottom()),
+            ["█"]
+        );
+        assert_eq!(list.key(&key(KeyCode::PageUp)), Answer::Going);
+        assert_eq!(list.focus(), 39 - shown);
+    });
+}
+
+/// E03-REQ-78.1, E03-REQ-78.2, E03-REQ-78.22: ↑↓ moves, Enter gives the row, Esc and ← are
+/// cancelled and leave its row; the keys row has only what does something.
+#[test]
+fn a_list_gives_the_row_chosen_or_cancelled() {
+    every(|case| {
+        let mut list = wireless();
+        assert_eq!(list.key(&key(KeyCode::Up)), Answer::Going);
+        assert_eq!(list.focus(), 0);
+        assert_eq!(list.key(&key(KeyCode::Down)), Answer::Going);
+        assert_eq!(list.key(&key(KeyCode::Down)), Answer::Going);
+        assert_eq!(list.key(&key(KeyCode::Enter)), Answer::Given(2));
+        assert_eq!(list.key(&key(KeyCode::Up)), Answer::Going);
+        assert_eq!(list.key(&letter('x')), Answer::Ignored);
+        assert_eq!(list.key(&key(KeyCode::Esc)), Answer::Cancelled);
+        assert_eq!(list.key(&key(KeyCode::Left)), Answer::Cancelled);
+        assert_eq!(list.focus(), 1);
+        assert_eq!(list.key(&key(KeyCode::End)), Answer::Going);
+        assert_eq!(list.key(&key(KeyCode::Down)), Answer::Going);
+        assert_eq!(list.key(&key(KeyCode::Enter)), Answer::Given(4));
+        let hints = spoken(
+            case,
+            "↑↓ choose   Enter open   Esc back",
+            "↑↓ elegir   Intro abrir   Esc volver",
+        );
+        assert_eq!(said(&list.hints()), hints);
+        let one = List::new(vec![Row::new(["Red", "Puente"])]);
+        let hints = spoken(case, "Enter open   Esc back", "Intro abrir   Esc volver");
+        assert_eq!(said(&one.hints()), hints);
+        let mut none = List::new(Vec::new());
+        assert_eq!(said(&none.hints()), spoken(case, "Esc back", "Esc volver"));
+        assert_eq!(none.key(&key(KeyCode::Enter)), Answer::Ignored);
+    });
+}
+
+/// E03-REQ-78.9, E03-REQ-78.10: under a rule, the help line has the focused row's help, and the
+/// row whole first when it is cut, taking from the list the lines it needs, the focused row in
+/// sight.
+#[test]
+fn the_help_line_shows_the_focused_row_whole() {
+    every(|case| {
+        let area = content(case.size);
+        let mut list = wireless();
+        list.set_focus(2);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw_with_help(area, buf, look)
+        });
+        let rule = area.bottom() - 3;
+        assert_eq!(
+            screen.span(area.x, rule, area.width),
+            "─".repeat(usize::from(area.width))
+        );
+        assert_eq!(
+            screen.span(area.x + 1, rule + 1, 20),
+            "El nombre de la red."
+        );
+
+        list.set_focus(4);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw_with_help(area, buf, look)
+        });
+        let whole = format!("Antena: Built in - 16 dBi {}", "y".repeat(100));
+        let lines = wrap(&whole, usize::from(area.width - 2));
+        assert!(lines.len() >= 2, "{lines:?}");
+        let rule = area.bottom() - 1 - columns(lines.len());
+        assert_eq!(screen.span(area.x, rule, 3), "───");
+        for (line, y) in lines.iter().zip(rule + 1..) {
+            assert_eq!(screen.span(area.x + 1, y, columns(width(line))), *line);
+        }
+        assert_eq!(screen.cursor, Some(Position::new(area.x + 3, area.y + 4)));
+
+        let rows = (1..=40).map(|i| Row::new([format!("Fila {i}"), "x".repeat(i * 4)]));
+        let mut long = List::new(rows.collect());
+        assert_eq!(long.key(&key(KeyCode::End)), Answer::Going);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            long.draw_with_help(area, buf, look)
+        });
+        let at = screen.cursor.unwrap_or_default();
+        let lines = wrap(
+            &format!("Fila 40: {}", "x".repeat(160)),
+            usize::from(area.width - 2),
+        );
+        let rule = area.bottom() - 1 - columns(lines.len());
+        assert!(at.y < rule, "{at:?}, the rule at {rule}");
+        assert_eq!(screen.span(at.x, at.y, 7), "Fila 40");
+    });
+}
+
+/// E03-REQ-78.19: `█` for its share, in the color of its value, and `░` for the rest of its width
+/// in `{colors.line}`, rounded as the Python's `round`.
+#[test]
+fn a_meter_fills_its_share() {
+    assert_eq!(Meter::new(1, 4).filled(10), 2);
+    assert_eq!(Meter::new(7, 20).filled(10), 4);
+    assert_eq!(Meter::new(1, 3).filled(40), 13);
+    assert_eq!(Meter::new(0, 0).filled(10), 0);
+    assert_eq!(Meter::new(9, 3).filled(10), 10);
+    every(|case| {
+        let area = content(case.size);
+        let row = Rect { height: 1, ..area };
+        let meter = Meter::new(2, 3);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            meter.draw(row, buf, look)
+        });
+        let full = area.x + meter.filled(area.width);
+        for x in area.x..area.right() {
+            let (glyph, value) = if x < full {
+                ("█", Token::Ok)
+            } else {
+                ("░", Token::Line)
+            };
+            assert_eq!(screen.cell(x, area.y).symbol(), glyph, "{x}");
+            assert!(screen.is((x, area.y), value, Token::Surface), "{x}");
+        }
+    });
+}
+
+/// E03-REQ-78.22, picture 4: the keys row, in the bar's colors, each key with what it does; a hint
+/// with no key is its text alone; cut with `…` where it does not fit.
+#[test]
+fn the_keys_row_says_each_key_and_what_it_does() {
+    every(|case| {
+        let (w, h) = case.size;
+        let hints = [
+            Hint::new("", tr("type to change it", &[])),
+            Hint::new("↓", tr("buttons", &[])),
+            Hint::new(&enter(), tr("accept", &[])),
+            Hint::new(ESC, tr("leave it as it was", &[])),
+        ];
+        let line = spoken(
+            case,
+            "type to change it   ↓ buttons   Enter accept   Esc leave it as it was",
+            "escribe para cambiarlo   ↓ botones   Intro aceptar   Esc dejarlo como estaba",
+        );
+        assert_eq!(said(&hints), line);
+        let row = Rect::new(0, h - 1, w, 1);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            keys::draw(row, buf, &hints, look);
+            None
+        });
+        let shown = screen.span(0, h - 1, w);
+        if width(&line) <= usize::from(w - 2) {
+            assert_eq!(shown.trim_end(), format!(" {line}"));
+        } else {
+            assert_eq!(screen.cell(w - 2, h - 1).symbol(), "…");
+            assert_eq!(screen.cell(w - 1, h - 1).symbol(), " ");
+        }
+        assert!(screen.is((0, h - 1), Token::BarInk, Token::Bar));
+        assert!(screen.is((w - 1, h - 1), Token::BarInk, Token::Bar));
+    });
+}
+
+/// E03-REQ-78.20, picture 12: the views in a row, the one in sight focused; one,
+/// `← {view} ({n} of {count}) →`, where they do not fit; ←→ gives the view, Esc is cancelled.
+#[test]
+fn tabs_that_do_not_fit_become_one() {
+    every(|case| {
+        let (w, _) = case.size;
+        let names = [
+            "Forma de onda",
+            "Cascada",
+            "Ruido por minuto",
+            "Ruido por hora",
+        ];
+        let mut tabs = Tabs::new(names.map(String::from).to_vec());
+        let row = Rect::new(0, 1, w, 1);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            tabs.draw(row, buf, look)
+        });
+        if w >= 65 {
+            let row = screen.span(0, 1, 34);
+            assert_eq!(row, "  Forma de onda    Cascada    Ruid");
+            assert!(screen.is((2, 1), Token::OnAccent, Token::Accent));
+            assert!(screen.is((19, 1), Token::Ink, Token::Surface));
+        } else {
+            let one = spoken(
+                case,
+                "← Forma de onda (1 of 4) →",
+                "← Forma de onda (1 de 4) →",
+            );
+            let shown = screen.span(1, 1, columns(width(&one)) + 2);
+            assert_eq!(shown, format!(" {one} "));
+            assert!(screen.is((2, 1), Token::OnAccent, Token::Accent));
+        }
+        assert_eq!(screen.cursor, Some(Position::new(2, 1)));
+        assert_eq!(tabs.key(&key(KeyCode::Left)), Answer::Going);
+        assert_eq!(tabs.key(&key(KeyCode::Right)), Answer::Given(1));
+        assert_eq!(tabs.key(&key(KeyCode::Right)), Answer::Given(2));
+        assert_eq!(tabs.key(&key(KeyCode::Right)), Answer::Given(3));
+        assert_eq!(tabs.key(&key(KeyCode::Right)), Answer::Going);
+        assert_eq!(tabs.key(&key(KeyCode::Left)), Answer::Given(2));
+        assert_eq!(tabs.key(&key(KeyCode::Down)), Answer::Ignored);
+        assert_eq!(tabs.key(&key(KeyCode::Esc)), Answer::Cancelled);
+        assert_eq!(tabs.selected(), 2);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            tabs.draw(row, buf, look)
+        });
+        if w < 65 {
+            let one = spoken(
+                case,
+                "Ruido por minuto (3 of 4)",
+                "Ruido por minuto (3 de 4)",
+            );
+            assert!(screen.row(1).contains(&one), "{}", screen.row(1));
+        }
+        let hints = spoken(case, "←→ view   Esc back", "←→ vista   Esc volver");
+        assert_eq!(said(&tabs.hints()), hints);
+    });
+}
+
+/// E03-REQ-78.12, E03-REQ-78.13: a page shows its first lines, its scroll mark and what is left;
+/// Enter goes into it, to scroll; ← and Esc go back.
+#[test]
+fn a_page_taller_than_its_place_takes_the_focus_to_scroll() {
+    every(|case| {
+        let area = content(case.size);
+        let mut short = Page::new("Ayuda", "Una línea.");
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            short.draw(area, buf, look)
+        });
+        assert_eq!(screen.span(area.x, area.y, 9), "─ Ayuda ─");
+        assert_eq!(screen.span(area.x + 1, area.y + 1, 10), "Una línea.");
+        assert_eq!(screen.cell(area.right() - 1, area.y + 1).symbol(), " ");
+        assert_eq!(screen.cursor, None);
+        assert_eq!(said(&short.hints()), spoken(case, "Esc back", "Esc volver"));
+        assert_eq!(short.key(&key(KeyCode::Enter)), Answer::Ignored);
+        assert_eq!(short.key(&key(KeyCode::Esc)), Answer::Cancelled);
+
+        let text: Vec<String> = (1..=60).map(|i| format!("Línea {i}.")).collect();
+        let mut page = Page::new("Ayuda", text.join("\n"));
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            page.draw(area, buf, look)
+        });
+        let shown = usize::from(area.height) - 2;
+        let bottom = area.bottom() - 1;
+        assert_eq!(screen.span(area.x + 1, area.y + 1, 9), "Línea 1. ");
+        let left = more(60 - shown);
+        assert_eq!(screen.span(area.x + 1, bottom, columns(width(&left))), left);
+        let mark = down(&screen, area.right() - 1, area.y + 1..area.bottom());
+        assert!(
+            mark.iter().all(|glyph| glyph == "█" || glyph == "░"),
+            "{mark:?}"
+        );
+        assert_eq!(screen.cursor, None);
+        let hints = spoken(case, "Enter scroll   Esc back", "Intro bajar   Esc volver");
+        assert_eq!(said(&page.hints()), hints);
+
+        assert_eq!(page.key(&key(KeyCode::Enter)), Answer::Going);
+        assert!(page.scrolling());
+        assert_eq!(page.key(&key(KeyCode::Down)), Answer::Going);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            page.draw(area, buf, look)
+        });
+        assert_eq!(screen.span(area.x + 1, area.y + 1, 9), "Línea 2. ");
+        assert_eq!(screen.cursor, Some(Position::new(area.x + 1, area.y + 1)));
+        let hints = spoken(case, "↑↓ scroll   Esc back", "↑↓ bajar   Esc volver");
+        assert_eq!(said(&page.hints()), hints);
+        assert_eq!(page.key(&key(KeyCode::End)), Answer::Going);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            page.draw(area, buf, look)
+        });
+        assert_eq!(screen.span(area.x + 1, bottom - 1, 9), "Línea 60.");
+        assert_eq!(screen.span(area.x + 1, bottom, 3), "   ");
+        // (← and Esc go back out of it: Enter goes in again)
+        assert_eq!(page.key(&key(KeyCode::Left)), Answer::Cancelled);
+        assert!(!page.scrolling());
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            page.draw(area, buf, look)
+        });
+        assert_eq!(screen.cursor, None);
+        let hints = spoken(case, "Enter scroll   Esc back", "Intro bajar   Esc volver");
+        assert_eq!(said(&page.hints()), hints);
+        assert_eq!(page.key(&key(KeyCode::Enter)), Answer::Going);
+        assert!(page.scrolling());
+        assert_eq!(page.key(&key(KeyCode::Esc)), Answer::Cancelled);
+        assert!(!page.scrolling());
+        // (a page made with the focus, as the help, keeps it)
+        let mut help = Page::new("Ayuda", text.join("\n")).entered();
+        assert_eq!(help.key(&key(KeyCode::Esc)), Answer::Cancelled);
+        assert!(help.scrolling());
+    });
+}
+
+/// E03-REQ-78.12: the mark leaves the top row as soon as a line is above, and reaches the bottom
+/// only at the end.
+#[test]
+fn the_scroll_mark_leaves_the_top_once_a_line_is_above() {
+    let _turn = speaking("en");
+    let column = Rect::new(0, 0, 1, 10);
+    let marked = |offset: usize| {
+        let window = Window {
+            offset,
+            shown: 10,
+            total: 100,
+        };
+        let screen = drawn((1, 10), DARK, |_, buf, look| {
+            scroll::mark(column, buf, window, look);
+            None
+        });
+        let rows = screen.rows();
+        rows.iter().position(|row| row == "█")
+    };
+    assert_eq!(marked(0), Some(0));
+    assert_eq!(marked(1), Some(1));
+    assert_eq!(marked(9), Some(1));
+    assert_eq!(marked(10), Some(1));
+    assert_eq!(marked(50), Some(5));
+    assert_eq!(marked(89), Some(8));
+    assert_eq!(marked(90), Some(9));
+}

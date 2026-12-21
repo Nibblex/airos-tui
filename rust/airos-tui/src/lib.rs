@@ -9,6 +9,7 @@
 //! - `discover` searches; `cli` reads the command line (C14).
 //! - `interrupt`, what Ctrl+C does; `log`, the debug log of a run; `output`, the two outputs; and
 //!   `version`, what the program says that it is to a web.
+//! - `ui`, the interface's ground (E03), which nothing opens yet.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::too_many_lines)]
@@ -18,6 +19,7 @@ pub mod discover;
 pub mod interrupt;
 mod log;
 mod output;
+pub mod ui;
 mod version;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

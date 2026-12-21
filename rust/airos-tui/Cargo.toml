@@ -28,6 +28,9 @@ airos-tui-device-discovery = { path = "../units/device-discovery", default-featu
 airos-tui-device-limits = { path = "../units/device-limits", default-features = false }
 # The command line's arguments (AD-16, AD-44).
 lexopt = "0.3.2"
+# The screens (AD-15), on crossterm alone, which comes with it as `ratatui::crossterm`: never
+# another copy of it (E03's Stack).
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
 # The list as JSON, written as `json.dumps` with an indent of two spaces.
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 # Ctrl+C as a flag (AD-41).
@@ -38,6 +41,8 @@ signal-hook = { version = "0.3.18", default-features = false, features = ["itera
 airos-tui-testing = { path = "../crates/airos-tui-testing" }
 # tests/modules.rs reads the sources with it.
 regex = "1.13.2"
+# tests/terminal.rs gives a program of the tests a pseudo-terminal, and reads its settings.
+rustix = { version = "1.1.6", features = ["pty", "termios"] }
 
 [[bin]]
 name = "airos-tui"

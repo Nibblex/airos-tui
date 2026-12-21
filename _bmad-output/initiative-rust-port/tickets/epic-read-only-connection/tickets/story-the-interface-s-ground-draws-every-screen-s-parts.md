@@ -113,7 +113,7 @@ Differences (E03-REQ-150):
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
 | E03-REQ-68, E03-REQ-70, E03-REQ-71, E03-REQ-73, E03-REQ-74.1 | The sources of `airos-tui` and `airos-tui-io`; planted copies | No `ratatui::init`, `run` or `restore`; one `set_hook`, in `airos-tui-io::panic`; no `print!`, `println!`, `eprint!`, `eprintln!` or `dbg!` in `ui/`; a color named, or ratatui's own border or symbol set used, outside `ui/theme.rs` or `ui/glyphs.rs`: fails and is named | `cargo test` (source check, planted copies) |
-| E03-REQ-69, E03-REQ-69.1, E03-REQ-71 | In a tmux pane, a program of the tests enters the screen and: ends; catches a panic, then ends; panics uncaught | Raw and on the alternate screen after the caught panic; after each end, `stty -g` and the main screen as before entering; nothing on stderr; `last-error.txt` holds the uncaught panic | `cargo test` (tmux) |
+| E03-REQ-69, E03-REQ-69.1, E03-REQ-71 | In a pseudo-terminal of the test, a program of the tests enters the screen and: ends; catches a panic, then ends; panics uncaught | Raw and on the alternate screen after the caught panic; after each end, the terminal's settings as before entering, and `ESC[?1049l` after `ESC[?1049h`; nothing on stderr; `last-error.txt` holds the uncaught panic | `cargo test` (pseudo-terminal) |
 | E03-REQ-72 to E03-REQ-72.2 | Each widget drawn dark and light, in 256 and in 16 colors | Each cell takes the DESIGN.md token of its component, or its `-light` one; each cell with no component background takes `{colors.surface}` | `cargo test` (`TestBackend`) |
 | E03-REQ-74, E03-REQ-75.2, E03-REQ-79 | Every drawing of this story's tests, with the fallback on | Every symbol is in the console font's list, or is its fallback (`⚠` as `!`, `▓` as `#`, the sparkline's eighths as `_ ░ ▒ █`) | `cargo test` |
 | E03-REQ-75 to E03-REQ-75.3 | `TERM=linux`; `TERM=xterm` with no `TMUX`; `TMUX` set and tmux answering `linux`, `xterm-256color`, nothing for 3 s, or missing | On; off, tmux never asked; on; off; off; off | `cargo test` (given environment) |
@@ -131,7 +131,7 @@ Differences (E03-REQ-150):
 | OKR-2, OKR-3 | `rust/airos-tui/Cargo.toml`; `cargo tree -i crossterm --locked` | ratatui 0.30.2 with no default features and with `crossterm`; one crossterm, 0.29.0, reached only through ratatui | CLI |
 | Must not change | With `AIROS_TUI_BIN` on the debug build: `tests/test_neighbors_netns.py`, `tests/test_networks_netns.py`; `tests/compare_programs.py`, `tests/compare_journals.py`, `tests/compare_random.py`; the battery `tests/run.py --e2e`; the release's build on both targets | Exit 0; CI's `rust` job and the release's "Build and prove" pass | CLI, CI |
 
-Verify: `cargo test -p airos-tui` draws each widget, the bar, the panel and the frame from 98×30 down to 59×17, in both languages and both sets of colors; a program in tmux leaves `stty` and the main screen as they were after a panic; `settings.json` keeps the light colors and a name it does not know.
+Verify: `cargo test -p airos-tui` draws each widget, the bar, the panel and the frame from 98×30 down to 59×17, in both languages and both sets of colors; a program in a pseudo-terminal leaves its settings and the main screen as they were after a panic; `settings.json` keeps the light colors and a name it does not know.
 
 ## References
 
@@ -156,5 +156,7 @@ Verify: `cargo test -p airos-tui` draws each widget, the bar, the panel and the 
 - Decision: 2026-12-21 (the maintainer) — High risk. The check beyond the criteria: at 98×30 the frame's zones fall in the columns of the system's picture 2 (the bar in row 1, the panel's 18 columns with its divider and one empty column, 77 of content, the keys in the last row).
 - Decision: 2026-12-21 (the maintainer) — The console font's characters are kept in the repository as a list read from `console-setup`'s Terminus 28×14, naming its file, so the test needs no font where it runs.
 - Decision: 2026-12-21 (the maintainer) — A test that needs `TERM`, `TMUX` or `COLORTERM` gives them to a child process, or to a function as values; no test changes its own process's environment (INV-7).
+- Decision: 2026-12-21 (the maintainer) — The terminal is tested in a pseudo-terminal of the test (`rustix`'s `pty` and `termios`), not in tmux: CI's `rust` job, where `cargo test` runs, has no tmux.
+- Decision: 2026-12-21 (the maintainer) — When the keys row does not fit, `c` leaves first, then `Tab`; `?` never leaves; then the focus's keys are cut with `…`, `?` whole at the end, as picture 13.
 - `rust/Cargo.lock` already holds two `windows-sys` (0.52.0 and 0.61.2), which this story does not touch.
 - The 16 colors on a real text console are the epic's open question, which the maintainer answers with E03's first binary, not this story.
