@@ -79,3 +79,4 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-ground-of-e03-s-code-plan.md`
   summary: `rust/RULES.md`'s "What gate does not see" should say that a module that an epic's contract lists has its `__all__` before its unit exists, and that no other module of the program has one, as `tests/test_layers.py`'s `unlisted()` now checks.
   evidence: Story 3.1 gives the eleven modules of E03 their `__all__` with no unit yet, and adds the reverse check; the rule still reads "Each module of the program that has a unit has an `__all__`", true but incomplete. Deferred because the fix edits a rules file that every porting prompt reads.
+  resolved: 2026-12-20, the maintainer's yes — in `rust/RULES.md` and the spine's conventions, the rule "What gate does not see" says that each module that an epic's contract lists has its `__all__` before its unit, and that no other has one.
