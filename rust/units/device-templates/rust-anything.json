@@ -1,0 +1,59 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/templates.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-templates",
+  "exports": [
+    {
+      "name": "mode_sections",
+      "file": "airos_tui/device/templates.py",
+      "line": 387,
+      "params": [
+        {
+          "name": "web",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mode_template",
+      "file": "airos_tui/device/templates.py",
+      "line": 392,
+      "params": [
+        {
+          "name": "web",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-templates/domain.py"
+  }
+}

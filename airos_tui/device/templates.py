@@ -3,7 +3,7 @@ changes (the sections it drops and the defaults of each mode)."""
 from __future__ import annotations
 
 # Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
-__all__ = ["NETMODE_SECTIONS", "NETMODE_TEMPLATES"]
+__all__ = ["NETMODE_SECTIONS", "NETMODE_TEMPLATES", "mode_sections", "mode_template"]
 
 
 #
@@ -379,3 +379,16 @@ iptables.sys.masq.1.devname=eth0
 """,
     },
 }
+
+
+# What the other modules read them through, and the Rust port gives them with: rust-anything
+# bridges functions, not data.
+
+def mode_sections(web: str) -> tuple[str, ...]:
+    """The sections that a web ("v6" or "v8") deletes when the mode changes."""
+    return NETMODE_SECTIONS[web]
+
+
+def mode_template(web: str, mode: str) -> str:
+    """The template of one of a web's modes, as its firmware has it."""
+    return NETMODE_TEMPLATES[web][mode]

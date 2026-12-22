@@ -12,7 +12,7 @@ from ..core.i18n import tr
 from ..core.config import Config, _find, _indices, _int, _merge, js_int_like, _v8_on
 from .network import (default_route, dhcp_fallback, dns_servers, HW_DEVNAME, ip_mode, lan_ifaces,
                       main_iface, net_mode, plan_dhcp, plan_pppoe, plan_static, pppoe_settings)
-from .templates import NETMODE_SECTIONS
+from .templates import mode_sections
 from .netmode import (bridge_firewall, _BRIDGE_EBTABLES, DEFAULT_MTU, _in_sections, is_ap,
                       mgmt_blocked, nat_devname, nat_on, netmode_template, plan_block_mgmt,
                       plan_nat, _renumber, two_ports)
@@ -350,7 +350,7 @@ def plan_simple(cfg: Config, board: dict) -> dict:
     mode = net_mode(cfg)
     new = cfg.copy()
     for k in cfg.keys():
-        if _in_sections(k, NETMODE_SECTIONS["v8"]):
+        if _in_sections(k, mode_sections("v8")):
             new.delete(k)
     ports2 = two_ports(board) or "eth1" in hw_interfaces(cfg)
     tpl = netmode_template("v8", mode, is_ap(cfg), ports2)

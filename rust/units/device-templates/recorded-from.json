@@ -1,0 +1,56 @@
+{
+  "unit": "airos_tui/device/templates.py",
+  "files": 1,
+  "fingerprint": "2759255b21046ce1",
+  "file_sha256": {
+    "airos_tui/device/templates.py": "8d693223046d8dfd7d7ed36f709b42fb90c8b8305748dc1e4d94dee35e68d9f1"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 400,
+  "cases_hash": "cb68d28a2f70918e",
+  "coverage": {
+    "lines": 20,
+    "reached": 20,
+    "files": [
+      {
+        "file": "airos_tui/device/templates.py",
+        "lines": 20,
+        "reached": 20,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 400,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/device-templates",
+      "--messages"
+    ],
+    "cwd": "../../.."
+  }
+}

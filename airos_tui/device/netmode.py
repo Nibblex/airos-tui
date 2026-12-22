@@ -8,7 +8,7 @@ from ..core.i18n import N_, tr
 from ..core.config import Config, _find, _has, _indices, _int, _merge, _next_index, _on, gen3
 from .network import (bridge_of, default_route, dhcp_fallback, HW_DEVNAME, ip_mode, main_iface,
                       net_ifaces, net_mode, _network, plan_dhcp)
-from .templates import NETMODE_SECTIONS, NETMODE_TEMPLATES
+from .templates import mode_sections, mode_template
 
 # Its public names, and the _names that the Rust port needs: rust-anything bridges only these.
 __all__ = [
@@ -70,7 +70,7 @@ def _drop_iface(cfg: Config, dev: str) -> None:
 
 def netmode_template(flavor: str | None, target: str, ap: bool, eth1: bool) -> Config:
     """The default configuration the web loads when the mode is chosen."""
-    tpl = NETMODE_TEMPLATES["v6" if flavor == "v6" else "v8"]
+    web = "v6" if flavor == "v6" else "v8"
     if target == "router":
         if flavor == "v6":     # getNetworkConfig() in ubnt.net.js
             lan, wan = (("ath0", "br0" if eth1 else "eth0") if ap
@@ -78,10 +78,10 @@ def netmode_template(flavor: str | None, target: str, ap: bool, eth1: bool) -> C
         else:                  # i.a.get() in the airOS 8 web
             lan, wan = (("br0", "br1" if eth1 else "eth0") if ap
                         else ("br1" if eth1 else "eth0", "br0"))
-        text = tpl["router_with_bridge" if eth1 else "router_no_bridge"]
+        text = mode_template(web, "router_with_bridge" if eth1 else "router_no_bridge")
         text = text.replace("LAN", lan).replace("WAN", wan)
     else:
-        text = tpl[target]
+        text = mode_template(web, target)
     cfg = Config(text)
     cfg.set("netmode", target)
     if not eth1:               # single-port boards: the web removes eth1
@@ -215,7 +215,7 @@ def switch_netmode(cfg: Config, flavor: str | None, target: str, board: dict) ->
     flavor = "v6" if flavor == "v6" else "v8"
     new = cfg.copy()
     for k in cfg.keys():
-        if _in_sections(k, NETMODE_SECTIONS[flavor]):
+        if _in_sections(k, mode_sections(flavor)):
             new.delete(k)
     tpl = netmode_template(flavor, target, is_ap(cfg), two_ports(board))
     _merge(new, {k: tpl.get(k) for k in tpl.keys()})
@@ -239,7 +239,7 @@ def switch_netmode(cfg: Config, flavor: str | None, target: str, board: dict) ->
 
 def restore_network(cfg: Config, original: Config, flavor: str | None) -> Config:
     """Go back to the mode the device has: its network as it is (the web keeps a copy)."""
-    secs = NETMODE_SECTIONS["v6" if flavor == "v6" else "v8"]
+    secs = mode_sections("v6" if flavor == "v6" else "v8")
     new = cfg.copy()
     for k in cfg.keys():
         if _in_sections(k, secs):
@@ -264,7 +264,7 @@ def network_losses(cfg: Config, flavor: str = "v8") -> list[str]:
               ("dhcpd", N_("DHCP server")), ("dhcprelay", N_("DHCP relay")),
               ("dhcp6d", N_("DHCPv6 server")), ("route6", N_("IPv6 routes")),
               ("igmpproxy", N_("multicast (IGMP)")), ("upnpd", "UPnP")]
-    sections = NETMODE_SECTIONS["v6" if flavor == "v6" else "v8"]
+    sections = mode_sections("v6" if flavor == "v6" else "v8")
     out: list[str] = []
     for prefix, label in checks:
         if not _in_sections(prefix, sections):
