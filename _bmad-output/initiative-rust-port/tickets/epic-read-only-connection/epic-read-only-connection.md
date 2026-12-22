@@ -74,7 +74,7 @@ The eleven units (AD-36, AD-37, AD-57; C15):
 - **E03-REQ-16 — Over the budget:** IF a unit's port exceeds its `size` budget, THEN the builder shall stop and ask the maintainer.
 - **E03-REQ-17 — Configurations recorded:** Each recording of a unit that takes `Config` shall hold its configurations from a `domain`, never from `--from-tests`.
 - **E03-REQ-19 — What the bridge drops:** The plan of each unit's story shall list every name that `bridge` left out.
-- **E03-REQ-20 — Configurations given back:** Each function that `bridge` left out and that gives a `Config` shall have a test that compares it with the Python.
+- **E03-REQ-20 — Configurations given back:** Each function kept out of the recording because it gives, copies or changes a `Config` shall have a test that compares it with the Python.
 - **E03-REQ-21 — Firmware's I/O:** `device-firmware`'s eight functions of C15's `stays_in_python` shall stay in Python.
 - **E03-REQ-22 — The live screens' classes:** `ChartData`, `LinkGraphs`, `AirviewData` and `AirviewSession` shall be ported with no I/O, with the functions that take them.
 - **E03-REQ-23 — Classes compared:** Each of those four classes shall have a test that compares its state and drawn text with the Python's after each step.
@@ -263,7 +263,7 @@ The next release (E02's retrospective action 5, its F30 to F33):
 | **1** | The ground of E03's code | E03-REQ-01 to E03-REQ-14 | INV-3, INV-7 | — |
 | **2** | The interface's ground draws every screen's parts | E03-REQ-68 to E03-REQ-83, E03-REQ-150 | INV-3, INV-4, INV-5, INV-6, INV-7, INV-9 | OKR-2, OKR-3 |
 | **3** | device-templates, device-firmware and device-system pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-21, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-4, INV-7 | — |
-| **4** | device-wireless and device-netmode pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-7 | — |
+| **4** | device-wireless and device-netmode pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-4, INV-7 | — |
 | **5** | device-graphs, device-airview and device-tools pass gate with the live screens' data | E03-REQ-07 to E03-REQ-09, E03-REQ-15, E03-REQ-16, E03-REQ-19, E03-REQ-22 to E03-REQ-27 | INV-2, INV-3, INV-7 | OKR-3 |
 | **6** | device-services, device-status and device-stations pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-7 | — |
 | **7** | The client logs in, reads and runs the web's tools as the Python does | E03-REQ-28 to E03-REQ-39, E03-REQ-150 | INV-1, INV-3, INV-4, INV-5, INV-7 | — |
@@ -332,4 +332,5 @@ The next release (E02's retrospective action 5, its F30 to F33):
 - Dropped: E03-REQ-18, "The recording of `device-system` shall use `--pin-clock`" — 2026-12-22 (the maintainer): `plan_date` does not read the clock. It writes the date that it is given, and answers the same with the clock blocked. None of the other ten units needs it either: `noise_lines`, the only function that reads local time, takes a class and has a live test (AD-57). The id is not used again.
 - Decision: 2026-12-22 (the maintainer) — E03-REQ-21 and C15 name eight functions of `firmware.py`, not six: `fetch_text`, `fetch_license` and `firmware_size` also ask Ubiquiti, and `_http`, a private one, is no export that `bridge --keep` can take.
 - Decision: 2026-12-22 (the maintainer) — `templates.py` gives its data through two functions, as `bridge` refuses a module with none, and `netmode.py` and `advnet.py` use them. So `device-templates` stays a unit with its gate (E03-REQ-15), and no answer of the Python changes.
+- Decision: 2026-12-22 (the maintainer) — E03-REQ-20 is for what the recording cannot hold, not for what `bridge` leaves out: `bridge` does not know an imported `Config`, and leaves out none of them by itself. In story 4 they are seven functions, not four: `plan_wireless`, `plan_mgmt_vlan` and `_renumber` copy or change a `Config` too (AD-36).
 - Open question: are the big figures readable from two meters at the tower, and the 16 colors on a real text console? The maintainer answers with E03's first binary, before its 0.x (the [ux-epic](ux-epic-read-only-connection/ux-epic-read-only-connection.md#open-questions)); the answer may change the figures' size, which story 14 draws.

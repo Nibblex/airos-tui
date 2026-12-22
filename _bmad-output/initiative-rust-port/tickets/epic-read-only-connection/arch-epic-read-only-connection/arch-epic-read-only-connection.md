@@ -60,8 +60,8 @@ F1 to F35 are findings of [E02's retrospective](../../epic-binary-and-discovery/
 | 1 | `device-graphs` | 150 | 500 | | The classes `ChartData` and `LinkGraphs`, and `chart_lines`, which takes one: live test (AD-57) |
 | 1 | `device-firmware` | 283 | 899 | yes | `update_answer`, `check_update_here`, `fetch_text`, `fetch_license`, `firmware_file`, `file_md5`, `firmware_size`, `download_firmware`: they stay in Python, with the private ones that they use; E08's `airos-tui-io` |
 | 1 | `device-system` | 461 | 1,433 | yes | Only its constants. It reads no clock: `plan_date` writes the date that it is given |
-| 1 | `device-wireless` | 1,032 | 3,146 | yes | `wireless_save`, which gives a `Config`: live test |
-| 2 | `device-netmode` | 372 | 1,166 | yes | `netmode_template`, `switch_netmode`, `restore_network`, which give a `Config`: live test |
+| 1 | `device-wireless` | 1,032 | 3,146 | yes | `wireless_save` and `plan_wireless`, which give or copy a `Config`: `--keep`, and a live test |
+| 2 | `device-netmode` | 372 | 1,166 | yes | `netmode_template`, `switch_netmode`, `restore_network`, `_renumber` and `plan_mgmt_vlan`, which give, copy or change a `Config`: `--keep`, and a live test |
 | 2 | `device-airview` | 439 | 1,367 | | The classes `AirviewData` and `AirviewSession`, and `freq_axis`, `waveform_lines`, `waterfall_lines`, `noise_lines` and `airview_text`, which take one: live test (AD-57) |
 | 2 | `device-tools` | 352 | 1,106 | | — |
 | 3 | `device-services` | 364 | 1,142 | yes | `network_back`, which gives a `Config`: live test |
