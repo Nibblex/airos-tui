@@ -235,4 +235,4 @@ unit_seam:                          # C15, amended / AD-37: this epic's modules
     device/airview.py: []
     device/tools.py: []
   stays_in_python:                  # bridge --keep "<name>: I/O"
-    device-firmware: [update_answer, _http, check_update_here, firmware_file, file_md5, download_firmware]
+    device-firmware: [update_answer, check_update_here, fetch_text, fetch_license, firmware_file, file_md5, firmware_size, download_firmware]
