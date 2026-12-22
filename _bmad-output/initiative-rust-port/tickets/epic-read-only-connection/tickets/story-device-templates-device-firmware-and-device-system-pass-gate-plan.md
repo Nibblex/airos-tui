@@ -3,7 +3,7 @@ title: 'device-templates, device-firmware and device-system pass gate'
 type: feature
 ticket: '3'
 created: '2026-12-22'
-status: built
+status: done
 baseline_revision: 'b80c1248a22d074a615d22757fadb8d173dfba3d'
 route: full
 route_source: auto
@@ -109,7 +109,7 @@ Tried on 2026-12-22 in a clone of `b80c124`, `/var/tmp/airos-tui-e03s3/trial/` (
 | `device-system` | 8,800 (8,809 in the last recording) | 84 (98) | 919 of 1,433 | 349 of 357 |
 
 - **Layout.** `src/port.rs` has only the exports. `templates` and `firmware` have one module each; `system` has `device`, `time`, `date`, `maintenance`, `passwords`, `accounts`, `location` and `text`. Dependencies: `core-i18n`; and `core-config` for the last two; `md-5` 0.11.0 for `firmware`; `core-validation` for `system`.
-- **Deviation: a message is out of `device-system`'s recording.** Gate's `literals` joins the pieces of a `concat!`, and counts the text if the original has it in no single line. It passes with two (`device-network` has two) and fails with three. `system.py` writes three such messages without a placeholder: the three characters in a row, the known words ('ubnt', 'password') and airOS 6's "Weak". The trial could not show it: its ports were stubs. As with `device-limits`' ports, the value left the domain: `password_problem` is recorded without those words, so `system.py:309` joins the lines that never run. `tests/system.rs` compares that message with the Python's, more than 100 times. **To have it recorded instead:** `system.py:303`'s message on one line (97 columns), which changes the original.
+- **Deviation: a message is out of `device-system`'s recording.** Gate's `literals` joins the pieces of a `concat!`, and counts the text if the original has it in no single line. It passes with two (`device-network` has two) and fails with three. `system.py` writes three such messages without a placeholder: the three characters in a row, the known words ('ubnt', 'password') and airOS 6's "Weak". The trial could not show it: its ports were stubs. As with `device-limits`' ports, the value left the domain: `password_problem` is recorded without those words, so `system.py:309` joins the lines that never run. `tests/system.rs` compares that message with the Python's, more than 100 times. **To have it recorded instead:** `system.py:303`'s message on one line (97 columns), which changes the original. **Decided by the maintainer (2026-12-22):** it stays out of the recording, and `system.py` as it is.
 - **By a script that repeats `literals`' rules** (from rust-anything's source; it gives `device-network` its known two): `templates` 0, `firmware` 1 ("Invalid or corrupted firmware file…"), `system` 2. (Gate said so later.)
 - **Added to the trial's domain:** a height `\x1c12`, which `strip()` cleans and `float()` refuses (8 of the 84 that threw).
 - **The Code Map's CI note was wrong**, and is corrected: `tests.yml`'s `rust` job installs Python 3.15.3, not 3.12. The live test left years before 1000 out of `plan_date` on every Python; the review changed that.
@@ -125,6 +125,8 @@ Tried on 2026-12-22 in a clone of `b80c124`, `/var/tmp/airos-tui-e03s3/trial/` (
 **Orchestrator, in the tree (2026-12-22):** the three gates passed, 19 of 19 checks each (453, 252 and 919 lines; `literals` notes 0, 1 and 2). Then both clippys, fmt, `test_netmode`, `test_advnet`, `test_layers`, both `grep`s and `map --check`; `cargo test --workspace --locked`, 294 tests; `tests/run.py --e2e`, 2,798 OK, 0 FAIL; with `AIROS_SIM=rust`, 2,796 OK, 0 FAIL, 6 skipped. The Data folder stayed the same.
 
 **After the review's patches (2026-12-22):** the domain gives the matrix's three dates always (8,809 cases, 98 threw), and the live tests compare the years before 1000 and the values that are no texts. `device-templates` (its domain's docstring) and `device-system` were gated again: 19 of 19 each. The patches touch only the units' domains, a recording and a test, so the workspace's tests and the two batteries above, which read none of them, were not run again.
+
+Pushed to `rust-port` on 2026-12-22, with the maintainer's yes: `8963898`. CI's run 51180356513 is green in its five jobs, and the release's run 51180356525 builds and proves both targets, with no draft, as there was no tag.
 
 ## Plan Change Log
 
