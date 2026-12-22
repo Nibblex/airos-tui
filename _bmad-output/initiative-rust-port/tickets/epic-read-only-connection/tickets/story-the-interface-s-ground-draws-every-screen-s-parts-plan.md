@@ -3,7 +3,7 @@ title: "The interface's ground draws every screen's parts"
 type: feature
 ticket: '2'
 created: '2026-12-21'
-status: built
+status: done
 baseline_revision: 'ecdea963af202d84cd115f98040ba8da6d011e51'
 route: full
 route_source: auto
@@ -153,6 +153,8 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ti
 **Verification run** (in `rust/`, debug, `--offline`): `cargo fmt --all --check` clean; `cargo clippy --workspace --all-targets --locked -- -D warnings` clean; `cargo test -p airos-tui --locked` all pass (look 10, widgets 12, boxes 14, frame 14, terminal 4 + 4 children, modules 13, catalog 8, cli 15); `cargo test -p airos-tui-io --test settings --locked` 5 pass; `cargo tree -p airos-tui -i crossterm --locked`: one crossterm, 0.29.0, through ratatui-crossterm 0.1.2 and ratatui 0.30.2; `python3 tests/test_i18n.py` no failures. A mutation (the guard without `disable_raw_mode`) made the three pseudo-terminal tests fail. The orchestrator's commands (workspace tests, the netns and compare scripts, the e2e battery) were not run here.
 
 **The orchestrator's run, after the review's fixes** (debug, `--offline`, on battery with the maintainer's yes): fmt and clippy clean; `cargo test --workspace --locked` 294 passed, 0 failed (12 ignored: the children); one crossterm, 0.29.0; `test_i18n.py` no failures; with `AIROS_TUI_BIN` on the debug build, `test_neighbors_netns.py` and `test_networks_netns.py` no failures, `compare_programs.py` 66 cases and `compare_journals.py` 12, 0 differ; `compare_random.py` 270 seeds, 0 differ, and with `--rust` the binary of before against this one, 270 seeds, 0 differ; `tests/run.py --e2e` 2795 OK, 0 FAIL, 0 skipped (463 s).
+
+Pushed to `rust-port` on 2026-12-21, with the maintainer's yes: `b833ae2`. CI's run 50746528962 is green in its five jobs, with Python 3.10 among them, and the release's run 50746528889 builds and proves both targets, with no draft.
 
 ## Plan Change Log
 
