@@ -1,0 +1,60 @@
+{
+  "unit": "airos_tui/device/airview.py",
+  "files": 6,
+  "fingerprint": "c6748e36dc3a0e41",
+  "file_sha256": {
+    "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
+    "airos_tui/core/errors.py": "c2b3a83fb54aa3af21f027db92a20309add934cad9a9713b0d65e9652077ce90",
+    "airos_tui/core/i18n.py": "7c6a3288b1100cff02ac63a9097aad1e2c0c75aa224448d5486bc23d6798a4fd",
+    "airos_tui/core/validation.py": "ec8a74c68d36bca897504d522cc4fd68a4efd92f77aa9624a903652e858c5b76",
+    "airos_tui/device/airview.py": "c59653ec419e7c88bce70eefdf93c7905589f0d559117a08777c44de56f21e6d",
+    "airos_tui/device/system.py": "8589f17fe3ed3e1d54f195e9a89c26d3d4d9f23166cc23c5bf7b9c3b21d3a503"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2011,
+  "cases_hash": "2c264531ed428112",
+  "coverage": {
+    "lines": 382,
+    "reached": 128,
+    "files": [
+      {
+        "file": "airos_tui/device/airview.py",
+        "lines": 382,
+        "reached": 128,
+        "missed": "61-65, 70-74, 81-95, 116-123, 128-132, 135, 138-140, 146-148, 150-169, 173-177, 182-185, 189-196, 201-207, 212-224, 255-256, 261-265, 269-271, 276-282, 286, 293-307, 314-318, 320-338, 340-344, 350-356, 362-367, 374-389, 457-463, 466-477, 479-492, 494, 504-520, 522-523, 525-532"
+      }
+    ]
+  },
+  "generated": 2011,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/device-airview"
+    ],
+    "cwd": "../../.."
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/airview.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-airview",
+  "exports": [
+    {
+      "name": "airview_usable",
+      "file": "airos_tui/device/airview.py",
+      "line": 98,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "d3_ticks",
+      "file": "airos_tui/device/airview.py",
+      "line": 229,
+      "params": [
+        {
+          "name": "lo",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "hi",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "count",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "10"
+        }
+      ],
+      "returns": "number[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "power_legend",
+      "file": "airos_tui/device/airview.py",
+      "line": 396,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "airview_state",
+      "file": "airos_tui/device/airview.py",
+      "line": 403,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "airview_enabled",
+      "file": "airos_tui/device/airview.py",
+      "line": 412,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "airview_running",
+      "file": "airos_tui/device/airview.py",
+      "line": 417,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "seconds_to_hms",
+      "file": "airos_tui/device/airview.py",
+      "line": 422,
+      "params": [
+        {
+          "name": "seconds",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "management_radio_text",
+      "file": "airos_tui/device/airview.py",
+      "line": 436,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "airview_off_text",
+      "file": "airos_tui/device/airview.py",
+      "line": 441,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "AirviewData",
+      "file": "airos_tui/device/airview.py",
+      "line": 112,
+      "reason": "class: `@staticmethod` method `timestamp`, public attribute `anze_interval` set by `__init__`, public attribute `data` set by `__init__`, public attribute `data` set by `add_data`, public attribute `instant` set by `__init__`, public attribute `instant` set by `calculate`, public attribute `latest` set by `__init__`, public attribute `latest` set by `calculate`, public attribute `levels` set by `__init__`, public attribute `levels` set by `calculate`, public attribute `waterfall` set by `__init__`, public attribute `waterfall` set by `calculate`"
+    },
+    {
+      "name": "AirviewSession",
+      "file": "airos_tui/device/airview.py",
+      "line": 451,
+      "reason": "class: public attribute `blocked` set by `__init__`, public attribute `blocked` set by `step`, public attribute `error` set by `__init__`, public attribute `error` set by `step`, public attribute `interval` set by `__init__`, public attribute `interval` set by `step`, public attribute `model` set by `__init__`, public attribute `status` set by `__init__`, public attribute `status` set by `step`"
+    },
+    {
+      "name": "freq_axis",
+      "file": "airos_tui/device/airview.py",
+      "line": 289,
+      "reason": "takes an AirviewData: live test"
+    },
+    {
+      "name": "waveform_lines",
+      "file": "airos_tui/device/airview.py",
+      "line": 310,
+      "reason": "takes an AirviewData: live test"
+    },
+    {
+      "name": "waterfall_lines",
+      "file": "airos_tui/device/airview.py",
+      "line": 347,
+      "reason": "takes an AirviewData: live test"
+    },
+    {
+      "name": "noise_lines",
+      "file": "airos_tui/device/airview.py",
+      "line": 370,
+      "reason": "takes an AirviewData: live test"
+    },
+    {
+      "name": "airview_text",
+      "file": "airos_tui/device/airview.py",
+      "line": 500,
+      "reason": "takes an AirviewSession: live test"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-airview/domain.py"
+  }
+}

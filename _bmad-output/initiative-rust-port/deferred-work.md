@@ -102,3 +102,13 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-wireless-and-device-netmode-pass-gate-plan.md`
   summary: The units gated before story 3.4 that give the user a text (`core-config`, `core-validation`, `device-client`, `device-discovery`, `device-firmware`, `device-limits`, `device-network`, `device-system`) compare it with the Python in English only, where a `tr()` that is lost changes nothing.
   evidence: of the units' tests, only `core-i18n`'s call `set_language`; `rust/airos-tui/tests/catalog.rs` sees that each literal of `tr(` and `n_(` has its Spanish, not a call that is missing.
+
+## Deferred from: code review of story-device-graphs-device-airview-and-device-tools-pass-gate-with (2026-12-23)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-graphs-device-airview-and-device-tools-pass-gate-with-plan.md`
+  summary: Python's `float(v)` should go to `core-config` the next time that unit changes: `device-graphs` and `device-tools` have it whole, and `device-airview` its ints.
+  evidence: `rust/units/device-graphs/src/port/sum.rs` and `rust/units/device-tools/src/port/value.rs`, `float`; `rust/units/device-airview/src/port/num.rs`, `int_to_float`; AD-48's third place. Left so by the maintainer on 2026-12-23, as `core-config` does not change in stories 3 to 5: every unit that takes it would be gated again.
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-graphs-device-airview-and-device-tools-pass-gate-with-plan.md`
+  summary: The parts of the live tests that story 6 moves to `airos-tui-testing` are now in four files: `device-graphs` and `device-airview` also have `watched`, `missed` and `Live`, and between them `given`, `number`, `places` and `kinds`.
+  evidence: `rust/units/device-graphs/tests/graphs.rs` and `rust/units/device-airview/tests/airview.rs`, beside the two files of the entry of 2026-12-22; `rust/RULES.md`, Tests.

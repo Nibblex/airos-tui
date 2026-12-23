@@ -1,0 +1,57 @@
+{
+  "unit": "airos_tui/device/graphs.py",
+  "files": 3,
+  "fingerprint": "c4d5e260191fae00",
+  "file_sha256": {
+    "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
+    "airos_tui/core/i18n.py": "7c6a3288b1100cff02ac63a9097aad1e2c0c75aa224448d5486bc23d6798a4fd",
+    "airos_tui/device/graphs.py": "6612129c7650fe5790a2750392572937ba3b0ab04fe7ecc4fc02876792047340"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1203,
+  "cases_hash": "d4317468b57658c2",
+  "coverage": {
+    "lines": 126,
+    "reached": 43,
+    "files": [
+      {
+        "file": "airos_tui/device/graphs.py",
+        "lines": 126,
+        "reached": 43,
+        "missed": "25-29, 33, 42-45, 49-56, 58-59, 62-64, 67, 71-85, 94-96, 100-103, 105-127, 131-133, 174-179, 181-185"
+      }
+    ]
+  },
+  "generated": 1203,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/device-graphs"
+    ],
+    "cwd": "../../.."
+  }
+}

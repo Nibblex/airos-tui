@@ -1,0 +1,102 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/graphs.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-graphs",
+  "exports": [
+    {
+      "name": "fmt_chart_bps",
+      "file": "airos_tui/device/graphs.py",
+      "line": 136,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sparkline",
+      "file": "airos_tui/device/graphs.py",
+      "line": 149,
+      "params": [
+        {
+          "name": "values",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "width",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "top",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fmt_ms",
+      "file": "airos_tui/device/graphs.py",
+      "line": 158,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ChartData",
+      "file": "airos_tui/device/graphs.py",
+      "line": 36,
+      "reason": "class: public attribute `points` set by `__init__`"
+    },
+    {
+      "name": "LinkGraphs",
+      "file": "airos_tui/device/graphs.py",
+      "line": 88,
+      "reason": "class: public attribute `local` set by `__init__`, public attribute `stations` set by `__init__`"
+    },
+    {
+      "name": "chart_lines",
+      "file": "airos_tui/device/graphs.py",
+      "line": 170,
+      "reason": "takes a ChartData: live test"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-graphs/domain.py"
+  }
+}

@@ -521,6 +521,19 @@ goes here, with the maintainer's yes, in the change that brings it.
   the devices that discovery's own parsers and merges make, the interfaces that `local_ipv4`
   lists, the state that `wireless_state` reads, with what the menus put in it: none leaves a number
   empty but airOS 6's `rts` and `rx_sens`, which may be.
+- **A field of another kind in what the antenna answers to the live screens** (a status, for the
+  graphs, and a read of airView) is an error wherever Python raises, but in the port's own words:
+  neither its class nor its text is Python's. What was read until then may be left in another way:
+  after an error, the screen does not go on with it.
+- **A number of the live screens that is too large.** In a read of airView, a whole number that no
+  float holds (past 1.8 × 10^308) is an error of the read, in any value that the program takes from
+  it. Python raises only when it computes with it: it goes on with one past the grid's end, and one
+  among the frequencies or in the ambient noise fails only the views that draw it. One past 128 bits
+  is its nearest float, so the frequency axis may lose its labels; and with frequencies past 2^53 a
+  label may be of another one. In the graphs, a whole number past 128 bits, or a capacity that passes
+  them in bits/s, is its nearest float too: the last bit of a rate may be another one. A capacity past
+  1.8 × 10^305 kbps is an infinite point there, and its chart is an error until that point is no
+  longer among the last 120, where Python raises as it takes the status.
 - **The reason of a TLS error** (`TLS error with {host}: …`) is rustls's, such as `received corrupt
   message of type InvalidContentType` where OpenSSL says `WRONG_VERSION_NUMBER`.
 - **The time limit of a request**, over HTTP, counts for each write, where Python's counts for the
@@ -612,7 +625,8 @@ The recording of `core-config` leaves the numbers past 64 bits out, and its `tes
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers
 that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, which their
 `tests/limits.rs` and `tests/client.rs` hold. Those of `device-netmode` and `device-wireless` leave
-out the numbers past 64 bits too, which their `tests/netmode.rs` and `tests/wireless.rs` hold.
+out the numbers past 64 bits too, which their `tests/netmode.rs` and `tests/wireless.rs` hold, and so
+do those of `device-airview` and `device-tools`, with their `tests/airview.rs` and `tests/tools.rs`.
 
 ## The Rust program's searches against the Python's
 
