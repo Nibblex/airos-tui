@@ -3,7 +3,7 @@ title: "device-graphs, device-airview and device-tools pass gate with the live s
 type: feature
 ticket: '5'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '55589b83971d2c6b15cfb6faf9b41cba521896ea'
 route: full
 route_source: auto
@@ -165,6 +165,8 @@ The first time no test failed with `timestamp`'s: `a_dialog_says_and_waits_as_py
 - **The three gated again on the last code:** 19 of 19 checks each. Held-out: 157 fresh and 150 perturbed inputs (`graphs`), 343 and 100 (`airview`), 772 and 550 (`tools`). `literals` notes 0, 1 and 1, as before. `tools` has 894 lines of port and 4,812 cases, recorded again; `graphs` has 12 tests, `airview` 17, and one more that only measures, and `tools` 9, with those of the files that rust-anything writes.
 - **Also on the last code:** each unit's fmt, both clippys and tests with `AIROS_WHOLE_PROOF=1`, the I/O `grep`, the four Python suites, `cargo test --workspace --locked` (294 tests), `map --check`, and `python3 -u tests/run.py --e2e`: 2,803 OK, 0 FAIL, 0 skipped. The Data folder stayed the same.
 - **Not run again:** the 26 planted faults, which the same live tests, with more cases, had caught on the code before the patches; and the times of E03-REQ-22.3, as no patch changes what a read or a view computes.
+
+Pushed to `rust-port` on 2026-12-23, with the maintainer's yes: `eea530b`. CI's run 51455940347 is green in its five jobs, and the release's run 51455940374 builds and proves both targets, with no draft, as there was no tag.
 
 ## Plan Change Log
 
