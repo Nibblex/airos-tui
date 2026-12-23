@@ -264,7 +264,7 @@ The next release (E02's retrospective action 5, its F30 to F33):
 | **2** | The interface's ground draws every screen's parts | E03-REQ-68 to E03-REQ-83, E03-REQ-150 | INV-3, INV-4, INV-5, INV-6, INV-7, INV-9 | OKR-2, OKR-3 |
 | **3** | device-templates, device-firmware and device-system pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-21, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-4, INV-7 | — |
 | **4** | device-wireless and device-netmode pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-4, INV-7 | — |
-| **5** | device-graphs, device-airview and device-tools pass gate with the live screens' data | E03-REQ-07 to E03-REQ-09, E03-REQ-15, E03-REQ-16, E03-REQ-19, E03-REQ-22 to E03-REQ-27 | INV-2, INV-3, INV-7 | OKR-3 |
+| **5** | device-graphs, device-airview and device-tools pass gate with the live screens' data | E03-REQ-07 to E03-REQ-09, E03-REQ-15, E03-REQ-16, E03-REQ-19, E03-REQ-22 to E03-REQ-27 | INV-2, INV-3, INV-7, INV-9 | OKR-3 |
 | **6** | device-services, device-status and device-stations pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-7 | — |
 | **7** | The client logs in, reads and runs the web's tools as the Python does | E03-REQ-28 to E03-REQ-39, E03-REQ-150 | INV-1, INV-3, INV-4, INV-5, INV-7 | — |
 | **8** | A Session connects as the Python does, asking through a Prompt | E03-REQ-01, E03-REQ-03, E03-REQ-40 to E03-REQ-56, E03-REQ-62, E03-REQ-63, E03-REQ-150 | INV-1, INV-3, INV-4, INV-7, INV-8, INV-9 | — |
