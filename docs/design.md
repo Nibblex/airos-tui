@@ -474,7 +474,10 @@ goes here, with the maintainer's yes, in the change that brings it.
   `_fmt_countdown`), and the numbers that `device/limits.py` reads itself: a channel's
   frequencies, width and flags, and `_sample`'s values. The program goes on with that other number,
   but every check of a range answers the same, and so does whether there is a number. The error of
-  a body cut before a `Content-Length` past 64 bits says another number of missing bytes.
+  a body cut before a `Content-Length` past 64 bits says another number of missing bytes. A mask of
+  `board.info` past 64 bits (`board.netmodes`, `radio.1.ieee_modes`, `radio.1.caps`) has every bit
+  that the program looks at, so every mode and both bands are offered, where Python may find none of
+  them; and a channel width past them (`radio.1.chanbw`) is not offered, where Python may offer it.
 - **JSON nested past 1,000 levels** (`_json`, what an antenna answers): the program raises
   `RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode
   string` (`object` for an object), the limit and the text of Python up to 3.13. Python 3.15.3
@@ -497,6 +500,9 @@ goes here, with the maintainer's yes, in the change that brings it.
   `_indices`, `_find` and `_next_index`, and so is the next one when the last is the largest of 64
   bits. Python goes on with it. Other keys are built from N: with the nearest one, the program would
   read and write another entry.
+- **Bridges one inside another** (`iface_side`): the program raises `RecursionError` past 1,000 of
+  them, or for one that has itself inside. Python counts every call on the way, its caller's too, so
+  it raises a few bridges before: past 987 here.
 - **`js_to_fixed` with 23 digits or more** may differ in the last ones: a float does not hold 10^23
   exactly, and Python counts with integers. No caller asks for more than 6.
 - **A value of another shape than the program gives** is an error of the port's own: a
@@ -505,11 +511,16 @@ goes here, with the maintainer's yes, in the change that brings it.
   not a `dict`, a found device whose fields are of another kind (a `web` that is no `dict`, a MAC
   that is no text), one of this computer's interfaces that is not an index, a name, an IP and a
   netmask (the port reads them all first, where discovery's Python may answer before it reaches
-  one). Python gives another error, or even answers: its helpers take any `dict`. Every caller
+  one), a number of the Wireless page's state that is empty or of another kind, and a text, a list,
+  an ACL rule or a peer of it of another kind, where a save works with it. Python gives another
+  error, or even answers: its helpers take any `dict`, and with an empty number (`None`)
+  `wireless_save` deletes the key on airOS 8 and writes the text `None` on airOS 6, which would go
+  to the antenna. Every caller
   gives the right shape: a `Config`, the interfaces and settings that `net_iface` and
   `pppoe_settings` make, the request's own headers and body, the board that `board_info` reads,
   the devices that discovery's own parsers and merges make, the interfaces that `local_ipv4`
-  lists.
+  lists, the state that `wireless_state` reads, with what the menus put in it: none leaves a number
+  empty but airOS 6's `rts` and `rx_sens`, which may be.
 - **The reason of a TLS error** (`TLS error with {host}: …`) is rustls's, such as `received corrupt
   message of type InvalidContentType` where OpenSSL says `WRONG_VERSION_NUMBER`.
 - **The time limit of a request**, over HTTP, counts for each write, where Python's counts for the
@@ -600,7 +611,8 @@ goes here, with the maintainer's yes, in the change that brings it.
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers
 that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, which their
-`tests/limits.rs` and `tests/client.rs` hold.
+`tests/limits.rs` and `tests/client.rs` hold. Those of `device-netmode` and `device-wireless` leave
+out the numbers past 64 bits too, which their `tests/netmode.rs` and `tests/wireless.rs` hold.
 
 ## The Rust program's searches against the Python's
 

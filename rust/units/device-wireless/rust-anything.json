@@ -1,0 +1,456 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/wireless.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-wireless",
+  "exports": [
+    {
+      "name": "wireless_supported",
+      "file": "airos_tui/device/wireless.py",
+      "line": 98,
+      "params": [
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v8_bands",
+      "file": "airos_tui/device/wireless.py",
+      "line": 120,
+      "params": [
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v8_modes",
+      "file": "airos_tui/device/wireless.py",
+      "line": 126,
+      "params": [
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v8_antenna_choices",
+      "file": "airos_tui/device/wireless.py",
+      "line": 136,
+      "params": [
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ieee",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v8_ieee_mode",
+      "file": "airos_tui/device/wireless.py",
+      "line": 294,
+      "params": [
+        {
+          "name": "st",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v6_band_a",
+      "file": "airos_tui/device/wireless.py",
+      "line": 503,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_v6_country",
+      "file": "airos_tui/device/wireless.py",
+      "line": 517,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v6_ack_timings",
+      "file": "airos_tui/device/wireless.py",
+      "line": 689,
+      "params": [
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "chanbw",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fast_clock",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v6_max_distance",
+      "file": "airos_tui/device/wireless.py",
+      "line": 725,
+      "params": [
+        {
+          "name": "st",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "wireless_state",
+      "file": "airos_tui/device/wireless.py",
+      "line": 982,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_v6_page",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1000,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ssid_problem",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1007,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "width_number",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1052,
+      "params": [
+        {
+          "name": "chanbw",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "_v_wpa_psk",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1072,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "wireless_errors",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1095,
+      "params": [
+        {
+          "name": "st",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v8_widths",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1156,
+      "params": [
+        {
+          "name": "st",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "available",
+          "ts_type": "set | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v8_station_widths",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1169,
+      "params": [
+        {
+          "name": "st",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "available",
+          "ts_type": "set | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "v8_tdd_ratios",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1182,
+      "params": [
+        {
+          "name": "duration",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "width",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "wireless_save",
+      "file": "airos_tui/device/wireless.py",
+      "line": 989,
+      "reason": "gives, copies or changes a Config: live test"
+    },
+    {
+      "name": "plan_wireless",
+      "file": "airos_tui/device/wireless.py",
+      "line": 1013,
+      "reason": "gives, copies or changes a Config: live test"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-wireless/domain.py"
+  }
+}

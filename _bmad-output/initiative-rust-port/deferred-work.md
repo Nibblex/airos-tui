@@ -92,3 +92,13 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-interface-s-ground-draws-every-screen-s-parts-plan.md`
   summary: `rust/RULES.md`'s "Data folder" rule lists the files that `airos-tui-io` opens 0600 and does not name `settings.json`, which story 3.2 writes through `private_file` (INV-4, AD-55).
   evidence: `rust/RULES.md:20`; `rust/crates/airos-tui-io/src/settings.rs` `remember_colors`.
+
+## Deferred from: code review of story-device-wireless-and-device-netmode-pass-gate (2026-12-22)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-wireless-and-device-netmode-pass-gate-plan.md`
+  summary: The parts that the live tests of `device-netmode` and `device-wireless` write twice (`codes`, `watched`, `pairs`, `items`, `Live` and the script of the whole configurations) should move to `airos-tui-testing` when story 6 needs them a third time.
+  evidence: `rust/units/device-netmode/tests/netmode.rs` and `rust/units/device-wireless/tests/wireless.rs`; `rust/RULES.md`, Tests. Deferred because a change of that crate has the ten units that take it gated again.
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-wireless-and-device-netmode-pass-gate-plan.md`
+  summary: The units gated before story 3.4 that give the user a text (`core-config`, `core-validation`, `device-client`, `device-discovery`, `device-firmware`, `device-limits`, `device-network`, `device-system`) compare it with the Python in English only, where a `tr()` that is lost changes nothing.
+  evidence: of the units' tests, only `core-i18n`'s call `set_language`; `rust/airos-tui/tests/catalog.rs` sees that each literal of `tr(` and `n_(` has its Spanish, not a call that is missing.

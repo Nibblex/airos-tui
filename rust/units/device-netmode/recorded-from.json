@@ -1,0 +1,60 @@
+{
+  "unit": "airos_tui/device/netmode.py",
+  "files": 6,
+  "fingerprint": "dfc510ac33b348b6",
+  "file_sha256": {
+    "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
+    "airos_tui/core/i18n.py": "7c6a3288b1100cff02ac63a9097aad1e2c0c75aa224448d5486bc23d6798a4fd",
+    "airos_tui/core/validation.py": "ec8a74c68d36bca897504d522cc4fd68a4efd92f77aa9624a903652e858c5b76",
+    "airos_tui/device/netmode.py": "390479e21a950502541a202d8ce2337f9ad889687893b58a67b36de9b4ecd4c2",
+    "airos_tui/device/network.py": "06567e211fafc5c0d09d5d6187d71f2cb8207dcd7d8c268f9e7fa6c05bb43566",
+    "airos_tui/device/templates.py": "8d693223046d8dfd7d7ed36f709b42fb90c8b8305748dc1e4d94dee35e68d9f1"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 4004,
+  "cases_hash": "c2567e50ea123856",
+  "coverage": {
+    "lines": 334,
+    "reached": 195,
+    "files": [
+      {
+        "file": "airos_tui/device/netmode.py",
+        "lines": 334,
+        "reached": 195,
+        "missed": "60-68, 73-77, 79-82, 84-89, 215-237, 242-251, 253-254, 321, 372-383, 388-391, 399-409, 412-463"
+      }
+    ]
+  },
+  "generated": 4004,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/device-netmode"
+    ],
+    "cwd": "../../.."
+  }
+}
