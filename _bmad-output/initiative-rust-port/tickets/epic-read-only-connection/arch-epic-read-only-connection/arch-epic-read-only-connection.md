@@ -64,7 +64,7 @@ F1 to F35 are findings of [E02's retrospective](../../epic-binary-and-discovery/
 | 2 | `device-netmode` | 372 | 1,166 | yes | `netmode_template`, `switch_netmode`, `restore_network`, `_renumber` and `plan_mgmt_vlan`, which give, copy or change a `Config`: `--keep`, and a live test |
 | 2 | `device-airview` | 439 | 1,367 | | The classes `AirviewData` and `AirviewSession`, and `freq_axis`, `waveform_lines`, `waterfall_lines`, `noise_lines` and `airview_text`, which take one: live test (AD-57) |
 | 2 | `device-tools` | 352 | 1,106 | | — |
-| 3 | `device-services` | 364 | 1,142 | yes | `network_back`, which gives a `Config`: live test |
+| 3 | `device-services` | 364 | 1,142 | yes | `network_back`, `plan_discovery` and `plan_ssh_keys`, which give or copy a `Config`: `--keep`, and a live test |
 | 4 | `device-status` | 482 | 1,496 | yes | — |
 | 5 | `device-stations` | 107 | 371 | | — |
 
@@ -279,7 +279,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
   1. Rust's std, when it gives the same for every value that can arrive.
   2. A module of the unit, when only that unit needs it.
   3. `core-config`, when two units need it and it fits in the 785 lines.
-  4. The lowest unit that all its users already depend on.
+  4. The lowest unit that all its users already depend on. `device-services` takes `html.unescape` from `device-client`, on which it did not depend: with no circle, and no room in `core-config` (the maintainer, 2026-12-23).
 - **Rule:** `fmt_g` stays in `device-limits`: `device-wireless` is its only new user.
 - **Rule:** IF none of the four serves, THEN the builder stops and asks the maintainer to sign a `[[size]]` decision in `rust/obligations-decisions.toml`, which rust-anything creates with the first signed decision. E02's AD-34 has what the maintainer accepted.
 - **Rule:** Each helper is compared with CPython in its unit's tests.

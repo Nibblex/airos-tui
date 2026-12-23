@@ -82,15 +82,15 @@ refine = true
 id = 6
 type = "story"
 title = "device-services, device-status and device-stations pass gate"
-description = "The Services page's model, Status's rows and the stations' rows pass gate on stories 3 and 4's units, the last three of the eleven. Story 8's `Session` reads the status through them."
-verify = "`sh rust/unit.sh <unit> gate` passes on the three units, recorded in `rust/audit.jsonl`; `network_back` matches the Python in a live test."
+description = "The Services page's model, Status's rows and the stations' rows pass gate, the last three of the eleven units, with the three functions that write a configuration and every text in Spanish, which gate never sees, compared with the Python in live tests. Story 8's `Session` reads the status through them, and stories 11 and 13 draw their rows."
+verify = "`sh rust/unit.sh <unit> gate` passes on the three units, recorded in `rust/audit.jsonl`; `network_back`, `plan_discovery`, `plan_ssh_keys` and every text in Spanish match the Python in live tests."
 covers = ["E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-19", "E03-REQ-20", "E03-REQ-26", "E03-REQ-27"]
-invariants = ["INV-2", "INV-3", "INV-7"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-7", "INV-9"]
 context = ["_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml", "rust/RULES.md", "rust/unit.sh", "airos_tui/device/services.py", "airos_tui/device/status.py", "airos_tui/device/stations.py"]
 references = ["architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md", "architecture — _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml"]
-after = [4]
+after = [4, 5]
 hitl = false
-risk = "medium"
+risk = "high"
 refine = true
 
 [[entry]]

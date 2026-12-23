@@ -106,7 +106,7 @@
 ## Deferred from: code review of story-device-graphs-device-airview-and-device-tools-pass-gate-with (2026-12-23)
 
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-graphs-device-airview-and-device-tools-pass-gate-with-plan.md`
-  summary: Python's `float(v)` should go to `core-config` the next time that unit changes: `device-graphs` and `device-tools` have it whole, and `device-airview` its ints.
+  summary: Python's `float(v)` should go to `core-config` the next time that unit changes: `device-graphs`, `device-tools` and `device-limits` (`regdomain.rs`) have it whole, each with its own errors, and `device-airview` its ints.
   evidence: `rust/units/device-graphs/src/port/sum.rs` and `rust/units/device-tools/src/port/value.rs`, `float`; `rust/units/device-airview/src/port/num.rs`, `int_to_float`; AD-48's third place. Left so by the maintainer on 2026-12-23, as `core-config` does not change in stories 3 to 5: every unit that takes it would be gated again.
 
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-graphs-device-airview-and-device-tools-pass-gate-with-plan.md`
