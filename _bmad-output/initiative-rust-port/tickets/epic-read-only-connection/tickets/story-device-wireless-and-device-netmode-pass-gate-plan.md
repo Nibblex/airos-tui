@@ -3,7 +3,7 @@ title: 'device-wireless and device-netmode pass gate'
 type: feature
 ticket: '4'
 created: '2026-12-22'
-status: built
+status: done
 baseline_revision: '03f07966c60079f5faa138c96f11d4a948e131e4'
 route: full
 route_source: auto
@@ -137,6 +137,8 @@ Then, with the first code: `cargo test --workspace --locked`, 294 tests; `rust-a
 - **Both gated again on the last code:** 19 of 19 checks each. Held-out: 848 fresh and 450 perturbed inputs (`netmode`), 899 and 434 (`wireless`). `literals` notes 0 and 2, as before. Also fmt, both clippys, each unit's tests with `AIROS_WHOLE_PROOF=1`, the I/O `grep`, `cargo test -p airos-tui --locked` (its `catalog.rs` reads the units' texts) and `map --check`, 16 of 16. The Data folder stayed the same.
 - **More than the test that was asked for:** `wireless_save` now reads the 33 numbers of both webs' states as numbers, as `docs/design.md` says.
 - **Not run again:** `tests/run.py --e2e` and the workspace's other tests, which read nothing that the patches touch; and the eleven planted faults, which the same live tests, with more cases, had caught on the code before the patches.
+
+Pushed to `rust-port` on 2026-12-22, with the maintainer's yes: `dbdf7d5`. CI's run 51220841424 is green in its five jobs, and the release's run 51220841450 builds and proves both targets, with no draft, as there was no tag.
 
 ## Plan Change Log
 
