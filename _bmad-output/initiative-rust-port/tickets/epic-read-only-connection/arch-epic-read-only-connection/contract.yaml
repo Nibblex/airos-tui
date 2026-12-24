@@ -169,6 +169,7 @@ airos_client:                       # C9, amended / AD-46, AD-49
   built_in_E03:
     request: "one request with the session, in its turn; if the session was lost, it logs in again once (the Python's _req)"
     login: "airOS 8's, or airOS 6's where there is none; not in a turn of its own"
+    new_password: "takes a password in place of the client's and runs login with it, in one turn; a refused one stays"
     connect: "probe (nothing after the first), login, the status, the firmware and its flavor, the notes"
     before_login: [public_info, "v6_first_login_info: here, only whether it waits for its first login; its lists, with E08"]
     read: [status, get_config, board_info, regdomain, device_limits, test_mode_info, warnings, full_version]
@@ -176,7 +177,7 @@ airos_client:                       # C9, amended / AD-46, AD-49
     reachable: "whether this computer connects to a web's port, with no request (the Python's module function)"
   later: {ping: E04, status_at: E04}
   web_session: "the cookies and the CSRF token: WebSession, which was called Session"
-  one_at_a_time: "a lock for the turn, taken by request, and from E04 by ping and status_at; raw and login do not take it"
+  one_at_a_time: "a lock for the turn, taken by request and new_password, and from E04 by ping and status_at; raw and login do not take it"
   shared: "from connect on, every method takes &self"
   locks: "each recovers from a panic that a thread had while it held it"
 

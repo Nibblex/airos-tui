@@ -266,7 +266,7 @@ The next release (E02's retrospective action 5, its F30 to F33):
 | **4** | device-wireless and device-netmode pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-4, INV-7 | — |
 | **5** | device-graphs, device-airview and device-tools pass gate with the live screens' data | E03-REQ-07 to E03-REQ-09, E03-REQ-15, E03-REQ-16, E03-REQ-19, E03-REQ-22 to E03-REQ-27 | INV-2, INV-3, INV-7, INV-9 | OKR-3 |
 | **6** | device-services, device-status and device-stations pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-4, INV-7, INV-9 | — |
-| **7** | The client logs in, reads and runs the web's tools as the Python does | E03-REQ-28 to E03-REQ-39, E03-REQ-150 | INV-1, INV-3, INV-4, INV-5, INV-7 | — |
+| **7** | The client logs in, reads and runs the web's tools as the Python does | E03-REQ-28 to E03-REQ-39, E03-REQ-150 | INV-1, INV-3, INV-4, INV-5, INV-7, INV-9 | — |
 | **8** | A Session connects as the Python does, asking through a Prompt | E03-REQ-01, E03-REQ-03, E03-REQ-40 to E03-REQ-56, E03-REQ-62, E03-REQ-63, E03-REQ-150 | INV-1, INV-3, INV-4, INV-7, INV-8, INV-9 | — |
 | **9** | Live readings and the web's tools run at the web's rates | E03-REQ-57 to E03-REQ-62, E03-REQ-64 to E03-REQ-67 | INV-1, INV-3, INV-7 | OKR-3 |
 | **10** | The interface talks to the session without waiting for the antenna | E03-REQ-49, E03-REQ-53, E03-REQ-84 to E03-REQ-95, E03-REQ-97, E03-REQ-98 | INV-1, INV-3, INV-4, INV-5, INV-7, INV-9 | OKR-2, OKR-3 |

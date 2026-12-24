@@ -288,11 +288,11 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 ### AD-49 — One request at a time, one login, and a password asked again
 - **Binds:** E03 to E08; amends C9 and C10
 - **Prevents:** two threads that log in at once, and a user left with no way back in.
-- **Rule:** `AirOS` has a lock for the turn, as the Python's `_lock`. `request` takes it; E04's `ping` and `status_at` will take it too. `raw` and `login` do not.
+- **Rule:** `AirOS` has a lock for the turn, as the Python's `_lock`. `request` and `new_password` take it; E04's `ping` and `status_at` will take it too. `raw` and `login` do not.
 - **Rule:** `request` logs in again once when the session was lost, inside its turn, as the Python's `_req`.
 - **Rule:** `Error::Auth` says which one it is. Every `AuthError` that a login raises is `Refused`, with the device's `detail`. The one of `_req`, and those of E04's `_v6_post_*`, are `Rejected`. `from_unit` gives `Refused`.
 - **Rule:** After connecting, a command that gets `Refused` asks for the password through `Prompt`, with the Python's text "Password of {user} on {target}:".
-- **Rule:** The new password replaces the client's, behind the client's lock. The command then runs `login`, with the requests of connecting's login, and its request once more. IF the session is lost again, THEN that is `Rejected`, as in `_req`.
+- **Rule:** The new password replaces the client's, behind the client's lock. The client's `new_password` does it and runs `login`, with the requests of connecting's login, in one turn: with none, a speed test's ping and that login reached the antenna at once (the maintainer, 2026-12-24). The command then sends its request once more. IF the session is lost again, THEN the request logs in once more, and a second loss is `Rejected`, as in `_req`.
 - **Rule:** IF the user cancels, or the antenna refuses again, THEN the command ends with the error. The interface shows the Python's notice, "Access denied".
 - **Rule:** A live section has no reading while that question is open. A cancel ends its readings: it keeps its last data, muted, with "Access denied", and sends nothing until it is entered again. The Python goes on, and sends a refused login each second.
 - **Rule:** A helper thread never asks: the speed test's pings end at any error, as the Python's.
