@@ -3,7 +3,7 @@ title: 'device-services, device-status and device-stations pass gate'
 type: feature
 ticket: '6'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: 'bb08f5908267257c005deceb3fff223bde292518'
 route: full
 route_source: auto
@@ -146,6 +146,8 @@ context: [_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/ti
   - fmt, both clippys, the tests with `AIROS_WHOLE_PROOF=1`, `tests/status.rs` with `--release`, `cargo test --workspace --locked` (294), `map --check`, the I/O `grep`, `capture.py --check`, `compare_sims.py` (13,009 requests, no difference) and the four Python suites pass.
   - `python3 -u tests/run.py --e2e`: 2,806 OK, 0 FAIL, 0 skipped. The Data folder stayed the same.
 - **Past the plan:** `.github/workflows/tests.yml` runs the distance's test with `--release` (P7).
+
+Pushed to `rust-port` on 2026-12-24, with the maintainer's yes: `01ed3dc`. CI's run 51547526343 is green in its five jobs, x86-64 and ARM, and the release's run 51547526337 builds and proves both targets, with no draft, as there was no tag.
 
 ## Plan Change Log
 
