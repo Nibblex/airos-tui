@@ -5,7 +5,7 @@
 //! configurations that are plain dicts (E03-REQ-17). Every value is made up (INV-4), and the texts
 //! use only characters that Unicode 15 (Python 3.12's) already had.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use airos_tui_core_config::port::config::Config;
 use airos_tui_device_system::port;
@@ -22,7 +22,9 @@ use airos_tui_device_system::port::maintenance::{
 };
 use airos_tui_device_system::port::passwords::PASSWORD_MAX;
 use airos_tui_device_system::port::time::{DATE_KEYS, NTP_SERVER, TIME_ZONES};
-use airos_tui_testing::{Rng, attempt, command, left_out, python, run, without_python};
+use airos_tui_testing::{
+    Rng, attempt, beside_empty, command, left_out, python, run, without_python,
+};
 use serde_json::{Value, json};
 
 #[test]
@@ -37,9 +39,8 @@ fn no_live_test_here_passes_without_python() {
 fn the_public_constants_are_pythons() {
     let script = r#"
 from airos_tui.device import system
-names = [n for n in system.__all__ if n == n.upper()]
-values = {n: getattr(system, n) for n in names}
-patterns = [n for n in names if hasattr(values[n], "fullmatch")]
+values = dict(constants(system))
+patterns = [n for n, v in values.items() if hasattr(v, "fullmatch")]
 say([patterns, {n: v for n, v in values.items() if n not in patterns}])
 "#;
     let answer = run(command(script), &[]).expect("what python3 answers");
@@ -517,16 +518,10 @@ fn airview_is_offered_as_python_counts_the_radios() {
 /// never a `{"$object": …}`, and answers something that an empty one does not.
 #[test]
 fn the_recorded_configurations_are_dicts_and_change_the_answers() {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
-    assert!(!text.contains(r#""$object""#), "an object, not a dict");
-    let (mut given, mut changed) = (0, BTreeSet::new());
-    for line in text.lines() {
-        let case: Value = serde_json::from_str(line).expect("a case");
-        let args = case["args"].as_array().expect("arguments");
+    let counts = beside_empty(env!("CARGO_MANIFEST_DIR"), |name, args| {
         let text = |i: usize| args[i].as_str().map(str::to_owned);
         let none = json!({});
-        let empty = match case["fn"].as_str().expect("a function") {
+        let empty = match name {
             "device_name" => port::device_name(none, text(1), args[2].clone()).map(Value::from),
             "date_settings" => port::date_settings(none),
             "switch_on" => port::switch_on(none, text(1).expect("a key")).map(Value::from),
@@ -535,16 +530,12 @@ fn the_recorded_configurations_are_dicts_and_change_the_answers() {
             "provmode_startup" => port::provmode_startup(none).map(Value::from),
             "accounts" => port::accounts(none),
             "location" => port::location(none),
-            _ => continue,
+            _ => return None,
         };
         Config::from_value(&args[0]).expect("a configuration");
-        given += 1;
-        if case
-            .get("ok")
-            .is_some_and(|answer| empty != Ok(answer.clone()))
-        {
-            changed.insert(case["fn"].to_string());
-        }
-    }
-    assert_eq!((given, changed.len()), (1600, 8), "{changed:?}");
+        Some(empty)
+    });
+    let given: usize = counts.values().map(|[given, _]| given).sum();
+    let changed = counts.values().filter(|[_, other]| *other > 0).count();
+    assert_eq!((given, changed), (1600, 8), "{counts:?}");
 }

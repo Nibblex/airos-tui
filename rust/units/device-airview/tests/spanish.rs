@@ -7,7 +7,7 @@ use airos_tui_device_airview::port::session::{
     AIRVIEW_VIEWS, AirviewSession, airview_off_text, airview_text, management_radio_text,
     seconds_to_hms,
 };
-use airos_tui_testing::{command, run, without_python};
+use airos_tui_testing::{catalog, command, run, without_python};
 use serde_json::{Map, Value, json};
 
 #[test]
@@ -66,18 +66,12 @@ fn one_line(texts: &[String]) -> Vec<bool> {
 #[test]
 fn every_text_is_pythons_in_spanish() {
     let script = r#"
-import ast, os, time
+import os, time
 from airos_tui.core.errors import AirOSError
-from airos_tui.core.i18n import set_language
 from airos_tui.device import airview
 from airos_tui.device.airview import (AIRVIEW_VIEWS, AirviewSession, airview_off_text, airview_text,
                                       management_radio_text, seconds_to_hms)
-assert set_language("es") == "es"
-said, tr = set(), airview.tr
-def noted(text, **values):
-    said.add(text)
-    return tr(text, **values)
-airview.tr = noted
+never_said = spanish(airview)
 os.environ["TZ"] = "UTC"
 time.tzset()
 class Device:
@@ -102,10 +96,7 @@ for seconds, widths, statuses, steps in lines():
     for width in widths:
         draw(width)
     say(out)
-calls = [node for node in ast.walk(ast.parse(open(airview.__file__).read()))
-         if isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("tr", "N_")]
-texts = {call.args[0].value for call in calls if isinstance(call.args[0], ast.Constant)}
-say(sorted(texts - said))
+say(never_said())
 "#;
     let status = |airview: i64, radio: i64| json!({"services": {"airview": airview}, "provmode": {"status": radio, "timeout": 3661}});
     let read = |total: i64, noise: Value| {
@@ -128,10 +119,7 @@ say(sorted(texts - said))
         json!([status(2, -1), read(12, json!([[5, 9, 27]]))]),
     ];
     let english = texts(&statuses, &steps);
-    // (read here, as no unit includes a file from outside its crate)
-    let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/airos-tui-catalog/locales/es.json");
-    assert!(install(&std::fs::read_to_string(catalog).unwrap()));
+    assert!(install(&catalog()));
     assert_eq!(set_language("es"), "es");
     let spanish = texts(&statuses, &steps);
     let input = json!([SECONDS, WIDTHS, statuses, steps]);

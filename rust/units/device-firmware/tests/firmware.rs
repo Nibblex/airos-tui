@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use airos_tui_core_config::port::config::Config;
 use airos_tui_device_firmware::port;
-use airos_tui_testing::{Rng, attempt, python, without_python};
+use airos_tui_testing::{Rng, attempt, beside_empty, python, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -20,13 +20,7 @@ fn no_live_test_here_passes_without_python() {
 
 /// Calls each case, `[function, argument…]`, with a `Config` made of a dict of texts.
 const CALL: &str = r#"
-from airos_tui.core.config import Config
 from airos_tui.device import firmware
-def config(d):
-    c = Config()
-    for k, v in d.items():
-        c.set(k, v)
-    return c
 for name, *args in lines():
     if name == "update_query":
         args[2] = config(args[2])
@@ -173,29 +167,20 @@ fn the_hash_of_the_mac_is_pythons() {
 /// never a `{"$object": …}`, and answers something that an empty one does not.
 #[test]
 fn the_recorded_configurations_are_dicts_and_change_the_answers() {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
-    assert!(!text.contains(r#""$object""#), "an object, not a dict");
-    let (mut given, mut changed) = (0, BTreeSet::new());
-    for line in text.lines() {
-        let case: Value = serde_json::from_str(line).expect("a case");
-        let args = case["args"].as_array().expect("arguments");
-        let (cfg, empty) = match case["fn"].as_str().expect("a function") {
+    let counts = beside_empty(env!("CARGO_MANIFEST_DIR"), |name, args| {
+        let (cfg, empty) = match name {
             "update_check_on" => (&args[0], port::update_check_on(json!({})).map(Value::from)),
             "update_query" => {
                 let version = args[1].as_str().expect("a text").to_owned();
-                (
-                    &args[2],
-                    port::update_query(args[0].clone(), version, json!({})),
-                )
+                let empty = port::update_query(args[0].clone(), version, json!({}));
+                (&args[2], empty)
             }
-            _ => continue,
+            _ => return None,
         };
         Config::from_value(cfg).expect("a configuration");
-        given += 1;
-        if case["ok"] != empty.expect("an answer") {
-            changed.insert(case["fn"].to_string());
-        }
-    }
-    assert_eq!((given, changed.len()), (400, 2), "{changed:?}");
+        Some(empty)
+    });
+    let given: usize = counts.values().map(|[given, _]| given).sum();
+    let changed = counts.values().filter(|[_, other]| *other > 0).count();
+    assert_eq!((given, changed), (400, 2), "{counts:?}");
 }

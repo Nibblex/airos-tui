@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use airos_tui_core_config::port::py::{self, Kind};
 use airos_tui_device_client::port::{client, entities, html, json, url};
-use airos_tui_testing::{Rng, attempt, command, left_out, python, run, without_python};
+use airos_tui_testing::{Rng, attempt, command, left_out, python, recorded, run, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -22,9 +22,7 @@ fn no_live_test_here_passes_without_python() {
 /// dict.
 #[test]
 fn the_recording_holds_no_object() {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
-    assert!(!text.contains(r#""$object""#), "an object, not a dict");
+    assert!(!recorded(env!("CARGO_MANIFEST_DIR")).is_empty());
 }
 
 /// A decoded value as the Python's `canon` writes one: each number with its kind, floats as

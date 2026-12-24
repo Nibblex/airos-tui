@@ -356,21 +356,8 @@ fn values() -> Vec<Value> {
 #[test]
 fn kinds_texts_and_ints_of_a_value_are_pythons() {
     let script = r#"
-import math
-FLOATS = {"NaN": math.nan, "Infinity": math.inf, "-Infinity": -math.inf, "-0": -0.0}
-def dec(v):
-    if isinstance(v, list):
-        return [dec(x) for x in v]
-    if not isinstance(v, dict):
-        return v
-    key, inner = next(iter(v.items())) if len(v) == 1 else (None, None)
-    if key == "$num" and inner in FLOATS:
-        return FLOATS[inner]
-    if key == "$int" and isinstance(inner, str):
-        return int(inner)
-    return {k: dec(x) for k, x in (inner if key == "$object" else v).items()}
 for v in lines():
-    x = dec(v)
+    x = given(v)
     say([type(x).__name__, bool(x), str(x), repr(x),
          attempt(lambda: max(-2 ** 63, min(int(x), 2 ** 63 - 1)))])
 "#;

@@ -1,0 +1,68 @@
+{
+  "unit": "airos_tui/device/status.py",
+  "files": 14,
+  "fingerprint": "86448bde048bd2e7",
+  "file_sha256": {
+    "airos_tui/core/config.py": "41e013d302ec6148b60b878f77aa0b8a6eea7cad241ae77b7e5d4b7299fd84f8",
+    "airos_tui/core/debuglog.py": "95d8217dde9ec2bf723dd37625fdbdf84fe2a930af44e166988c1363d7ae0d8d",
+    "airos_tui/core/errors.py": "c2b3a83fb54aa3af21f027db92a20309add934cad9a9713b0d65e9652077ce90",
+    "airos_tui/core/i18n.py": "7c6a3288b1100cff02ac63a9097aad1e2c0c75aa224448d5486bc23d6798a4fd",
+    "airos_tui/core/validation.py": "ec8a74c68d36bca897504d522cc4fd68a4efd92f77aa9624a903652e858c5b76",
+    "airos_tui/core/version.py": "e3f296c4ffcea7b88c4dc868a761dc90dbb46cbbf48a3be31677eccee0711373",
+    "airos_tui/device/firmware.py": "2551c968a641d19d31dd8002371f83df7843ccebe03738d6199a61ade7277065",
+    "airos_tui/device/limits.py": "43a5ebe2e5dbfcf96086cd03bb5ffcd06f12607d3d322f6b5a8179fa08422984",
+    "airos_tui/device/netmode.py": "390479e21a950502541a202d8ce2337f9ad889687893b58a67b36de9b4ecd4c2",
+    "airos_tui/device/network.py": "06567e211fafc5c0d09d5d6187d71f2cb8207dcd7d8c268f9e7fa6c05bb43566",
+    "airos_tui/device/services.py": "d7e2915299b3aa2649fb8988a4790ef16ddc9b9b6ca84db3794b0081e18d8e91",
+    "airos_tui/device/status.py": "f43430a7b7851c241104e14e622bb62cce04e23d6a87a6a676c3a328b9f6dbf6",
+    "airos_tui/device/templates.py": "8d693223046d8dfd7d7ed36f709b42fb90c8b8305748dc1e4d94dee35e68d9f1",
+    "airos_tui/device/wireless.py": "7f582fa2bed11ec8a32e88a71d498435c95cfbdd24633f7cc2617ad2828011d3"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Argentina/Buenos_Aires"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 4149,
+  "cases_hash": "ce743c2602bae797",
+  "coverage": {
+    "lines": 425,
+    "reached": 425,
+    "files": [
+      {
+        "file": "airos_tui/device/status.py",
+        "lines": 425,
+        "reached": 425,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 4149,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.15.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/units/device-status"
+    ],
+    "cwd": "../../.."
+  }
+}

@@ -213,6 +213,11 @@ jobs:
             # Its Python bindings too: rust-anything leaves their feature off by default.
             cargo clippy --manifest-path "$manifest" --all-targets --features python-module --locked -- -D warnings
             cargo test --manifest-path "$manifest" --locked
+            # An optimized build may make `x * x` of the `powf(2.0)` of its distance, whose last bit is
+            # not always Python's: a debug build hides it.
+            if [ "$unit" = units/device-status ]; then
+              cargo test --manifest-path "$manifest" --release --locked --test status the_distance_between
+            fi
             sh unit.sh "${unit#units/}" build diff
             echo "::endgroup::"
             du -sh target units/*/target  # the workspace's, and only this unit's

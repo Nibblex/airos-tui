@@ -19,7 +19,10 @@ use airos_tui_device_netmode::port::netmode::{
     RECURSION_LIMIT, SIDE_TEXT, iface_side, netmode_template, restore_network, side_inside,
     switch_netmode,
 };
-use airos_tui_testing::{Rng, attempt, command, left_out, python, run, without_python};
+use airos_tui_testing::{
+    Live, Rng, Whole, beside_empty, command, every_line_runs, run, whole_configurations, with,
+    without_python,
+};
 use serde_json::{Map, Value, json};
 
 #[test]
@@ -36,9 +39,7 @@ fn no_live_test_here_passes_without_python() {
 fn the_public_constants_are_pythons() {
     let script = r#"
 from airos_tui.device import netmode
-names = [n for n in netmode.__all__ if n == n.upper()]
-values = [getattr(netmode, n) for n in names]
-say([[n, list(v.items()) if isinstance(v, dict) else v] for n, v in zip(names, values)])
+say(constants(netmode))
 "#;
     let answer = run(command(script), &[]).expect("what python3 answers");
     let rust = json!([
@@ -50,39 +51,10 @@ say([[n, list(v.items()) if isinstance(v, dict) else v] for n, v in zip(names, v
     assert_eq!(answer, [rust]);
 }
 
-/// Takes the lines of the module to watch (`missed`), and then calls each case, `[function,
-/// argument…]`, and gives a configuration as its pairs, in order. After the last one, which of
-/// those lines never ran, or null where `sys.monitoring` is missing (before 3.12).
+/// Calls each case, `[function, argument…]`, and gives a configuration as its pairs, in order.
 const CALLS: &str = r#"
-from airos_tui.core.config import Config, _merge
+from airos_tui.core.config import _merge
 from airos_tui.device import netmode
-
-def watched(module, missed):
-    if not hasattr(sys, "monitoring"):
-        return None
-    left, tool = set(), sys.monitoring
-    for lines in missed.split(", "):
-        first, _, last = lines.partition("-")
-        left.update(range(int(first), int(last or first) + 1))
-    def ran(code, line):
-        if code.co_filename == module.__file__:
-            left.discard(line)
-        return tool.DISABLE
-    tool.use_tool_id(tool.COVERAGE_ID, "live tests")
-    tool.register_callback(tool.COVERAGE_ID, tool.events.LINE, ran)
-    tool.set_events(tool.COVERAGE_ID, tool.events.LINE)
-    return left
-
-left = watched(netmode, next(lines()))
-
-def config(entries):
-    cfg = Config()
-    for key, value in entries.items():
-        cfg.set(key, value)
-    return cfg
-
-def pairs(cfg):
-    return [[key, cfg.get(key)] for key in cfg.keys()]
 
 def template(*args):
     return pairs(netmode.netmode_template(*args))
@@ -110,17 +82,17 @@ def mgmt_vlan(cfg, ids):
 
 for name, *args in lines():
     say(attempt(lambda: globals()[name](*args)))
-say(None if left is None else sorted(left))
 "#;
 
+const UNIT: &str = env!("CARGO_MANIFEST_DIR");
+
 fn pairs(cfg: &Config) -> Value {
-    cfg.keys().map(|key| json!([key, cfg.get(key)])).collect()
+    airos_tui_testing::pairs(cfg.keys().map(|key| (key, cfg.get(key))))
 }
 
 fn items(updates: &Updates) -> Value {
-    (updates.iter())
-        .map(|(key, value)| json!([key, value]))
-        .collect()
+    let updates = updates.iter();
+    airos_tui_testing::pairs(updates.map(|(key, value)| (key.as_str(), value.as_deref())))
 }
 
 /// The port's answer to a case, as `CALLS` writes the Python's.
@@ -158,90 +130,8 @@ fn answer(case: &Value) -> Result<Value, String> {
     }
 }
 
-/// The lines of the module that the recording does not run, as `record` writes them: `60-68, 321`.
-fn missed() -> Value {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("recorded-from.json")).expect("its fingerprint");
-    let from: Value = serde_json::from_str(&text).expect("JSON");
-    let files = from["coverage"]["files"].as_array().expect("files");
-    let module = files.iter().find(|file| file["file"] == from["unit"]);
-    module.expect("the module's lines")["missed"].clone()
-}
-
-/// Some cases with the Python's answers, and the lines that they left without running.
-struct Live {
-    cases: Vec<Value>,
-    answers: Vec<Value>,
-    left: Option<BTreeSet<i64>>,
-}
-
-impl Live {
-    fn new(cases: Vec<Value>) -> Self {
-        let inputs = [&[missed()], cases.as_slice()].concat();
-        let mut answers = run(command(CALLS), &inputs).expect("what python3 answers");
-        let left = answers.pop().expect("the lines that never ran");
-        let left = left.as_array();
-        assert_eq!(answers.len(), cases.len(), "an answer for each case");
-        Self {
-            left: left.map(|left| left.iter().map(|n| n.as_i64().expect("a line")).collect()),
-            answers,
-            cases,
-        }
-    }
-
-    /// Compares each answer with the port's, and gives them back beside their cases.
-    fn same(&self) -> impl Iterator<Item = (&Value, &Value)> {
-        for (case, python) in self.cases.iter().zip(&self.answers) {
-            // (as text: a JSON object compares its keys in any order)
-            let rust = attempt(answer(case)).to_string();
-            assert_eq!(rust, python.to_string(), "{case}");
-        }
-        self.cases.iter().zip(&self.answers)
-    }
-}
-
-/// E03-REQ-20.5: whole configurations, each with its board and its web: the simulator's of both
-/// webs, as bridge and as router, as access point and as station, and the real one of airOS 8,
-/// anonymized, a bridge. The simulator has none of SOHO: `soho` makes it.
-static WHOLE: LazyLock<Vec<(Value, Value, &str)>> = LazyLock::new(|| {
-    let script = r#"
-import pathlib
-import airos_simulator
-from airos_tui.core.config import Config
-from airos_tui.device.limits import parse_kv
-def entries(text):
-    cfg = Config(text)
-    return {key: cfg.get(key) for key in cfg.keys()}
-for version, mode, station in lines():
-    if version:
-        device = airos_simulator.Device(version, "made-up", "made-up", 1, 60, mode=mode,
-                                        station=station)
-        say([entries(airos_simulator.cfg_text(device.running)), airos_simulator.BOARD[version]])
-    else:
-        real = pathlib.Path(sys.argv[1], "tests/fixtures/real/airos8.7.14-nanostation5ac-sta.cfg")
-        say([entries(real.read_text()), parse_kv(real.with_suffix(".board.info").read_text())])
-"#;
-    let mut devices = vec![json!([null, null, null])];
-    for version in [8, 6] {
-        for mode in ["bridge", "router"] {
-            devices.extend([false, true].map(|station| json!([version, mode, station])));
-        }
-    }
-    let answers = python(script, &devices).into_iter().zip(&devices);
-    let whole = answers.map(|(answer, device)| {
-        let web = if device[0] == 6 { "v6" } else { "v8" };
-        (answer[0].clone(), answer[1].clone(), web)
-    });
-    let whole: Vec<(Value, Value, &str)> = whole.collect();
-    let sizes = whole
-        .iter()
-        .map(|(cfg, ..)| cfg.as_object().map_or(0, Map::len));
-    assert!(
-        sizes.min() > Some(100),
-        "configurations of too few keys to be whole"
-    );
-    whole
-});
+/// E03-REQ-20.5: whole configurations. The simulator has none of SOHO: `soho` makes it.
+static WHOLE: LazyLock<Vec<Whole>> = LazyLock::new(whole_configurations);
 
 const WEBS: [Option<&str>; 3] = [Some("v8"), Some("v6"), None];
 const MODES: [&str; 3] = ["bridge", "router", "soho"];
@@ -393,19 +283,6 @@ fn network(rng: &mut Rng) -> Value {
     draw.done()
 }
 
-/// `cfg` with some keys changed, or deleted (`null`).
-fn with(cfg: &Value, changes: Value) -> Value {
-    let mut cfg = cfg.as_object().expect("a configuration").clone();
-    for (key, value) in changes.as_object().expect("changes") {
-        if value.is_null() {
-            cfg.shift_remove(key);
-        } else {
-            cfg.insert(key.clone(), value.clone());
-        }
-    }
-    Value::Object(cfg)
-}
-
 /// What its web makes of a whole configuration when SOHO is chosen: one of the cases below, so
 /// compared with the Python's too.
 fn soho(cfg: &Value, web: &str, board: &Value) -> Value {
@@ -462,13 +339,13 @@ static SWITCHES: LazyLock<Live> = LazyLock::new(|| {
         cases.push(json!(["restore", cfg, other, web]));
         cases.push(json!(["switch", cfg, web, mode, board]));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn the_mode_is_changed_and_put_back_as_pythons() {
     let (mut errors, mut changed) = (BTreeSet::new(), BTreeMap::new());
-    for (case, answer) in SWITCHES.same() {
+    for (case, answer) in SWITCHES.same(answer) {
         if answer[0] == "error" {
             errors.insert(answer[1].as_str().unwrap());
         } else if case[0] == "switch" {
@@ -534,13 +411,13 @@ static MGMT_VLANS: LazyLock<Live> = LazyLock::new(|| {
         let cfg = with(&base, json!({ alias: "10.9.0.8" }));
         cases.extend(steps.iter().map(|ids| json!(["mgmt_vlan", cfg, ids])));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn the_management_vlan_is_planned_as_pythons() {
     let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
-    for (case, answer) in MGMT_VLANS.same() {
+    for (case, answer) in MGMT_VLANS.same(answer) {
         assert_eq!(answer[0], "ok", "{case}");
         for updates in answer[1][0].as_array().unwrap() {
             let updates = updates.as_array().unwrap();
@@ -604,13 +481,13 @@ static RENUMBERED: LazyLock<Live> = LazyLock::new(|| {
         }
         cases.push(json!(["renumber", cfg, rng.pick(&prefixes)]));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn entries_are_numbered_again_as_pythons() {
     let (mut moved, mut same) = (0, 0);
-    for (case, answer) in RENUMBERED.same() {
+    for (case, answer) in RENUMBERED.same(answer) {
         let before = pairs(&Config::from_value(&case[1]).unwrap());
         if answer[1] == before {
             same += 1;
@@ -624,15 +501,7 @@ fn entries_are_numbered_again_as_pythons() {
 /// E03-REQ-20.2: every line of the module that the recording does not run.
 #[test]
 fn the_cases_run_every_line_that_gate_does_not_see() {
-    let live = [&SWITCHES, &MGMT_VLANS, &RENUMBERED].map(|live| live.left.clone());
-    let left = live.into_iter().reduce(|all, some| {
-        let (all, some) = (all?, some?);
-        Some(all.intersection(&some).copied().collect())
-    });
-    match left.flatten() {
-        Some(left) => assert_eq!(left, BTreeSet::new(), "lines of netmode.py that never ran"),
-        None => left_out("the lines that the cases run, which only Python 3.12 on can count"),
-    }
+    every_line_runs(&[&SWITCHES, &MGMT_VLANS, &RENUMBERED], &[]);
 }
 
 /// E03-REQ-09: a bridge that has itself inside, at once or through others: Python's
@@ -642,14 +511,10 @@ fn the_cases_run_every_line_that_gate_does_not_see() {
 #[test]
 fn a_bridge_that_is_its_own_port_ends_as_pythons() {
     let script = r#"
-from airos_tui.core.config import Config
 from airos_tui.device.netmode import iface_side
 say(sys.getrecursionlimit())
 for entries, devname in lines():
-    cfg = Config()
-    for key, value in entries.items():
-        cfg.set(key, value)
-    kind, said = attempt(lambda: iface_side(cfg, devname))
+    kind, said = attempt(lambda: iface_side(config(entries), devname))
     say([kind, said.split(":")[0]])
 "#;
     // Each bridge with its ports, `br0` first.
@@ -748,17 +613,10 @@ fn numbers_past_64_bits_are_errors_or_the_nearest() {
 /// never a `{"$object": …}`, and answers something that an empty one does not.
 #[test]
 fn the_recorded_configurations_are_dicts_and_change_the_answers() {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
-    assert!(!text.contains(r#""$object""#), "an object, not a dict");
-    let (mut given, mut changed) = (BTreeSet::new(), BTreeSet::new());
-    for line in text.lines() {
-        let case: Value = serde_json::from_str(line).expect("a case");
-        let args = case["args"].as_array().expect("arguments");
+    let counts = beside_empty(UNIT, |name, args| {
         let text = |i: usize| args.get(i).and_then(Value::as_str).map(str::to_owned);
         let flag = |i: usize| args[i].as_bool().expect("a yes or no");
         let none = json!({});
-        let name = case["fn"].as_str().expect("a function");
         let empty = match name {
             "is_ap" => port::is_ap(none).map(Value::from),
             "iface_side" => port::iface_side(none, text(1).expect("a name")).map(Value::from),
@@ -778,13 +636,11 @@ fn the_recorded_configurations_are_dicts_and_change_the_answers() {
             }
             "advanced_network" => port::advanced_network(none).map(Value::from),
             "mgmt_vlan" => port::mgmt_vlan(none).map(Value::from),
-            _ => continue,
+            _ => return None,
         };
         Config::from_value(&args[0]).expect("a configuration");
-        given.insert(name.to_owned());
-        if case.get("ok").is_some_and(|ok| empty != Ok(ok.clone())) {
-            changed.insert(name.to_owned());
-        }
-    }
-    assert_eq!((given.len(), &changed), (13, &given));
+        Some(empty)
+    });
+    let changed = counts.values().filter(|[_, other]| *other > 0).count();
+    assert_eq!((counts.len(), changed), (13, 13), "{counts:?}");
 }

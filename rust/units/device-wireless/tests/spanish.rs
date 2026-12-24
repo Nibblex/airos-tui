@@ -8,7 +8,7 @@ use airos_tui_core_config::port::config::Config;
 use airos_tui_core_i18n::port::catalog::{install, set_language};
 use airos_tui_device_wireless::port;
 use airos_tui_device_wireless::port::page::wireless_state;
-use airos_tui_testing::{python, without_python};
+use airos_tui_testing::{catalog, python, without_python};
 use serde_json::{Map, Value, json};
 
 #[test]
@@ -32,9 +32,8 @@ fn messages(case: &Value) -> Vec<String> {
 #[test]
 fn every_message_is_pythons_in_spanish() {
     let script = r#"
-from airos_tui.core.i18n import set_language
 from airos_tui.device import wireless
-assert set_language("es") == "es"
+spanish(wireless)
 for function, *args in lines():
     answer = getattr(wireless, function)(*args)
     say(answer if isinstance(answer, list) else [answer])
@@ -91,10 +90,7 @@ for function, *args in lines():
 
     let (cases, counts): (Vec<Value>, Vec<usize>) = cases.into_iter().unzip();
     let english: Vec<Vec<String>> = cases.iter().map(messages).collect();
-    // (read here, as no unit includes a file from outside its crate)
-    let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/airos-tui-catalog/locales/es.json");
-    assert!(install(&std::fs::read_to_string(catalog).unwrap()));
+    assert!(install(&catalog()));
     assert_eq!(set_language("es"), "es");
     let answers = python(script, &cases);
     for (i, case) in cases.iter().enumerate() {

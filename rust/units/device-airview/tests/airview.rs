@@ -25,7 +25,9 @@ use airos_tui_device_airview::port::views::{
     bisect_right, noise_lines, waterfall_lines, waveform_lines, whole_minute,
 };
 use airos_tui_device_system::port::device::PROVMODE_DISABLED;
-use airos_tui_testing::{Rng, attempt, command, left_out, python, run, without_python};
+use airos_tui_testing::{
+    Live, Rng, attempt, changed, every_line_runs, kinds, number, python, without_python,
+};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde_json::{Value, json};
@@ -36,58 +38,14 @@ fn no_live_test_here_passes_without_python() {
     without_python("no_live_test_here_passes_without_python", &offline);
 }
 
-/// Values as the bridge writes them: `given` reads its markers, and `number` writes them.
-const MARKERS: &str = r#"
-def given(v):
-    if isinstance(v, list):
-        return [given(x) for x in v]
-    if isinstance(v, dict):
-        if list(v) == ["$num"]:
-            return float(v["$num"])
-        if list(v) == ["$int"]:
-            return int(v["$int"])
-        return {k: given(x) for k, x in v.items()}
-    return v
+const UNIT: &str = env!("CARGO_MANIFEST_DIR");
 
-def number(x):
-    if isinstance(x, float) and (x != x or x in (float("inf"), float("-inf"))):
-        return {"$num": "NaN" if x != x else "Infinity" if x > 0 else "-Infinity"}
-    if isinstance(x, int) and not -2 ** 63 <= x < 2 ** 63:
-        return {"$int": str(x)}
-    return {"$num": "-0"} if isinstance(x, float) and str(x) == "-0.0" else x
-"#;
-
-/// Takes the lines of the module to watch (`missed`), and then, for each case, `[zone, status,
-/// steps]`, what each step gives and leaves. It stops at a step that raises. After the last case,
-/// which of those lines never ran, with their text, or null where `sys.monitoring` is missing (before
-/// 3.12).
+/// For each case, `[zone, status, steps]`, what each step gives and leaves. It stops at a step that
+/// raises.
 const CALLS: &str = r#"
-import linecache, os, time
+import os, time
 from airos_tui.core.errors import AirOSError
 from airos_tui.device import airview
-
-def watched(module, missed):
-    if not hasattr(sys, "monitoring"):
-        return None
-    left, tool = set(), sys.monitoring
-    for lines in missed.split(", "):
-        first, _, last = lines.partition("-")
-        left.update(range(int(first), int(last or first) + 1))
-    def ran(code, line):
-        if code.co_filename == module.__file__:
-            left.discard(line)
-        return tool.DISABLE
-    tool.use_tool_id(tool.COVERAGE_ID, "live tests")
-    tool.register_callback(tool.COVERAGE_ID, tool.events.LINE, ran)
-    tool.set_events(tool.COVERAGE_ID, tool.events.LINE)
-    return left
-
-left = watched(airview, next(lines()))
-
-def back(v):
-    if isinstance(v, list):
-        return [back(x) for x in v]
-    return {k: back(x) for k, x in v.items()} if isinstance(v, dict) else number(v)
 
 def floats(rows):
     """Numbers alone, as the views read them."""
@@ -154,20 +112,7 @@ for zone, status, steps in lines():
         if out[-1][0] == "error":
             break
     say(out)
-say(None if left is None else
-    [linecache.getline(airview.__file__, n).strip() for n in sorted(left)])
 "#;
-
-/// A float as the bridge writes it.
-fn number(x: f64) -> Value {
-    match x {
-        _ if x.is_nan() => json!({"$num": "NaN"}),
-        f64::INFINITY => json!({"$num": "Infinity"}),
-        f64::NEG_INFINITY => json!({"$num": "-Infinity"}),
-        _ if x == 0.0 && x.is_sign_negative() => json!({"$num": "-0"}),
-        _ => x.into(),
-    }
-}
 
 fn floats<'a>(rows: impl IntoIterator<Item = &'a [f64]>) -> Value {
     let row = |row: &[f64]| row.iter().map(|&x| number(x)).collect::<Value>();
@@ -285,71 +230,15 @@ fn answers(case: &Value) -> Vec<Value> {
     out
 }
 
-/// The lines of the module that the recording does not run, as `record` writes them: `25-29, 33`.
-fn missed() -> Value {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("recorded-from.json")).expect("its fingerprint");
-    let from: Value = serde_json::from_str(&text).expect("JSON");
-    let files = from["coverage"]["files"].as_array().expect("files");
-    let module = files.iter().find(|file| file["file"] == from["unit"]);
-    module.expect("the module's lines")["missed"].clone()
-}
-
-/// Some cases with the Python's answers, and the lines that they left without running.
-struct Live {
-    cases: Vec<Value>,
-    answers: Vec<Value>,
-    left: Option<BTreeSet<String>>,
-}
-
-impl Live {
-    fn new(cases: Vec<Value>) -> Self {
-        let inputs = [&[missed()], cases.as_slice()].concat();
-        let script = format!("{MARKERS}{CALLS}");
-        let mut answers = run(command(&script), &inputs).expect("what python3 answers");
-        let left = answers.pop().expect("the lines that never ran");
-        let line = |line: &Value| line.as_str().expect("a line").to_owned();
-        assert_eq!(answers.len(), cases.len(), "an answer for each case");
-        Self {
-            left: left.as_array().map(|left| left.iter().map(line).collect()),
-            answers,
-            cases,
-        }
-    }
-
-    /// Compares each step with the port's. An error of both is the same whatever each one says, as
-    /// the maintainer decided. How many cases went on to their end, and how many failed.
-    fn same(&self) -> (usize, usize) {
-        let (mut whole, mut failed) = (0, 0);
-        for (case, python) in self.cases.iter().zip(&self.answers) {
-            let (rust, python) = (answers(case), python.as_array().expect("the answers"));
-            for (i, (rust, python)) in rust.iter().zip(python).enumerate() {
-                let both_failed = rust[0] == "error" && python[0] == "error";
-                assert!(
-                    both_failed || rust == python,
-                    "step {i} of {case}:\n{rust}\nis not\n{python}"
-                );
-            }
-            assert_eq!(rust.len(), python.len(), "the steps of {case}");
-            if rust.last().is_some_and(|last| last[0] == "error") {
-                failed += 1;
-            } else {
-                whole += 1;
-            }
-        }
-        (whole, failed)
-    }
-
-    /// Every answer to a step of that name.
-    fn after(&self, name: &str) -> impl Iterator<Item = &Value> {
-        let cases = self.cases.iter().zip(&self.answers);
-        let each = cases.flat_map(|(case, answers)| {
-            let steps = case[2].as_array().expect("steps").iter();
-            steps.zip(answers.as_array().expect("the answers"))
-        });
-        each.filter(move |(step, _)| step[0] == name)
-            .map(|(_, answer)| &answer[1])
-    }
+/// Every answer to a step of that name.
+fn after<'a>(live: &'a Live, name: &str) -> impl Iterator<Item = &'a Value> {
+    let cases = live.cases.iter().zip(&live.answers);
+    let each = cases.flat_map(|(case, answers)| {
+        let steps = case[2].as_array().expect("steps").iter();
+        steps.zip(answers.as_array().expect("the answers"))
+    });
+    each.filter(move |(step, _)| step[0] == name)
+        .map(|(_, answer)| &answer[1])
 }
 
 /// E03-REQ-23.2: the sizes of a view, and a time.
@@ -547,19 +436,18 @@ static MODELS: LazyLock<Live> = LazyLock::new(|| {
         }
         cases.push(case(steps));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn random_spectra_give_pythons_model_and_views() {
-    assert_eq!(MODELS.same(), (MODELS.cases.len(), 0));
+    assert_eq!(MODELS.same_steps(answers), (MODELS.cases.len(), 0));
     // (each top of its scale comes, and the second read of the same is not new)
-    let tops: BTreeSet<i64> = MODELS
-        .after("feed")
+    let tops: BTreeSet<i64> = after(&MODELS, "feed")
         .filter_map(|state| state[1][4][9].as_i64())
         .collect();
     assert_eq!(tops, BTreeSet::from([-100, -60, -20, 20]));
-    assert!(MODELS.after("feed").any(|state| state[0] == false));
+    assert!(after(&MODELS, "feed").any(|state| state[0] == false));
     // (E03-REQ-09: a frequency that is longer than its place makes its row longer than the axis)
     let longer = |lines: &Value| {
         let [.., axis, ticks] = lines.as_array()?.as_slice() else {
@@ -568,11 +456,7 @@ fn random_spectra_give_pythons_model_and_views() {
         let ticks = ticks.as_str()?.strip_suffix(" MHz")?;
         Some(ticks.chars().count() > axis.as_str()?.chars().count())
     };
-    assert!(
-        MODELS
-            .after("alone")
-            .any(|lines| longer(lines) == Some(true))
-    );
+    assert!(after(&MODELS, "alone").any(|lines| longer(lines) == Some(true)));
 }
 
 /// The repository's capture of a real antenna. The Python reads it: no unit reads gzip.
@@ -606,13 +490,13 @@ static REAL: LazyLock<Live> = LazyLock::new(|| {
         }
     }
     steps.extend(every_view());
-    Live::new(vec![case(steps)])
+    Live::new(UNIT, CALLS, vec![case(steps)])
 });
 
 #[test]
 fn a_real_capture_gives_pythons_model_and_views_after_each_of_31_reads() {
-    assert_eq!(REAL.same(), (1, 0));
-    let rows: Vec<u64> = (REAL.after("step"))
+    assert_eq!(REAL.same_steps(answers), (1, 0));
+    let rows: Vec<u64> = (after(&REAL, "step"))
         .map(|state| state[1][4][4].as_u64().expect("its waterfall's rows"))
         .collect();
     assert_eq!((rows[0], rows[22], rows[23], rows[30]), (1, 23, 24, 24));
@@ -735,21 +619,19 @@ static DIALOGS: LazyLock<Live> = LazyLock::new(|| {
             cases.push(json!(["UTC", first, steps]));
         }
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn a_dialog_says_and_waits_as_pythons_after_each_step() {
-    assert_eq!(DIALOGS.same(), (DIALOGS.cases.len(), 0));
-    let intervals: BTreeSet<String> = (DIALOGS.after("step"))
+    assert_eq!(DIALOGS.same_steps(answers), (DIALOGS.cases.len(), 0));
+    let intervals: BTreeSet<String> = (after(&DIALOGS, "step"))
         .map(|state| state[1][3].to_string())
         .collect();
     assert_eq!(intervals, ["0.4", "0.8"].map(str::to_owned).into());
     // (each message over the views, each error, and both at once: just after the radio goes off)
     let said = |at: usize| -> BTreeSet<&str> {
-        let states = DIALOGS
-            .after("step")
-            .filter_map(|state| state[1][at].as_str());
+        let states = after(&DIALOGS, "step").filter_map(|state| state[1][at].as_str());
         states
             .map(|text| text.split_inclusive('.').next().unwrap_or(""))
             .collect()
@@ -761,9 +643,9 @@ fn a_dialog_says_and_waits_as_pythons_after_each_step() {
     );
     assert_eq!(said(2), ["", "HTTP 500", unknown].into());
     let both = |state: &Value| state[1][1].is_string() && state[1][2].is_string();
-    assert!(DIALOGS.after("step").any(both));
+    assert!(after(&DIALOGS, "step").any(both));
     // (the noise with no row says so, and with the radio on nothing: its title and its legend)
-    let noises = || DIALOGS.after("draw").filter_map(|draw| draw[0].as_str());
+    let noises = || after(&DIALOGS, "draw").filter_map(|draw| draw[0].as_str());
     let noises = || noises().filter(|text| text.starts_with("Ambient Noise Level"));
     assert!(noises().any(|text| text.contains("\nGathering data...")));
     assert!(noises().any(|text| text.lines().count() == 2));
@@ -806,14 +688,13 @@ static SESSIONS: LazyLock<Live> = LazyLock::new(|| {
         let first = if seed % 2 == 0 { running() } else { json!({}) };
         cases.push(json!(["UTC", first, steps]));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn random_dialogs_ask_for_the_status_when_pythons_do() {
-    assert_eq!(SESSIONS.same(), (SESSIONS.cases.len(), 0));
-    let asked = SESSIONS
-        .after("step")
+    assert_eq!(SESSIONS.same_steps(answers), (SESSIONS.cases.len(), 0));
+    let asked = after(&SESSIONS, "step")
         .filter(|state| state[0] == true)
         .count();
     assert!((500..1500).contains(&asked), "{asked}");
@@ -822,12 +703,12 @@ fn random_dialogs_ask_for_the_status_when_pythons_do() {
 /// Each view alone on a session that has read nothing.
 static UNREAD: LazyLock<Live> = LazyLock::new(|| {
     let alone = |view| case(vec![json!(["alone", view, 40, 12, NOW])]);
-    Live::new(AIRVIEW_VIEWS.map(alone).to_vec())
+    Live::new(UNIT, CALLS, AIRVIEW_VIEWS.map(alone).to_vec())
 });
 
 #[test]
 fn a_view_with_no_read_is_pythons() {
-    assert_eq!(UNREAD.same(), (3, 1));
+    assert_eq!(UNREAD.same_steps(answers), (3, 1));
     let answers = |i: usize| &UNREAD.answers[i][0];
     assert_eq!(answers(0)[0], "error", "the waveform");
     let rows = answers(1)[1].as_array().expect("the waterfall");
@@ -839,58 +720,23 @@ fn a_view_with_no_read_is_pythons() {
     assert!(AirviewData::default().calculate().is_err());
 }
 
-/// Every place inside `value`, as a JSON pointer.
-fn places(value: &Value) -> Vec<String> {
-    let inner: Vec<(String, &Value)> = match value {
-        Value::Array(items) => {
-            let items = items.iter().enumerate();
-            items.map(|(i, v)| (i.to_string(), v)).collect()
-        }
-        Value::Object(map) => map.iter().map(|(k, v)| (k.clone(), v)).collect(),
-        _ => Vec::new(),
-    };
-    let mut out = Vec::new();
-    for (key, value) in inner {
-        out.extend(places(value).iter().map(|place| format!("/{key}{place}")));
-        out.push(format!("/{key}"));
-    }
-    out
-}
-
-/// What a field may hold instead of what it should (E03-REQ-24.3), empty ones too, and the numbers
-/// that Python's `json` also reads.
-fn kinds() -> Vec<Value> {
-    let kinds = json!([
-        null, false, true, "", "7", " 7.5 ", "x", 0, 1, 7, -7, 2.5, 0.0, 2, [], [7], ["x"], [[7]], [{}],
-        {}, {"x": 7}, {"airview": 7}, {"$num": "NaN"}, {"$num": "Infinity"}, {"$num": "-Infinity"},
-        {"$num": "-0"}, {"$int": "123456789012345678901234567890"}, "nan", "inf",
-    ]);
-    kinds.as_array().unwrap().clone()
-}
-
 /// `value` with each of its fields, alone, of each kind and missing.
-fn changed(value: &Value) -> Vec<Value> {
+fn every_change(value: &Value) -> Vec<Value> {
+    let kinds = kinds(&[], json!([0, 1, 7, -7, 2.5, 0.0, 2]), "airview");
     let mut out = Vec::new();
-    for place in places(value) {
-        for kind in kinds() {
-            let mut other = value.clone();
-            *other.pointer_mut(&place).unwrap() = match place.as_str() {
-                // (the Python goes over as many powers as it says, and would never end)
-                "/stPowrNum" if kind.get("$int").is_some() => json!(40_000),
-                // (past 64 bits it is the nearest one: docs/design.md has it)
-                "/provmode/timeout" if kind.get("$int").is_some() => {
-                    json!(9_000_000_000_000_000_i64)
-                }
-                _ => kind,
-            };
-            out.push(other);
+    for (place, mut other) in changed(value, &kinds) {
+        let end = match place.as_str() {
+            // (the Python goes over as many powers as it says, and would never end)
+            "/stPowrNum" => json!(40_000),
+            // (past 64 bits it is the nearest one: docs/design.md has it)
+            "/provmode/timeout" => json!(9_000_000_000_000_000_i64),
+            _ => Value::Null,
+        };
+        let field = other.pointer_mut(&place).filter(|_| !end.is_null());
+        if let Some(field) = field.filter(|field| field.get("$int").is_some()) {
+            *field = end;
         }
-        let (parent, key) = place.rsplit_once('/').unwrap();
-        let mut other = value.clone();
-        if let Some(map) = other.pointer_mut(parent).and_then(Value::as_object_mut) {
-            map.shift_remove(key);
-            out.push(other);
-        }
+        out.push(other);
     }
     out
 }
@@ -899,7 +745,7 @@ fn changed(value: &Value) -> Vec<Value> {
 /// of a status that a read fails with, that one comes with, and that the noise has no rows with.
 static KINDS: LazyLock<Live> = LazyLock::new(|| {
     let mut cases = Vec::new();
-    for (n, read) in changed(&small(2)).into_iter().enumerate() {
+    for (n, read) in every_change(&small(2)).into_iter().enumerate() {
         let status = ok(&running());
         let mut steps = vec![
             json!(["step", 1.0, status, ok(&small(1))]),
@@ -914,18 +760,18 @@ static KINDS: LazyLock<Live> = LazyLock::new(|| {
     }
     let mut no_noise = small(1);
     no_noise["mediumAnze"] = json!([]);
-    for status in changed(&status(2, 1)) {
+    for status in every_change(&status(2, 1)) {
         let mut steps = vec![json!(["step", 1.0, ok(&status), error("no read")])];
         steps.push(json!(["step", 2.0, ok(&status), ok(&no_noise)]));
         steps.push(draw("noise60", 80, 12));
         cases.push(json!(["UTC", {}, steps]));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn a_field_of_another_kind_fails_where_pythons_does() {
-    let (whole, failed) = KINDS.same();
+    let (whole, failed) = KINDS.same_steps(answers);
     assert!(whole > 1000 && failed > 10, "{whole} read, {failed} not");
 }
 
@@ -998,7 +844,7 @@ static HUGE: LazyLock<Live> = LazyLock::new(|| {
         json!(10_000_000_000_000_i64),
         json!({"$int": "10000000000000000000"}),
     ];
-    Live::new(points.map(announcing).to_vec())
+    Live::new(UNIT, CALLS, points.map(announcing).to_vec())
 });
 
 /// As many points as make a list of them a quarter of the computer's memory, with its swap.
@@ -1015,7 +861,7 @@ fn a_quarter_of_the_memory() -> u64 {
 #[test]
 fn more_points_than_memory_are_an_error() {
     the_kernel_refuses();
-    assert_eq!(HUGE.same(), (0, 2));
+    assert_eq!(HUGE.same_steps(answers), (0, 2));
     // (the kernel grants a list of a quarter, and refuses ten in one piece. For the port alone: the
     // Python asks for them one by one, and would fill the memory)
     let quarter = announcing(a_quarter_of_the_memory().into());
@@ -1065,12 +911,12 @@ static ZONES: LazyLock<Live> = LazyLock::new(|| {
             cases.push(json!([zone, {}, steps]));
         }
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn the_noise_has_pythons_hours_in_every_zone() {
-    assert_eq!(ZONES.same(), (ZONES.cases.len(), 0));
+    assert_eq!(ZONES.same_steps(answers), (ZONES.cases.len(), 0));
     // (a zone changes the text: the first noise per hour of each one, with 16 rows)
     let texts = ZONES.answers.iter().skip(4).step_by(5);
     let texts: BTreeSet<String> = texts.map(|answers| answers[2].to_string()).collect();
@@ -1080,19 +926,11 @@ fn the_noise_has_pythons_hours_in_every_zone() {
 /// E03-REQ-23.1: every line of the module that the recording does not run.
 #[test]
 fn the_cases_run_every_line_that_gate_does_not_see() {
-    let live = [&MODELS, &REAL, &DIALOGS, &SESSIONS, &KINDS, &HUGE, &ZONES];
-    let live = live.map(|live| live.left.clone());
-    let left = live.into_iter().reduce(|all, some| {
-        let (all, some) = (all?, some?);
-        Some(all.intersection(&some).cloned().collect())
-    });
     // `_freq_index` with less than two labels: `labels` gives none, which `freq_axis` does not draw, or
     // two at least
-    let never = ["return float(ys[0]) if ys else 0.0"].map(str::to_owned);
-    match left.flatten() {
-        Some(left) => assert_eq!(left, never.into(), "lines of airview.py that never ran"),
-        None => left_out("the lines that the cases run, which only Python 3.12 on can count"),
-    }
+    let never = ["return float(ys[0]) if ys else 0.0"];
+    let lives: [&Live; 7] = [&MODELS, &REAL, &DIALOGS, &SESSIONS, &KINDS, &HUGE, &ZONES];
+    every_line_runs(&lives, &never);
 }
 
 /// E03-REQ-19.3: by name and in order. A name in capitals that `__all__` gains, or loses, fails here.
@@ -1101,9 +939,7 @@ fn the_public_constants_are_pythons() {
     let script = r#"
 from airos_tui.device import airview
 next(lines())
-say([[name, list(value.items()) if isinstance(value, dict) else value]
-     for name, value in ((name, getattr(airview, name)) for name in airview.__all__)
-     if name == name.upper()])
+say(constants(airview))
 "#;
     let text = |glyphs: &[char]| glyphs.iter().collect::<String>();
     let constants = json!([

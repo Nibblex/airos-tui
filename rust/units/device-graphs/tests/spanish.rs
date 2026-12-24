@@ -4,7 +4,7 @@
 
 use airos_tui_core_i18n::port::catalog::{install, set_language};
 use airos_tui_device_graphs::port::graphs::{LinkGraphs, chart_lines};
-use airos_tui_testing::{python, without_python};
+use airos_tui_testing::{catalog, python, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -24,9 +24,9 @@ fn blocks(reads: &[Value]) -> [Vec<String>; 2] {
 #[test]
 fn every_label_is_pythons_in_spanish() {
     let script = r#"
-from airos_tui.core.i18n import set_language
+from airos_tui.device import graphs
 from airos_tui.device.graphs import LinkGraphs, chart_lines
-assert set_language("es") == "es"
+spanish(graphs)
 for reads in lines():
     link = LinkGraphs()
     for read in reads:
@@ -47,10 +47,7 @@ for reads in lines():
         })
         .collect();
     let english = blocks(&reads);
-    // (read here, as no unit includes a file from outside its crate)
-    let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/airos-tui-catalog/locales/es.json");
-    assert!(install(&std::fs::read_to_string(catalog).unwrap()));
+    assert!(install(&catalog()));
     assert_eq!(set_language("es"), "es");
     let spanish = blocks(&reads);
     assert_eq!(json!(spanish), python(script, &[json!(reads)])[0]);

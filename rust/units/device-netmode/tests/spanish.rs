@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use airos_tui_core_i18n::port::catalog::{install, set_language};
 use airos_tui_device_netmode::port;
-use airos_tui_testing::{python, without_python};
+use airos_tui_testing::{catalog, python, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -28,16 +28,11 @@ fn messages(case: &Value) -> Vec<String> {
 #[test]
 fn every_message_is_pythons_in_spanish() {
     let script = r#"
-from airos_tui.core.i18n import set_language
-from airos_tui.core.config import Config
 from airos_tui.device import netmode
-assert set_language("es") == "es"
+spanish(netmode)
 for function, value in lines():
     if function == "network_losses":
-        cfg = Config()
-        for key, text in value.items():
-            cfg.set(key, text)
-        say(netmode.network_losses(cfg, "v8"))
+        say(netmode.network_losses(config(value), "v8"))
     else:
         say([netmode.mgmt_vlan_problem(value)])
 "#;
@@ -65,10 +60,7 @@ for function, value in lines():
     cases.extend(["", "x", "4095"].map(|id| json!(["mgmt_vlan_problem", id])));
 
     let english: Vec<Vec<String>> = cases.iter().map(messages).collect();
-    // (read here, as no unit includes a file from outside its crate)
-    let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/airos-tui-catalog/locales/es.json");
-    assert!(install(&std::fs::read_to_string(catalog).unwrap()));
+    assert!(install(&catalog()));
     assert_eq!(set_language("es"), "es");
     let mut alike = BTreeSet::new();
     for ((case, english), python) in cases.iter().zip(&english).zip(python(script, &cases)) {

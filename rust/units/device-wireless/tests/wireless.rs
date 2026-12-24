@@ -16,7 +16,10 @@ use airos_tui_device_wireless::port;
 use airos_tui_device_wireless::port::page::{plan_wireless, wireless_save, wireless_state};
 use airos_tui_device_wireless::port::tables::*;
 use airos_tui_device_wireless::port::text::{State, but_two, join, quotient, slice, uesc_value};
-use airos_tui_testing::{Rng, attempt, command, left_out, python, run, without_python};
+use airos_tui_testing::{
+    Live, Rng, attempt, beside_empty, command, every_line_runs, python, recorded, run,
+    whole_configurations, without_python,
+};
 use serde_json::{Value, json};
 
 #[test]
@@ -35,18 +38,8 @@ fn no_live_test_here_passes_without_python() {
 fn the_public_constants_are_pythons() {
     let script = r#"
 from airos_tui.device import wireless
-def plain(value):
-    if isinstance(value, (set, frozenset)):
-        return sorted(value)
-    if isinstance(value, dict):
-        return [[key, plain(inner)] for key, inner in value.items()]
-    return value
-for name in wireless.__all__:
-    if name == name.upper():
-        value = getattr(wireless, name)
-        if name == "GENERIC_ANTENNAS":
-            value = [list(antenna.items()) for antenna in value]
-        say([name, None if name in ("V6_SAVERS", "MAC_RE") else plain(value)])
+for name, value in constants(wireless):
+    say([name, None if name in ("V6_SAVERS", "MAC_RE") else value])
 "#;
     let sorted = |table: &[i64]| json!(table.iter().collect::<BTreeSet<_>>());
     let fixed: Vec<i64> = (-1..3000).filter(|&cc| v6_fixed_country(cc)).collect();
@@ -186,38 +179,10 @@ for name, *args in lines():
     }
 }
 
-/// Takes the lines of the module to watch (`missed`), and then, for each page, `[configuration,
-/// flavor, board, calls]`, what each call answers: a `["plan", changes]`, or a `["save", changes,
-/// fields to take out of the state, page]`. A configuration is given as its pairs, in order. After
-/// the last page, which of those lines never ran, or null where `sys.monitoring` is missing (before
-/// 3.12).
+/// For each page, `[configuration, flavor, board, calls]`, what each call answers: a
+/// `["plan", changes]`, or a `["save", changes, fields to take out of the state, page]`.
 const CALLS: &str = r#"
-from airos_tui.core.config import Config
 from airos_tui.device import wireless
-
-def watched(module, missed):
-    if not hasattr(sys, "monitoring"):
-        return None
-    left, tool = set(), sys.monitoring
-    for lines in missed.split(", "):
-        first, _, last = lines.partition("-")
-        left.update(range(int(first), int(last or first) + 1))
-    def ran(code, line):
-        if code.co_filename == module.__file__:
-            left.discard(line)
-        return tool.DISABLE
-    tool.use_tool_id(tool.COVERAGE_ID, "live tests")
-    tool.register_callback(tool.COVERAGE_ID, tool.events.LINE, ran)
-    tool.set_events(tool.COVERAGE_ID, tool.events.LINE)
-    return left
-
-left = watched(wireless, next(lines()))
-
-def config(entries):
-    cfg = Config()
-    for key, value in entries.items():
-        cfg.set(key, value)
-    return cfg
 
 def plan(cfg, flavor, board, changes):
     return list(wireless.plan_wireless(cfg, flavor, board, changes).items())
@@ -227,22 +192,22 @@ def save(cfg, flavor, board, changes, missing, page):
     for field in missing:
         st.pop(field, None)
     cfg = wireless.wireless_save(cfg, flavor, board, st, page)
-    return [[key, cfg.get(key)] for key in cfg.keys()]
+    return pairs(cfg)
 
 for cfg, flavor, board, calls in lines():
     cfg = config(cfg)
     say([attempt(lambda: globals()[name](cfg, flavor, board, *args)) for name, *args in calls])
-say(None if left is None else sorted(left))
 "#;
 
+const UNIT: &str = env!("CARGO_MANIFEST_DIR");
+
 fn pairs(cfg: &Config) -> Value {
-    cfg.keys().map(|key| json!([key, cfg.get(key)])).collect()
+    airos_tui_testing::pairs(cfg.keys().map(|key| (key, cfg.get(key))))
 }
 
 fn items(updates: &Updates) -> Value {
-    (updates.iter())
-        .map(|(key, value)| json!([key, value]))
-        .collect()
+    let updates = updates.iter();
+    airos_tui_testing::pairs(updates.map(|(key, value)| (key.as_str(), value.as_deref())))
 }
 
 /// A page to ask both about: its configuration, its flavor, its board and the calls.
@@ -302,43 +267,23 @@ impl Page {
     }
 }
 
-/// The lines of the module that the recording does not run, as `record` writes them: `87, 107-108`.
-fn missed() -> Value {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("recorded-from.json")).expect("its fingerprint");
-    let from: Value = serde_json::from_str(&text).expect("JSON");
-    let files = from["coverage"]["files"].as_array().expect("files");
-    let module = files.iter().find(|file| file["file"] == from["unit"]);
-    module.expect("the module's lines")["missed"].clone()
-}
-
-/// Some pages with the Python's answers to their calls, and the lines that they left without running.
-struct Live {
+/// Some pages with the Python's answers to their calls.
+struct Pages {
     pages: Vec<Page>,
-    answers: Vec<Value>,
-    left: Option<BTreeSet<i64>>,
+    live: Live,
 }
 
-impl Live {
+impl Pages {
     fn new(pages: Vec<Page>) -> Self {
         let input = |page: &Page| json!([page.cfg, page.flavor, page.board, page.calls]);
-        let inputs = std::iter::once(missed()).chain(pages.iter().map(input));
-        let inputs: Vec<Value> = inputs.collect();
-        let mut answers = run(command(CALLS), &inputs).expect("what python3 answers");
-        let left = answers.pop().expect("the lines that never ran");
-        let left = left.as_array();
-        assert_eq!(answers.len(), pages.len(), "an answer for each page");
-        Self {
-            left: left.map(|left| left.iter().map(|n| n.as_i64().expect("a line")).collect()),
-            answers,
-            pages,
-        }
+        let live = Live::new(UNIT, CALLS, pages.iter().map(input).collect());
+        Self { pages, live }
     }
 
     /// Compares each answer with the port's, and gives them back beside their pages and calls.
     fn same(&self) -> Vec<(&Page, &Value, &Value)> {
         let mut out = Vec::new();
-        for (page, python) in self.pages.iter().zip(&self.answers) {
+        for (page, python) in self.pages.iter().zip(&self.live.answers) {
             let python = python.as_array().expect("the answers");
             let rust = page.answers();
             assert_eq!(rust.len(), python.len(), "an answer for each call");
@@ -357,44 +302,12 @@ impl Live {
     }
 }
 
-/// E03-REQ-20.5: whole configurations, each with its board: the simulator's of both webs, in two
-/// modes, as access point and as station, and the real one of airOS 8, anonymized.
+/// E03-REQ-20.5: whole configurations, each with its board.
 static WHOLE: LazyLock<Vec<Page>> = LazyLock::new(|| {
-    let script = r#"
-import pathlib
-import airos_simulator
-from airos_tui.core.config import Config
-from airos_tui.device.limits import parse_kv
-def entries(text):
-    cfg = Config(text)
-    return {key: cfg.get(key) for key in cfg.keys()}
-for version, mode, station in lines():
-    if version:
-        device = airos_simulator.Device(version, "made-up", "made-up", 1, 60, mode=mode,
-                                        station=station)
-        say([entries(airos_simulator.cfg_text(device.running)), airos_simulator.BOARD[version]])
-    else:
-        real = pathlib.Path(sys.argv[1], "tests/fixtures/real/airos8.7.14-nanostation5ac-sta.cfg")
-        say([entries(real.read_text()), parse_kv(real.with_suffix(".board.info").read_text())])
-"#;
-    let mut devices = vec![json!([null, null, null])];
-    for version in [8, 6] {
-        for mode in ["bridge", "router"] {
-            devices.extend([false, true].map(|station| json!([version, mode, station])));
-        }
-    }
-    let answers = python(script, &devices).into_iter().zip(&devices);
-    let whole = answers.map(|(answer, device)| {
-        let flavor = if device[0] == 6 { "v6" } else { "v8" };
-        Page::new(&answer[0], Some(flavor), &answer[1])
-    });
-    let whole: Vec<Page> = whole.collect();
-    let sizes = whole.iter().map(|page| dict(&page.cfg).unwrap().len());
-    assert!(
-        sizes.min() > Some(100),
-        "configurations of too few keys to be whole"
-    );
+    let whole = whole_configurations().into_iter();
     whole
+        .map(|(cfg, board, web)| Page::new(&cfg, Some(web), &board))
+        .collect()
 });
 
 const PAGES: [&str; 4] = ["link", "advanced", "airmax", "acl"];
@@ -468,7 +381,7 @@ fn changed(whole: usize, changes: Value, keys: Value, board: Value) -> Page {
 /// E03-REQ-20.4: each field of the state of each whole configuration, alone, with each of its values;
 /// and nothing changed, or a field that no state has. Also of the pages where the simulator's leave a
 /// field without use: enterprise profiles, a backup SSID with a key, RADIUS for the MACs, WEP…
-static FIELDS: LazyLock<Live> = LazyLock::new(|| {
+static FIELDS: LazyLock<Pages> = LazyLock::new(|| {
     let whole = WHOLE.iter();
     let mut pages: Vec<Page> = whole
         .map(|whole| Page::new(&whole.cfg, whole.flavor, &whole.board))
@@ -507,7 +420,7 @@ static FIELDS: LazyLock<Live> = LazyLock::new(|| {
                 .extend(changes.map(|value| json!(["plan", { field: value }])));
         }
     }
-    Live::new(pages)
+    Pages::new(pages)
 });
 
 #[test]
@@ -551,12 +464,8 @@ fn a_change_of_each_field_alone_is_planned_as_pythons() {
 }
 
 /// The recording's configurations of `wireless_state`, with a bridge and what else only a save reads.
-fn recorded(rng: &mut Rng) -> Vec<Page> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("cases.jsonl");
-    let text = std::fs::read_to_string(path).expect("the recording");
-    let cases = text
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("a case"));
+fn drawn(rng: &mut Rng) -> Vec<Page> {
+    let cases = recorded(UNIT).into_iter();
     let cases = cases.filter(|case: &Value| case["fn"] == "wireless_state");
     let more = [
         ("bridge.1.devname", ["br0", "br0", ""]),
@@ -611,9 +520,9 @@ fn several(rng: &mut Rng, web: Option<&str>, state: &State, most: usize) -> Stat
 
 /// Several fields at once, on the recording's configurations: planned, and each page saved, whole or
 /// without some fields, where the error is that of the first one that is read.
-static SEVERAL: LazyLock<Live> = LazyLock::new(|| {
+static SEVERAL: LazyLock<Pages> = LazyLock::new(|| {
     let mut rng = Rng(0x5e4e_0004);
-    let mut pages = recorded(&mut rng);
+    let mut pages = drawn(&mut rng);
     for page in &mut pages {
         let state = page.state();
         let fields: Vec<&str> = state.keys().map(String::as_str).collect();
@@ -628,7 +537,7 @@ static SEVERAL: LazyLock<Live> = LazyLock::new(|| {
             page.calls.push(json!(["save", changes, missing, name]));
         }
     }
-    Live::new(pages)
+    Pages::new(pages)
 });
 
 #[test]
@@ -648,7 +557,7 @@ fn several_changes_are_planned_and_saved_as_pythons() {
 /// Each page of each whole configuration saved as it is, and without each field of its state, with
 /// what makes a save read more of them; a rule of the MAC ACL without each of its fields; and a page
 /// that airOS 6 does not have.
-static MISSING: LazyLock<Live> = LazyLock::new(|| {
+static MISSING: LazyLock<Pages> = LazyLock::new(|| {
     let v8 = json!([
         {},
         {"ap": true, "ptp": false, "wds": false, "tdd_duration": 0, "country": 40, "wpa_auth": "x"},
@@ -703,7 +612,7 @@ static MISSING: LazyLock<Live> = LazyLock::new(|| {
         }
         page
     });
-    Live::new(pages.collect())
+    Pages::new(pages.collect())
 });
 
 #[test]
@@ -734,15 +643,8 @@ fn a_field_or_a_page_that_is_missing_ends_as_pythons() {
 /// E03-REQ-20.2: every line of the module that the recording does not run.
 #[test]
 fn the_cases_run_every_line_that_gate_does_not_see() {
-    let live = [&FIELDS, &SEVERAL, &MISSING].map(|live| live.left.clone());
-    let left = live.into_iter().reduce(|all, some| {
-        let (all, some) = (all?, some?);
-        Some(all.intersection(&some).copied().collect())
-    });
-    match left.flatten() {
-        Some(left) => assert_eq!(left, BTreeSet::new(), "lines of wireless.py that never ran"),
-        None => left_out("the lines that the cases run, which only Python 3.12 on can count"),
-    }
+    let lives = [&FIELDS, &SEVERAL, &MISSING].map(|pages| &pages.live);
+    every_line_runs(&lives, &[]);
 }
 
 /// What `wireless_state` never gives, and Python would take or refuse at some later place.
@@ -877,15 +779,8 @@ fn numbers_past_64_bits_are_the_nearest() {
 /// never a `{"$object": …}`, and answers something that an empty one does not.
 #[test]
 fn the_recorded_configurations_are_dicts_and_change_the_answers() {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
-    assert!(!text.contains(r#""$object""#), "an object, not a dict");
-    let (mut given, mut changed) = (BTreeSet::new(), BTreeSet::new());
-    for line in text.lines() {
-        let case: Value = serde_json::from_str(line).expect("a case");
-        let args = case["args"].as_array().expect("arguments");
+    let counts = beside_empty(UNIT, |name, args| {
         let none = json!({});
-        let name = case["fn"].as_str().expect("a function");
         let empty = match name {
             "v6_band_a" => port::v6_band_a(none, args[1].clone()).map(Value::from),
             "_v6_country" => port::_v6_country(none, args[1].clone()).map(Value::from),
@@ -893,13 +788,11 @@ fn the_recorded_configurations_are_dicts_and_change_the_answers() {
                 let flavor = args[1].as_str().map(str::to_owned);
                 port::wireless_state(none, flavor, args[2].clone())
             }
-            _ => continue,
+            _ => return None,
         };
         Config::from_value(&args[0]).expect("a configuration");
-        given.insert(name.to_owned());
-        if case.get("ok").is_some_and(|ok| empty != Ok(ok.clone())) {
-            changed.insert(name.to_owned());
-        }
-    }
-    assert_eq!((given.len(), &changed), (3, &given));
+        Some(empty)
+    });
+    let changed = counts.values().filter(|[_, other]| *other > 0).count();
+    assert_eq!((counts.len(), changed), (3, 3), "{counts:?}");
 }

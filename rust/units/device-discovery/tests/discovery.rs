@@ -9,7 +9,7 @@ use std::net::Ipv4Addr;
 
 use airos_tui_device_discovery::port::plans::{self, BROADCAST, Interface};
 use airos_tui_device_discovery::port::{packets, texts};
-use airos_tui_testing::{Rng, attempt, python, without_python};
+use airos_tui_testing::{Rng, attempt, python, recorded, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -41,13 +41,9 @@ fn devices<'a>(v: &'a Value, out: &mut Vec<&'a Value>) {
 /// which would stand for an object, not a dict.
 #[test]
 fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
-    assert!(!text.contains(r#""$object""#), "an object, not a dict");
     let (mut cut, mut whole, mut oversized, mut sets, mut empty) = (0, 0, 0, 0, [0, 0]);
     let mut webs = [0, 0];
-    for line in text.lines() {
-        let case: Value = serde_json::from_str(line).expect(line);
+    for case in recorded(env!("CARGO_MANIFEST_DIR")) {
         for (i, name) in ["parse_discovery", "parse_neighbor_frame"]
             .into_iter()
             .enumerate()
@@ -78,7 +74,7 @@ fn the_recording_holds_sets_and_whole_cut_and_oversized_packets() {
             let items = macs["$set"].as_array();
             assert!(
                 items.is_some_and(|items| items.iter().all(Value::is_string)),
-                "{line}"
+                "{case}"
             );
             sets += 1;
         }
@@ -706,16 +702,6 @@ for case in lines():
 fn wireless_modes_of_every_kind_are_pythons() {
     let script = r#"
 from airos_tui.device import discovery
-def dec(v):
-    if isinstance(v, list):
-        return [dec(x) for x in v]
-    if isinstance(v, dict) and list(v) == ["$set"]:
-        return {dec(x) for x in v["$set"]}
-    if isinstance(v, dict) and list(v) == ["$tuple"]:
-        return tuple(dec(x) for x in v["$tuple"])
-    if isinstance(v, dict):
-        return {k: dec(x) for k, x in v.items()}
-    return v
 def enc(v):
     if isinstance(v, (set, frozenset)):
         return {"$set": sorted(enc(x) for x in v)}
@@ -727,7 +713,7 @@ def enc(v):
         return {k: enc(x) for k, x in v.items()}
     return v
 for d in lines():
-    d = dec(d)
+    d = given(d)
     say([attempt(lambda: discovery.discovery_line(d)),
          attempt(lambda: discovery.format_discovered(d)),
          attempt(lambda: enc(discovery.discovery_json(d))),

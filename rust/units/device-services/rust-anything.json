@@ -1,0 +1,708 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/services.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-services",
+  "exports": [
+    {
+      "name": "services_offered",
+      "file": "airos_tui/device/services.py",
+      "line": 29,
+      "params": [
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "discovery_settings",
+      "file": "airos_tui/device/services.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dmz_mgmt_exceptions",
+      "file": "airos_tui/device/services.py",
+      "line": 54,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string | undefined>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "lldp_offered",
+      "file": "airos_tui/device/services.py",
+      "line": 127,
+      "params": [
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fw",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "lldp_enabled",
+      "file": "airos_tui/device/services.py",
+      "line": 138,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unms_key",
+      "file": "airos_tui/device/services.py",
+      "line": 175,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unms_on",
+      "file": "airos_tui/device/services.py",
+      "line": 181,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unms_key_shown",
+      "file": "airos_tui/device/services.py",
+      "line": 186,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unms_key_problem",
+      "file": "airos_tui/device/services.py",
+      "line": 191,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unms_state",
+      "file": "airos_tui/device/services.py",
+      "line": 203,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "watchdog_settings",
+      "file": "airos_tui/device/services.py",
+      "line": 221,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "watchdog_problem",
+      "file": "airos_tui/device/services.py",
+      "line": 240,
+      "params": [
+        {
+          "name": "field",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_watchdog",
+      "file": "airos_tui/device/services.py",
+      "line": 265,
+      "params": [
+        {
+          "name": "ws",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string | undefined>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "access_offered",
+      "file": "airos_tui/device/services.py",
+      "line": 303,
+      "params": [
+        {
+          "name": "flavor",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "board",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, boolean>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "snmp_settings",
+      "file": "airos_tui/device/services.py",
+      "line": 311,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "snmp_problem",
+      "file": "airos_tui/device/services.py",
+      "line": 318,
+      "params": [
+        {
+          "name": "field",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_snmp",
+      "file": "airos_tui/device/services.py",
+      "line": 327,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string | undefined>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "web_settings",
+      "file": "airos_tui/device/services.py",
+      "line": 333,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_web",
+      "file": "airos_tui/device/services.py",
+      "line": 341,
+      "params": [
+        {
+          "name": "ws",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string | undefined>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "web_endpoint",
+      "file": "airos_tui/device/services.py",
+      "line": 346,
+      "params": [
+        {
+          "name": "ws",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ssh_settings",
+      "file": "airos_tui/device/services.py",
+      "line": 354,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_ssh",
+      "file": "airos_tui/device/services.py",
+      "line": 360,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string | undefined>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ssh_keys",
+      "file": "airos_tui/device/services.py",
+      "line": 365,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_ssh_keys",
+      "file": "airos_tui/device/services.py",
+      "line": 378,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "add_ssh_keys",
+      "file": "airos_tui/device/services.py",
+      "line": 392,
+      "params": [
+        {
+          "name": "keys",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "new",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ssh_key_shown",
+      "file": "airos_tui/device/services.py",
+      "line": 401,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "telnet_settings",
+      "file": "airos_tui/device/services.py",
+      "line": 423,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_telnet",
+      "file": "airos_tui/device/services.py",
+      "line": 428,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string | undefined>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "syslog_settings",
+      "file": "airos_tui/device/services.py",
+      "line": 432,
+      "params": [
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "syslog_problem",
+      "file": "airos_tui/device/services.py",
+      "line": 439,
+      "params": [
+        {
+          "name": "field",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_syslog",
+      "file": "airos_tui/device/services.py",
+      "line": 453,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string | undefined>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "service_port",
+      "file": "airos_tui/device/services.py",
+      "line": 459,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "service_port_problem",
+      "file": "airos_tui/device/services.py",
+      "line": 465,
+      "params": [
+        {
+          "name": "service",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "field",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cfg",
+          "ts_type": "Config",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "network_back",
+      "file": "airos_tui/device/services.py",
+      "line": 148,
+      "reason": "gives, copies or changes a Config: live test"
+    },
+    {
+      "name": "plan_discovery",
+      "file": "airos_tui/device/services.py",
+      "line": 157,
+      "reason": "gives, copies or changes a Config: live test"
+    },
+    {
+      "name": "plan_ssh_keys",
+      "file": "airos_tui/device/services.py",
+      "line": 409,
+      "reason": "gives, copies or changes a Config: live test"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-services/domain.py"
+  }
+}

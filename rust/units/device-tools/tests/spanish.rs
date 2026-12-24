@@ -5,7 +5,7 @@
 use airos_tui_core_i18n::port::catalog::{install, set_language, tr};
 use airos_tui_device_tools::port;
 use airos_tui_device_tools::port::speedtest::SPEEDTEST_DIRECTIONS;
-use airos_tui_testing::{command, run, without_python};
+use airos_tui_testing::{catalog, command, run, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -97,37 +97,19 @@ fn calls() -> Vec<Value> {
 #[test]
 fn every_text_is_pythons_in_spanish() {
     let script = r#"
-import ast
-from airos_tui.core import i18n
 from airos_tui.device import tools
-assert i18n.set_language("es") == "es"
-said, tr = set(), tools.tr
-def noted(text, **values):
-    said.add(text)
-    return tr(text, **values)
-tools.tr = noted
-
-def given(v):
-    if isinstance(v, dict) and list(v) == ["$tuple"]:
-        return tuple(v["$tuple"])
-    return {k: given(x) for k, x in v.items()} if isinstance(v, dict) else v
-
+never_said = spanish(tools)
 for name, *args in lines():
     if name == "directions":
-        say([noted(text) for text in tools.SPEEDTEST_DIRECTIONS.values()])
+        say([tools.tr(text) for text in tools.SPEEDTEST_DIRECTIONS.values()])
     else:
         args += [61005.0] if name == "speedtest_text" else []
         say(getattr(tools, name)(*map(given, args)))
-calls = [node for node in ast.walk(ast.parse(open(tools.__file__).read()))
-         if isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("tr", "N_")]
-say(sorted({call.args[0].value for call in calls} - said))
+say(never_said())
 "#;
     let calls = calls();
     let english = answers(&calls);
-    // (read here, as no unit includes a file from outside its crate)
-    let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/airos-tui-catalog/locales/es.json");
-    assert!(install(&std::fs::read_to_string(catalog).unwrap()));
+    assert!(install(&catalog()));
     assert_eq!(set_language("es"), "es");
     let mut python = run(command(script), &calls).expect("what python3 answers");
     assert_eq!(python.pop(), Some(json!([])), "texts that no call says");

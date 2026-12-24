@@ -7,14 +7,17 @@
 //! (E03-REQ-09). The labels in Spanish are in `spanish.rs`. Every value that a test writes is made
 //! up; the real status is the repository's, anonymized (E03-REQ-24.4).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use airos_tui_device_graphs::port::graphs::{
     CHART_ROWS, ChartData, GRAPH_POINTS, LinkGraphs, SERIES, chart_lines,
 };
 use airos_tui_device_graphs::port::sum::{Num, mean, sum};
-use airos_tui_testing::{Rng, attempt, command, left_out, python, run, without_python};
+use airos_tui_testing::{
+    Live, Rng, attempt, changed, command, every_line_runs, kinds, left_out, number, python,
+    real_status, run, without_python,
+};
 use serde_json::{Value, json};
 
 #[test]
@@ -23,55 +26,13 @@ fn no_live_test_here_passes_without_python() {
     without_python("no_live_test_here_passes_without_python", &offline);
 }
 
-/// Values as the bridge writes them: `given` reads its markers, and `number` writes them. Every NaN
-/// is one object, as `json.loads` gives them: a dict finds it by its identity.
-const MARKERS: &str = r#"
-NAN = json.loads("NaN")
+const UNIT: &str = env!("CARGO_MANIFEST_DIR");
 
-def given(v):
-    if isinstance(v, list):
-        return [given(x) for x in v]
-    if isinstance(v, dict):
-        if list(v) == ["$num"]:
-            return NAN if v["$num"] == "NaN" else float(v["$num"])
-        if list(v) == ["$int"]:
-            return int(v["$int"])
-        return {k: given(x) for k, x in v.items()}
-    return v
-
-def number(x):
-    if isinstance(x, float) and (x != x or x in (float("inf"), float("-inf"))):
-        return {"$num": "NaN" if x != x else "Infinity" if x > 0 else "-Infinity"}
-    if isinstance(x, int) and not -2 ** 63 <= x < 2 ** 63:
-        return {"$int": str(x)}
-    return {"$num": "-0"} if isinstance(x, float) and str(x) == "-0.0" else x
-"#;
-
-/// Takes the lines of the module to watch (`missed`), and then, for each case, `[class, steps]`, what
-/// each step leaves: the points of every chart, and its lines in the sizes that the step asks for. It
-/// stops at a step that raises. A series is written as how many points it has and what follows its
-/// first zeros. After the last case, which of those lines never ran, or null where `sys.monitoring`
-/// is missing (before 3.12).
+/// For each case, `[class, steps]`, what each step leaves: the points of every chart, and its lines in
+/// the sizes that the step asks for. It stops at a step that raises. A series is written as how many
+/// points it has and what follows its first zeros.
 const CALLS: &str = r#"
 from airos_tui.device import graphs
-
-def watched(module, missed):
-    if not hasattr(sys, "monitoring"):
-        return None
-    left, tool = set(), sys.monitoring
-    for lines in missed.split(", "):
-        first, _, last = lines.partition("-")
-        left.update(range(int(first), int(last or first) + 1))
-    def ran(code, line):
-        if code.co_filename == module.__file__:
-            left.discard(line)
-        return tool.DISABLE
-    tool.use_tool_id(tool.COVERAGE_ID, "live tests")
-    tool.register_callback(tool.COVERAGE_ID, tool.events.LINE, ran)
-    tool.set_events(tool.COVERAGE_ID, tool.events.LINE)
-    return left
-
-left = watched(graphs, next(lines()))
 
 def series(points):
     zeros = next((i for i, x in enumerate(points) if x), len(points))
@@ -100,19 +61,7 @@ for name, steps in lines():
         if out[-1][0] == "error":
             break
     say(out)
-say(None if left is None else sorted(left))
 "#;
-
-/// A float as the bridge writes it.
-fn number(x: f64) -> Value {
-    match x {
-        _ if x.is_nan() => json!({"$num": "NaN"}),
-        f64::INFINITY => json!({"$num": "Infinity"}),
-        f64::NEG_INFINITY => json!({"$num": "-Infinity"}),
-        _ if x == 0.0 && x.is_sign_negative() => json!({"$num": "-0"}),
-        _ => x.into(),
-    }
-}
 
 /// A chart as `CALLS` writes the Python's.
 fn shown(chart: &ChartData, sizes: &Value) -> Result<Value, String> {
@@ -167,62 +116,6 @@ fn answers(case: &Value) -> Vec<Value> {
         }
     }
     out
-}
-
-/// The lines of the module that the recording does not run, as `record` writes them: `25-29, 33`.
-fn missed() -> Value {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("recorded-from.json")).expect("its fingerprint");
-    let from: Value = serde_json::from_str(&text).expect("JSON");
-    let files = from["coverage"]["files"].as_array().expect("files");
-    let module = files.iter().find(|file| file["file"] == from["unit"]);
-    module.expect("the module's lines")["missed"].clone()
-}
-
-/// Some cases with the Python's answers, and the lines that they left without running.
-struct Live {
-    cases: Vec<Value>,
-    answers: Vec<Value>,
-    left: Option<BTreeSet<i64>>,
-}
-
-impl Live {
-    fn new(cases: Vec<Value>) -> Self {
-        let inputs = [&[missed()], cases.as_slice()].concat();
-        let script = format!("{MARKERS}{CALLS}");
-        let mut answers = run(command(&script), &inputs).expect("what python3 answers");
-        let left = answers.pop().expect("the lines that never ran");
-        let left = left.as_array();
-        assert_eq!(answers.len(), cases.len(), "an answer for each case");
-        Self {
-            left: left.map(|left| left.iter().map(|n| n.as_i64().expect("a line")).collect()),
-            answers,
-            cases,
-        }
-    }
-
-    /// Compares each step with the port's. An error of both is the same whatever each one says, as
-    /// the maintainer decided. How many cases went on to their end, and how many failed.
-    fn same(&self) -> (usize, usize) {
-        let (mut whole, mut failed) = (0, 0);
-        for (case, python) in self.cases.iter().zip(&self.answers) {
-            let (rust, python) = (answers(case), python.as_array().expect("the answers"));
-            for (i, (rust, python)) in rust.iter().zip(python).enumerate() {
-                let both_failed = rust[0] == "error" && python[0] == "error";
-                assert!(
-                    both_failed || rust == python,
-                    "step {i} of {case}:\n{rust}\nis not\n{python}"
-                );
-            }
-            assert_eq!(rust.len(), python.len(), "the steps of {case}");
-            if rust.last().is_some_and(|last| last[0] == "error") {
-                failed += 1;
-            } else {
-                whole += 1;
-            }
-        }
-        (whole, failed)
-    }
 }
 
 /// E03-REQ-23.2: the widths, each with `average` and without.
@@ -297,12 +190,12 @@ static CHARTS: LazyLock<Live> = LazyLock::new(|| {
         let steps = steps.collect();
         cases.push(case("ChartData", steps));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn a_chart_keeps_pythons_points_after_each_one() {
-    let (whole, failed) = CHARTS.same();
+    let (whole, failed) = CHARTS.same_steps(answers);
     assert_eq!((whole, failed), (CHARTS.cases.len(), 0));
     // (each counter gives a rate in most pairs, with no other sample that hides it)
     let last = CHARTS.answers[3].as_array().unwrap().last().unwrap();
@@ -484,7 +377,7 @@ static RANDOM: LazyLock<Live> = LazyLock::new(|| {
         let steps = (0..steps).map(|_| antenna.status()).collect();
         cases.push(case("LinkGraphs", steps));
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
@@ -492,7 +385,7 @@ fn random_antennas_give_pythons_graphs_after_each_read() {
     if !*COMPENSATES {
         left_out("the mean of latencies with decimals, which only Python 3.12 on compensates");
     }
-    let (whole, failed) = RANDOM.same();
+    let (whole, failed) = RANDOM.same_steps(answers);
     assert_eq!((whole, failed), (RANDOM.cases.len(), 0));
     let count = |what: &dyn Fn(&Value) -> bool| {
         let steps = RANDOM.answers.iter().filter_map(Value::as_array).flatten();
@@ -504,13 +397,6 @@ fn random_antennas_give_pythons_graphs_after_each_read() {
     assert!(count(&full) > 5, "no chart loses its oldest points");
 }
 
-/// The repository's status of a real antenna, an access point in PtP.
-fn real() -> Value {
-    let file = "../../../tests/fixtures/real/airos8.7.25-litebeam5ac-ap-ptp.status.json";
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
-    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-}
-
 /// Adds `n` to the number that a status has there.
 fn add(status: &mut Value, pointer: &str, n: usize) {
     let value = status.pointer_mut(pointer).expect(pointer);
@@ -519,7 +405,7 @@ fn add(status: &mut Value, pointer: &str, n: usize) {
 
 /// E03-REQ-24.1 and 24.2: the real status, read 130 times, a second after another.
 static REAL: LazyLock<Live> = LazyLock::new(|| {
-    let (mut status, mut rng) = (real(), Rng(0x6ea9_0003));
+    let (mut status, mut rng) = (real_status(), Rng(0x6ea9_0003));
     let steps = (0..130).map(|_| {
         add(&mut status, "/host/uptime", 1);
         add(&mut status, "/host/timestamp", 990 + rng.below(20));
@@ -534,12 +420,12 @@ static REAL: LazyLock<Live> = LazyLock::new(|| {
         status["wireless"]["sta"][0]["tx_latency"] = rng.below(9).into();
         status.clone()
     });
-    Live::new(vec![case("LinkGraphs", steps.collect())])
+    Live::new(UNIT, CALLS, vec![case("LinkGraphs", steps.collect())])
 });
 
 #[test]
 fn a_real_status_gives_pythons_graphs_after_each_of_130_reads() {
-    assert_eq!(REAL.same(), (1, 0));
+    assert_eq!(REAL.same_steps(answers), (1, 0));
     let last = REAL.answers[0].as_array().unwrap().last().unwrap();
     let points = |chart: &Value| chart[0][0][1].as_array().unwrap().len();
     let (local, station) = (&last[1][0], &last[1][1][0][1]);
@@ -547,35 +433,6 @@ fn a_real_status_gives_pythons_graphs_after_each_of_130_reads() {
         (points(local), points(station)),
         (GRAPH_POINTS, GRAPH_POINTS)
     );
-}
-
-/// Every place inside `value`, as a JSON pointer.
-fn places(value: &Value) -> Vec<String> {
-    let inner: Vec<(String, &Value)> = match value {
-        Value::Array(items) => {
-            let items = items.iter().enumerate();
-            items.map(|(i, v)| (i.to_string(), v)).collect()
-        }
-        Value::Object(map) => map.iter().map(|(k, v)| (k.clone(), v)).collect(),
-        _ => Vec::new(),
-    };
-    let mut out = Vec::new();
-    for (key, value) in inner {
-        out.extend(places(value).iter().map(|place| format!("/{key}{place}")));
-        out.push(format!("/{key}"));
-    }
-    out
-}
-
-/// What a field may hold instead of what it should (E03-REQ-24.3), empty ones too, and the numbers
-/// that Python's `json` also reads.
-fn kinds() -> Vec<Value> {
-    let kinds = json!([
-        null, false, true, "", "7", " 7.5 ", "x", "ap", "ath0", 0, 7, -7, 2.5, 0.0, [], [7],
-        ["x"], [[7]], [{}], {}, {"x": 7}, {"mac": 7}, {"$num": "NaN"}, {"$num": "Infinity"},
-        {"$num": "-Infinity"}, {"$num": "-0"}, {"$int": "123456789012345678901234567890"}, "nan", "inf",
-    ]);
-    kinds.as_array().unwrap().clone()
 }
 
 /// A status that has all that `feed` reads, with two stations, `n` seconds after the first one.
@@ -598,35 +455,24 @@ fn whole(mode: &str, n: i64) -> Value {
 /// E03-REQ-24.3: each field of a status, alone, of each kind and missing, in its third read, whose
 /// point is the first that a chart shows; and a fourth, which counts from it.
 static KINDS: LazyLock<Live> = LazyLock::new(|| {
+    let kinds = kinds(&["ap", "ath0"], json!([0, 7, -7, 2.5, 0.0]), "mac");
     let mut cases = Vec::new();
     for (mode, inside) in [("ap-ptmp", "/"), ("sta-ptp", "/wireless/")] {
         let reads = [0, 1, 2, 3].map(|n| whole(mode, n));
-        let places = places(&reads[2]).into_iter();
-        for place in places.filter(|place| place.starts_with(inside)) {
-            let mut changed = |third: Value| {
+        for (place, third) in changed(&reads[2], &kinds) {
+            if place.starts_with(inside) {
                 let [first, second, _, fourth] = reads.clone();
                 let steps = vec![first, second, third, fourth];
                 cases.push(drawn("LinkGraphs", steps, cases.len()));
-            };
-            for kind in kinds() {
-                let mut third = reads[2].clone();
-                *third.pointer_mut(&place).unwrap() = kind;
-                changed(third);
-            }
-            let (parent, key) = place.rsplit_once('/').unwrap();
-            let mut third = reads[2].clone();
-            if let Some(map) = third.pointer_mut(parent).and_then(Value::as_object_mut) {
-                map.shift_remove(key);
-                changed(third);
             }
         }
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 #[test]
 fn a_field_of_another_kind_fails_where_pythons_does() {
-    let (whole, failed) = KINDS.same();
+    let (whole, failed) = KINDS.same_steps(answers);
     assert!(whole > 500 && failed > 300, "{whole} read, {failed} not");
 }
 
@@ -656,7 +502,7 @@ static KEYS: LazyLock<Live> = LazyLock::new(|| {
             cases.push(drawn("LinkGraphs", steps.collect(), cases.len()));
         }
     }
-    Live::new(cases)
+    Live::new(UNIT, CALLS, cases)
 });
 
 fn keys() -> Vec<Value> {
@@ -670,10 +516,8 @@ fn keys() -> Vec<Value> {
 
 #[test]
 fn a_station_has_its_chart_whatever_its_mac_is() {
-    assert_eq!(KEYS.same(), (KEYS.cases.len(), 0));
-    let script = format!(
-        "{MARKERS}{}",
-        r#"
+    assert_eq!(KEYS.same_steps(answers), (KEYS.cases.len(), 0));
+    let script = r#"
 from airos_tui.device.graphs import LinkGraphs
 for macs, asked in lines():
     link = LinkGraphs()
@@ -681,11 +525,10 @@ for macs, asked in lines():
     charts = list(link.stations.values())
     say([charts.index(link.stations[mac]) if mac in link.stations else None
          for mac in map(given, asked)])
-"#
-    );
+"#;
     // (every other one, so that some are not there)
     let some: Vec<Value> = keys().into_iter().step_by(2).collect();
-    let answer = python(&script, &[json!([some, keys()])]).remove(0);
+    let answer = python(script, &[json!([some, keys()])]).remove(0);
     let stations: Vec<Value> = some.iter().map(|mac| json!({ "mac": mac })).collect();
     let mut link = LinkGraphs::default();
     let status = json!({"wireless": {"sta": stations}});
@@ -720,15 +563,7 @@ fn a_capacity_past_128_bits_is_its_nearest_float() {
 /// E03-REQ-23.1: every line of the module that the recording does not run.
 #[test]
 fn the_cases_run_every_line_that_gate_does_not_see() {
-    let live = [&CHARTS, &RANDOM, &REAL, &KINDS, &KEYS].map(|live| live.left.clone());
-    let left = live.into_iter().reduce(|all, some| {
-        let (all, some) = (all?, some?);
-        Some(all.intersection(&some).copied().collect())
-    });
-    match left.flatten() {
-        Some(left) => assert_eq!(left, BTreeSet::new(), "lines of graphs.py that never ran"),
-        None => left_out("the lines that the cases run, which only Python 3.12 on can count"),
-    }
+    every_line_runs(&[&CHARTS, &RANDOM, &REAL, &KINDS, &KEYS], &[]);
 }
 
 /// E03-REQ-19.3: by name and in order, with what the functions of `CHART_ROWS` write. A name in
@@ -738,8 +573,7 @@ fn the_public_constants_are_pythons() {
     let script = r#"
 from airos_tui.device import graphs
 numbers = next(lines())
-say([[name, getattr(graphs, name)] for name in graphs.__all__
-     if name == name.upper() and name != "CHART_ROWS"])
+say([[name, value] for name, value in constants(graphs) if name != "CHART_ROWS"])
 say([[label, key, [write(x) for x in numbers]] for label, key, write in graphs.CHART_ROWS])
 "#;
     let numbers = [0.0, 2.04, 9.96, 10.5, 999.4, 1500.0, 15_000.0, 2e6, 153.9e6];
@@ -755,9 +589,7 @@ say([[label, key, [write(x) for x in numbers]] for label, key, write in graphs.C
 /// E03-REQ-09: `sum()` of ints, floats and bools, and the mean with it, by their bits.
 #[test]
 fn sums_and_means_are_pythons() {
-    let script = format!(
-        "{MARKERS}{}",
-        r#"
+    let script = r#"
 import struct
 from airos_tui.device.graphs import _mean
 def bits(x):
@@ -767,8 +599,7 @@ for items in lines():
     items = given(items)
     total = sum(items)
     say([str(total) if isinstance(total, int) else bits(total), bits(_mean(items))])
-"#
-    );
+"#;
     let mut rng = Rng(0x5e4d_0001);
     let mut item = |huge: bool| -> Value {
         let share = rng.below(1 << 30) as f64 / f64::from(1 << 30);
@@ -790,7 +621,7 @@ for items in lines():
     for i in 0..20_000 {
         lists.push((0..1 + i % 9).map(|_| item(i % 2 == 0)).collect());
     }
-    let mut answers = run(command(&script), &lists).expect("what python3 answers");
+    let mut answers = run(command(script), &lists).expect("what python3 answers");
     let version = answers.remove(0);
     assert_eq!(answers.len(), lists.len(), "an answer for each list");
     let mut different = Vec::new();

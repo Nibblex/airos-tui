@@ -9,7 +9,7 @@ use std::process::Command;
 use airos_tui_core_config::port;
 use airos_tui_core_config::port::config::{self, Config, Flavor, Updates};
 use airos_tui_core_config::port::py::Pattern;
-use airos_tui_testing::{Rng, Scratch, attempted, command, python, run, without_python};
+use airos_tui_testing::{Rng, Scratch, attempted, command, python, recorded, run, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -384,13 +384,9 @@ fn the_statuses_off_by_default_are_pythons() {
 /// E02-REQ-13: the recording of each function that takes a `Config`.
 #[test]
 fn a_recorded_configuration_is_a_dict_that_from_value_reads() {
-    let recording = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("cases.jsonl");
-    let recording = std::fs::read_to_string(recording).expect("the recording");
-    assert!(!recording.contains(r#""$object""#), "an object, not a dict");
     let mut configs = Vec::new();
     let mut functions = std::collections::BTreeSet::new();
-    for line in recording.lines() {
-        let case: Value = serde_json::from_str(line).expect("a case");
+    for case in recorded(env!("CARGO_MANIFEST_DIR")) {
         let function = case["fn"].as_str().expect("a name").to_owned();
         if [
             "_on",

@@ -478,6 +478,9 @@ goes here, with the maintainer's yes, in the change that brings it.
   `board.info` past 64 bits (`board.netmodes`, `radio.1.ieee_modes`, `radio.1.caps`) has every bit
   that the program looks at, so every mode and both bands are offered, where Python may find none of
   them; and a channel width past them (`radio.1.chanbw`) is not offered, where Python may offer it.
+  Status shows the nearest number's capacities (`dl_capacity`, `ul_capacity`), CPU (`cpuload`, or
+  `cpubusy` of `cputotal`) and memory (`totalram`, `freeram`), which `device/status.py` divides by
+  itself, where Python shows the whole one's or fails.
 - **JSON nested past 1,000 levels** (`_json`, what an antenna answers): the program raises
   `RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode
   string` (`object` for an object), the limit and the text of Python up to 3.13. Python 3.15.3
@@ -505,22 +508,27 @@ goes here, with the maintainer's yes, in the change that brings it.
   it raises a few bridges before: past 987 here.
 - **`js_to_fixed` with 23 digits or more** may differ in the last ones: a float does not hold 10^23
   exactly, and Python counts with integers. No caller asks for more than 6.
-- **A value of another shape than the program gives** is an error of the port's own: a
-  configuration that is not of texts, an interface or PPPoE settings with keys missing or of another
-  kind, headers that are not pairs of texts, a body that is neither text nor bytes, a board that is
-  not a `dict`, a found device whose fields are of another kind (a `web` that is no `dict`, a MAC
-  that is no text), one of this computer's interfaces that is not an index, a name, an IP and a
-  netmask (the port reads them all first, where discovery's Python may answer before it reaches
-  one), a number of the Wireless page's state that is empty or of another kind, and a text, a list,
-  an ACL rule or a peer of it of another kind, where a save works with it. Python gives another
-  error, or even answers: its helpers take any `dict`, and with an empty number (`None`)
+- **A value of another shape than the program gives** is an error of the port's own: a configuration
+  that is not of texts, an interface or PPPoE settings with keys missing or of another kind, headers
+  that are not pairs of texts, a body that is neither text nor bytes, a board that is not a `dict`,
+  a found device whose fields are of another kind (a `web` that is no `dict`, a MAC that is no
+  text), one of this computer's interfaces that is not an index, a name, an IP and a netmask (the
+  port reads them all first, where discovery's Python may answer before it reaches one), a number of
+  the Wireless page's state that is empty or of another kind, a text, a list, an ACL rule or a peer
+  of it of another kind, where a save works with it, a setting of a group of the Services page that
+  is no text where one is saved, a key of SSH whose value is no text, a pair of coordinates and a
+  list of changes that are not such, and a station's panel whose rows are not pairs. Python gives
+  another error, or even answers: its helpers take any `dict`, and with an empty number (`None`)
   `wireless_save` deletes the key on airOS 8 and writes the text `None` on airOS 6, which would go
-  to the antenna. Every caller
-  gives the right shape: a `Config`, the interfaces and settings that `net_iface` and
-  `pppoe_settings` make, the request's own headers and body, the board that `board_info` reads,
-  the devices that discovery's own parsers and merges make, the interfaces that `local_ipv4`
-  lists, the state that `wireless_state` reads, with what the menus put in it: none leaves a number
-  empty but airOS 6's `rts` and `rx_sens`, which may be.
+  to the antenna. Two are no error: a key of SSH that only Python takes as equal to another (1 and
+  `True`) is added to the list, and an earlier read of a station's bytes that is not a pair of whole
+  numbers counts as missing. Every caller gives the right shape: a `Config`, the interfaces and
+  settings that `net_iface` and `pppoe_settings` make, the request's own headers and body, the board
+  that `board_info` reads, the devices that discovery's own parsers and merges make, the interfaces
+  that `local_ipv4` lists, the settings and the keys that `device/services.py` reads, the
+  coordinates that `coordinates` gives, the changes of `Config.diff`, the rows and the bytes of
+  `station_rows`, and the state that `wireless_state` reads, with what the menus put in it: none
+  leaves a number empty but airOS 6's `rts` and `rx_sens`, which may be.
 - **A field of another kind in what the antenna answers to the live screens** (a status, for the
   graphs, and a read of airView) is an error wherever Python raises, but in the port's own words:
   neither its class nor its text is Python's. What was read until then may be left in another way:
@@ -627,6 +635,10 @@ that `limits.py` reads past 64 bits, the deep JSON and the lone surrogates, whic
 `tests/limits.rs` and `tests/client.rs` hold. Those of `device-netmode` and `device-wireless` leave
 out the numbers past 64 bits too, which their `tests/netmode.rs` and `tests/wireless.rs` hold, and so
 do those of `device-airview` and `device-tools`, with their `tests/airview.rs` and `tests/tools.rs`.
+Those of `device-services`, `device-status` and `device-stations` leave them out as well: the
+`tests/status.rs` of `device-status` holds what the port does with the ones that `status.py` divides
+by itself, and `core-config` reads every other one of the three, so its `tests/config.rs` and
+`tests/py.rs` hold them.
 
 ## The Rust program's searches against the Python's
 

@@ -11,7 +11,7 @@ use airos_tui_core_config::port::config::Config;
 use airos_tui_device_network::port::ipv4::{self, Network};
 use airos_tui_device_network::port::network::{self, Interface, Pppoe};
 use airos_tui_device_network::port::problems;
-use airos_tui_testing::{Rng, attempted, python, without_python};
+use airos_tui_testing::{Rng, attempted, python, recorded, without_python};
 use serde_json::{Value, json};
 
 #[test]
@@ -239,12 +239,8 @@ for address, old, new, mask in lines():
 /// `Interface` writes as the Python's.
 #[test]
 fn the_recording_is_of_dicts_and_routers() {
-    let recording = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("cases.jsonl");
-    let recording = std::fs::read_to_string(recording).expect("the recording");
-    assert!(!recording.contains(r#""$object""#), "an object, not a dict");
     let (mut routers, mut configs, mut interfaces) = (0, 0, BTreeSet::new());
-    for line in recording.lines() {
-        let case: Value = serde_json::from_str(line).expect("a case");
+    for case in recorded(env!("CARGO_MANIFEST_DIR")) {
         let (function, args, answer) = (case["fn"].as_str().unwrap(), &case["args"], &case["ok"]);
         if args[0].get("netconf.1.status").is_some() || args[0].get("netmode").is_some() {
             Config::from_value(&args[0]).expect("a configuration");
@@ -252,7 +248,7 @@ fn the_recording_is_of_dicts_and_routers() {
         }
         let mode = args[0].get("netmode").and_then(Value::as_str);
         if function == "net_mode" && mode.is_some_and(|mode| mode.to_lowercase() == "router") {
-            assert_eq!(answer, "router", "{line}");
+            assert_eq!(answer, "router", "{case}");
             routers += 1;
         }
         let given = match function {

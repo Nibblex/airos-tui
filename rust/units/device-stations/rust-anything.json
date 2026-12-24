@@ -1,0 +1,121 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "airos_tui/device/stations.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "airos-tui-device-stations",
+  "exports": [
+    {
+      "name": "fmt_bps",
+      "file": "airos_tui/device/stations.py",
+      "line": 17,
+      "params": [
+        {
+          "name": "bps",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fmt_elapsed",
+      "file": "airos_tui/device/stations.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "seconds",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "link_potential",
+      "file": "airos_tui/device/stations.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "sta",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "station_rows",
+      "file": "airos_tui/device/stations.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "before",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "seconds",
+          "ts_type": "number | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "station_text",
+      "file": "airos_tui/device/stations.py",
+      "line": 93,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold",
+  "domain": {
+    "generator": "python3 rust/units/device-stations/domain.py"
+  }
+}

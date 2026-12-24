@@ -98,6 +98,7 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-wireless-and-device-netmode-pass-gate-plan.md`
   summary: The parts that the live tests of `device-netmode` and `device-wireless` write twice (`codes`, `watched`, `pairs`, `items`, `Live` and the script of the whole configurations) should move to `airos-tui-testing` when story 6 needs them a third time.
   evidence: `rust/units/device-netmode/tests/netmode.rs` and `rust/units/device-wireless/tests/wireless.rs`; `rust/RULES.md`, Tests. Deferred because a change of that crate has the ten units that take it gated again.
+  resolved: 2026-12-24, story 6 — they are in `airos-tui-testing`, which the live tests of the units take, and the fourteen units that use that crate were gated again.
 
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-wireless-and-device-netmode-pass-gate-plan.md`
   summary: The units gated before story 3.4 that give the user a text (`core-config`, `core-validation`, `device-client`, `device-discovery`, `device-firmware`, `device-limits`, `device-network`, `device-system`) compare it with the Python in English only, where a `tr()` that is lost changes nothing.
@@ -112,3 +113,4 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-device-graphs-device-airview-and-device-tools-pass-gate-with-plan.md`
   summary: The parts of the live tests that story 6 moves to `airos-tui-testing` are now in four files: `device-graphs` and `device-airview` also have `watched`, `missed` and `Live`, and between them `given`, `number`, `places` and `kinds`.
   evidence: `rust/units/device-graphs/tests/graphs.rs` and `rust/units/device-airview/tests/airview.rs`, beside the two files of the entry of 2026-12-22; `rust/RULES.md`, Tests.
+  resolved: 2026-12-24, story 6 — they are in `airos-tui-testing`, which the live tests of the units take, and the fourteen units that use that crate were gated again.

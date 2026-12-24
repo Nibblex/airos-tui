@@ -31,9 +31,7 @@ fn the_public_constants_are_pythons() {
     let script = r#"
 from airos_tui.device import tools
 next(lines())
-say([[name, list(value.items()) if isinstance(value, dict) else value]
-     for name, value in ((name, getattr(tools, name)) for name in tools.__all__)
-     if name == name.upper()])
+say(constants(tools))
 "#;
     let constants = json!([
         ["ANTENNA_DISCOVERY_SCANS", ANTENNA_DISCOVERY_SCANS],
@@ -99,10 +97,6 @@ fn numbers_too_long_for_python_are_an_error() {
     ];
     let script = r#"
 from airos_tui.device import tools
-def given(v):
-    if isinstance(v, dict):
-        return int(v["$int"]) if "$int" in v else {k: given(x) for k, x in v.items()}
-    return v
 for name, *args in lines():
     say(attempt(lambda: getattr(tools, name)(*map(given, args))))
 "#;

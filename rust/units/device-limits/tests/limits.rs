@@ -15,7 +15,7 @@ use airos_tui_device_limits::port::limits::{
     V6_CAPS_KEY, check_config, fmt_g, new_problems,
 };
 use airos_tui_device_limits::port::regdomain::{Channel, parse_regdomain_v6, parse_regdomain_v8};
-use airos_tui_testing::{Rng, attempt, command, python, run, without_python};
+use airos_tui_testing::{Rng, attempt, command, python, recorded, run, without_python};
 use serde_json::{Map, Value, json};
 
 #[test]
@@ -57,16 +57,9 @@ fn channel(c: &Channel) -> Value {
 /// it as `AirOS.regdomain` reads an antenna's answer.
 const PRELUDE: &str = r#"
 from airos_simulator.data import BOARD, regdomain_v8, regdomain_v6
-from airos_tui.core.config import Config
 from airos_tui.core.errors import AirOSError, AuthError
 from airos_tui.device.limits import (DeviceLimits, check_config, new_problems, parse_regdomain_v6,
                                      parse_regdomain_v8)
-
-def config(d):
-    c = Config()
-    for k, v in d.items():
-        c.set(k, v)
-    return c
 
 def channel(c):
     return [c.band, c.bw, c.control, c.center, repr(c.eirp), c.dfs, c.obey_ok, c.ext]
@@ -605,22 +598,11 @@ fn untuple(v: Value) -> Value {
 #[test]
 fn regdomain_parsers_are_pythons() {
     let script = r#"
-import math
 from airos_tui.device.limits import parse_regdomain_v6, parse_regdomain_v8
-def dec(v):
-    if isinstance(v, list):
-        return [dec(x) for x in v]
-    if isinstance(v, dict):
-        if list(v) == ["$num"]:
-            return {"NaN": math.nan, "Infinity": math.inf, "-Infinity": -math.inf, "-0": -0.0}[v["$num"]]
-        if list(v) == ["$int"]:
-            return int(v["$int"])
-        return {k: dec(x) for k, x in v.items()}
-    return v
 def channel(c):
     return [c.band, c.bw, c.control, c.center, repr(c.eirp), c.dfs, c.obey_ok, c.ext]
 for data in lines():
-    data = dec(data)
+    data = given(data)
     say([attempt(lambda: [channel(c) for c in parse_regdomain_v8(data)]),
          attempt(lambda: [channel(c) for c in parse_regdomain_v6(data)])])
 "#;
@@ -858,16 +840,12 @@ for data in lines():
 /// test reads its own.)
 #[test]
 fn the_recording_is_of_dicts_and_no_limits() {
-    let unit = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(unit.join("cases.jsonl")).expect("the recording");
-    assert!(!text.contains(r#""$object""#), "an object, not a dict");
     let mut given = 0;
-    for line in text.lines() {
-        let case: Value = serde_json::from_str(line).expect("a case");
+    for case in recorded(env!("CARGO_MANIFEST_DIR")) {
         let args = case["args"].as_array().unwrap();
         match case["fn"].as_str().unwrap() {
             "check_config" | "new_problems" => {
-                assert_eq!(args.last(), Some(&Value::Null), "{line}");
+                assert_eq!(args.last(), Some(&Value::Null), "{case}");
                 for cfg in &args[..args.len() - 1] {
                     Config::from_value(cfg).expect("a configuration");
                 }
