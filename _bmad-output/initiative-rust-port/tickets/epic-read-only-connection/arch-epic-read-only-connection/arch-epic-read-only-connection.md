@@ -223,7 +223,7 @@ stateDiagram-v2
 | 3 | The client: its files, login, reads, tools, the largest answer, forgetting the recent devices (AD-46, AD-49, AD-61) | 1; its reads parse with the units of step 2 |
 | 4 | `airos-tui-flows`: `Session`, `Prompt`, connecting, the live loop, the checks of a field (C16, C17, C18, AD-51, AD-52) | 2, 3 |
 | 5a | The interface's ground: terminal, theme, glyphs, widgets, bar, panel, `settings.json` (AD-53, AD-54, AD-55, C20) | 1 only: it can go beside 2 to 4 |
-| 5b | The channel and the interface's `Prompt` (AD-50, C19) | 5a, and step 4's first story, which defines `Prompt`, C18's events and the commands |
+| 5b | The channel, and the interface's side of `Prompt`: it draws each question and gives its answer (AD-50, C19) | 5a, and step 4's first story, which defines `Prompt`, C18's events and the commands, and builds the `Prompt` that sends the questions |
 | 6 | Connect, with its searches; then UJ-1's first journey (C21) | 4, 5b |
 | 7 | Status and Stations; then Graphs, Alignment and airView; then Tools | 6 |
 | 8 | `bench.py`'s steps (C22), `emu6`'s lane and airOS 6 over HTTPS (AD-59, AD-60), and the 0.x | 7 |
@@ -291,7 +291,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 - **Rule:** `AirOS` has a lock for the turn, as the Python's `_lock`. `request` and `new_password` take it; E04's `ping` and `status_at` will take it too. `raw` and `login` do not.
 - **Rule:** `request` logs in again once when the session was lost, inside its turn, as the Python's `_req`.
 - **Rule:** `Error::Auth` says which one it is. Every `AuthError` that a login raises is `Refused`, with the device's `detail`. The one of `_req`, and those of E04's `_v6_post_*`, are `Rejected`. `from_unit` gives `Refused`.
-- **Rule:** After connecting, a command that gets `Refused` asks for the password through `Prompt`, with the Python's text "Password of {user} on {target}:".
+- **Rule:** After connecting, a command that gets `Refused` asks for the password through `Prompt`, with the Python's text "Password of {user} on {target}:". `connect`'s own reads never ask: a `Refused` there follows C16's `reading_fails` (the maintainer, 2026-12-25).
 - **Rule:** The new password replaces the client's, behind the client's lock. The client's `new_password` does it and runs `login`, with the requests of connecting's login, in one turn: with none, a speed test's ping and that login reached the antenna at once (the maintainer, 2026-12-24). The command then sends its request once more. IF the session is lost again, THEN the request logs in once more, and a second loss is `Rejected`, as in `_req`.
 - **Rule:** IF the user cancels, or the antenna refuses again, THEN the command ends with the error. The interface shows the Python's notice, "Access denied".
 - **Rule:** A live section has no reading while that question is open. A cancel ends its readings: it keeps its last data, muted, with "Access denied", and sends nothing until it is entered again. The Python goes on, and sends a refused login each second.
@@ -324,9 +324,9 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 - **Rule:** `Prompt` has five calls: choose one, fill a form, decide, tell, show progress (C17). A value box is a form with one field; a password is a kind of field.
 - **Rule:** A cancelled question gives `None`. A decision gives one of three values: the button pressed, `Cancelled`, or `TimedOut`.
 - **Rule:** A form's check of all its fields gives problems, each with its level, its text and the fields it names. An error stays beside the first field that it names. Warnings make the interface ask "Use this value anyway?" before `fill` gives the values.
-- **Rule:** The interface's `Prompt` sends the question as an event and waits for its answer on the session's thread. The bar and the panel go on living meanwhile.
+- **Rule:** `airos-tui-flows` has the `Prompt` that sends the question as an event and waits for its answer on the session's thread; its tests are its interface (the maintainer, 2026-12-25). The interface draws the question and gives the answer. The bar and the panel go on living meanwhile.
 - **Rule:** A decision may take a reading: the flow's function, called every second on the session's thread while the question is open. E03 builds it and tests it with a flow of the tests; E04's test box is its first screen.
-- **Rule:** IF the interface is gone, THEN every question is cancelled and every progress is stopped.
+- **Rule:** IF the interface is gone, or the command's `Stop` is set, THEN every question is cancelled and every progress is stopped.
 - **Rule:** A field's check is a function from its text to its error, with no screen, that the interface calls at each key. `airos-tui-flows::fields` has those of an address, a netmask and a number, which live today in `_ask_ip`, `_ask_mask` and `_ask_int`, with the same words.
 - **Rule:** Their live test drives the Python's `_ask_ip`, `_ask_mask` and `_ask_int` with a scripted UI, as `tests/test_actions.py` does, and compares each error and each value.
 
@@ -477,7 +477,9 @@ crossterm 0.29.0 comes with it and is used as `ratatui::crossterm`, so there is 
 | A control character of the antenna is drawn as `?`, a tab as a space | AD-54 |
 | A failed read of the status or of the configuration after the login goes back to the list, with its notice; the Python ends | C16 |
 
-Until E08, the 0.x does not send the daily firmware check that the Python sends on connecting. C21 names it, and E08 removes that line. It is not a difference of 3.0.0, so it does not go to `docs/design.md`.
+Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25.
+
+Until E08, the 0.x does not send the daily firmware check that the Python sends on connecting. C21 names it, and E08 removes that line. It is not a difference of 3.0.0, so it does not go to `docs/design.md`. Nor do the first setup, until E08, and the notices just after connecting with "Got it" alone, until E04 and E08 (the maintainer, 2026-12-25).
 
 **For the PRD's owner** (John): its scope, its non-goals, the "Nothing left out" counter-metric, INV-1 and OQ-5 say that airOS 6 over HTTPS is out, because its web only speaks TLS 1.0. For 6.3.26 that is false, and the maintainer took it in (AD-59). INV-1 then reads "on airOS 8 and on airOS 6". The product owner makes the initiative and the epics that copy INV-1 follow.
 

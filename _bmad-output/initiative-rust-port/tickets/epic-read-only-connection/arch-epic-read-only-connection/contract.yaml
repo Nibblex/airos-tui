@@ -8,14 +8,14 @@ session:                            # C16: airos-tui-flows' Session, a connectio
   consumers: ["E03 (every section)", "E04 to E08"]
   holds:
     device: "the AirOS client, shared with the helper thread of a command (the speed test's pings)"
-    status: "the last status read, and when"
+    status: "the last status read, and the time when it was asked"
     original: "the configuration as the antenna gave it, a Config"
     working: "its copy, which E04's changes are made on; here it is always equal to original"
     limits: "DeviceLimits, or none if the antenna did not give them. Only the session's thread uses it: it may ask the antenna for a country's channels"
     warnings: "what /api/warnings said (airOS 8), or empty"
     tools: "what each tool was given, for as long as the connection lasts; a password only if the user asked, and only in memory"
   connect:
-    in: "address, user, password, protocol asked for or none, the user agent `airos-tui/<version>` (C8), Prompt, Clock"
+    in: "address, user, password, the user that the form starts with when none is given, protocol asked for or none, the user agent `airos-tui/<version>` (C8), the Data folder, Prompt, Clock"
     order:                          # as airos_tui/cli.py's connect_screen and _run, then App.load and App.run
       - "AirOS::probe: GET /"
       - "IF only HTTP answers and nobody asked for HTTP: a decision, before any password"
@@ -27,13 +27,16 @@ session:                            # C16: airos-tui-flows' Session, a connectio
       - "notice: repeated keys, if any"
       - "notice: the client's notes, if any"
       - "test mode; IF one is going on: the status again, and its notice"
-      - "airOS 8: /api/warnings; then the notices of a backup, an emergency, a firmware waiting"
+      - "notice: a backup waiting, if any"
+      - "airOS 8: /api/warnings; then the notices of an emergency and of a firmware waiting"
       - "the daily firmware check (POST /api/fw/update-check): the Python only, until E08"
     reading_fails:                  # after the login, as App.load and App.run, but for the first line
       status_or_configuration: "its notice, and back to the list. The Python ends the program (new, the maintainer, 2026-12-20)"
       limits: "the session goes on with none"
       test_mode: "its notice, and the session goes on"
       warnings: "nothing is said; the session goes on with none"
+      password: "none of these asks for it again, also when the login is refused (password_again starts once connected)"
+      bug: "of test mode or of a notice: \"Unexpected error\", last-error.txt, and the session goes on. Of any other step: connect ends with it"
     notices:                        # each has "Got it" in E03; its other buttons come with their epic
       repeated_keys: {later: none}
       client_notes: {later: none}
@@ -42,10 +45,11 @@ session:                            # C16: airos-tui-flows' Session, a connectio
       emergency: {later: ["Download the support info", "Dismiss", "Later"], epic: E08}
       firmware_waiting: {later: ["Update", "Discard"], epic: E08}
       daily_check: {later: "the request, and its notice", epic: E08}
-    then: "Connect gives Connected, a Snapshot, the notices as questions (tell), and Ended(Stay). The interface then sends Enter(Status)"
-    remembered: "recent.json, by the session's thread: once connected, and again as the session ends (C19's Disconnect)"
+    then: "Connect gives Connected, a Snapshot after the limits, the notices as questions (tell), another Snapshot if a test made it read the status again, and Ended(Stay). The interface then sends Enter(Status)"
+    remembered: "recent.json, by the session's thread: once connected, and again as the session ends (C19's Disconnect). Not if the user stopped the login"
   a_flow_gives:
     Stay: "the session goes on"
+    NotConnected: "connect alone: the user cancelled, stopped it or was told why. Back to the list, nothing left to say"
     Ended: "title and text: nothing is left to do on this antenna (the Python's SessionEnded; from E04)"
     Switch: "another address to connect to (the Python's SwitchDevice), once `reachable` said that this computer gets there: Device Discovery and the search from Tools"
   password_again: "after connecting, a Refused asks for the password (AD-49): the new one replaces the client's, behind its lock; then login, and the request once more"
@@ -54,13 +58,13 @@ prompt:                             # C17 / AD-51: what a flow may ask
   consumers: ["every flow of airos-tui-flows", "airos-tui's ui", "tests, which script it"]
   calls:
     choose: {gives: "the index of the row, or none (cancelled)", takes: "title, text, rows, the row where the focus starts; whether what is written filters them"}
-    fill: {gives: "every value, or none (cancelled); never some of them", takes: "title, text, fields, and a check of them all together"}
-    decide: {gives: "Button(index), Cancelled or TimedOut", takes: "title, text, warnings, two or three buttons with verbs, the one where the focus starts; a time limit or none; a reading every second, or none (built in E03, first shown by E04)"}
+    fill: {gives: "every value, or none (cancelled); never some of them", takes: "title, text, fields, a check of them all together, the verbs of its buttons, where the focus starts, and whether Enter in the last field accepts"}
+    decide: {gives: "Button(index), Cancelled or TimedOut", takes: "title, text, warnings, two or three buttons with verbs, the one where the focus starts; a time limit or none; a reading every second, or none (built in E03, first shown by E04): the first 1 s after it opens, the others as C18's from_start of 1 s"}
     tell: {gives: "nothing: it was seen", takes: "title, text"}
     progress: {gives: "whether to go on, or that the user stopped it", takes: "what it does now, how much is done if known, whether it can be stopped"}
   field:
     kinds: [text, password, "number, from and to", "one of a list", "yes or no"]
-    has: ["label", "the value where it starts", "help", "check: from its text to its error, or none", "shown: from the other values to whether it applies"]
+    has: ["label", "the value where it starts", "help", "check: from its text to its error, or none", "shown: from the other values to whether it applies", "a text to show beside it at first, or none; it does not stop fill"]
     empty_text: "is a text, not a cancel"
   check_of_all:
     gives: "a list of problems: {level: error or warning, text, fields: the fields it names, in order}"
@@ -73,8 +77,8 @@ live_readings:                      # C18 / AD-52: airos-tui-flows' live
   consumers: [Status, Graphs, Alignment, airView, "the site survey", ping, traceroute, "speed test", "E04 (the test box)"]
   step: "one read, or the reads that go together (airView: the status, when it is due, and the spectrum)"
   gives:
-    Reading: "its data, and when"
-    Failure: "the error, when, and whether it ends the loop"
+    Reading: "its data, and the time when it was asked"
+    Failure: "the error, the time when it was asked, and whether it ends the loop"
     Over: "the step says that it is done: the count of ping, the last hop, the end of the scan or of the speed test"
   rate:
     from_start: "seconds after the last read started; late, at once"
@@ -100,7 +104,7 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Data: "what a command that is not live read"
     Question: "C17's, with where its answer goes"
     Progress: "C17's"
-    Ended: "Stay, Ended or Switch (C16), or an error, or a panic"
+    Ended: "Stay, NotConnected, Ended or Switch (C16), or an error, or a panic"
   sections:                         # what each section of E03 sends, and what it gets
     Status: {command: Enter, events: [Reading, Failure]}
     Graphs: {command: Enter, events: [Question, Reading, Failure], note: "with several stations, it asks which one first"}
