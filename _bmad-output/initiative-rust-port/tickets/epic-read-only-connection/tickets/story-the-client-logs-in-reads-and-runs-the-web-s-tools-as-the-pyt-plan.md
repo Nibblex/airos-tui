@@ -3,7 +3,7 @@ title: "The client logs in, reads and runs the web's tools as the Python does"
 type: feature
 ticket: '7'
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '0ddb17bd3a1c94716d42e9c076990a7e6fa98d6d'
 route: full
 route_source: auto
@@ -142,6 +142,8 @@ Review of 2026-12-25: four lenses, 23 findings. None is a wrong answer for somet
 | 21 | adversarial | The channels are parsed with `state` locked | low | true, but it is some hundred lines in memory, no request waits meanwhile, and the lock recovers | reject |
 | 22 | adversarial | Comparisons that would not see an answer missing from the Python | low | true: four loops compare up to the shortest | P9 |
 | 23 | adversarial | A failed assertion leaves a folder that cannot be removed | low | true, only when that test fails, in a temporary folder named by its process | reject |
+
+Pushed to `rust-port` on 2026-12-25, with the maintainer's yes: `06b0cbd`. CI's run 51750368292 is green in its five jobs, x86-64 and ARM, and the release's run 51750368297 builds and proves both targets, with no draft, as there was no tag.
 
 ## Design Notes
 
