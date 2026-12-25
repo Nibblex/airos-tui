@@ -16,10 +16,14 @@ airos-tui-core-config = { path = "../../units/core-config", default-features = f
 airos-tui-core-debuglog = { path = "../../units/core-debuglog", default-features = false }
 # The messages, and Python's `repr()` (C6).
 airos-tui-core-i18n = { path = "../../units/core-i18n", default-features = false }
-# `json.loads`, which reads recent.json, and `urlsplit`, which reads addresses and redirects.
+# `json.loads`, which reads recent.json and an antenna's answers, and `urlsplit`, which reads
+# addresses and redirects.
 airos-tui-device-client = { path = "../../units/device-client", default-features = false }
 # What discovery asks, and what the answers and the announcements say (C15).
 airos-tui-device-discovery = { path = "../../units/device-discovery", default-features = false }
+# A country's channels and a board, as an antenna's pages say them, and the limits that ask for them
+# (C9, C16).
+airos-tui-device-limits = { path = "../../units/device-limits", default-features = false }
 # `getaddrinfo` for IPv4 alone, as the Python asks it (AD-41).
 dns-lookup = "4.0.2"
 # What a search found, in the order of Python's dict (rust/RULES.md, Dicts).
@@ -29,6 +33,8 @@ jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-sys
 # The interfaces, `IP_PKTINFO`, and the packet sockets' groups and reads, with no `unsafe` in this
 # code (AD-40, AD-41).
 nix = { version = "0.32.0", features = ["net", "poll", "socket", "uio"] }
+# What the Python searches in the bytes of a page (rust/RULES.md, Regexes).
+regex = "1.13.2"
 # The packet sockets, opened with their protocol (AD-40).
 rustix = { version = "1.1.6", features = ["net"] }
 # TLS 1.2 and 1.3 toward an antenna, with ring (AD-13, AD-39).

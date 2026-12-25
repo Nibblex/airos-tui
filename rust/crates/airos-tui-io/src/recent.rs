@@ -87,6 +87,15 @@ pub fn remember_device(dir: &DataDir, address: &str, user: &str) {
     let _ = write(dir, &devices);
 }
 
+/// `forget_devices`: removes the file. With none, nothing is to be done; one that cannot be removed
+/// is the system's error.
+pub fn forget_devices(dir: &DataDir) -> io::Result<()> {
+    match fs::remove_file(dir.path().join(RECENT_FILE)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        removed => removed,
+    }
+}
+
 /// Writes the file beside the one there, which it then replaces, as
 /// `json.dump(…, ensure_ascii=False, indent=1)`.
 fn write(dir: &DataDir, devices: &[Recent]) -> io::Result<()> {

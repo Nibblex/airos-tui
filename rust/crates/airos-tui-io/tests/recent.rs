@@ -5,9 +5,11 @@ mod common;
 
 use std::fs;
 
-use airos_tui_io::recent::{Recent, device_address, recent_devices, remember_device};
+use airos_tui_io::recent::{
+    Recent, device_address, forget_devices, recent_devices, remember_device,
+};
 use airos_tui_testing::Scratch;
-use common::{data_dir, python};
+use common::{data_dir, python, set_mode};
 use serde_json::{Value, json};
 
 /// Remembers each device of its input, and says its recent devices after the last one.
@@ -26,6 +28,17 @@ from airos_tui import cli
 for path in lines():
     cli.RECENT_FILE = path
     say(cli.recent_devices())
+"#;
+
+/// Forgets the recent devices of each file of its input: what is wrong, if something is.
+const FORGET: &str = r#"
+from airos_tui import cli
+for path in lines():
+    cli.RECENT_FILE = path
+    try:
+        say(cli.forget_devices())
+    except OSError as e:
+        say(e.errno)
 "#;
 
 fn as_json(devices: &[Recent]) -> Value {
@@ -198,5 +211,51 @@ fn a_file_nested_past_1000_levels_gives_no_device() {
     for (levels, devices) in [(999, 1), (1_000, 0), (100_000, 0)] {
         fs::write(dir.path().join("recent.json"), file(levels)).unwrap();
         assert_eq!(recent_devices(&dir).len(), devices, "{levels} levels more");
+    }
+}
+
+/// E03-REQ-39 and 39.1: each program forgets the devices of a folder of its own.
+#[test]
+fn the_recent_devices_are_forgotten_as_the_python_forgets_them() {
+    let scratch = Scratch::new("forget").unwrap();
+    let folder = |whose: &str, what: &str| data_dir(&scratch.path(&format!("{whose}-{what}")));
+    let there = |whose: &str| {
+        let folders = ["good", "read-only", "a-folder"].map(|what| folder(whose, what));
+        for dir in &folders {
+            remember_device(dir, "10.0.0.1", "ubnt");
+        }
+        let [good, read_only, a_folder] = &folders;
+        fs::write(good.path().join("other.json"), "{}").unwrap();
+        set_mode(read_only.path(), 0o500).unwrap();
+        // (what is there is no file)
+        fs::remove_file(a_folder.path().join("recent.json")).unwrap();
+        fs::create_dir(a_folder.path().join("recent.json")).unwrap();
+    };
+    there("rust");
+    there("python");
+    let cases = [
+        ("good", None, false),
+        ("good", None, false), // (there no longer)
+        ("missing", None, false),
+        ("read-only", Some(13), true),
+        ("a-folder", Some(21), true),
+    ];
+    let paths = cases.map(|(what, _, _)| json!(folder("python", what).path().join("recent.json")));
+    let theirs = python(FORGET, &scratch.path("python"), &paths).unwrap();
+    for ((what, error, stays), theirs) in cases.into_iter().zip(theirs) {
+        let dir = folder("rust", what);
+        let ours = forget_devices(&dir).map_err(|error| error.raw_os_error().unwrap());
+        assert_eq!(ours.err(), error, "{what}");
+        assert_eq!(json!(error), theirs, "{what}");
+        for whose in ["rust", "python"] {
+            let path = folder(whose, what).path().join("recent.json");
+            assert_eq!(path.exists(), stays, "{whose}, {what}");
+        }
+    }
+    for whose in ["rust", "python"] {
+        assert!(folder(whose, "good").path().join("other.json").exists());
+        assert_eq!(recent_devices(&folder(whose, "read-only")).len(), 1);
+        // (so that the scratch folder can be removed)
+        set_mode(folder(whose, "read-only").path(), 0o700).unwrap();
     }
 }

@@ -8,7 +8,8 @@
 //! - `http`, one request to a web (C8), with `wire`, its connection and how long that waits, `tls`,
 //!   the TLS toward an antenna, `failure`, why there was no answer, and `idna`, the name of a host as
 //!   the network takes it. `address` writes a web's address, and `exchange` sends a request and
-//!   writes it in the debug log; on them, `airos`, the client of an antenna (C9).
+//!   writes it in the debug log; on them, `airos`, the client of an antenna (C9), whose forms and
+//!   queries `form` writes, and whose answers `page` reads.
 //! - The three searches (AD-41): `discovery`, Ubiquiti's; `neighbors`, the raw sockets that hear CDP
 //!   and LLDP (AD-40); and `active`, the antennas' webs, address by address, through `exchange`
 //!   (AD-38). Each puts what it finds in a `found`; `interfaces` has this computer's, and `resolver`
@@ -30,11 +31,13 @@ pub mod discovery;
 pub mod error;
 mod exchange;
 mod failure;
+mod form;
 pub mod found;
 pub mod http;
 pub mod idna;
 pub mod interfaces;
 pub mod neighbors;
+mod page;
 pub mod panic;
 pub mod recent;
 pub mod resolver;

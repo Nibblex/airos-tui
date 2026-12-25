@@ -471,16 +471,21 @@ goes here, with the maintainer's yes, in the change that brings it.
 - **A value past 64 bits** becomes the nearest 64-bit integer, where Python keeps every digit: a
   number in the configuration, in an answer of the device or in what the user types, as
   `core/config.py` reads it (`_int`, `_freqs`, `js_parse_int`, `js_int_like`, `js_round`,
-  `_fmt_countdown`), and the numbers that `device/limits.py` reads itself: a channel's
-  frequencies, width and flags, and `_sample`'s values. The program goes on with that other number,
-  but every check of a range answers the same, and so does whether there is a number. The error of
-  a body cut before a `Content-Length` past 64 bits says another number of missing bytes. A mask of
-  `board.info` past 64 bits (`board.netmodes`, `radio.1.ieee_modes`, `radio.1.caps`) has every bit
-  that the program looks at, so every mode and both bands are offered, where Python may find none of
-  them; and a channel width past them (`radio.1.chanbw`) is not offered, where Python may offer it.
-  Status shows the nearest number's capacities (`dl_capacity`, `ul_capacity`), CPU (`cpuload`, or
-  `cpubusy` of `cputotal`) and memory (`totalram`, `freeram`), which `device/status.py` divides by
-  itself, where Python shows the whole one's or fails.
+  `_fmt_countdown`), the numbers that `device/limits.py` reads itself: a channel's frequencies,
+  width and flags, and `_sample`'s values, and the two that `device/client.py` reads itself: the
+  time left of a test on airOS 6 (`testtime_left`) and the first number of the firmware
+  (`fw_major`). The program goes on with that other number, but every check of a range answers the
+  same, and so does whether there is a number. A mask of `board.info` past 64 bits
+  (`board.netmodes`, `radio.1.ieee_modes`, `radio.1.caps`) has every bit that the program looks at,
+  so every mode and both bands are offered, where Python may find none of them; and a channel width
+  past them (`radio.1.chanbw`) is not offered, where Python may offer it. Status shows the nearest
+  number's capacities (`dl_capacity`, `ul_capacity`), CPU (`cpuload`, or `cpubusy` of `cputotal`)
+  and memory (`totalram`, `freeram`), which `device/status.py` divides by itself, where Python shows
+  the whole one's or fails.
+- **A number of more than 4,300 digits**, which Python's `int()` refuses, is an error of the antenna
+  for the client, with the text of that `ValueError`: the first number of the firmware, the time left
+  of a test on airOS 6, and the code and the `ttl` of a ping. In Python it goes up as an unexpected
+  error, which ends the program while it connects.
 - **JSON nested past 1,000 levels** (`_json`, what an antenna answers): the program raises
   `RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode
   string` (`object` for an object), the limit and the text of Python up to 3.13. Python 3.15.3
@@ -546,6 +551,10 @@ goes here, with the maintainer's yes, in the change that brings it.
   message of type InvalidContentType` where OpenSSL says `WRONG_VERSION_NUMBER`.
 - **The time limit of a request**, over HTTP, counts for each write, where Python's counts for the
   whole sending: a slow upload that goes on is not cut.
+- **An answer of the antenna of more than 16 MiB** (AD-61) is an error for the client: `… cut the
+  connection or answered badly (BodyTooLong('got more than 16777216 bytes when reading body')).` It
+  stops reading there, and does not start if the `Content-Length` says more. Python reads it whole,
+  whatever its size.
 - **The signature of the TLS handshake** is not checked. OpenSSL checks it, also with Python's
   `CERT_NONE`, but rustls's checks refuse RSA 1024 (E02's AD-39). Neither checks the certificate.
 - **An antenna with an old TLS**: the program speaks TLS 1.2 and 1.3 only, with ECDHE and an AEAD

@@ -114,3 +114,9 @@
   summary: The parts of the live tests that story 6 moves to `airos-tui-testing` are now in four files: `device-graphs` and `device-airview` also have `watched`, `missed` and `Live`, and between them `given`, `number`, `places` and `kinds`.
   evidence: `rust/units/device-graphs/tests/graphs.rs` and `rust/units/device-airview/tests/airview.rs`, beside the two files of the entry of 2026-12-22; `rust/RULES.md`, Tests.
   resolved: 2026-12-24, story 6 — they are in `airos-tui-testing`, which the live tests of the units take, and the fourteen units that use that crate were gated again.
+
+## Deferred from: code review of story-the-client-logs-in-reads-and-runs-the-web-s-tools-as-the-pyt (2026-12-25)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-client-logs-in-reads-and-runs-the-web-s-tools-as-the-pyt-plan.md`
+  summary: E04 and E08 need `AirOS` to change its user, its firmware and its flavor once it is shared: today `set_user` and `connect` take `&mut self`, and `username`, `fw`, `fw_major` and `flavor` are plain fields.
+  evidence: the Python changes them after connecting (`airos_tui/screens/apply.py:579`, `screens/system.py:892`, `screens/firmware.py:403`), and `device_limits` keeps an `Arc` of the client, so `Arc::get_mut` fails from then on. AD-49 puts behind a lock only the web session and, from E04, the address.

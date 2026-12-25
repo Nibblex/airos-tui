@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use airos_tui_io::airos::{AirOS, Call};
 use airos_tui_io::error::{Error, Transport};
-use airos_tui_io::http::{self, Answer, Failure, Method, Request};
+use airos_tui_io::http::{self, Answer, BodyLimit, Failure, Method, Request};
 use airos_tui_io::idna;
 use airos_tui_testing::{Scratch, left_out};
 use common::{Front, R, Web, get, ip, little_by_little, outside, python};
@@ -33,6 +33,9 @@ fn told(result: Result<Answer, Failure>) -> Value {
         }
     }
 }
+
+/// The limit of `AirOS` (AD-61).
+const LARGEST: usize = 16 << 20;
 
 /// Asks for each path twice: as `AirOS` does, and as the active search, with a limit.
 const ASK: &str = r#"
@@ -261,10 +264,11 @@ fn each_answer_is_read_as_the_python_reads_it() {
         if *only_there && !is_followed {
             continue;
         }
-        for (limit, expected) in [None, Some(LIMIT)]
-            .into_iter()
-            .zip(expected.as_array().unwrap())
-        {
+        for (limit, expected) in [
+            (None, &expected[0]),
+            (Some(BodyLimit::Fail(LARGEST)), &expected[0]),
+            (Some(BodyLimit::Cut(LIMIT)), &expected[1]),
+        ] {
             let request = Request {
                 body_limit: limit,
                 ..get(web.at, &host, path)
@@ -277,7 +281,7 @@ fn each_answer_is_read_as_the_python_reads_it() {
             compared += 1;
         }
     }
-    assert!(compared >= 2 * (answers.len() - 6), "{compared}");
+    assert!(compared >= 3 * (answers.len() - 6), "{compared}");
 }
 
 /// E02-REQ-20.1: the port that the caller names as the default, and only that one.
@@ -356,7 +360,11 @@ fn a_body_ends_with_the_connection_open() {
         format!("HTTP/1.1 {status}\r\n{rest}").into_bytes()
     });
     let web = web.unwrap();
-    for limit in [None, Some(LIMIT)] {
+    for limit in [
+        None,
+        Some(BodyLimit::Fail(LARGEST)),
+        Some(BodyLimit::Cut(LIMIT)),
+    ] {
         let body = |path: &str, read_timeout| {
             let answer = http::request(Request {
                 body_limit: limit,
@@ -405,7 +413,7 @@ fn an_answer_that_never_ends_is_left_after_the_time_for_all_of_it() {
             let failure = http::request(Request {
                 tls,
                 answer_timeout: Some(SOON),
-                body_limit: Some(LIMIT),
+                body_limit: Some(BodyLimit::Cut(LIMIT)),
                 ..get(at, "127.0.0.196", "/")
             });
             let failure = failure.unwrap_err();
@@ -437,6 +445,92 @@ fn a_slow_answer_to_the_client_is_read_whole() {
     });
     let took = started.elapsed();
     assert!(took >= Duration::from_secs(16), "{took:?}");
+}
+
+/// E03-REQ-37 to 37.2 (AD-61): `AirOS` gives whole a body of 16 MiB. Of one that passes them it gives
+/// nothing, wherever that body says its end; nor does it of one that is cut.
+#[test]
+fn a_body_past_its_limit_is_a_bad_answer() {
+    // (`/how/said/sent`: how it says its end, how many bytes it says and how many of them it sends)
+    let web = Web::start("127.0.0.188:0", |path| {
+        let mut parts = path.trim_start_matches('/').split('/');
+        let how = parts.next().unwrap();
+        let [said, sent] = [(); 2].map(|()| parts.next().unwrap().parse::<usize>().unwrap());
+        let chunk = |said: usize, sent: usize| {
+            let size = format!("{said:x}\r\n").into_bytes();
+            [size, vec![b'x'; sent]].concat()
+        };
+        let chunked = "Transfer-Encoding: chunked\r\n\r\n".into();
+        let half = said / 2;
+        let mut answer: Vec<Vec<u8>> = match how {
+            "length" => vec![
+                format!("Content-Length: {said}\r\n\r\n").into(),
+                vec![b'x'; sent],
+            ],
+            "close" => vec!["\r\n".into(), vec![b'x'; sent]],
+            "chunk" => vec![chunked, chunk(said, sent)],
+            _ => {
+                let second = chunk(said - half, sent - half);
+                vec![chunked, chunk(half, half), "\r\n".into(), second]
+            }
+        };
+        if how.starts_with("chunk") && said == sent {
+            answer.push("\r\n0\r\n\r\n".into());
+        }
+        [b"HTTP/1.1 200 OK\r\n".to_vec(), answer.concat()].concat()
+    });
+    let target = format!("http://{}", web.unwrap().at);
+    let asked = |how: &str, size: usize, sent: usize| {
+        let answer = said(&target, &format!("/{how}/{size}/{sent}"), &[], 30.0);
+        answer.map(|answer| answer.body)
+    };
+    let badly = |error: &str| {
+        Err(Error::Io {
+            message: format!("127.0.0.188 cut the connection or answered badly ({error})."),
+            error: Transport::BadAnswer(error.to_owned()),
+        })
+    };
+    let more = LARGEST + 1;
+    let too_long = "BodyTooLong('got more than 16777216 bytes when reading body')";
+    for how in ["length", "close", "chunk", "chunks"] {
+        let body = asked(how, LARGEST, LARGEST).unwrap();
+        assert_eq!(body.len(), LARGEST, "{how}");
+        assert!(body.iter().all(|&b| b == b'x'), "{how}");
+        assert_eq!(asked(how, more, more), badly(too_long), "{how}");
+    }
+    let less = LARGEST - 1;
+    for (how, error) in [
+        (
+            "length",
+            format!("IncompleteRead({less} bytes read, 1 more expected)"),
+        ),
+        ("chunk", "IncompleteRead(0 bytes read)".to_owned()),
+        (
+            "chunks",
+            format!("IncompleteRead({} bytes read)", LARGEST / 2),
+        ),
+    ] {
+        assert_eq!(asked(how, LARGEST, less), badly(&error), "{how}");
+    }
+
+    // What says that it is longer is not read, and what never ends is left there: these stay open.
+    let start = |rest: &str| format!("HTTP/1.1 200 OK\r\n{rest}").into_bytes();
+    let says = [
+        start("Content-Length: 11\r\n\r\n"),
+        start("Transfer-Encoding: chunked\r\n\r\n5\r\nxxxxx\r\n6\r\n"),
+    ];
+    let says = says.map(|says| Web::open("127.0.0.189:0", move |_| says.clone()).unwrap());
+    let pieces = std::iter::once(start("\r\n")).chain(std::iter::repeat(b"xxx".to_vec()));
+    let endless = little_by_little("127.0.0.189:0", Duration::from_millis(1), pieces).unwrap();
+    let expected = "BodyTooLong('got more than 10 bytes when reading body')".to_owned();
+    for at in [says[0].at, says[1].at, endless] {
+        let failure = http::request(Request {
+            body_limit: Some(BodyLimit::Fail(10)),
+            ..get(at, "127.0.0.189", "/")
+        });
+        let error = failure.unwrap_err().error;
+        assert_eq!(error, Transport::BadAnswer(expected.clone()));
+    }
 }
 
 /// E02-REQ-72: a peer that stops reading. The time to read is also the time of each write.

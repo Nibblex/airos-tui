@@ -28,7 +28,7 @@ use crate::clock::{Clock, Stop};
 use crate::error::{Error, Transport};
 use crate::exchange;
 use crate::found::Found;
-use crate::http::{self, Answer, Failure, Method, Request};
+use crate::http::{self, Answer, BodyLimit, Failure, Method, Request};
 
 /// `ACTIVE_PORTS`: an antenna's web over HTTPS, and over HTTP (airOS 6, or one that sends to HTTPS).
 pub const ACTIVE_PORTS: [u16; 2] = [443, 80];
@@ -405,7 +405,7 @@ impl Scan {
             connect_timeout: CONNECT,
             read_timeout: READ,
             answer_timeout: Some(ANSWER),
-            body_limit: Some(BODY),
+            body_limit: Some(BodyLimit::Cut(BODY)),
             stream,
         };
         let answer = exchange::send(request, &address, |failure| Some(told(failure)));

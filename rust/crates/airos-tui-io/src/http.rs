@@ -66,11 +66,20 @@ pub struct Request<'a> {
     /// For the whole exchange since its connection opened, if it has a limit: each read of a web that
     /// sends its answer little by little is in time.
     pub answer_timeout: Option<Duration>,
-    /// The most bytes of the answer's body to read. With a limit, a body shorter than its
-    /// `Content-Length` is given as it came.
-    pub body_limit: Option<usize>,
+    /// The most bytes of the answer's body to read, if it has a limit.
+    pub body_limit: Option<BodyLimit>,
     /// A connection already open, for this request alone.
     pub stream: Option<TcpStream>,
+}
+
+/// The most bytes of a body to read, and what becomes of a longer one (C8, AD-61).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BodyLimit {
+    /// The body ends there, and the answer is given. So is a body shorter than its
+    /// `Content-Length`, as it came: the Python's `read(65536)`.
+    Cut(usize),
+    /// The answer is a bad one, and nothing of it is given.
+    Fail(usize),
 }
 
 /// What a web answered. It may hold a session or a configuration, which its `Debug` leaves out.
@@ -406,12 +415,18 @@ fn parse_headers(mut text: &str) -> Vec<(String, String)> {
     headers
 }
 
+/// A body past its limit, in the words of `http.client`'s own `LineTooLong`.
+fn too_long(limit: usize) -> Failure {
+    let message = format!("got more than {limit} bytes when reading body");
+    Failure::bad_answer(raised("BodyTooLong", &message))
+}
+
 /// `HTTPResponse.read`: the body, up to its last chunk, its `Content-Length` or the end of the
 /// stream, or to the limit.
 fn read_body(
     reader: &mut impl BufRead,
     answer: &Answer,
-    limit: Option<usize>,
+    limit: Option<BodyLimit>,
 ) -> Result<Vec<u8>, Failure> {
     let coding = answer.header("Transfer-Encoding").unwrap_or_default();
     if coding.eq_ignore_ascii_case("chunked") {
@@ -425,11 +440,25 @@ fn read_body(
         // (one past 64 bits never comes whole)
         is_digits(length).then(|| length.parse().unwrap_or(u64::MAX))
     };
-    let limit = limit.map(|limit| limit as u64);
-    let wanted = [length, limit].into_iter().flatten().min();
-    let body = read_up_to(reader, wanted.unwrap_or(u64::MAX))?;
+    let most = match limit {
+        None => u64::MAX,
+        Some(BodyLimit::Cut(limit)) => limit as u64,
+        // (one that says that it is longer is not read)
+        Some(BodyLimit::Fail(limit)) if length.is_some_and(|length| length > limit as u64) => {
+            return Err(too_long(limit));
+        }
+        // (one more tells that a body with no length is longer)
+        Some(BodyLimit::Fail(limit)) => limit as u64 + 1,
+    };
+    let body = read_up_to(reader, length.map_or(most, |length| length.min(most)))?;
+    if let Some(BodyLimit::Fail(limit)) = limit
+        && body.len() > limit
+    {
+        return Err(too_long(limit));
+    }
+    let is_cut = matches!(limit, Some(BodyLimit::Cut(_)));
     match length.map(|length| length - body.len() as u64) {
-        Some(missing @ 1..) if limit.is_none() => Err(Failure::bad_answer(format!(
+        Some(missing @ 1..) if !is_cut => Err(Failure::bad_answer(format!(
             "IncompleteRead({} bytes read, {missing} more expected)",
             body.len()
         ))),
@@ -438,7 +467,7 @@ fn read_body(
 }
 
 /// `_read_chunked`: a body cut in its chunks is an error, also with a limit.
-fn read_chunks(reader: &mut impl BufRead, limit: Option<usize>) -> Result<Vec<u8>, Failure> {
+fn read_chunks(reader: &mut impl BufRead, limit: Option<BodyLimit>) -> Result<Vec<u8>, Failure> {
     let mut body = Vec::new();
     let cut =
         |body: &[u8]| Failure::bad_answer(format!("IncompleteRead({} bytes read)", body.len()));
@@ -451,14 +480,20 @@ fn read_chunks(reader: &mut impl BufRead, limit: Option<usize>) -> Result<Vec<u8
             read_trailer(reader)?;
             return Ok(body);
         }
-        let room = limit.map_or(u64::MAX, |limit| (limit - body.len()) as u64);
-        let wanted = size.min(room);
+        let wanted = match limit {
+            None => size,
+            Some(BodyLimit::Cut(limit)) => size.min((limit - body.len()) as u64),
+            Some(BodyLimit::Fail(limit)) if size > (limit - body.len()) as u64 => {
+                return Err(too_long(limit));
+            }
+            Some(BodyLimit::Fail(_)) => size,
+        };
         let chunk = read_up_to(reader, wanted)?;
         if (chunk.len() as u64) < wanted {
             return Err(cut(&body));
         }
         body.extend(chunk);
-        if room <= size {
+        if limit == Some(BodyLimit::Cut(body.len())) {
             return Ok(body);
         }
         // (its line end, whatever it is; if it is cut, so is the next size)

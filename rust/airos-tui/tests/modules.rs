@@ -749,26 +749,23 @@ impl Copy {
         Ok(source)
     }
 
-    /// What is wrong with it as a crate of the program once each of those files has that source, or
-    /// is gone.
-    fn with(&self, files: &[(&str, Option<&str>)]) -> Result<Vec<String>> {
-        let mut sources = self.sources.clone();
-        for (path, source) in files {
-            match source {
-                Some(source) => sources.insert((*path).to_owned(), (*source).to_owned()),
-                None => sources.remove(*path),
-            };
-        }
-        wrong(&sources, true, &[])
-    }
-
-    /// What is out of its place once each of those files has that source.
-    fn misplaced(&self, files: &[(&str, &str)]) -> Result<Vec<String>> {
+    /// It once each of those files has that source.
+    fn changed(&self, files: &[(&str, &str)]) -> Sources {
         let mut sources = self.sources.clone();
         for (path, source) in files {
             sources.insert((*path).to_owned(), (*source).to_owned());
         }
-        misplaced(&self.member, &sources)
+        sources
+    }
+
+    /// What is wrong with it as a crate of the program once each of those files has that source.
+    fn with(&self, files: &[(&str, &str)]) -> Result<Vec<String>> {
+        wrong(&self.changed(files), true, &[])
+    }
+
+    /// What is out of its place once each of those files has that source.
+    fn misplaced(&self, files: &[(&str, &str)]) -> Result<Vec<String>> {
+        misplaced(&self.member, &self.changed(files))
     }
 
     /// What is wrong once each of those lines is added to its module.
@@ -875,19 +872,18 @@ fn a_circle_through_the_root_is_found() {
 }
 
 /// E03-REQ-01, 02 and 02.1: a module of a subfolder is named by its path, `mod.rs` is its folder's,
-/// and `super` names its parent. In a copy, `airos.rs` becomes `airos/mod.rs`, which names
-/// `airos/login` (`parent`), and that one names `airos` (`child`); `airos/read` names nothing.
+/// and `super` names its parent. In a copy, `airos/mod.rs` names `airos/login` (`parent`), and that
+/// one names `airos` (`child`); `airos/read` names nothing.
 #[test]
 fn a_circle_through_a_subfolder_is_found() {
     let copy = Copy::of("crates/airos-tui-io").unwrap();
-    let airos = copy.source("airos.rs").unwrap();
+    let airos = copy.source("airos/mod.rs").unwrap();
     let moved = |parent: &str, child: &str| {
-        let parent = format!("{airos}\nmod login;\nmod read;\n{parent}\n");
+        let parent = format!("{airos}\n{parent}\n");
         copy.with(&[
-            ("airos.rs", None),
-            ("airos/mod.rs", Some(parent.as_str())),
-            ("airos/login.rs", Some(child)),
-            ("airos/read.rs", Some("pub fn status() {}\n")),
+            ("airos/mod.rs", parent.as_str()),
+            ("airos/login.rs", child),
+            ("airos/read.rs", "pub fn status() {}\n"),
         ])
     };
     let circle = ["a circle: airos -> airos/login -> airos".to_owned()];
@@ -945,7 +941,7 @@ fn a_circle_through_a_subfolder_is_found() {
     ] {
         assert_eq!(moved("", child).unwrap_err(), said, "{child}");
     }
-    let twice = copy.with(&[("airos/mod.rs", Some(airos))]).unwrap_err();
+    let twice = copy.with(&[("airos.rs", airos)]).unwrap_err();
     assert_eq!(
         twice,
         "airos: airos.rs and airos/mod.rs, two files of one module"
@@ -959,15 +955,14 @@ fn a_circle_through_a_subfolder_is_found() {
 #[test]
 fn a_circle_through_a_bound_module_is_found() {
     let copy = Copy::of("crates/airos-tui-io").unwrap();
-    let airos = format!("{}\nmod login;\n", copy.source("airos.rs").unwrap());
+    let airos = copy.source("airos/mod.rs").unwrap();
     let active = copy.source("active.rs").unwrap();
     let written = |line: &str| {
         let active = format!("{active}\n{line}\n");
         copy.with(&[
-            ("airos.rs", None),
-            ("airos/mod.rs", Some(airos.as_str())),
-            ("airos/login.rs", Some("use crate::active::Search;\n")),
-            ("active.rs", Some(active.as_str())),
+            ("airos/mod.rs", airos),
+            ("airos/login.rs", "use crate::active::Search;\n"),
+            ("active.rs", active.as_str()),
         ])
     };
     let circle = ["a circle: active -> airos/login -> active".to_owned()];
@@ -1009,15 +1004,8 @@ fn a_circle_through_a_bound_module_is_found() {
 #[test]
 fn a_long_file_is_found() {
     let copy = Copy::of("crates/airos-tui-io").unwrap();
-    let airos = format!("{}\nmod read;\n", copy.source("airos.rs").unwrap());
     let long = |lines: usize| "//\n".repeat(lines);
-    let with_read = |lines: usize| {
-        copy.with(&[
-            ("airos.rs", None),
-            ("airos/mod.rs", Some(airos.as_str())),
-            ("airos/read.rs", Some(long(lines).as_str())),
-        ])
-    };
+    let with_read = |lines: usize| copy.with(&[("airos/read.rs", long(lines).as_str())]);
     assert_eq!(with_read(601).unwrap(), ["airos/read.rs: 601 lines"]);
     assert_eq!(with_read(600).unwrap(), [""; 0]);
 
@@ -1025,7 +1013,7 @@ fn a_long_file_is_found() {
     let main = copy.source("main.rs").unwrap();
     let lines = main.lines().count();
     let main = long(601 - lines) + main;
-    let found = copy.with(&[("main.rs", Some(main.as_str()))]);
+    let found = copy.with(&[("main.rs", main.as_str())]);
     assert_eq!(found.unwrap(), ["main.rs: 601 lines"]);
 }
 
@@ -1036,17 +1024,14 @@ fn a_binary_with_modules_is_refused() {
     for path in ["main.rs", "bin/airos-tui-simulator.rs", "bin/other.rs"] {
         let source = copy.source(path).unwrap_or("fn main() {}\n");
         let source = format!("{source}mod x;\n");
-        let refused = copy.with(&[(path, Some(source.as_str()))]);
+        let refused = copy.with(&[(path, source.as_str())]);
         assert_eq!(
             refused.unwrap_err(),
             format!("{path}: a binary with modules")
         );
     }
     let inline = format!("{}mod tests {{}}\n", copy.source("main.rs").unwrap());
-    assert_eq!(
-        copy.with(&[("main.rs", Some(inline.as_str()))]).unwrap(),
-        [""; 0]
-    );
+    assert_eq!(copy.with(&[("main.rs", inline.as_str())]).unwrap(), [""; 0]);
 }
 
 /// E03-REQ-03: the root of each crate of the program, its library's and each binary's, denies
@@ -1115,12 +1100,8 @@ fn the_ordered_crates_deny_long_functions() {
 #[test]
 fn the_interface_uses_no_client() {
     let copy = Copy::of("airos-tui").unwrap();
-    let with = |path: &str, source: &str| {
-        copy.with(&[
-            ("ui/mod.rs", Some("pub mod theme;\n")),
-            (path, Some(source)),
-        ])
-    };
+    let with =
+        |path: &str, source: &str| copy.with(&[("ui/mod.rs", "pub mod theme;\n"), (path, source)]);
     for (source, used) in [
         ("use airos_tui_io::airos::AirOS;", "airos_tui_io::airos"),
         (
@@ -1145,7 +1126,7 @@ fn the_interface_uses_no_client() {
         let found = with("ui/theme.rs", source).unwrap();
         assert_eq!(found, [format!("ui/theme uses {used}")], "{source}");
     }
-    let found = copy.with(&[("ui/mod.rs", Some("use airos_tui_io::airos;\n"))]);
+    let found = copy.with(&[("ui/mod.rs", "use airos_tui_io::airos;\n")]);
     assert_eq!(found.unwrap(), ["ui uses airos_tui_io::airos"]);
     for source in [
         "// use airos_tui_io::airos::AirOS;",

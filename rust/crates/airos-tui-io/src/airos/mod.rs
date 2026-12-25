@@ -1,19 +1,30 @@
 //! The client of an antenna's web (C9): `AirOS` of `airos_tui/device/client.py`, with its address,
-//! its session and where its web answers. Logging in and each page's requests come with the epics
-//! that need them (E03 to E08).
+//! its web session, where its web answers and one request with that session. Each group of pages has
+//! a file of its own, with one `impl AirOS` (AD-46): `login`, `read` and `tools`; the others come
+//! with the epics that need them (E04 to E08).
+//!
+//! It has two locks (AD-49). `turn` lets one request at a time go to the antenna, with the login that
+//! it may need. `state` has what changes once connected, and is held only to read it or to write it,
+//! never while a request waits. A thread that panics with either leaves it whole, so both recover.
+
+pub mod login;
+pub mod read;
+mod tools;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use airos_tui_core_config::port::config::Flavor;
 use airos_tui_core_config::port::py;
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_device_client::port::client::bracket_ipv6;
 use airos_tui_device_client::port::url::urlsplit;
+use serde_json::{Map, Value};
 
 use crate::address::{unless, url};
-use crate::error::{Error, Transport};
-use crate::exchange;
-use crate::http::{self, Answer, Failure, Method, Request, Source, set_header};
+use crate::error::{Error, Refusal, Transport};
+use crate::http::{self, Answer, BodyLimit, Failure, Method, Request, Source, set_header};
+use crate::{exchange, idna};
 
 pub use crate::address::Scheme;
 
@@ -25,18 +36,24 @@ pub const FORM: &str = "application/x-www-form-urlencoded";
 pub const SUPPORT_TIMEOUT: Duration = Duration::from_secs(120);
 /// A firmware file is some megabytes, and it is checked.
 pub const FW_UPLOAD_TIMEOUT: Duration = Duration::from_secs(300);
+/// The ports where `reachable` looks for a web, unless its caller knows its port.
+pub const WEB_PORTS: [u16; 2] = [443, 80];
 /// How long each protocol has to answer in `probe`.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
+/// How long `reachable` waits for each address of each port.
+const REACH_TIMEOUT: Duration = Duration::from_secs(2);
+/// The largest answer that is read (AD-61).
+const LARGEST: usize = 16 * 1024 * 1024;
 
 /// What the device knows its user by. Both are secret, so it has no `Debug`.
 #[derive(Clone, Default)]
-pub struct Session {
+pub struct WebSession {
     /// In the order they go, each name once.
     pub cookies: Vec<(String, String)>,
     pub csrf: Option<String>,
 }
 
-impl Session {
+impl WebSession {
     /// Keeps the cookies of an answer, and forgets those that it deletes.
     fn keep(&mut self, answer: &Answer) {
         for cookie in answer.all("Set-Cookie") {
@@ -90,12 +107,39 @@ impl<'a> Call<'a> {
             ..Self::get(path)
         }
     }
+
+    /// A POST of a form, which `urlencode` wrote.
+    pub fn form(path: &'a str, body: &'a [u8]) -> Self {
+        Self {
+            headers: &[("Content-Type", FORM)],
+            ..Self::post(path, body)
+        }
+    }
+}
+
+/// Which of both logins an antenna took.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Login {
+    /// airOS 8's, `/api/auth`.
+    Api,
+    /// airOS 6's, `/login.cgi`.
+    Cgi,
+}
+
+/// What changes once connected. Its session and its password are secret, so it has no `Debug`.
+#[derive(Default)]
+struct State {
+    session: WebSession,
+    password: String,
+    /// What airOS 8 answered to the login: its board, its country's channels, its version…
+    login_info: Map<String, Value>,
+    login: Option<Login>,
+    backup_loaded: bool,
 }
 
 /// An airOS 8 or airOS 6 antenna. Its password is secret, so it has no `Debug`.
 pub struct AirOS {
     pub username: String,
-    pub password: String,
     /// A name or an address, with no brackets.
     pub host: String,
     /// `None` until `probe` finds it, if the address does not say it.
@@ -106,14 +150,22 @@ pub struct AirOS {
     /// HTTPS did not answer and its web does over HTTP, without sending to HTTPS: the user and
     /// password would go unencrypted. Known after `probe`, before anything is sent.
     pub http_fallback: bool,
+    /// Which web it has, and so which paths its configuration has. Known once connected, as its
+    /// firmware.
+    pub flavor: Option<Flavor>,
+    /// Its firmware, as its status says it (`v8.7.19`), or empty.
+    pub fw: String,
+    /// The first number of its firmware (8), or 0.
+    pub fw_major: i64,
     user_agent: String,
     timeout: Duration,
     /// The port of the address, if it has one.
     typed_port: Option<u16>,
     probed: bool,
-    /// Its own lock, held only to read it or to write it: a speed test's pings go from another
-    /// thread, while a request waits for its answer.
-    session: Mutex<Session>,
+    /// One request at a time: a speed test's pings go from another thread, and a login there must not
+    /// change the session under a request here.
+    turn: Mutex<()>,
+    state: Mutex<State>,
 }
 
 impl AirOS {
@@ -157,18 +209,30 @@ impl AirOS {
         let typed_port = typed_port.filter(|&port| port != 0);
         Ok(Self {
             username: username.to_owned(),
-            password: password.to_owned(),
             host,
             scheme,
             port: typed_port.unwrap_or(scheme.unwrap_or(Scheme::Http).port()),
             notes: Vec::new(),
             http_fallback: false,
+            flavor: None,
+            fw: String::new(),
+            fw_major: 0,
             user_agent: user_agent.to_owned(),
             timeout,
             typed_port,
             probed: false,
-            session: Mutex::default(),
+            turn: Mutex::default(),
+            state: Mutex::new(State {
+                password: password.to_owned(),
+                ..State::default()
+            }),
         })
+    }
+
+    /// Another user and password, for who asks for them after `probe` and before `connect`.
+    pub fn set_user(&mut self, username: &str, password: &str) {
+        username.clone_into(&mut self.username);
+        password.clone_into(&mut self.state().password);
     }
 
     /// Its web's address: `scheme://host[:port]`. Before its protocol is known it says `http`, as
@@ -178,20 +242,57 @@ impl AirOS {
         url(scheme, &self.host, unless(scheme.port(), self.port))
     }
 
-    pub fn session(&self) -> Session {
-        self.lock().clone()
+    /// Whether it is connected to an airOS 8.
+    fn is_v8(&self) -> bool {
+        self.flavor == Some(Flavor::V8)
     }
 
-    pub fn set_session(&self, session: Session) {
-        *self.lock() = session;
+    pub fn session(&self) -> WebSession {
+        self.state().session.clone()
     }
 
-    /// What the session is now. Nothing panics while it is held, so it is always whole.
-    fn lock(&self) -> MutexGuard<'_, Session> {
-        self.session.lock().unwrap_or_else(PoisonError::into_inner)
+    pub fn set_session(&self, session: WebSession) {
+        self.state().session = session;
     }
 
-    /// `_raw`: one request, in the debug log with what came of it.
+    /// airOS 8: whether a configuration backup that was uploaded waits to be applied or discarded, as
+    /// the last `get_config` said it.
+    pub fn backup_loaded(&self) -> bool {
+        self.state().backup_loaded
+    }
+
+    /// What it knows now. Nothing panics while it is held, so it is always whole.
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Waits for its turn, which lasts until this is dropped. It is not reentrant.
+    fn turn(&self) -> MutexGuard<'_, ()> {
+        self.turn.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `_req`: one request with the session, in its turn. If the session was lost, it logs in again,
+    /// once.
+    pub fn request(&self, call: &Call<'_>) -> Result<Answer, Error> {
+        let _turn = self.turn();
+        let answer = self.raw(call)?;
+        if !session_lost(&answer) {
+            return Ok(answer);
+        }
+        self.login()?;
+        let answer = self.raw(call)?;
+        if !session_lost(&answer) {
+            return Ok(answer);
+        }
+        Err(Error::Auth {
+            message: tr("The device rejected the request (read-only user?).", &[]),
+            detail: String::new(),
+            which: Refusal::Rejected,
+        })
+    }
+
+    /// `_raw`: one request, in the debug log with what came of it. It waits for no turn, and does not
+    /// log in.
     pub fn raw(&self, call: &Call<'_>) -> Result<Answer, Error> {
         if !http::valid_host(&self.host) {
             return Err(self.invalid_address()); // (the Python does not log it either)
@@ -211,7 +312,7 @@ impl AirOS {
             connect_timeout: timeout,
             read_timeout: timeout,
             answer_timeout: None,
-            body_limit: None,
+            body_limit: Some(BodyLimit::Fail(LARGEST)),
             stream: None,
         };
         let url = self.base() + call.path;
@@ -221,7 +322,7 @@ impl AirOS {
         });
         let answer = answer.map_err(|failure| self.told(&failure))?;
         if call.auth {
-            self.lock().keep(&answer);
+            self.state().session.keep(&answer);
         }
         Ok(answer)
     }
@@ -239,7 +340,7 @@ impl AirOS {
             set("Referer", &format!("{base}/"));
         }
         if call.auth {
-            let session = self.lock();
+            let session = &self.state().session;
             let cookies = session.cookies.iter().map(|(k, v)| format!("{k}={v}"));
             let cookies: Vec<String> = cookies.collect();
             if !cookies.is_empty() {
@@ -393,4 +494,92 @@ fn https_port(location: &str) -> Option<u16> {
     let port = port.and_then(|port| u16::try_from(port).ok());
     let port = port.filter(|&port| port != 0);
     Some(port.unwrap_or(Scheme::Https.port()))
+}
+
+/// `reachable`: whether this computer connects to the web of `host`, at one of those ports
+/// (`WEB_PORTS`), with no request.
+pub fn reachable(host: &str, ports: &[u16]) -> bool {
+    let Some(name) = idna::encode(host) else {
+        return false;
+    };
+    let connects = |&port: &u16| http::connect(&name, port, REACH_TIMEOUT).is_ok();
+    ports.iter().any(connects)
+}
+
+/// `_session_lost`: whether an answer is that of a web that does not know the session.
+fn session_lost(answer: &Answer) -> bool {
+    match answer.status {
+        401 | 403 => true,
+        301 | 302 | 303 | 307 => {
+            let to = answer.header("Location").unwrap_or_default();
+            let to = to.to_ascii_lowercase();
+            ["login.cgi", "cookiechecker", "nocookies"]
+                .iter()
+                .any(|page| to.contains(page))
+        }
+        _ => false,
+    }
+}
+
+/// What was asked, or none at any error that the Python has as an `AirOSError`. A bug goes up: it is no
+/// answer of the antenna's.
+fn unless_failed<T>(asked: Result<T, Error>) -> Result<Option<T>, Error> {
+    match asked {
+        Ok(found) => Ok(Some(found)),
+        Err(bug @ Error::Bug { .. }) => Err(bug),
+        Err(_) => Ok(None),
+    }
+}
+
+/// The error of a page that did not answer what it should: `body` is what it said.
+fn answered(path: &str, answer: &Answer, body: &str) -> Error {
+    let values = [
+        ("path", Arg::Str(path)),
+        ("status", Arg::Num(answer.status.to_string())),
+        ("body", Arg::Str(body)),
+    ];
+    Error::AirOS(tr("{path} answered HTTP {status}: {body}", &values))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read as _, Write as _};
+    use std::net::TcpListener;
+    use std::panic::resume_unwind;
+    use std::thread;
+
+    use super::*;
+
+    /// E03-REQ-36: here, as both locks are the client's own.
+    #[test]
+    fn each_lock_recovers() {
+        let web = TcpListener::bind("127.0.0.199:0").unwrap();
+        let target = format!("http://{}", web.local_addr().unwrap());
+        thread::spawn(move || {
+            for mut client in web.incoming().flatten() {
+                let _ = client.read(&mut [0; 4096]);
+                let _ = client.write_all(b"HTTP/1.1 200 OK\r\nSet-Cookie: a=1\r\n\r\nok");
+            }
+        });
+        let timeout = Duration::from_secs(30);
+        let dev = AirOS::new(&target, "u", "p", "airos-tui/0", None, timeout).unwrap();
+        thread::scope(|scope| {
+            // (a panic that says nothing)
+            let turn = scope.spawn(|| {
+                let _turn = dev.turn();
+                resume_unwind(Box::new(()))
+            });
+            let _: Result<(), _> = turn.join();
+            let state = scope.spawn(|| {
+                let _state = dev.state();
+                resume_unwind(Box::new(()))
+            });
+            let _: Result<(), _> = state.join();
+        });
+        assert!(dev.turn.is_poisoned() && dev.state.is_poisoned());
+        for _ in 0..2 {
+            assert_eq!(dev.request(&Call::get("/")).unwrap().body, b"ok");
+        }
+        assert_eq!(dev.session().cookies, [("a".to_owned(), "1".to_owned())]);
+    }
 }

@@ -9,11 +9,12 @@ use std::io;
 pub enum Error {
     /// `AirOSError`: an error talking to the device. The message is meant to be shown as it is.
     AirOS(String),
-    /// `AuthError`: its login refused.
+    /// `AuthError`: its login, or a request after it, refused.
     Auth {
         message: String,
         /// What the device said, or empty.
         detail: String,
+        which: Refusal,
     },
     /// `SetupRefused`: its first setup refused, with what the device said.
     SetupRefused(String),
@@ -25,6 +26,15 @@ pub enum Error {
         class: String,
         message: String,
     },
+}
+
+/// What the device refused, in an `AuthError` (AD-49).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// The login: another password may be asked for.
+    Refused,
+    /// A request, after a good login: its user may only read.
+    Rejected,
 }
 
 /// Why a request got no answer (C8). Those that are more than their name carry a text.
@@ -70,6 +80,7 @@ impl Error {
             "airos_tui.core.errors.AuthError" => Self::Auth {
                 message,
                 detail: String::new(),
+                which: Refusal::Refused,
             },
             "airos_tui.core.errors.SetupRefused" => Self::SetupRefused(message),
             _ => Self::Bug {
@@ -77,6 +88,19 @@ impl Error {
                 message,
             },
         }
+    }
+
+    /// The `Err` text of a unit that this error would be, for a unit that asks the antenna through a
+    /// function. `from_unit` does not give all of it back: `Io` is an `AirOSError`, as in the Python,
+    /// `Auth` loses its `detail` and which one it is, and a `ValueError` comes back as `AirOS`.
+    pub fn to_unit(&self) -> String {
+        let (class, message) = match self {
+            Self::AirOS(message) | Self::Io { message, .. } => ("AirOSError", message),
+            Self::Auth { message, .. } => ("AuthError", message),
+            Self::SetupRefused(message) => ("SetupRefused", message),
+            Self::Bug { class, message } => return format!("{class}: {message}"),
+        };
+        format!("airos_tui.core.errors.{class}: {message}")
     }
 }
 

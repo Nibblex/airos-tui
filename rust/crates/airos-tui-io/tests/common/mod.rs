@@ -17,7 +17,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use airos_tui_io::data::DataDir;
@@ -218,20 +218,27 @@ pub struct Web {
 
 impl Web {
     pub fn start(at: &str, answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> R<Self> {
+        Self::of_requests(at, move |request| answer(path_of(request)))
+    }
+
+    /// One that looks at the whole request, not only at its path.
+    pub fn of_requests(at: &str, answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> R<Self> {
         Self::serve(at, b"HTTP/1.1 400 Bad Request\r\n\r\n", false, answer)
     }
 
     /// One that keeps each connection open after its answer.
     pub fn open(at: &str, answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> R<Self> {
-        Self::serve(at, b"", true, answer)
+        Self::serve(at, b"", true, move |request| answer(path_of(request)))
     }
 
     /// One whose port speaks TLS 1.0, and answers also in the clear.
     pub fn old_tls(at: &str, answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> R<Self> {
-        Self::serve(at, OLD_HELLO, false, answer)
+        Self::serve(at, OLD_HELLO, false, move |request| {
+            answer(path_of(request))
+        })
     }
 
-    /// `hello` is what a TLS client gets.
+    /// `hello` is what a TLS client gets, and `answer` takes the request.
     fn serve(
         at: &str,
         hello: &'static [u8],
@@ -250,13 +257,12 @@ impl Web {
                     let _ = client.write_all(hello);
                     continue;
                 }
-                let line = String::from_utf8_lossy(&asked).into_owned();
+                let request = String::from_utf8_lossy(&asked).into_owned();
                 // (kept before its answer: who has it finds the request)
                 if let Ok(mut kept) = kept.lock() {
                     kept.push(asked);
                 }
-                let path = line.split(' ').nth(1).unwrap_or_default();
-                let _ = client.write_all(&answer(path));
+                let _ = client.write_all(&answer(&request));
                 if stays_open {
                     open.push(client);
                 }
@@ -269,6 +275,115 @@ impl Web {
     pub fn got(&self) -> R<Vec<Vec<u8>>> {
         let mut got = self.got.lock().map_err(told("the web"))?;
         Ok(std::mem::take(&mut got))
+    }
+}
+
+/// The path of a request, with its query.
+pub fn path_of(request: &str) -> &str {
+    request.split(' ').nth(1).unwrap_or_default()
+}
+
+/// The value of a header of a request, as this program writes its name; empty with none.
+pub fn header_of<'a>(request: &'a str, name: &str) -> &'a str {
+    let value = |line: &'a str| line.strip_prefix(name)?.strip_prefix(": ");
+    request.lines().find_map(value).unwrap_or_default()
+}
+
+/// A whole answer, with those headers, each with its line end.
+pub fn page(status: u16, headers: &str, body: impl AsRef<[u8]>) -> Vec<u8> {
+    let (body, length) = (body.as_ref(), body.as_ref().len());
+    let head = format!("HTTP/1.1 {status} X\r\nContent-Length: {length}\r\n{headers}\r\n");
+    [head.as_bytes(), body].concat()
+}
+
+/// A web that answers each connection in a thread of its own, and knows how many requests it was
+/// answering at the same time. It keeps each answer until another request is there, or for a while:
+/// two requests at once always meet, whatever the time that each one takes.
+pub struct Crowd {
+    pub at: SocketAddr,
+    seen: Arc<Seen>,
+}
+
+#[derive(Default)]
+struct Seen {
+    now: Mutex<Requests>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct Requests {
+    answering: usize,
+    /// The most that it was answering at once.
+    most: usize,
+    /// All of them, in the order in which they came.
+    came: Vec<String>,
+}
+
+impl Crowd {
+    /// `keeps` says how long the answer to a request waits for another one.
+    pub fn start(
+        at: &str,
+        keeps: impl Fn(&str) -> Duration + Send + Sync + 'static,
+        answer: impl Fn(&str) -> Vec<u8> + Send + Sync + 'static,
+    ) -> R<Self> {
+        let listener = TcpListener::bind(at).map_err(told(at))?;
+        let at = listener.local_addr().map_err(told(at))?;
+        let seen = Arc::new(Seen::default());
+        let (kept, ways) = (Arc::clone(&seen), Arc::new((keeps, answer)));
+        std::thread::spawn(move || {
+            for mut client in listener.incoming().flatten() {
+                let (seen, ways) = (Arc::clone(&kept), Arc::clone(&ways));
+                std::thread::spawn(move || {
+                    let asked = read_request(&mut client).unwrap_or_default();
+                    let request = String::from_utf8_lossy(&asked).into_owned();
+                    let answer = (ways.1)(&request);
+                    seen.wait_for_another(&request, (ways.0)(&request));
+                    let _ = client.write_all(&answer);
+                });
+            }
+        });
+        Ok(Self { at, seen })
+    }
+
+    /// The most requests that it was answering at once.
+    pub fn most(&self) -> usize {
+        self.seen.lock().most
+    }
+
+    /// The requests that it got, in order.
+    pub fn came(&self) -> Vec<String> {
+        self.seen.lock().came.clone()
+    }
+
+    /// Waits until a request for that path has come.
+    pub fn wait_for(&self, path: &str) -> R<()> {
+        let missing = |now: &mut Requests| !now.came.iter().any(|came| path_of(came) == path);
+        let changed = &self.seen.changed;
+        let waited = changed.wait_timeout_while(self.seen.lock(), PATIENT, missing);
+        if waited.unwrap_or_else(PoisonError::into_inner).1.timed_out() {
+            return Err(format!("nobody asked for {path}"));
+        }
+        Ok(())
+    }
+}
+
+impl Seen {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Requests> {
+        self.now.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wait_for_another(&self, request: &str, most: Duration) {
+        let mut now = self.lock();
+        now.answering += 1;
+        now.most = now.most.max(now.answering);
+        now.came.push(request.to_owned());
+        let came = now.came.len();
+        self.changed.notify_all();
+        // (one that came before this one, and is still there, is another too)
+        let alone = |now: &mut Requests| now.answering < 2 && now.came.len() == came;
+        let waited = self.changed.wait_timeout_while(now, most, alone);
+        // (no longer, before it is written: who has the answer may ask again at once)
+        waited.unwrap_or_else(PoisonError::into_inner).0.answering -= 1;
     }
 }
 
@@ -369,4 +484,24 @@ impl Drop for Front {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// The entries of a `debug.log`, but for its first line, a date, and for each one's hour and how long
+/// it took. An error if there is one of the tests' secrets, which all say `made-up`.
+pub fn debug_entries(path: &Path) -> R<Vec<String>> {
+    let text = fs::read_to_string(path).map_err(told(path.display()))?;
+    if text.contains("made-up") {
+        return Err(format!("a secret: {text}"));
+    }
+    let entry = |entry: &str| {
+        let (head, rest) = entry.split_once('\n')?;
+        let (head, seconds) = head.rsplit_once(" (")?;
+        let (_, head) = head.split_once(' ')?;
+        let size = seconds.split_once(", ").map_or("", |(_, size)| size);
+        Some(format!("{head} {size}\n{rest}"))
+    };
+    let entries = text.split_terminator("\n\n").skip(1);
+    entries
+        .map(|text| entry(text).ok_or_else(|| format!("no entry: {text}")))
+        .collect()
 }

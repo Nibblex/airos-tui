@@ -10,12 +10,14 @@ use std::path::Path;
 use std::time::Duration;
 
 use airos_tui_core_i18n::port::catalog::{install, set_language};
-use airos_tui_io::airos::{AirOS, Call, FORM, Scheme, Session};
+use airos_tui_io::airos::{AirOS, Call, FORM, Scheme, WebSession};
 use airos_tui_io::debug;
 use airos_tui_io::error::{Error, Transport};
 use airos_tui_io::http::Method;
 use airos_tui_testing::Scratch;
-use common::{Front, PATIENT, R, Web, data_dir, ip, journal, outside, python, simulator};
+use common::{
+    Front, PATIENT, R, Web, data_dir, debug_entries, ip, journal, outside, python, simulator,
+};
 use serde_json::{Value, json};
 
 fn client(target: &str, user_agent: &str) -> Result<AirOS, Error> {
@@ -151,7 +153,7 @@ fn each_request_has_the_pythons_bytes() {
     for ((_, case), expected) in cases.iter().zip(answers) {
         let text = |key: &str| case[key].as_str().unwrap();
         let dev = client(text("target"), user_agent).unwrap();
-        dev.set_session(Session {
+        dev.set_session(WebSession {
             cookies: owned(&pairs(&case["cookies"])),
             csrf: case["csrf"].as_str().map(str::to_owned),
         });
@@ -361,7 +363,7 @@ fn the_session_is_kept_as_the_python_keeps_it() {
     let theirs = web.got().unwrap();
 
     let dev = client(&target, "airos-tui/0").unwrap();
-    dev.set_session(Session {
+    dev.set_session(WebSession {
         cookies: owned(&[("kept", "0")]),
         csrf: Some("made-up-4".to_owned()),
     });
@@ -371,7 +373,7 @@ fn the_session_is_kept_as_the_python_keeps_it() {
             ..Call::get(path)
         };
         dev.raw(&call).unwrap();
-        let Session { cookies, csrf } = dev.session();
+        let WebSession { cookies, csrf } = dev.session();
         assert_eq!(json!([cookies, csrf]), expected, "{path}, {auth}");
     }
     let session = |request: &Vec<u8>| -> Vec<String> {
@@ -701,7 +703,7 @@ fn each_request_goes_in_the_debug_log() {
     let path = debug::start(&data_dir(&scratch.path("rust"))).unwrap();
     for target in targets {
         let dev = client(target, user_agent).unwrap();
-        dev.set_session(Session {
+        dev.set_session(WebSession {
             cookies: owned(&[("AIROS_1", "made-up-6")]),
             csrf: Some("made-up-7".to_owned()),
         });
@@ -716,21 +718,8 @@ fn each_request_goes_in_the_debug_log() {
     assert_eq!(web.got().unwrap().len(), 2);
 
     let python = data_dir(&scratch.path("python")).path().join("debug.log");
-    // (without the first line, its date, nor each entry's hour and how long it took)
-    let entries = |path: &Path| -> Vec<String> {
-        let text = fs::read_to_string(path).unwrap();
-        assert!(!text.contains("made-up"), "a secret: {text}");
-        let entry = |entry: &str| {
-            let (head, rest) = entry.split_once('\n').unwrap();
-            let (head, seconds) = head.rsplit_once(" (").unwrap();
-            let (_, head) = head.split_once(' ').unwrap();
-            let size = seconds.split_once(", ").map_or("", |(_, size)| size);
-            format!("{head} {size}\n{rest}")
-        };
-        text.split_terminator("\n\n").skip(1).map(entry).collect()
-    };
-    let ours = entries(&path);
-    assert_eq!(ours, entries(&python));
+    let ours = debug_entries(&path).unwrap();
+    assert_eq!(ours, debug_entries(&python).unwrap());
     assert_eq!(ours.len(), 2);
     let error = " → Could not connect to 127.0.0.181:80 (Connection refused). \n  > User-Agent";
     assert!(ours[1].contains(error), "{}", ours[1]);

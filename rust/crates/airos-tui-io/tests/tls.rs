@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use airos_tui_io::airos::{AirOS, Call};
 use airos_tui_io::error::{Error, Transport};
-use airos_tui_io::http::{self, Failure, Request, Source};
+use airos_tui_io::http::{self, BodyLimit, Failure, Request, Source};
 use airos_tui_testing::Scratch;
 use common::{Front, OLD_HELLO, PATIENT, R, Web, little_by_little, outside, python, simulator};
 use serde_json::json;
@@ -103,7 +103,8 @@ fn a_web_that_closes_with_no_close_notify_is_read() {
             });
             answer.map(|a| a.body).map_err(|f: Failure| f.error)
         };
-        for limit in [None, Some(65536)] {
+        let whole = [None, Some(BodyLimit::Fail(16 << 20))];
+        for limit in whole.into_iter().chain([Some(BodyLimit::Cut(65536))]) {
             assert_eq!(body("/length", limit), ok(), "{name}");
             assert_eq!(body("/end", limit), ok(), "{name}");
             assert_eq!(body("/chunks", limit), ok(), "{name}");
@@ -112,8 +113,10 @@ fn a_web_that_closes_with_no_close_notify_is_read() {
             assert_eq!(body("/nothing", limit), bad(disconnected), "{name}");
         }
         let cut = bad("IncompleteRead(2 bytes read, 7 more expected)");
-        assert_eq!(body("/cut", None), cut, "{name}");
-        assert_eq!(body("/cut", Some(65536)), ok(), "{name}");
+        for limit in whole {
+            assert_eq!(body("/cut", limit), cut, "{name}");
+        }
+        assert_eq!(body("/cut", Some(BodyLimit::Cut(65536))), ok(), "{name}");
     }
 }
 
