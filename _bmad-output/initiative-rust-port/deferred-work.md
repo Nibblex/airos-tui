@@ -120,3 +120,9 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-client-logs-in-reads-and-runs-the-web-s-tools-as-the-pyt-plan.md`
   summary: E04 and E08 need `AirOS` to change its user, its firmware and its flavor once it is shared: today `set_user` and `connect` take `&mut self`, and `username`, `fw`, `fw_major` and `flavor` are plain fields.
   evidence: the Python changes them after connecting (`airos_tui/screens/apply.py:579`, `screens/system.py:892`, `screens/firmware.py:403`), and `device_limits` keeps an `Arc` of the client, so `Arc::get_mut` fails from then on. AD-49 puts behind a lock only the web session and, from E04, the address.
+
+## Deferred from: code review of story-a-session-connects-as-the-python-does-asking-through-a-promp (2026-12-25)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-a-session-connects-as-the-python-does-asking-through-a-promp-plan.md`
+  summary: The interface is not told that a decision's time limit passed: its box stays until the next event, and a button pressed then does nothing.
+  evidence: `rust/crates/airos-tui-flows/src/channel.rs`, `Question::Decide` and `Reply::give`; C19 has no event that closes a question. No decision of E03 has a limit; E04's test box is the first one that has it (C17).

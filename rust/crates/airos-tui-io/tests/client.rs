@@ -21,7 +21,7 @@ use airos_tui_io::error::{Error, Refusal};
 use airos_tui_testing::{Scratch, catalog, command, left_out, run};
 use common::{
     Front, PATIENT, R, Web, data_dir, debug_entries, header_of, journal, outside, page, python,
-    simulator,
+    simulator, without_session,
 };
 use serde_json::{Value, json};
 
@@ -992,20 +992,6 @@ fn pythons(before: &str, home: &Path, lines: &[Value]) -> R<Vec<Value>> {
     python(&script, home, lines)
 }
 
-/// The value of a header of the journal, without what each session has of its own, as
-/// `tests/compare_journals.py` leaves it.
-fn without_session(name: &str, value: &str) -> String {
-    let cookie = |cookie: &str| match cookie.split_once('=') {
-        Some((name, _)) if name.starts_with("AIROS_") => format!("{name}=<session>"),
-        _ => cookie.to_owned(),
-    };
-    match name {
-        "Cookie" => value.split("; ").map(cookie).collect::<Vec<_>>().join("; "),
-        "X-CSRF-ID" => "<token>".to_owned(),
-        _ => value.to_owned(),
-    }
-}
-
 /// E03-REQ-30 and 31: a whole visit to the simulator, over HTTP and behind TLS.
 #[test]
 fn both_leave_the_same_journal() {
@@ -1134,12 +1120,7 @@ fn both_leave_the_same_journal() {
 
             let mut entries = journal(&path).unwrap().split_off(seen);
             seen += entries.len();
-            for entry in &mut entries {
-                for header in entry["headers"].as_array_mut().unwrap() {
-                    let text = |n: usize| header[n].as_str().unwrap();
-                    header[1] = without_session(text(0), text(1)).into();
-                }
-            }
+            entries.iter_mut().for_each(without_session);
             let ours = entries.split_off(entries.len() / 2);
             assert_eq!(ours.len(), entries.len());
             for (ours, theirs) in ours.iter().zip(&entries) {

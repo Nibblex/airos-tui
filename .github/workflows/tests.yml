@@ -185,7 +185,7 @@ jobs:
       - name: cargo clippy (workspace)
         working-directory: rust
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Allow unprivileged user namespaces (airos-tui-sim's tests/announce.rs and airos-tui-io's tests run in them)
+      - name: Allow unprivileged user namespaces (airos-tui-sim's tests/announce.rs and airos-tui-io's and airos-tui-flows' tests run in them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: cargo test (workspace)
         working-directory: rust

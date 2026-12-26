@@ -113,6 +113,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "airos-tui-device-firmware"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "md-5",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "airos-tui-device-limits"
 version = "0.1.0"
 dependencies = [
@@ -120,6 +133,20 @@ dependencies = [
  "airos-tui-core-i18n",
  "airos-tui-core-validation",
  "airos-tui-device-network",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-device-netmode"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-device-network",
+ "airos-tui-device-templates",
  "mimalloc",
  "pyo3",
  "serde",
@@ -136,6 +163,97 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-device-services"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-device-client",
+ "airos-tui-device-limits",
+ "airos-tui-device-netmode",
+ "airos-tui-device-network",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-device-status"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-device-firmware",
+ "airos-tui-device-network",
+ "airos-tui-device-services",
+ "airos-tui-device-wireless",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-device-templates"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-i18n",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-device-tools"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-device-discovery",
+ "airos-tui-device-firmware",
+ "airos-tui-device-limits",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-device-wireless"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-core-validation",
+ "airos-tui-device-limits",
+ "airos-tui-device-network",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-flows"
+version = "0.0.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-device-client",
+ "airos-tui-device-firmware",
+ "airos-tui-device-limits",
+ "airos-tui-device-network",
+ "airos-tui-device-status",
+ "airos-tui-device-tools",
+ "airos-tui-io",
+ "airos-tui-sim",
+ "airos-tui-testing",
  "serde_json",
 ]
 

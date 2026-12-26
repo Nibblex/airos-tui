@@ -4,8 +4,11 @@
 //! test opens the user's Data folder: each gives its path, and a child process gets an
 //! `XDG_DATA_HOME` of its own. What other crates' tests need too is `airos-tui-testing`'s.
 //!
+//! `airos-tui-flows`' tests include this file too: it depends on units, so it cannot be in
+//! `airos-tui-testing`.
+//!
 //! Every address is within 127.0.0.180 to 127.0.0.199, a test binary's tests each with its own, or
-//! in a namespace (INV-3).
+//! in a namespace (INV-3); `airos-tui-flows`' are from 127.0.0.160 on.
 //!
 //! The helpers return errors rather than panic: clippy.toml lets only the tests themselves unwrap.
 
@@ -181,6 +184,26 @@ pub fn journal(path: &Path) -> R<Vec<Value>> {
         Ok(line)
     };
     text.lines().map(line).collect()
+}
+
+/// Takes out of an entry of the journal what each session has of its own, as `tests/compare_journals.py`
+/// does.
+pub fn without_session(entry: &mut Value) {
+    let cookie = |cookie: &str| match cookie.split_once('=') {
+        Some((name, _)) if name.starts_with("AIROS_") => format!("{name}=<session>"),
+        _ => cookie.to_owned(),
+    };
+    for header in entry["headers"].as_array_mut().into_iter().flatten() {
+        let value = header[1].as_str().unwrap_or_default();
+        header[1] = match header[0].as_str() {
+            Some("Cookie") => {
+                let cookies: Vec<String> = value.split("; ").map(cookie).collect();
+                cookies.join("; ").into()
+            }
+            Some("X-CSRF-ID") => "<token>".into(),
+            _ => continue,
+        };
+    }
 }
 
 /// How long a request waits for what comes at once.

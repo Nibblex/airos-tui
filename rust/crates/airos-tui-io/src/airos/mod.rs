@@ -523,7 +523,7 @@ fn session_lost(answer: &Answer) -> bool {
 
 /// What was asked, or none at any error that the Python has as an `AirOSError`. A bug goes up: it is no
 /// answer of the antenna's.
-fn unless_failed<T>(asked: Result<T, Error>) -> Result<Option<T>, Error> {
+pub fn unless_failed<T>(asked: Result<T, Error>) -> Result<Option<T>, Error> {
     match asked {
         Ok(found) => Ok(Some(found)),
         Err(bug @ Error::Bug { .. }) => Err(bug),

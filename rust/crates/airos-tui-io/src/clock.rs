@@ -2,7 +2,7 @@
 //! program. A test gives a clock of its own, and waits for nothing.
 
 use std::os::fd::AsFd;
-use std::sync::{Arc, Condvar, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -50,22 +50,54 @@ impl Clock for SystemClock {
 /// every loop and every sleep looks at it. `set` takes a lock, so a signal handler cannot call it:
 /// the thread that hears the signals does (signal-hook's `Signals`).
 #[derive(Clone, Debug, Default)]
-pub struct Stop(Arc<(Mutex<bool>, Condvar)>);
+pub struct Stop(Arc<Shared>);
+
+#[derive(Debug, Default)]
+struct Shared {
+    flag: Mutex<Flag>,
+    changed: Condvar,
+}
+
+#[derive(Debug, Default)]
+struct Flag {
+    set: bool,
+    /// Those that are set with it.
+    children: Vec<Weak<Shared>>,
+}
 
 impl Stop {
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Sets it, and ends every sleep at once.
+    /// Another one, which is set with this one, or alone: a sleep on it ends for either.
+    pub fn child(&self) -> Self {
+        let child = Self::new();
+        let mut flag = self.0.flag();
+        if flag.set {
+            child.0.flag().set = true;
+        } else {
+            flag.children.retain(|child| child.strong_count() > 0);
+            flag.children.push(Arc::downgrade(&child.0));
+        }
+        child
+    }
+
+    /// Sets it, and its children, and ends every sleep at once.
     pub fn set(&self) {
-        let (flag, changed) = &*self.0;
-        *flag.lock().unwrap_or_else(PoisonError::into_inner) = true;
-        changed.notify_all();
+        let children = {
+            let mut flag = self.0.flag();
+            flag.set = true;
+            std::mem::take(&mut flag.children)
+        };
+        self.0.changed.notify_all();
+        for child in children.iter().filter_map(Weak::upgrade) {
+            Self(child).set();
+        }
     }
 
     pub fn is_set(&self) -> bool {
-        *self.0.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.flag().set
     }
 
     /// Waits until it is set, `seconds` at most: none if they are negative, with no end if they are
@@ -77,10 +109,15 @@ impl Stop {
             Duration::ZERO
         };
         let longest = Duration::try_from_secs_f64(seconds).unwrap_or(longest);
-        let (flag, changed) = &*self.0;
-        let flag = flag.lock().unwrap_or_else(PoisonError::into_inner);
-        let waited = changed.wait_timeout_while(flag, longest, |set| !*set);
-        *waited.unwrap_or_else(PoisonError::into_inner).0
+        let flag = self.0.flag();
+        let waited = (self.0.changed).wait_timeout_while(flag, longest, |flag| !flag.set);
+        waited.unwrap_or_else(PoisonError::into_inner).0.set
+    }
+}
+
+impl Shared {
+    fn flag(&self) -> MutexGuard<'_, Flag> {
+        self.flag.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

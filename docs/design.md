@@ -498,8 +498,9 @@ goes here, with the maintainer's yes, in the change that brings it.
 - **An escaped lone surrogate in JSON** (`"\ud800"`) becomes U+FFFD, which a Rust text holds in its
   place; Python keeps the surrogate.
 - **`last-error.txt`** holds when, in which thread and where the program panicked, and the panic's
-  message, not a Python traceback. One that was there with another mode is set to 0600, which Python
-  does not do: it gives that mode only to a file that it creates.
+  message, not a Python traceback. Of an unexpected error that is no panic, it holds when, in which
+  thread, and the error's class and text, as Python names them. One that was there with another mode
+  is set to 0600, which Python does not do: it gives that mode only to a file that it creates.
 - **The Data folder that the program creates** is 0700 whatever made it and whatever the umask.
   Python leaves the default mode when a backup is the first thing that it saves there
   (`_write_backup`), and an umask that takes bits from the user takes them from its folders too. A
@@ -637,6 +638,30 @@ goes here, with the maintainer's yes, in the change that brings it.
   `_clean` does. In a paragraph a line feed ends the line, and `\r\n` is one line end; in a row both
   are `?`. Python gives dialog those characters as they are, and ratatui would drop them with no
   trace.
+- **The user and the password are asked in one form** (AD-51), where Python has a box for each one
+  that is not known. When the antenna refuses the login, the form comes back with the user that was
+  tried and the reason beside the password, where Python says it in a notice, "Could not log in",
+  and then asks for both. An empty user is an error of the form, and going back leaves the antenna:
+  neither ends the program, as both do in Python.
+- **The unencrypted connection is asked once** for an antenna while the user tries passwords.
+  Python asks again at each try.
+- **Connecting can be stopped** while it looks for the web, logs in or reads. The step under way ends
+  first, a login with all its requests, and nothing goes after it. One that is stopped while it logs
+  in is not remembered in `recent.json`, also when the antenna took the password. In Python, only
+  Ctrl+C stops it, and ends the program.
+- **What fails once logged in goes back to the list**: the status, the configuration, or an
+  unexpected error outside the notices. Python ends with 1 and the error, or with a traceback.
+- **A login that the antenna refuses once connected**, as when its password changed, asks for the
+  password again, logs in with it and sends once more the request that was refused (AD-49). Python
+  shows the error at each request, and the way out is to connect again.
+- **A number or a netmask of more than 4,300 digits typed in a field** is a wrong value, with the
+  same reason as any other. In Python it is an unexpected error, that of `int()`.
+- **The text of "Unexpected error"** is `Something went wrong in this program. The details are in
+  {path}.`, the one of a panic. Python's has the error too, and says that what was prepared is
+  still pending.
+- **An antenna whose status has a `host` that is no object** is named by its address, with no
+  model; and one with a `devmodel` that is no text is shown with no model. Python ends with an
+  unexpected error once it has read everything and told its notices: its main menu's title raises it.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers

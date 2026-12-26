@@ -28,8 +28,8 @@ const ROOT: &str = "lib";
 const COMMAND_LINE: [&str; 2] = ["argparse", "cli"];
 /// The crate of the tests' helpers.
 const TESTING: &str = "airos-tui-testing";
-/// The crates of the program, which AD-47's rules hold for, by their folders; `airos-tui-flows`
-/// once E03's story 8 makes it. The simulator keeps E01's rules.
+/// The crates of the program, which AD-47's rules hold for, by their folders. The simulator keeps
+/// E01's rules.
 const ORDERED: [&str; 3] = ["airos-tui", "crates/airos-tui-io", "crates/airos-tui-flows"];
 /// The most lines of a file of `src/` in those crates (AD-47).
 const LONGEST: usize = 600;
@@ -696,7 +696,7 @@ fn source_of(member: &str) -> std::path::PathBuf {
 #[test]
 fn no_crate_has_a_circle_and_no_comment_names_a_line() {
     let members = members().unwrap();
-    for known in ["airos-tui", "crates/airos-tui-io", "crates/airos-tui-sim"] {
+    for known in ORDERED.into_iter().chain(["crates/airos-tui-sim"]) {
         assert!(members.iter().any(|m| m == known), "{known}: {members:?}");
     }
     for member in &members {
@@ -1034,6 +1034,19 @@ fn a_binary_with_modules_is_refused() {
     assert_eq!(copy.with(&[("main.rs", inline.as_str())]).unwrap(), [""; 0]);
 }
 
+/// The roots of the crates of the program that are not among `roots`, those that were read.
+fn not_read(roots: &[String]) -> Vec<&'static str> {
+    let known = [
+        "airos-tui/src/lib.rs",
+        "airos-tui/src/main.rs",
+        "airos-tui/src/bin/airos-tui-simulator.rs",
+        "crates/airos-tui-io/src/lib.rs",
+        "crates/airos-tui-flows/src/lib.rs",
+    ];
+    let missing = |known: &&str| !roots.iter().any(|root| root == known);
+    known.into_iter().filter(missing).collect()
+}
+
 /// E03-REQ-03: the root of each crate of the program, its library's and each binary's, denies
 /// clippy's `too_many_lines`, which CI's clippy enforces.
 #[test]
@@ -1052,14 +1065,11 @@ fn the_ordered_crates_deny_long_functions() {
             }
         }
     }
-    for known in [
-        "airos-tui/src/lib.rs",
-        "airos-tui/src/main.rs",
-        "airos-tui/src/bin/airos-tui-simulator.rs",
-        "crates/airos-tui-io/src/lib.rs",
-    ] {
-        assert!(roots.iter().any(|root| root == known), "{known}: {roots:?}");
-    }
+    assert_eq!(not_read(&roots), [""; 0]);
+    // (E03-REQ-01.3: one that was not read is missed)
+    let flows = "crates/airos-tui-flows/src/lib.rs";
+    roots.retain(|root| root != flows);
+    assert_eq!(not_read(&roots), [flows]);
     for (source, denies) in [
         ("#![deny(clippy::too_many_lines)]", true),
         (

@@ -1,0 +1,41 @@
+[package]
+name = "airos-tui-flows"
+version = "0.0.0"
+description = "What airos-tui does with an antenna, with no screen: its session, connecting, and what a flow asks and tells (E03: AD-47 to AD-53)"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The antenna's client, the clock, the Data folder and the report of a slip of the program.
+airos-tui-io = { path = "../airos-tui-io" }
+# The units, without their bindings: PyO3 stays out of the binary's linking (AD-3).
+# `Config`, and Python's helpers (AD-34).
+airos-tui-core-config = { path = "../../units/core-config", default-features = false }
+# The messages (C6).
+airos-tui-core-i18n = { path = "../../units/core-i18n", default-features = false }
+# Whether an airOS 8 waits for its first setup.
+airos-tui-device-client = { path = "../../units/device-client", default-features = false }
+# What the notice of an uploaded firmware says.
+airos-tui-device-firmware = { path = "../../units/device-firmware", default-features = false }
+# The limits that a session keeps (C16).
+airos-tui-device-limits = { path = "../../units/device-limits", default-features = false }
+# An IPv4 address and a netmask, as Python reads them.
+airos-tui-device-network = { path = "../../units/device-network", default-features = false }
+# What the notice of a test going on says of the link.
+airos-tui-device-status = { path = "../../units/device-status", default-features = false }
+# The defaults of the web's tools.
+airos-tui-device-tools = { path = "../../units/device-tools", default-features = false }
+# What an antenna answers.
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+
+[dev-dependencies]
+# The antennas of the tests, in their own process (AD-44).
+airos-tui-sim = { path = "../airos-tui-sim" }
+# What the tests share with other crates' (E02-REQ-81).
+airos-tui-testing = { path = "../airos-tui-testing" }
+
+[lints]
+workspace = true

@@ -1,9 +1,11 @@
-//! A panic leaves its report in the Data folder (E02-REQ-31; AD-18, AD-44).
+//! A panic leaves its report in the Data folder (E02-REQ-31; AD-18, AD-44), and so does an error that
+//! is a slip of the program (E03-REQ-44.4).
 
 mod common;
 
 use std::fs;
 
+use airos_tui_io::error::Error;
 use airos_tui_io::panic;
 use airos_tui_testing::Scratch;
 use common::{data_dir, in_child, mode, run_child, set_mode};
@@ -44,4 +46,25 @@ fn a_panic_writes_what_happened_and_where() {
     let (_, place) = place.unwrap();
     let here = format!("tests/panic.rs:{}:", line.strip_suffix('\n').unwrap());
     assert!(place.contains(&here), "{report}");
+}
+
+#[test]
+fn a_bug_is_written_as_a_panic_is() {
+    let scratch = Scratch::new("panic-bug").unwrap();
+    let dir = data_dir(&scratch.path(""));
+    let path = dir.path().join(panic::ERROR_FILE);
+    let bug = |message: &str| Error::from_unit(&format!("airos_tui.x.Trouble: {message}"));
+    // (it creates the folder; and the second one takes the place of the first)
+    assert!(panic::report_bug(&dir, &bug("the first, a longer one")));
+    set_mode(&path, 0o644).unwrap();
+    assert!(panic::report_bug(&dir, &bug("ñ")));
+    assert_eq!(mode(&path).unwrap(), 0o600);
+    let report = fs::read_to_string(&path).unwrap();
+    let (_, what) = report.split_once(": thread '").unwrap();
+    let expected = "a_bug_is_written_as_a_panic_is' had an unexpected error:\nTrouble: ñ\n";
+    assert_eq!(what, expected);
+
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    assert!(!panic::report_bug(&dir, &bug("not written")));
 }
