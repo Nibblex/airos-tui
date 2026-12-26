@@ -3,7 +3,7 @@ title: "A Session connects as the Python does, asking through a Prompt"
 type: feature
 ticket: '8'
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '51b9acc316399ee2fd13324bdae496c3ac32bbcd'
 route: full
 route_source: auto
@@ -154,6 +154,8 @@ Review of 2026-12-25: four lenses, 31 findings, and one of the orchestrator's ow
 | 30 | adversarial | As 5 | low | as 5 | P4 |
 | 31 | adversarial | The CI's step of the namespaces does not name the new crate | low | true: its tests run in them too | P13 |
 | 32 | orchestrator | `Notice` has a `Debug`, and that of repeated keys can hold a Wi-Fi key | low | true: `PROTECTED_RE` has no `wpa.psk`, so its values are in the text (INV-4, E03-REQ-47.5) | P5 |
+
+Pushed to `rust-port` on 2026-12-26, with the maintainer's yes: `556c9b8`. CI's run 51897707165 is green in its five jobs, x86-64 and ARM, and the release's run 51897707212 builds and proves both targets, with no draft, as there was no tag.
 
 ## Design Notes
 
