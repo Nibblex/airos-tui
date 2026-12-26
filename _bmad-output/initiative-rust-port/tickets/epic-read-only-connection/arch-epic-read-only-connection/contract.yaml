@@ -51,7 +51,7 @@ session:                            # C16: airos-tui-flows' Session, a connectio
     Stay: "the session goes on"
     NotConnected: "connect alone: the user cancelled, stopped it or was told why. Back to the list, nothing left to say"
     Ended: "title and text: nothing is left to do on this antenna (the Python's SessionEnded; from E04)"
-    Switch: "another address to connect to (the Python's SwitchDevice), once `reachable` said that this computer gets there: Device Discovery and the search from Tools"
+    Switch: "another address to connect to (the Python's SwitchDevice), once `reachable` said that this computer gets there: C19's SwitchTo, from Device Discovery and from the search from Tools"
   password_again: "after connecting, a Refused asks for the password (AD-49): the new one replaces the client's, behind its lock; then login, and the request once more"
 
 prompt:                             # C17 / AD-51: what a flow may ask
@@ -77,7 +77,7 @@ live_readings:                      # C18 / AD-52: airos-tui-flows' live
   consumers: [Status, Graphs, Alignment, airView, "the site survey", ping, traceroute, "speed test", "E04 (the test box)"]
   step: "one read, or the reads that go together (airView: the status, when it is due, and the spectrum)"
   gives:
-    Reading: "its data, and the time when it was asked"
+    Reading: "its data, and the time when it was asked: after a password asked again, that of the request sent once more"
     Failure: "the error, the time when it was asked, and whether it ends the loop"
     Over: "the step says that it is done: the count of ping, the last hop, the end of the scan or of the speed test"
   rate:
@@ -85,8 +85,8 @@ live_readings:                      # C18 / AD-52: airos-tui-flows' live
     from_end: "seconds after the last read ended"
     next: "what the step gives after each read, from its end (airView, from AirviewSession)"
   ends: ["the Stop of its command", "Over", "a Failure that ends", "a time limit (the site survey: 60 s)"]
-  on_stop: "the read already sent ends; no other starts. The speed test then sends its stop, as the Python does"
-  auth_refused: "the loop asks for the password (AD-49) with no reading meanwhile, then goes on; a cancel ends it with the error"
+  on_stop: "the read already sent ends, and what it gets is given; no other starts. The speed test then sends its stop, as the Python does, if its start was taken"
+  auth_refused: "the loop asks for the password (AD-49) with no reading meanwhile, then goes on; a cancel, or a second refusal, ends it with a Failure that ends"
 
 interface_channel:                  # C19 / AD-50: between the main thread and the session's
   consumers: ["every section, from E03 to E08"]
@@ -94,6 +94,7 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Connect: "what C16 takes"
     Enter: "a section, or a view of it: its readings, or what today's screen reads"
     Run: "a flow with what it was given: a tool, and from E04 a write"
+    SwitchTo: "another address to connect to: Switch if this computer reaches its web, else its notice and Stay. It sends nothing (the maintainer, 2026-12-26)"
     Disconnect: "ends the command under way, writes recent.json, gives Ended, ends the thread"
   events:                           # each with its command's number
     Connected: "what the bar shows: name, model, firmware, address"
@@ -111,10 +112,10 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Alignment: {command: Enter, events: [Question, Reading, Failure], note: "as Graphs"}
     airView: {command: Enter, events: [Reading, Failure], note: "one Enter and one AirviewSession for its four views; a tab is the interface's and sends nothing"}
     Stations: {command: Enter, events: [Progress, Data], note: "the status twice, a second apart; Read them again is a new Enter"}
-    Site survey: {command: Run, events: [Progress, Data, Failure], note: "its readings, by C18's loop, are its Progress; its end gives the list as Data"}
-    Device Discovery: {command: Run, events: [Progress, Data, Question, Ended], note: "Ended gives Switch to connect to one"}
-    Ping, traceroute, speed test: {command: Run, events: [Question, Reading, Failure, Ended], note: "they ask what they need first; ping and the speed test offer ip_scan's addresses"}
-    Search from this computer: {command: Run, events: [Progress, Data, Question, Ended], note: "Ended gives Switch"}
+    Site survey: {command: Run, events: [Progress, Data, Failure], note: "its reads, by C18's loop, give no event: its Progress stays; its end gives the list as Data, also when the user stops it"}
+    Device Discovery: {command: Run, events: [Progress, Data, Ended], note: "its end gives the list as Data, also when the user stops it; SwitchTo connects to one"}
+    Ping, traceroute, speed test: {command: Run, events: [Question, Reading, Failure, Over, Data, Ended], note: "the speed test's end gives its last figures as Data; they ask what they need first; ping and the speed test offer ip_scan's addresses"}
+    Search from this computer: {command: Run, events: [Progress, Data, Question, Ended], note: "SwitchTo connects to one"}
   before_connecting: "the connection screen's searches run on a thread of their own, with their own Stop; no session"
   any_command: "may also give the Question of the password (AD-49)"
   rule: "events of a command that the interface left are dropped, but for Ended. A question of one is cancelled"

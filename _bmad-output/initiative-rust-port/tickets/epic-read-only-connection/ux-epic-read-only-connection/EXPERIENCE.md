@@ -168,7 +168,7 @@ airOS 8 only, where the board has it, as today. Live, with the panel hidden (sys
 - Four tabs, as today's four views: "Waveform View", "Waterfall View", and "Ambient Noise Level" with "Minute Peak" or "Hour Average", joined as today. The help line of each is today's entry of the menu, such as "Waterfall View: its last 24 reads, the newest at the bottom". System picture 12's tab names are not today's, and go.
 - ←→ changes the view; it sends nothing, and the reading goes on (the maintainer, 2026-12-20).
 - Each view keeps today's legend, axes and glyphs. The chart takes the width and the height that are left.
-- Today's messages take the place of the chart: airView turned off, the management radio on (with its time), airView not running, "Waiting for its first data…", "Gathering data... This may take up to 1 hour to populate.". The first three end its readings until it is entered again, as today's box.
+- Today's messages take the place of the chart: airView turned off, the management radio on (with its time), airView not running, "Waiting for its first data…", "Gathering data... This may take up to 1 hour to populate.". As it is entered, any of the first three ends its readings until it is entered again, as today's box. While it is open, they go on, as today, and the chart comes back by itself (the maintainer, 2026-12-26).
 - A failed read is the system's [No answer, in a live section](../../../ux-system-rust-port/EXPERIENCE.md#state-patterns).
 
 ## Tools

@@ -201,7 +201,7 @@ The sections, as the `ux-epic` says:
 - **E03-REQ-126 — Alignment:** Alignment shall show each side's figure, meter, best signal and distance to it, as EXPERIENCE.md#alignment says.
 - **E03-REQ-127 — Alignment's colors:** Alignment shall draw a side in `{colors.ok}` while it is 2 dB or less below its best, and in `{colors.warn}` from 3 dB.
 - **E03-REQ-128 — airView's tabs:** airView shall show the Python's four views as tabs that change with no request.
-- **E03-REQ-129 — airView stopped:** IF airView is off, the management radio is on, or airView is not running, THEN the section shall say so and stop reading.
+- **E03-REQ-129 — airView stopped:** IF airView is off, its management radio is on, or it is not running as it is entered, THEN the section shall say so and stop reading.
 - **E03-REQ-130 — Tools:** Tools shall list the tools of EXPERIENCE.md#tools, and on airOS 6 only the search from this computer.
 - **E03-REQ-131 — The site survey:** The site survey shall scan on entering and list the access points as EXPERIENCE.md#site-survey says.
 - **E03-REQ-132 — Device Discovery:** Device Discovery shall scan on entering and list the devices as EXPERIENCE.md#device-discovery says.
@@ -268,7 +268,7 @@ The next release (E02's retrospective action 5, its F30 to F33):
 | **6** | device-services, device-status and device-stations pass gate | E03-REQ-07 to E03-REQ-09, E03-REQ-15 to E03-REQ-17, E03-REQ-19, E03-REQ-20, E03-REQ-26, E03-REQ-27 | INV-2, INV-3, INV-4, INV-7, INV-9 | — |
 | **7** | The client logs in, reads and runs the web's tools as the Python does | E03-REQ-28 to E03-REQ-39, E03-REQ-150 | INV-1, INV-3, INV-4, INV-5, INV-7, INV-9 | — |
 | **8** | A Session connects as the Python does, asking through a Prompt | E03-REQ-01, E03-REQ-03, E03-REQ-40 to E03-REQ-56, E03-REQ-62, E03-REQ-63, E03-REQ-150 | INV-1, INV-3, INV-4, INV-7, INV-8, INV-9 | — |
-| **9** | Live readings and the web's tools run at the web's rates | E03-REQ-57 to E03-REQ-62, E03-REQ-64 to E03-REQ-67 | INV-1, INV-3, INV-7 | OKR-3 |
+| **9** | Live readings and the web's tools run at the web's rates | E03-REQ-57 to E03-REQ-62, E03-REQ-64 to E03-REQ-67, E03-REQ-150 | INV-1, INV-3, INV-4, INV-7, INV-9 | OKR-3 |
 | **10** | The interface talks to the session without waiting for the antenna | E03-REQ-49, E03-REQ-53, E03-REQ-84 to E03-REQ-95, E03-REQ-97, E03-REQ-98 | INV-1, INV-3, INV-4, INV-5, INV-7, INV-9 | OKR-2, OKR-3 |
 | **11** | The user connects from the list and reads Status live | E03-REQ-46, E03-REQ-58, E03-REQ-78, E03-REQ-79, E03-REQ-96, E03-REQ-99, E03-REQ-100, E03-REQ-108 to E03-REQ-120, E03-REQ-122, E03-REQ-137 to E03-REQ-139, E03-REQ-141 to E03-REQ-150 | INV-1, INV-3, INV-4, INV-5, INV-7, INV-8, INV-9 | — |
 | **12** | The connection list searches the network | E03-REQ-14, E03-REQ-78, E03-REQ-101 to E03-REQ-107, E03-REQ-137, E03-REQ-140 to E03-REQ-148, E03-REQ-150 | INV-1, INV-3, INV-7, INV-8, INV-9 | — |
@@ -333,4 +333,5 @@ The next release (E02's retrospective action 5, its F30 to F33):
 - Decision: 2026-12-22 (the maintainer) — E03-REQ-21 and C15 name eight functions of `firmware.py`, not six: `fetch_text`, `fetch_license` and `firmware_size` also ask Ubiquiti, and `_http`, a private one, is no export that `bridge --keep` can take.
 - Decision: 2026-12-22 (the maintainer) — `templates.py` gives its data through two functions, as `bridge` refuses a module with none, and `netmode.py` and `advnet.py` use them. So `device-templates` stays a unit with its gate (E03-REQ-15), and no answer of the Python changes.
 - Decision: 2026-12-22 (the maintainer) — E03-REQ-20 is for what the recording cannot hold, not for what `bridge` leaves out: `bridge` does not know an imported `Config`, and leaves out none of them by itself. In story 4 they are seven functions, not four: `plan_wireless`, `plan_mgmt_vlan` and `_renumber` copy or change a `Config` too (AD-36).
+- Decision: 2026-12-26 (the maintainer) — E03-REQ-129 is for an airView that is off as it is entered. One that is turned off while it is open goes on reading, as the Python, and comes back by itself (AD-52, story 9).
 - Open question: are the big figures readable from two meters at the tower, and the 16 colors on a real text console? The maintainer answers with E03's first binary, before its 0.x (the [ux-epic](ux-epic-read-only-connection/ux-epic-read-only-connection.md#open-questions)); the answer may change the figures' size, which story 14 draws.

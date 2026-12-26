@@ -346,6 +346,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
   | Speed test | 500 ms after the last one ended, until its time | Goes on |
 
 - **Rule:** A failure that goes on keeps the last reading in sight, muted, with the seconds since it.
+- **Rule:** An airView that is turned off, or whose management radio is turned on, while it is open goes on at its rate, as in the Python, with its message in the chart's place (the maintainer, 2026-12-26). One that is off as it is entered says so, and reads nothing more.
 - **Rule:** Device Discovery's three scans, with their fixed pauses (`ANTENNA_DISCOVERY_SCANS`), are a flow that sleeps on the `Clock` with its command's `Stop`, not a loop.
 - **Rule:** The loop takes a `Clock`, so its tests wait for nothing.
 - **Rule:** Status takes the last status read while connecting as its first reading. Its next read starts 1 s after that status was asked, or at once when Status opens later than that.
@@ -477,7 +478,7 @@ crossterm 0.29.0 comes with it and is used as `ratatui::crossterm`, so there is 
 | A control character of the antenna is drawn as `?`, a tab as a space | AD-54 |
 | A failed read of the status or of the configuration after the login goes back to the list, with its notice; the Python ends | C16 |
 
-Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25.
+Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26.
 
 Until E08, the 0.x does not send the daily firmware check that the Python sends on connecting. C21 names it, and E08 removes that line. It is not a difference of 3.0.0, so it does not go to `docs/design.md`. Nor do the first setup, until E08, and the notices just after connecting with "Got it" alone, until E04 and E08 (the maintainer, 2026-12-25).
 
