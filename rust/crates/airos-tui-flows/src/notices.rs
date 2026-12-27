@@ -10,7 +10,7 @@ use airos_tui_device_firmware::port::firmware::{fw_uploaded_text, fw_version};
 use airos_tui_device_status::port::status::short_status;
 use airos_tui_device_status::port::value::{get, part, some, text};
 use airos_tui_io::data::DataDir;
-use airos_tui_io::error::Error;
+use airos_tui_io::error::{Error, of_unit};
 use airos_tui_io::panic::{ERROR_FILE, report_bug};
 use serde_json::Value;
 
@@ -126,7 +126,7 @@ fn test_going_on(session: &mut Session, asking: &Asking<'_>) -> Result<Option<No
     (session.status, session.when) = (Arc::clone(&status), when);
     let mut parts = vec![
         tr("This device has changes ACTIVE IN TEST MODE.", &[]),
-        short_status(&status).map_err(|error| Error::from_unit(&error))?,
+        of_unit(short_status(&status))?,
     ];
     if let Some(left) = info.time_left.filter(|&left| left != 0) {
         let left = [("seconds", Arg::Num(left.to_string()))];
@@ -163,8 +163,7 @@ fn backup_waiting(session: &Session) -> Option<Notice> {
 /// `emergency_notice`: a reboot by the ping watchdog, a failure of its flash memory or an unexpected
 /// reboot (2 and 3), by the code that `/api/warnings` gives.
 fn emergency(code: Option<&Value>) -> Result<Option<Notice>, Error> {
-    let code = code.map_or(Ok(None), int);
-    let code = code.map_err(|error| Error::from_unit(&error))?;
+    let code = of_unit(code.map_or(Ok(None), int))?;
     let Some(code) = code.filter(|&code| code >= 0) else {
         return Ok(None);
     };
@@ -204,7 +203,6 @@ fn emergency(code: Option<&Value>) -> Result<Option<Notice>, Error> {
 
 /// `firmware_startup` and `firmware_uploaded`: a firmware uploaded and not written yet.
 fn firmware_waiting(session: &Session) -> Result<Option<Notice>, Error> {
-    let of_unit = |error: String| Error::from_unit(&error);
     let firmware = session.warnings.get("firmware").map(dict);
     let Some(firmware) = firmware.and_then(Result::ok) else {
         return Ok(None);
@@ -212,9 +210,9 @@ fn firmware_waiting(session: &Session) -> Result<Option<Notice>, Error> {
     if some(firmware, "uploaded").is_none() {
         return Ok(None);
     }
-    let of_status = |name: &str| part(&session.status, name).map_err(of_unit);
+    let of_status = |name: &str| of_unit(part(&session.status, name));
     let version = text(of_status("host")?, "fwversion");
-    let width = int(get(of_status("wireless")?, "chanbw")).map_err(of_unit)?;
+    let width = of_unit(int(get(of_status("wireless")?, "chanbw")))?;
     let uploaded = fw_uploaded_text(
         &text(firmware, "version"),
         some(firmware, "isThirdParty").is_some(),
@@ -223,6 +221,6 @@ fn firmware_waiting(session: &Session) -> Result<Option<Notice>, Error> {
     );
     Ok(Some(Notice {
         title: tr("Firmware Update", &[]),
-        text: [uploaded.map_err(of_unit)?, use_its_web()].join("\n\n"),
+        text: [of_unit(uploaded)?, use_its_web()].join("\n\n"),
     }))
 }

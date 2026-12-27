@@ -8,7 +8,7 @@ use airos_tui_io::clock::{Clock, Stop};
 use airos_tui_io::error::Error;
 
 use crate::channel::{Awaited, Event, Filled, Question, Reply, What, reply};
-use crate::live::{Failure, Reading};
+use crate::live::{self, Ending, Failure, Gives, Reading, Step};
 use crate::prompt::{
     CheckAll, Choice, Decided, Decision, Form, Held, Level, Notice, Problem, Progress, Prompt, Read,
 };
@@ -59,6 +59,11 @@ impl<'a> Asking<'a> {
         &*self.clock
     }
 
+    /// What stops the command: a sleep of its flow ends with it.
+    pub(crate) fn stop(&self) -> &Stop {
+        &self.stop
+    }
+
     /// Whether the command was left, or nobody is there.
     pub fn stopped(&self) -> bool {
         self.stop.is_set()
@@ -70,6 +75,21 @@ impl<'a> Asking<'a> {
         if !(self.events)(Event { command, what }) {
             self.stop.set();
         }
+    }
+
+    /// `live`'s loop, whose readings are this command's events.
+    pub(crate) fn repeat(
+        &self,
+        step: &mut dyn FnMut() -> Result<Option<Step>, Error>,
+    ) -> Result<Ending, Error> {
+        let mut sends = |given| {
+            self.send(match given {
+                Gives::Reading(reading) => What::Reading(reading),
+                Gives::Failure(failure) => What::Failure(failure),
+                Gives::Over => What::Over,
+            });
+        };
+        live::repeat(&*self.clock, &self.stop, &mut sends, step)
     }
 
     /// Goes on, unless the command was stopped: asked after each call of the client and each notice.

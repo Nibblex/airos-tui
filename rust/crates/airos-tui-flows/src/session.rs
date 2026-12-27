@@ -1,6 +1,7 @@
 //! A connection to one antenna (C16): what it holds, and the password that is asked again when the
 //! antenna refuses its login (AD-49).
 
+use std::cell::Cell;
 use std::sync::Arc;
 
 use airos_tui_core_config::port::config::Config;
@@ -8,12 +9,13 @@ use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_device_limits::port::limits::DeviceLimits;
 use airos_tui_device_status::port::value::Fields;
 use airos_tui_io::airos::{AirOS, Scheme};
-use airos_tui_io::error::{Error, Refusal};
+use airos_tui_io::error::Error;
 use airos_tui_io::recent::device_address;
 use serde_json::Value;
 
 use crate::asking::Asking;
-use crate::channel::Snapshot;
+use crate::channel::{Snapshot, What};
+use crate::live::is_refused;
 use crate::prompt::{Field, Form, Kind, Prompt};
 use crate::settings::Tools;
 
@@ -82,6 +84,40 @@ impl Session {
         request(&self.device)
     }
 
+    /// `request`, and when it was sent: after a password asked again, when it went once more.
+    pub(crate) fn timed<T>(
+        &self,
+        asking: &Asking<'_>,
+        request: impl Fn(&Arc<AirOS>) -> Result<T, Error>,
+    ) -> (f64, Result<T, Error>) {
+        let when = Cell::new(0.0);
+        let got = self.request(asking, |device| {
+            when.set(asking.clock().monotonic());
+            request(device)
+        });
+        (when.get(), got)
+    }
+
+    /// Runs a command that reads the status, through the `Reads` that it gets. As the command ends,
+    /// also with an error, the session takes the last status that answered, and says it.
+    pub(crate) fn reading<T>(
+        &mut self,
+        asking: &Asking<'_>,
+        command: impl FnOnce(&mut Reads<'_>) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let mut reads = Reads {
+            session: self,
+            asking,
+            last: None,
+        };
+        let ended = command(&mut reads);
+        if let Some((status, when)) = reads.last {
+            (self.status, self.when) = (status, when);
+            asking.send(What::Snapshot(self.snapshot()));
+        }
+        ended
+    }
+
     /// A form of the password alone.
     fn ask_password(&self, prompt: &dyn Prompt) -> Option<String> {
         let target = address(&self.device);
@@ -106,8 +142,31 @@ impl Session {
     }
 }
 
-/// Whether the antenna refused a login, and not a request after a good one.
-fn is_refused(error: &Error) -> bool {
-    let refused = Refusal::Refused;
-    matches!(error, Error::Auth { which, .. } if *which == refused)
+/// What a command reads an antenna through. It keeps the last status apart: the `Session` changes only
+/// as the command ends (AD-53).
+pub(crate) struct Reads<'a> {
+    pub session: &'a Session,
+    pub asking: &'a Asking<'a>,
+    /// The last status that answered, and when it was asked.
+    last: Option<(Arc<Fields>, f64)>,
+}
+
+impl Reads<'_> {
+    /// `status.cgi`, and when it was asked.
+    pub fn status(&mut self) -> (f64, Result<Arc<Fields>, Error>) {
+        let (when, got) = self.ask(|device| device.status());
+        let got = got.map(Arc::new);
+        if let Ok(status) = &got {
+            self.last = Some((Arc::clone(status), when));
+        }
+        (when, got)
+    }
+
+    /// Any other request, and when it was asked.
+    pub fn ask<T>(
+        &self,
+        request: impl Fn(&Arc<AirOS>) -> Result<T, Error>,
+    ) -> (f64, Result<T, Error>) {
+        self.session.timed(self.asking, request)
+    }
 }

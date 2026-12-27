@@ -662,6 +662,23 @@ goes here, with the maintainer's yes, in the change that brings it.
 - **An antenna whose status has a `host` that is no object** is named by its address, with no
   model; and one with a `devmodel` that is no text is shown with no model. Python ends with an
   unexpected error once it has read everything and told its notices: its main menu's title raises it.
+- **Status reads the antenna again** every second while it is open (AD-52), from the last status that
+  any section read, which it shows first. Python reads it once.
+- **airView's four views share one reading**, which goes on as the view changes. Python reads only
+  while a view is open, and not while its menu is.
+- **An airView that is left while it reads the status asks for no spectrum.** Python looks at its keys
+  after both, so it still asks for it.
+- **The site survey and Device Discovery can be stopped**, and what answered stays: the request under
+  way ends, nothing goes after it, and the list has what was found until then. In Python only Ctrl+C
+  stops them, and ends the program.
+- **A password that is not given, or that the antenna refuses again, ends what asked for it**: the live
+  section, which sends nothing until it is entered again, or the tool. A speed test then sends no
+  stop, which would be one more refused login, so the antenna goes on with it until its time. Python
+  goes on in the live sections, the site survey, Device Discovery and the speed test, with a refused
+  login at each request.
+- **The speed test can be stopped while it starts**: its stop goes only if `start` went out and the
+  antenna took it. And one that is stopped sends no other ping to the other antenna. Python takes no
+  key until it has started, and sends its three pings.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers

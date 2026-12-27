@@ -11,7 +11,7 @@ use airos_tui_device_limits::port::regdomain::{Channel, parse_regdomain_v6, pars
 use serde_json::{Map, Value};
 
 use super::{AirOS, Call, unless_failed};
-use crate::error::Error;
+use crate::error::{Error, of_unit};
 use crate::http::Answer;
 use crate::page::{BytesPattern, json_of, object_of};
 
@@ -26,11 +26,6 @@ pub struct TestModeInfo {
     pub active: bool,
     /// The seconds until it goes back by itself, if it says them.
     pub time_left: Option<i64>,
-}
-
-/// An error of a unit, as this crate has it.
-fn of_unit<T>(result: Result<T, String>) -> Result<T, Error> {
-    result.map_err(|error| Error::from_unit(&error))
 }
 
 /// `_int(info.get(name))`.

@@ -104,6 +104,11 @@ impl Error {
     }
 }
 
+/// What a unit gives, with its `Err` text as `Error::from_unit` reads it.
+pub fn of_unit<T>(result: Result<T, String>) -> Result<T, Error> {
+    result.map_err(|error| Error::from_unit(&error))
+}
+
 /// `str(e)`: its message; of a bug, `KeyError: 'n'`, as the Python tells an unexpected error.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

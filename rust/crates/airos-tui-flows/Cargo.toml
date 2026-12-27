@@ -16,17 +16,21 @@ airos-tui-io = { path = "../airos-tui-io" }
 airos-tui-core-config = { path = "../../units/core-config", default-features = false }
 # The messages (C6).
 airos-tui-core-i18n = { path = "../../units/core-i18n", default-features = false }
-# Whether an airOS 8 waits for its first setup.
+# airView's model, which each of its readings has (C18).
+airos-tui-device-airview = { path = "../../units/device-airview", default-features = false }
+# Whether an airOS 8 waits for its first setup, and an address as Python splits it.
 airos-tui-device-client = { path = "../../units/device-client", default-features = false }
 # What the notice of an uploaded firmware says.
 airos-tui-device-firmware = { path = "../../units/device-firmware", default-features = false }
+# The graphs of the main page, fed with each status (C18).
+airos-tui-device-graphs = { path = "../../units/device-graphs", default-features = false }
 # The limits that a session keeps (C16).
 airos-tui-device-limits = { path = "../../units/device-limits", default-features = false }
 # An IPv4 address and a netmask, as Python reads them.
 airos-tui-device-network = { path = "../../units/device-network", default-features = false }
 # What the notice of a test going on says of the link.
 airos-tui-device-status = { path = "../../units/device-status", default-features = false }
-# The defaults of the web's tools.
+# The web's tools: their defaults, their figures and what they find.
 airos-tui-device-tools = { path = "../../units/device-tools", default-features = false }
 # What an antenna answers.
 serde_json = { version = "1.0.157", features = ["preserve_order"] }

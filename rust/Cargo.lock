@@ -86,6 +86,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "airos-tui-device-airview"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-device-system",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "airos-tui-device-client"
 version = "0.1.0"
 dependencies = [
@@ -122,6 +135,17 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "airos-tui-device-graphs"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "mimalloc",
+ "pyo3",
  "serde_json",
 ]
 
@@ -199,6 +223,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "airos-tui-device-system"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-core-validation",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "airos-tui-device-templates"
 version = "0.1.0"
 dependencies = [
@@ -245,8 +282,10 @@ version = "0.0.0"
 dependencies = [
  "airos-tui-core-config",
  "airos-tui-core-i18n",
+ "airos-tui-device-airview",
  "airos-tui-device-client",
  "airos-tui-device-firmware",
+ "airos-tui-device-graphs",
  "airos-tui-device-limits",
  "airos-tui-device-network",
  "airos-tui-device-status",

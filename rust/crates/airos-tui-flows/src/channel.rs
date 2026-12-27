@@ -24,6 +24,9 @@ pub enum Command {
     Enter(Section),
     /// Runs a flow, which asks what it needs.
     Run(Tool),
+    /// Leaves the antenna for the one at that address, which a search found, if this computer reaches
+    /// its web.
+    SwitchTo(String),
     /// Leaves the antenna.
     Disconnect,
 }

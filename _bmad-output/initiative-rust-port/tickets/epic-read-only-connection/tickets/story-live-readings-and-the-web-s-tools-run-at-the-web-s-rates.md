@@ -194,7 +194,7 @@ Its time, and what it writes:
 | E03-REQ-62 | Every test of this story | None sleeps on `SystemClock`, but for what waits for a helper thread or for `reachable` | Review |
 | INV-4 | A made-up password of the other antenna, in each event of a speed test that ends well, that is refused and that fails | It is in no event, no `Debug` text and no file | `cargo test` |
 | INV-9 | Every text that this story shows, with the released catalog | Its Spanish, as the Python has it | `cargo test` |
-| E03-REQ-150 | `docs/design.md`, Where the Rust program differs from the Python one | It has the five differences of the Notes, and no other of this story | Review |
+| E03-REQ-150 | `docs/design.md`, Where the Rust program differs from the Python one | It has the six differences of the Notes, and no other of this story | Review |
 | Must not change | `compare_programs.py`, `compare_journals.py`, `compare_random.py` and the two namespace suites with the Rust program; `git diff` of the story's commit | Exit 0; nothing in `airos_tui/`, `rust/units/` or `airos-tui-testing` | CLI, CI |
 
 Verify: `cargo test -p airos-tui-flows` passes, where each section and each tool sends the Python's requests at the Python's times and ends where it ends; a stopped speed test sends its stop; a cancelled password stops the readings; and CI is green.
@@ -221,6 +221,7 @@ Verify: `cargo test -p airos-tui-flows` passes, where each section and each tool
   3. The site survey and Device Discovery can be stopped, and what answered stays. In the Python only Ctrl+C stops them, and ends the program.
   4. A password that is not given, or is refused again, ends the live section or the tool that asked for it; the speed test then sends no stop. The Python goes on in the live sections, the site survey, Device Discovery and the speed test, with a refused login at each request.
   5. The speed test can be stopped while it starts, and the pings that it had left are not sent.
+  6. An airView that is left while it reads the status asks for no spectrum (E03-REQ-57.8). The Python looks at its keys after both, and still asks for it. The build found it, and the maintainer accepted it the same day.
 - Tried with the Python on 2026-12-26, its screens with their own `UI.watch`, on a clock and a screen of the test and with no network: AD-52's rates and ends hold, airView's status each second included. What its table does not say, the clauses do: the survey ends if its first read fails (E03-REQ-57.21), its 60 s are looked at after each read (E03-REQ-57.23), and the speed test's time is the antenna's (E03-REQ-57.37). airView waits 0.8 s, not 0.4 s, after the first repeat of its first spectrum, as `AirviewData` keeps no stamp of the first one.
 - A validator planted 94 faults in copies of the Python and 50 in a model of the clauses. The rows have an input for each one that passed; they were tried one by one, not the whole table against code that does not exist.
 - The time that a password question is open counts for the survey's 60 s.
