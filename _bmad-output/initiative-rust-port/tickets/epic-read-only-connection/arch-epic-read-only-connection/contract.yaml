@@ -49,7 +49,7 @@ session:                            # C16: airos-tui-flows' Session, a connectio
     remembered: "recent.json, by the session's thread: once connected, and again as the session ends (C19's Disconnect). Not if the user stopped the login"
   a_flow_gives:
     Stay: "the session goes on"
-    NotConnected: "connect alone: the user cancelled, stopped it or was told why. Back to the list, nothing left to say"
+    NotConnected: "connect: the user cancelled, stopped it or was told why; and C19's Disconnect. Back to the list, nothing left to say"
     Ended: "title and text: nothing is left to do on this antenna (the Python's SessionEnded; from E04)"
     Switch: "another address to connect to (the Python's SwitchDevice), once `reachable` said that this computer gets there: C19's SwitchTo, from Device Discovery and from the search from Tools"
   password_again: "after connecting, a Refused asks for the password (AD-49): the new one replaces the client's, behind its lock; then login, and the request once more"
@@ -95,7 +95,7 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Enter: "a section, or a view of it: its readings, or what today's screen reads"
     Run: "a flow with what it was given: a tool, and from E04 a write"
     SwitchTo: "another address to connect to: Switch if this computer reaches its web, else its notice and Stay. It sends nothing (the maintainer, 2026-12-26)"
-    Disconnect: "ends the command under way, writes recent.json, gives Ended, ends the thread"
+    Disconnect: "ends the command under way, writes recent.json, gives Ended (NotConnected), ends the thread. It sends nothing"
   events:                           # each with its command's number
     Connected: "what the bar shows: name, model, firmware, address"
     Snapshot: "after Connected, and at the end of each command that changed them: the status with its time, the configuration, the board. Not after each Reading"
@@ -118,7 +118,7 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Search from this computer: {command: Run, events: [Progress, Data, Question, Ended], note: "SwitchTo connects to one"}
   before_connecting: "the connection screen's searches run on a thread of their own, with their own Stop; no session"
   any_command: "may also give the Question of the password (AD-49)"
-  rule: "events of a command that the interface left are dropped, but for Ended. A question of one is cancelled"
+  rule: "events of a command that the interface left are dropped, but for Snapshot and Ended. A question of one is cancelled. One that is stopped, not left, goes on giving its events until its Ended"
   one_session: "a new Connect, a search before connecting and the user's leaving wait for the last session's Ended. A signal does not wait (AD-56)"
 
 data_folder:                        # C20 / AD-55: what this epic adds to the Data folder

@@ -154,7 +154,7 @@ sequenceDiagram
   U->>S: set the stop flag of command 7
   Note over S: ends its request, starts no other
   S-->>U: event 7: ended
-  Note over U: events of a command already left are dropped, but for its end
+  Note over U: events of a command already left are dropped, but for its snapshot and its end
 ```
 
 **Connecting**, in the Python's order of requests (C16):
@@ -310,7 +310,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 - **Rule:** Each command has a number and a `Stop` of its own. Leaving a section sets that `Stop`, and the interface goes on at once.
 - **Rule:** A command may start a helper thread: today, only the speed test's pings. The helper shares `AirOS` through the turn, ends with its command's `Stop`, and runs under its `catch_unwind`.
 - **Rule:** A request already sent is not cut: it ends, or its time runs out. The next command waits for it, and the section says that it is reading.
-- **Rule:** Events carry the number of their command. The interface drops those of a command that it left, but for its end.
+- **Rule:** Events carry the number of their command. The interface drops those of a command that it left, but for its `Snapshot` and its end (the maintainer, 2026-12-27).
 - **Rule:** The interface holds only what the events give it (C19's `Snapshot`). A computation that may ask the antenna, such as a limit that needs a country's channels, runs as a command.
 - **Rule:** The bar shows the last status of a `Reading` or a `Snapshot`, and asks for nothing.
 - **Rule:** Disconnecting sends `Disconnect`. The session's thread ends its command, writes `recent.json` with where the antenna is now, and gives `Ended`. Meanwhile the interface shows a progress, "Disconnecting…".
@@ -478,7 +478,7 @@ crossterm 0.29.0 comes with it and is used as `ratatui::crossterm`, so there is 
 | A control character of the antenna is drawn as `?`, a tab as a space | AD-54 |
 | A failed read of the status or of the configuration after the login goes back to the list, with its notice; the Python ends | C16 |
 
-Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26.
+Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26. Story 10 brings four, which its ticket lists; accepted on 2026-12-27.
 
 Until E08, the 0.x does not send the daily firmware check that the Python sends on connecting. C21 names it, and E08 removes that line. It is not a difference of 3.0.0, so it does not go to `docs/design.md`. Nor do the first setup, until E08, and the notices just after connecting with "Got it" alone, until E04 and E08 (the maintainer, 2026-12-25).
 
