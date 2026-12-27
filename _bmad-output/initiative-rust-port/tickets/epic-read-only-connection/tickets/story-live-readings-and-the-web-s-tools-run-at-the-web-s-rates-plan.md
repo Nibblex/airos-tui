@@ -3,7 +3,7 @@ title: "Live readings and the web's tools run at the web's rates"
 type: feature
 ticket: '9'
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: '7651a72c71498b5a48a178e14d1439f19f3cf069'
 route: full
 route_source: auto
@@ -135,6 +135,8 @@ Review of 2026-12-26: one lens, 5 findings, one of the orchestrator's own readin
 | 8 | planted faults | Five faults of the 124 failed no test: airView refused at its status, or while its message is shown; its reading with no status beside; a survey refused past its 60 s; a device whose MAC is written as the status has it; the figures of another speed test, whose answer in the test was two bytes shorter than it said, so both programs took it as lost | medium | true: each one passed every suite. The code is right in all five | P5 |
 
 **The planted faults** (2026-12-27, one at a time in a scratch clone, `/var/tmp/e03s9-build/faults.py`): 124, of each rate, end, request, stop and time. 122 fail a test, the five of row 8 after its patch. Two change nothing that can be seen: the speed test's stop sent through `Session::request`, which asks nothing once the command is stopped; and a ping's `time` read whether or not it has a `timeout`, as `ping_once` never gives both.
+
+Pushed to `rust-port` on 2026-12-27, with the maintainer's yes: `b313902` (the decoder) and `932d8e6`. CI's run 52162164326 is green in its five jobs, x86-64 and ARM, and the release's run 52162164251 builds and proves both targets, with no draft, as there was no tag.
 
 ## Design Notes
 
