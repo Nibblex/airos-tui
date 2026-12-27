@@ -292,20 +292,22 @@ impl Scanner<'_> {
 
     /// `null`, `true`, `false`, Python's three constants, or a number.
     fn scalar(&mut self) -> Result<Value, Fail> {
-        let words = [
-            ("null", Value::Null),
-            ("true", Value::Bool(true)),
-            ("false", Value::Bool(false)),
-            ("NaN", float(f64::NAN)),
-            ("Infinity", float(f64::INFINITY)),
-            ("-Infinity", float(f64::NEG_INFINITY)),
-        ];
-        for (word, value) in words {
-            if self.word(word) {
-                return Ok(value);
-            }
-        }
-        self.number()
+        // (each value is made only for its word: every number comes through here too)
+        Ok(if self.word("null") {
+            Value::Null
+        } else if self.word("true") {
+            Value::Bool(true)
+        } else if self.word("false") {
+            Value::Bool(false)
+        } else if self.word("NaN") {
+            float(f64::NAN)
+        } else if self.word("Infinity") {
+            float(f64::INFINITY)
+        } else if self.word("-Infinity") {
+            float(f64::NEG_INFINITY)
+        } else {
+            return self.number();
+        })
     }
 
     /// A number as the C scanner reads it: an int, or a float with a fraction or an exponent
