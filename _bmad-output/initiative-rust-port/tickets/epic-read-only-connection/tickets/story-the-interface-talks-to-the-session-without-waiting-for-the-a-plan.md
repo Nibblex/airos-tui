@@ -3,7 +3,7 @@ title: 'The interface talks to the session without waiting for the antenna'
 type: feature
 ticket: '10'
 created: '2026-12-27'
-status: built
+status: done
 baseline_revision: '704920cb964d26818abf764c49468a3e37e0b15d'
 route: full
 route_source: auto
@@ -185,6 +185,8 @@ P4 and P5 have no test of their own: no test can choose the instant between two 
 **The planted faults** (2026-12-28, one at a time in a scratch clone, each against the test files that should see it): 172, of each rule of the channel, each question's answer, each signal and each end. Each one fails a test, the nine of row 43 after P23.
 
 After the patches, all of Verification passed on 2026-12-28: 482 Rust tests, no difference in any comparison, with the Python or with the binary of before, and the battery with 2,806 OK, none failed and none skipped.
+
+Pushed to `rust-port` on 2026-12-28, with the maintainer's yes: `9006768`. CI's run 52344698739 is green in its five jobs, x86-64 and ARM, and the release's run 52344698596 builds and proves both targets, with no draft, as there was no tag.
 
 ## Design Notes
 
