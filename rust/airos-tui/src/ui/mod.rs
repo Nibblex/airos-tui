@@ -1,5 +1,5 @@
-//! The interface's ground (E03's story 2; AD-53, AD-54): what every screen is drawn with. Nothing
-//! calls it yet: the channel and the event loop open it (stories 10 and 11).
+//! The interface's ground (E03's story 2; AD-53, AD-54): what every screen is drawn with. `app` draws
+//! with it, and answers the questions of the flows through it.
 //!
 //! Each module imports only from those above it in this list, and none from this one:
 //!
@@ -11,13 +11,16 @@
 //!   and its drawing.
 //! - The widgets (EXPERIENCE.md, Component Patterns): `heading`, `scroll` (the scroll mark),
 //!   `meter`, `keys` (the keys row), `help` (the help line), `list` (rows, with columns or labels),
-//!   `field` (a text or a password), `buttons`, `form`, `boxes` (a box over the content),
-//!   `valuebox`, `notice` (a notice and a confirmation), `progress`, `page`, `tabs`.
+//!   `field` (a text or a password), `buttons`, `boxes` (a box over the content), `valuebox` (a list
+//!   in a box), `form` (C17's, also as a value box), `notice` (a notice and a confirmation),
+//!   `progress`, `page`, `tabs`. `asked` is a question of a flow (AD-51), drawn with them, with where
+//!   its answer goes.
 //! - The window: `bar`, `panel`, and `frame`, which places them and takes Tab, `?` and `c`.
 //!
 //! A widget is a value with its drawing and, if it takes keys, its answer to each; it knows nothing
-//! of an antenna (AD-54).
+//! of an antenna (AD-54), only what a flow asks of it (C17).
 
+pub mod asked;
 pub mod bar;
 pub mod boxes;
 pub mod buttons;

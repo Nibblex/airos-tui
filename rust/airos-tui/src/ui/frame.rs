@@ -66,8 +66,9 @@ pub struct View<'a> {
     pub content: &'a dyn Draw,
     /// A box over the content.
     pub boxed: Option<&'a dyn Draw>,
-    /// The keys that do something now in what has the focus: the box, the panel or the content.
-    pub hints: Vec<Hint>,
+    /// The keys that do something now in what has the focus: the box, the panel or the content. It is
+    /// asked once that is drawn: a text knows only then whether its end is in sight.
+    pub hints: Box<dyn Fn() -> Vec<Hint> + 'a>,
     pub typing: bool,
     pub help: &'a str,
 }
@@ -144,6 +145,11 @@ impl Frame {
 
     pub fn to_content(&mut self) {
         self.focus = Focus::Content;
+    }
+
+    /// The help closed, for what opens by itself: it would cover it, and take its keys.
+    pub fn close_help(&mut self) {
+        self.help = None;
     }
 
     /// The panel hidden or shown: a live screen that needs the width starts with it hidden.
@@ -268,7 +274,8 @@ impl Frame {
             keys::show(zones.keys, buf, &text, look);
             return cursor;
         }
-        let in_panel = self.focus == Focus::Panel;
+        // (a box over it has the focus)
+        let in_panel = self.focus == Focus::Panel && view.boxed.is_none();
         let mut cursor = None;
         if let Some(at) = zones.panel {
             cursor = view
@@ -298,7 +305,7 @@ impl Frame {
     /// a text field (E03-REQ-78.22).
     pub fn hints(&self, view: &View<'_>) -> Vec<Hint> {
         let (leave, help) = Self::frame_keys(view);
-        let mut hints = view.hints.clone();
+        let mut hints = (view.hints)();
         hints.extend(leave);
         hints.extend(help);
         hints
@@ -308,13 +315,14 @@ impl Frame {
     /// `?` stays, and the keys of the focus are cut with `…` before it (picture 13).
     pub fn keys(&self, view: &View<'_>, room: usize) -> String {
         let (leave, help) = Self::frame_keys(view);
-        keys::fitted(&view.hints, &leave, help.as_ref(), room)
+        keys::fitted(&(view.hints)(), &leave, help.as_ref(), room)
     }
 
-    /// The frame's keys that act now: Tab and `c`, which leave a row too narrow, and `?`.
+    /// The frame's keys that act now: Tab, if the panel has sections, and `c`, which leave a row
+    /// too narrow, and `?`.
     fn frame_keys(view: &View<'_>) -> (Vec<Hint>, Option<Hint>) {
         let mut leave = Vec::new();
-        if view.boxed.is_none() {
+        if view.boxed.is_none() && !view.panel.sections().is_empty() {
             leave.push(Hint::new(TAB, tr("panel", &[])));
         }
         if view.typing {

@@ -37,6 +37,11 @@ impl Progress {
         }
     }
 
+    /// That of a command that was stopped, until it ends: no key stops it (E03-REQ-88.5).
+    pub fn stopping() -> Self {
+        Self::new(tr("Stopping…", &[]))
+    }
+
     /// Esc, when it can be stopped: stopped.
     pub fn key(&mut self, event: &KeyEvent) -> Answer<()> {
         match plain(event) {

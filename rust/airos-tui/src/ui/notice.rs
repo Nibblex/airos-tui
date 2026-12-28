@@ -1,8 +1,9 @@
-//! A confirmation and a notice (EXPERIENCE.md, Component Patterns, Texts that do not fit; picture 6):
-//! a box with a text and its buttons, two or three verbs or "Got it" alone. The focus starts on the
-//! button given. A text taller than its place scrolls, with its mark and what is left: Enter goes a
-//! page down until its end was seen, and only then presses (E03-REQ-78.14, E03-REQ-78.15). Esc is
-//! cancelled; the time limit of a confirmation is its caller's.
+//! A confirmation and a notice (EXPERIENCE.md, Component Patterns, Texts that do not fit; picture
+//! 6): a box with a text, its warnings in `{colors.warn}`, and its buttons, two or three verbs or
+//! "Got it" alone. The focus starts on the button given. A text taller than its place scrolls, with
+//! its mark and what is left: Enter goes a page down until its end was seen, and only then presses
+//! (E03-REQ-78.14, E03-REQ-78.15). Esc is cancelled; the time limit of a confirmation is its
+//! caller's.
 
 use std::cell::Cell;
 
@@ -16,7 +17,7 @@ use super::buttons::Buttons;
 use super::glyphs;
 use super::scroll::{self, Window};
 use super::text::{put, width, wrap};
-use super::theme::{Kind, Look, Part};
+use super::theme::{Kind, Look, Part, Token};
 use super::widget::{Answer, Draw, ESC, Hint, columns, enter, plain, up_down};
 
 /// The most columns inside the box, so that a line is read at once.
@@ -26,7 +27,8 @@ const INSIDE: u16 = 60;
 #[derive(Clone, Debug)]
 pub struct Confirmation {
     title: String,
-    text: String,
+    /// Its text, in parts with an empty row between each two, and whether each one warns.
+    parts: Vec<(String, bool)>,
     kind: Kind,
     buttons: Buttons,
     /// The first line in sight.
@@ -57,7 +59,7 @@ impl Confirmation {
     ) -> Self {
         Self {
             title: title.into(),
-            text: text.into(),
+            parts: vec![(text.into(), false)],
             kind: Kind::Plain,
             buttons: Buttons::new(buttons, focus),
             offset: 0,
@@ -71,6 +73,30 @@ impl Confirmation {
     #[must_use]
     pub fn kind(self, kind: Kind) -> Self {
         Self { kind, ..self }
+    }
+
+    /// With what it warns of, after its text: its box is `{components.box-warning}` then
+    /// (E03-REQ-49.17).
+    #[must_use]
+    pub fn with_warnings(mut self, warnings: &[String]) -> Self {
+        if warnings.is_empty() {
+            return self;
+        }
+        let warnings = warnings
+            .iter()
+            .map(|text| format!("{} {text}", glyphs::WRONG));
+        let warnings: Vec<String> = warnings.collect();
+        self.parts.push((warnings.join("\n"), true));
+        self.kind(Kind::Warning)
+    }
+
+    /// "Attention" (E03-REQ-49.15): the warnings of a form's values, and whether to use them anyway, the
+    /// focus on the button that goes back to the form.
+    pub fn attention(warnings: &[String]) -> Self {
+        let buttons = vec![tr("Use it", &[]), tr("Change it", &[])];
+        let mut asks = Self::new(tr("Attention", &[]), "", buttons, 1).with_warnings(warnings);
+        asks.parts.push((tr("Use this value anyway?", &[]), false));
+        asks
     }
 
     pub fn buttons(&self) -> &Buttons {
@@ -130,25 +156,38 @@ impl Confirmation {
         out
     }
 
+    /// Its text's lines in `inside` columns, each with whether it warns: first its title, if the border
+    /// does not hold it whole.
+    fn wrapped(&self, inside: u16, title: u16) -> Vec<(String, bool)> {
+        let titled = width(&self.title) <= usize::from(title);
+        let title = (!titled).then(|| (self.title.clone(), false));
+        let parts = title.iter().chain(&self.parts);
+        let mut lines = Vec::new();
+        for (text, warns) in parts.filter(|(text, _)| !text.is_empty()) {
+            if !lines.is_empty() {
+                lines.push((String::new(), false));
+            }
+            let wrapped = wrap(text, usize::from(inside)).into_iter();
+            lines.extend(wrapped.map(|line| (line, *warns)));
+        }
+        lines
+    }
+
     /// Its text's lines in `inside` columns, and whether they scroll there, with `rows` for the
     /// text, the empty row and the buttons.
-    fn lines(&self, inside: u16, rows: u16) -> (Vec<String>, bool) {
-        let lines = wrap(&self.text, usize::from(inside));
+    fn lines(&self, inside: u16, rows: u16) -> (Vec<(String, bool)>, bool) {
+        let title = inside.saturating_sub(2);
+        let lines = self.wrapped(inside, title);
         if lines.len() + 2 <= usize::from(rows) {
             return (lines, false);
         }
-        (
-            wrap(&self.text, usize::from(inside.saturating_sub(2))),
-            true,
-        )
+        (self.wrapped(inside.saturating_sub(2), title), true)
     }
 
     /// The columns and rows that it holds inside, in a `room` of those.
     fn inside(&self, room: (u16, u16)) -> (u16, u16) {
-        let longest = wrap(&self.text, usize::from(INSIDE))
-            .iter()
-            .map(|l| width(l))
-            .max();
+        let lines = self.wrapped(INSIDE, u16::MAX);
+        let longest = lines.iter().map(|(line, _)| width(line)).max();
         let wanted = columns(longest.unwrap_or(0))
             .max(columns(self.buttons.width()))
             .max(columns(width(&self.title) + 4))
@@ -179,13 +218,17 @@ impl Draw for Confirmation {
             self.seen.set(true);
         }
         let text = inside.width.saturating_sub(if scrolls { 2 } else { 0 });
-        let style = look.style(Part::Plain);
-        for (line, y) in lines
+        for ((line, warns), y) in lines
             .iter()
             .skip(window.offset)
             .take(window.shown)
             .zip(inside.y..)
         {
+            let style = if *warns {
+                look.ink(Token::Warn)
+            } else {
+                look.style(Part::Plain)
+            };
             put(buf, (inside.x, y), line, text, style, look);
         }
         if scrolls {

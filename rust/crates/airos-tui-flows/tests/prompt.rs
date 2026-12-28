@@ -230,8 +230,8 @@ fn another_thread_answers() {
     assert_eq!(asking.choose(choice()), Some(2));
     asking.tell(notice());
     assert!(!stop.is_set());
-    // (it ends with this one, which it does not answer)
-    assert!(asking.decide(decision(None), None) == Decided::Cancelled);
+    // (it ends with this one, which it does not answer: it is cancelled long before its limit)
+    assert!(asking.decide(decision(Some(20.0)), None) == Decided::Cancelled);
     assert!(stop.is_set());
     assert_eq!(interface.join().unwrap(), 3);
     assert!(!asking.progress(progress(true)));

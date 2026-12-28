@@ -17,8 +17,10 @@ fn child_panics() {
         return;
     };
     panic::install(dir);
+    assert!(!panic::written());
     let worker = std::thread::spawn(|| panic!("made-up trouble of a worker, the first one"));
     worker.join().unwrap_err();
+    assert!(panic::written());
     panic!("made-up trouble, at line {}", line!());
 }
 
@@ -67,4 +69,37 @@ fn a_bug_is_written_as_a_panic_is() {
     fs::remove_file(&path).unwrap();
     fs::create_dir(&path).unwrap();
     assert!(!panic::report_bug(&dir, &bug("not written")));
+}
+
+#[test]
+#[ignore = "run in a process of its own by the test below: it panics"]
+fn child_panics_with_no_folder() {
+    let Some(dir) = in_child().unwrap() else {
+        return;
+    };
+    let path = dir.path().join(panic::ERROR_FILE);
+    fs::create_dir_all(&path).unwrap();
+    panic::install(dir.clone());
+    let panics = || std::thread::spawn(|| panic!("made-up trouble")).join();
+    panics().unwrap_err();
+    assert!(!panic::written());
+    // (each report has its own answer: the next one can be written)
+    fs::remove_dir(&path).unwrap();
+    panics().unwrap_err();
+    assert!(panic::written());
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    let bug = Error::from_unit("KeyError: 'n'");
+    assert!(!panic::report_bug(&dir, &bug));
+    assert!(!panic::written());
+}
+
+#[test]
+fn it_says_whether_the_last_report_could_be_written() {
+    let scratch = Scratch::new("panic-not-written").unwrap();
+    let home = scratch.path("");
+    let child = run_child("child_panics_with_no_folder", "022", &home).unwrap();
+    let output = [child.stdout, child.stderr].concat();
+    let output = String::from_utf8(output).unwrap();
+    assert!(output.contains("1 passed"), "{output}");
 }

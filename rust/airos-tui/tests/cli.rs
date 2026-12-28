@@ -17,6 +17,7 @@ use std::thread;
 use airos_tui::cli::{Command, Options, Parsed, Problem, parse};
 use airos_tui::{interrupt, reported, search};
 use airos_tui_device_discovery::port::packets::parse_discovery;
+use airos_tui_io::airos::Scheme;
 use airos_tui_io::clock::{Clock as _, Stop, SystemClock};
 use airos_tui_io::data::DataDir;
 use airos_tui_io::error::Error;
@@ -107,7 +108,10 @@ fn options(args: &[&str]) -> R<Options> {
 #[test]
 fn each_option_takes_its_value_either_way() {
     let defaults = Options {
+        device: None,
         target: None,
+        user: None,
+        scheme: None,
         discover: false,
         timeout: 3.0,
         listen: None,
@@ -119,7 +123,10 @@ fn each_option_takes_its_value_either_way() {
     };
     assert_eq!(options(&[]).unwrap(), defaults);
     let all = Options {
+        device: None,
         target: Some("10.0.0.1".into()),
+        user: Some("made-up".into()),
+        scheme: Some(Scheme::Https),
         discover: true,
         timeout: 1.5,
         listen: Some(-1.0),
@@ -132,6 +139,11 @@ fn each_option_takes_its_value_either_way() {
     let apart = [
         "--target",
         "10.0.0.1",
+        "--user",
+        "made-up",
+        "--https",
+        "--wait",
+        "20",
         "--timeout",
         "1.5",
         "--listen",
@@ -149,6 +161,9 @@ fn each_option_takes_its_value_either_way() {
     let joined = [
         "--discover",
         "--target=10.0.0.1",
+        "--user=made-up",
+        "--https",
+        "--wait=20",
         "--timeout=1.5",
         "--listen=-1",
         "--lang=es",
@@ -172,18 +187,143 @@ fn each_option_takes_its_value_either_way() {
     }
 }
 
+/// E03-REQ-97.1, 97.4: DEVICE is the antenna to connect to, and `--target` where to look; for a search,
+/// the second one wins. Empty, each is none, as for the Python.
 #[test]
 fn the_target_wins_over_the_device() {
-    for (args, target) in [
-        (&["10.0.0.1"][..], Some("10.0.0.1")),
-        (&["10.0.0.1", "--target", "10.0.0.2"], Some("10.0.0.2")),
-        (&["--target=10.0.0.2", "10.0.0.1"], Some("10.0.0.2")),
-        (&["--", "--json"], Some("--json")),
-        // (empty, it is none, as for the Python)
-        (&["10.0.0.1", "--target="], Some("10.0.0.1")),
-        (&["", "--target", ""], None),
+    let (one, two) = (Some("10.0.0.1"), Some("10.0.0.2"));
+    for (args, device, target, place) in [
+        (&[][..], None, None, None),
+        (&["10.0.0.1"], one, None, one),
+        (&["10.0.0.1", "--target", "10.0.0.2"], one, two, two),
+        (&["--target=10.0.0.2", "10.0.0.1"], one, two, two),
+        (&["--", "--json"], Some("--json"), None, Some("--json")),
+        (&["10.0.0.1", "--target="], one, None, one),
+        (&["", "--target", "10.0.0.2"], None, two, two),
+        (&["", "--target", ""], None, None, None),
     ] {
-        assert_eq!(options(args).unwrap().target.as_deref(), target, "{args:?}");
+        for search in [&[][..], &["--discover"], &["--active-scan"]] {
+            let args = [search, args].concat();
+            let options = options(&args).unwrap();
+            let found = (options.device.as_deref(), options.target.as_deref());
+            assert_eq!(found, (device, target), "{args:?}");
+            assert_eq!(options.place(), place, "{args:?}");
+        }
+    }
+}
+
+/// E03-REQ-97.2: what argparse gives for each way of `-u`; the last one is the one.
+#[test]
+fn the_user_is_taken_in_each_way() {
+    for (args, user) in [
+        (&["-u", "ubnt"][..], Some("ubnt")),
+        (&["-uubnt"], Some("ubnt")),
+        (&["-u=ubnt"], Some("ubnt")),
+        (&["--user", "ubnt"], Some("ubnt")),
+        (&["--user=ubnt"], Some("ubnt")),
+        (&["-u==x"], Some("=x")),
+        (&["-uA=B"], Some("A=B")),
+        (&["--user==x"], Some("=x")),
+        (&["-uh"], Some("h")),
+        (&["-u", "-5"], Some("-5")),
+        (&["-u", "-a b"], Some("-a b")),
+        (&["-u", "one", "--user=two"], Some("two")),
+        (&["-u", ""], None),
+        (&["-u="], None),
+        (&["--user="], None),
+        (&["-u", "one", "-u="], None),
+    ] {
+        for search in [&[][..], &["--discover"]] {
+            let args = [search, args].concat();
+            assert_eq!(options(&args).unwrap().user.as_deref(), user, "{args:?}");
+        }
+    }
+    for args in [
+        &["-u"][..],
+        &["--user"],
+        &["-u", "-x"],
+        &["-u", "--", "x"],
+        &["--user", "--http"],
+        &["--discover", "-u"],
+    ] {
+        let problem = Problem::NoValue("-u/--user");
+        assert_eq!(parsed(args).command, Err(problem), "{args:?}");
+    }
+}
+
+/// E03-REQ-97.3: the second one of both protocols is wrong, but after a help or a version.
+#[test]
+fn one_protocol_alone() {
+    let both = |option, other| Err(Problem::NotWith(option, other));
+    let run = |args: &[&str]| parsed(args).command;
+    for search in [&[][..], &["--discover"], &["--active-scan"]] {
+        let run = |args: &[&str]| run(&[search, args].concat());
+        for (option, other, scheme) in [
+            ("--http", "--https", Scheme::Http),
+            ("--https", "--http", Scheme::Https),
+        ] {
+            for args in [&[option][..], &[option, option]] {
+                let args = [search, args].concat();
+                assert_eq!(options(&args).unwrap().scheme, Some(scheme), "{args:?}");
+            }
+            assert_eq!(run(&[option, other]), both(other, option));
+            assert_eq!(run(&[option, other, option]), both(other, option));
+            for (ends, command) in [("--help", Command::Help), ("--version", Command::Version)] {
+                assert_eq!(run(&[ends, option, other]), Ok(command.clone()));
+                assert_eq!(run(&[option, ends, other]), Ok(command));
+                assert_eq!(run(&[option, other, ends]), both(other, option));
+            }
+        }
+    }
+    let scratch = Scratch::new("protocols").unwrap();
+    for (args, said) in [
+        (
+            &["--http", "--https"][..],
+            "argument --https: not allowed with argument --http",
+        ),
+        (
+            &["--https", "--http", "--discover", "--help"],
+            "argument --http: not allowed with argument --https",
+        ),
+        (
+            &["--http", "--https", "--version", "--lang", "es"],
+            "argumento --https: no se puede usar junto con --http",
+        ),
+        (
+            &["--active-scan", "--lang=es", "--https", "--http"],
+            "argumento --http: no se puede usar junto con --https",
+        ),
+    ] {
+        let expected = (
+            Some(2),
+            String::new(),
+            format!("airos-tui: error: {said}\n"),
+        );
+        assert_eq!(self::run(args, &scratch.0).unwrap(), expected, "{args:?}");
+    }
+}
+
+/// E03-REQ-98, 98.1: `--wait` takes what `int()` reads, from 0 to 120, and changes nothing.
+#[test]
+fn a_wait_is_checked_and_ignored() {
+    let zeros = |n: usize| "0".repeat(n);
+    let (most, many, nines) = (zeros(4300), zeros(4301), "9".repeat(30));
+    for search in [&[][..], &["--discover"]] {
+        let plain = options(search).unwrap();
+        for wait in [
+            "0", "120", "1_0", " 7 ", "+5", "-0", "\u{663}", "0007", &most,
+        ] {
+            for args in [&["--wait", wait][..], &[&format!("--wait={wait}")]] {
+                let args = [search, args].concat();
+                assert_eq!(options(&args).unwrap(), plain, "{args:?}");
+            }
+        }
+        for wait in ["121", "-1", "5.0", "x", "", "1__0", "_1", &many, &nines] {
+            for args in [&["--wait", wait][..], &[&format!("--wait={wait}")]] {
+                let args = [search, args].concat();
+                assert_eq!(parsed(&args).command, Err(Problem::NotWait), "{args:?}");
+            }
+        }
     }
 }
 
@@ -264,6 +404,31 @@ fn what_is_wrong_is_named() {
             &["10.0.0.1", "10.0.0.2"],
             unknown("10.0.0.2"),
             "unrecognized arguments: 10.0.0.2",
+        ),
+        (
+            &["--wait"],
+            Problem::NoValue("--wait"),
+            "argument --wait: expected one argument",
+        ),
+        (
+            &["--wait", "121"],
+            Problem::NotWait,
+            "argument --wait: from 0 to 120 seconds",
+        ),
+        (
+            &["--listen"],
+            Problem::NoValue("--listen"),
+            "argument --listen: expected one argument",
+        ),
+        (
+            &["-u"],
+            Problem::NoValue("-u/--user"),
+            "argument -u/--user: expected one argument",
+        ),
+        (
+            &["--http=1"],
+            unknown("--http=1"),
+            "unrecognized arguments: --http=1",
         ),
         (
             &["--lang", "fr"],
@@ -361,7 +526,17 @@ fn the_version_needs_no_data_folder() {
 #[test]
 fn with_no_search_it_says_what_this_version_does() {
     let scratch = Scratch::new("no-search").unwrap();
-    for args in [&[][..], &["--json"], &["--debug"], &["127.0.0.1"]] {
+    for args in [
+        &[][..],
+        &["--json"],
+        &["--debug"],
+        &["127.0.0.1"],
+        &["192.168.1.20", "-u", "ubnt", "--http"],
+        &["--timeout", "5"],
+        &["--listen", "5"],
+        &["--wait", "20"],
+        &["--target=127.0.0.1", "--ports=80", "--https", "--user=ubnt"],
+    ] {
         for (language, said) in [
             (
                 "en",

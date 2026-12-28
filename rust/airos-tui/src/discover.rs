@@ -103,7 +103,7 @@ pub fn run<A>(options: &Options, ask: A) -> u8
 where
     A: FnOnce(f64, &str, &Found, &Stop) -> Result<(), Error> + Send + 'static,
 {
-    let given = options.target.as_deref().unwrap_or(BROADCAST);
+    let given = options.place().unwrap_or(BROADCAST);
     // (`IP:port` or a URL: its host)
     let target = discovery_host(given).unwrap_or_else(|| py_strip(given).to_owned());
     let read = read_ipv4();

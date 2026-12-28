@@ -9,8 +9,9 @@ use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_device_limits::port::limits::DeviceLimits;
 use airos_tui_device_status::port::value::Fields;
 use airos_tui_io::airos::{AirOS, Scheme};
+use airos_tui_io::data::DataDir;
 use airos_tui_io::error::Error;
-use airos_tui_io::recent::device_address;
+use airos_tui_io::recent::{device_address, remember_device};
 use serde_json::Value;
 
 use crate::asking::Asking;
@@ -47,6 +48,12 @@ pub(crate) fn address(device: &AirOS) -> String {
 }
 
 impl Session {
+    /// Puts its antenna first in `recent.json`, with its user, and keeps the others that are there by
+    /// then: as connecting, and as it is left.
+    pub fn remember(&self, data: &DataDir) {
+        remember_device(data, &address(&self.device), &self.device.username);
+    }
+
     /// What the interface gets of it.
     pub fn snapshot(&self) -> Snapshot {
         let board = self.limits.as_ref().map(|limits| &limits.board);

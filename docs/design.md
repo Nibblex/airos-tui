@@ -679,6 +679,18 @@ goes here, with the maintainer's yes, in the change that brings it.
 - **The speed test can be stopped while it starts**: its stop goes only if `start` went out and the
   antenna took it. And one that is stopped sends no other ping to the other antenna. Python takes no
   key until it has started, and sends its three pings.
+- **The screens never wait for the antenna** (AD-50). A section can be left while its request is
+  under way: the request ends, nothing of it goes after, and what it gets is not shown. Python's
+  screen waits for the answer.
+- **Ctrl+C waits for the request under way**, says "Disconnecting…" meanwhile, and writes
+  `recent.json` again as the session ends; a second Ctrl+C leaves at once and writes nothing.
+  Python's cuts the request, and leaves the file as it was written on connecting.
+- **A panic of the program leaves the screen working**, under a notice that says where the report
+  is. A second one with nothing drawn between both ends the program with 1, and says it on standard
+  error. Python shows a slip in a box, but one that is raised out of a menu's action ends the
+  program with a traceback.
+- **With no terminal**, for the keys or for what is drawn, the program says "The screens need a
+  terminal." on standard error and ends with 1. Python ends with 0 and says nothing.
 
 The recording of `core-config` leaves the numbers past 64 bits out, and its `tests/config.rs` holds
 what the port does with them. Those of `device-limits` and `device-client` leave out the numbers
@@ -691,6 +703,44 @@ Those of `device-services`, `device-status` and `device-stations` leave them out
 by itself, and `core-config` reads every other one of the three, so its `tests/config.rs` and
 `tests/py.rs` hold them.
 
+## The Rust program's interface
+
+Nothing opens it yet: `airos-tui` with no search says so and ends with 2. Two threads do its work,
+and they only send each other messages (`channel`, C19): the main one draws, takes the keys and
+answers the questions, and the session's is the only one that asks the antenna something. The main
+one waits for a key, 50 ms at most, and for nothing else. Each crate's `lib.rs`, and the `mod.rs` of
+`ui` and `app`, say what each module does and which ones it may import
+(`rust/airos-tui/tests/modules.rs`):
+
+```text
+crates/airos-tui-flows/  what the program does with an antenna, with no screen
+  channel                the commands, numbered, and the events of each one
+  runner                 the session's thread: a command at a time, a panic of one included
+  session, connect, ...  what each command does; asking and prompt, what it asks the user
+airos-tui/src/
+  ui/                    what every screen is drawn with: the widgets, the window, the terminal
+    form, valuebox       a form of the flows, also as a box of one field; a list in a box
+    asked                a question of a flow, with where its answer goes
+  app/                   the interface
+    section              what a section of the program gives: its drawing, its keys, its events
+    link                 the commands sent and not ended: live, stopped or left
+    state                all that it holds, what is over what, and what waits for the session's end
+    run                  its turns: a key, every event, a drawing; and what a panic leaves
+    open                 the interface on this terminal, and its exit code
+  ends                   what ends it from outside: SIGHUP, SIGTERM, SIGINT, no terminal any more
+  cli, discover          the command line; the searches with no screen
+```
+
+An end from outside waits for nothing. It takes the screen's lock, so that no drawing is half way or
+comes after, leaves the screen, says where `debug.log` is, and exits with its code: 129, 143, 0, and
+1 for a terminal that went away with SIGHUP ignored, which crossterm does not tell. A second SIGHUP
+or SIGTERM does what the system does with it, also while the first one waits for a terminal that is
+held. A signal that was ignored as the program started stays so.
+
+`rust/airos-tui/tests/` runs it in three ways: with a window and keys of the test and commands that
+a script answers (`app.rs`, `asked.rs`), on the real thread with a web of the test (`connected.rs`),
+and as a program in a pseudo-terminal (`ends.rs`).
+
 ## The Rust program's searches against the Python's
 
 The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Five checks run it,
@@ -700,10 +750,11 @@ all in network namespaces of their own (`unshare -rn`), so that nothing leaves t
   own, and compares their exit codes, all that they print and the entries of their `debug.log`: the
   table, the JSON, the errors, in both languages, a range asked address by address, the active search
   of airOS 8 and 6, one with no privilege for CDP and LLDP, a computer with no IPv4 address, a web
-  that never ends its answer beside the antenna, and two ended with Ctrl+C. Its docstring
-  lists what may differ: an uptime, the usage that argparse writes above an error, the path of the
-  Data folder and, in `debug.log`, the times, the version and the words of a failure. Each case also
-  says what must come of it, as two programs that find nothing print the same.
+  that never ends its answer beside the antenna, two ended with Ctrl+C, and the options of the
+  interface that both refuse, with a search or without. Its docstring lists what may differ: an
+  uptime, the usage that argparse writes above an error, the path of the Data folder and, in
+  `debug.log`, the times, the version and the words of a failure. Each case also says what must come
+  of it, as two programs that find nothing print the same.
 - `tests/compare_journals.py` does the same with what they send. Each program searches for a
   simulator of its own, with the same `--seed`, and the journals that the simulators keep must be the
   same: every request, with its headers in order, and every datagram, in two sequences, as two threads

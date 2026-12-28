@@ -33,7 +33,7 @@ pub fn stop_at_ctrl_c(stop: &Stop) -> io::Result<()> {
 }
 
 /// Whether this process ignores a signal, as Linux tells it.
-fn is_ignored(signal: i32) -> bool {
+pub(crate) fn is_ignored(signal: i32) -> bool {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let mask = status.lines().find_map(|l| l.strip_prefix("SigIgn:"));
     let mask = mask.and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok());

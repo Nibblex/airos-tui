@@ -1,6 +1,8 @@
 //! What an antenna has to say once connected (C16's `notices`), as `App.load` and `App.run` of
 //! `airos_tui/screens/app.py` tell it, in their order and with their texts. This version offers none of
 //! the Python's buttons, so what it said of them is another sentence, and no answer sends anything.
+//!
+//! `failed` and `panicked` are the notices of what goes wrong, here and in the interface.
 
 use std::sync::Arc;
 
@@ -11,7 +13,7 @@ use airos_tui_device_status::port::status::short_status;
 use airos_tui_device_status::port::value::{get, part, some, text};
 use airos_tui_io::data::DataDir;
 use airos_tui_io::error::{Error, of_unit};
-use airos_tui_io::panic::{ERROR_FILE, report_bug};
+use airos_tui_io::panic::{ERROR_FILE, report_bug, written};
 use serde_json::Value;
 
 use crate::asking::{Asking, Left};
@@ -54,22 +56,34 @@ fn tell_one(
     asking.going()
 }
 
-/// The three titles of `_do`. The report of a slip of the program is written.
-fn failed(error: &Error, data: &DataDir) -> Notice {
-    let (title, text) = match error {
-        Error::Bug { .. } => {
-            let path = data.path().join(ERROR_FILE).display().to_string();
-            let path = if report_bug(data, error) { &path } else { "-" };
-            let text = tr(
-                "Something went wrong in this program. The details are in {path}.",
-                &[("path", Arg::Str(path))],
-            );
-            (tr("Unexpected error", &[]), text)
-        }
-        Error::Auth { .. } => (tr("Access denied", &[]), error.to_string()),
-        _ => (tr("Error", &[]), error.to_string()),
+/// The three titles of `_do`. The report of a slip of the program is written: once, so it is asked once
+/// for each error.
+pub fn failed(error: &Error, data: &DataDir) -> Notice {
+    let title = match error {
+        Error::Bug { .. } => return unexpected(data, report_bug(data, error)),
+        Error::Auth { .. } => tr("Access denied", &[]),
+        _ => tr("Error", &[]),
     };
+    let text = error.to_string();
     Notice { title, text }
+}
+
+/// That of a panic, whose report `airos-tui-io`'s hook has already written, if it could.
+pub fn panicked(data: &DataDir) -> Notice {
+    unexpected(data, written())
+}
+
+/// `_error_report`'s, with "-" in the place of a report that could not be written.
+fn unexpected(data: &DataDir, written: bool) -> Notice {
+    let path = data.path().join(ERROR_FILE).display().to_string();
+    let path = if written { &path } else { "-" };
+    Notice {
+        title: tr("Unexpected error", &[]),
+        text: tr(
+            "Something went wrong in this program. The details are in {path}.",
+            &[("path", Arg::Str(path))],
+        ),
+    }
 }
 
 /// `_warn_repeated`: the keys that its configuration repeats with other values. Neither its web nor this

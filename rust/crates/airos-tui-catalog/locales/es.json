@@ -1879,5 +1879,10 @@
  "Logging in as {user}…": "Entrando como {user}…",
  "This version cannot keep or revert it yet: if nobody keeps it in its web, the antenna goes back by itself when the time is over.": "Esta versión todavía no puede mantenerlos ni deshacerlos: si nadie los mantiene en su web, la antena vuelve sola a lo de antes cuando se acabe el tiempo.",
  "This version cannot apply or discard it yet: use its web.": "Esta versión todavía no puede aplicarlo ni descartarlo: usa su web.",
- "Its web shows it each time until it is dismissed there, and so does this program.": "Su web lo muestra cada vez hasta que se descarta allí, y este programa también."
+ "Its web shows it each time until it is dismissed there, and so does this program.": "Su web lo muestra cada vez hasta que se descarta allí, y este programa también.",
+ "Stopping…": "Deteniendo…",
+ "Disconnecting…": "Desconectando…",
+ "Use it": "Usarlo",
+ "Change it": "Cambiarlo",
+ "The screens need a terminal.": "Las pantallas necesitan una terminal."
 }

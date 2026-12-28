@@ -12,6 +12,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use airos_tui_flows::asking::Asking;
@@ -26,7 +28,7 @@ use airos_tui_io::error::Error;
 use airos_tui_io::recent::RECENT_FILE;
 use serde_json::{Value, json};
 
-use crate::common::{R, Web, header_of, page, path_of};
+use crate::common::{PATIENT, R, Web, header_of, page, path_of};
 
 pub fn locked<T>(place: &Mutex<T>) -> MutexGuard<'_, T> {
     place.lock().unwrap_or_else(PoisonError::into_inner)
@@ -320,6 +322,74 @@ pub fn web(
         then(request);
         answer
     })
+}
+
+/// What a web was asked since the last time, by the method and the path of each request, without its query.
+pub fn pages(log: &Log) -> Vec<String> {
+    let log = log.take();
+    let requests = requests(&log).into_iter();
+    let page = |line: &str| line.split('?').next().unwrap_or_default().to_owned();
+    requests.map(page).collect()
+}
+
+/// A web that keeps each answer, while the test says so, until it lets it go.
+pub struct Holding {
+    pub web: Web,
+    pub log: Log,
+    holds: Arc<AtomicBool>,
+    came: Receiver<()>,
+    go: Sender<()>,
+}
+
+impl Holding {
+    pub fn new(at: &str, site: Site) -> R<Self> {
+        let (log, holds) = (Log::default(), Arc::<AtomicBool>::default());
+        let (says, came) = channel();
+        let (go, goes) = channel();
+        let held = Arc::clone(&holds);
+        let then = move |_: &str| {
+            if held.load(Ordering::SeqCst) {
+                let _ = says.send(());
+                let _ = goes.recv_timeout(PATIENT);
+            }
+        };
+        let web = web(at, &Arc::new(vec![site]), &log, then)?;
+        Ok(Self {
+            web,
+            log,
+            holds,
+            came,
+            go,
+        })
+    }
+
+    pub fn connect(&self, data: &DataDir) -> Connect {
+        let login = USER.map(Some);
+        let target = format!("http://{}", self.web.at);
+        connect_to(&target, login, &agent("held", "en", 0), data)
+    }
+
+    /// The next request is kept.
+    pub fn hold(&self) {
+        self.holds.store(true, Ordering::SeqCst);
+    }
+
+    pub fn wait(&self) -> R<()> {
+        self.came
+            .recv_timeout(PATIENT)
+            .map_err(|_| "nothing was asked".to_owned())
+    }
+
+    /// The one kept is answered, and the next one is kept too.
+    pub fn let_one_go(&self) -> R<()> {
+        self.go.send(()).map_err(|error| error.to_string())
+    }
+
+    /// The one kept is answered, and those after it at once.
+    pub fn let_go(&self) -> R<()> {
+        self.holds.store(false, Ordering::SeqCst);
+        self.let_one_go()
+    }
 }
 
 /// The Python's `App.title`, from what the bar shows.

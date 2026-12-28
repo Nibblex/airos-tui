@@ -4,12 +4,13 @@
 
 use std::ffi::{OsStr, OsString};
 
-use airos_tui_core_config::port::py::{py_decimal, py_float};
+use airos_tui_core_config::port::py::{py_decimal, py_float, py_int};
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_core_i18n::port::repr::repr;
 use airos_tui_device_discovery::port::plans::parse_ports;
 use airos_tui_device_limits::port::limits::fmt_g;
 use airos_tui_io::active::ACTIVE_PORTS;
+use airos_tui_io::airos::Scheme;
 use airos_tui_io::data::DataDir;
 use airos_tui_io::debug::DEBUG_FILE;
 use airos_tui_io::neighbors::NEIGHBOR_LISTEN;
@@ -18,6 +19,8 @@ use airos_tui_io::neighbors::NEIGHBOR_LISTEN;
 pub const DISCOVERY_SECONDS: f64 = 3.0;
 /// `LANGUAGES`.
 const LANGUAGES: [&str; 2] = ["en", "es"];
+/// `-u` and `--user`, as what is wrong names them.
+const USER: &str = "-u/--user";
 /// The columns of the help.
 const WIDTH: usize = 79;
 
@@ -36,12 +39,18 @@ pub enum Command {
     Run(Options),
 }
 
-/// The options, with their defaults.
+/// The options, with their defaults. An empty text is none, as for the Python. `--wait` is not here:
+/// it is checked, and nothing uses it until E04 (E03-REQ-98).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
-    /// `DEVICE`, or `--target` if it is there: where to look, if one of them is given and is not
-    /// empty.
+    /// `DEVICE`: the antenna to connect to or, with a search, where it looks.
+    pub device: Option<String>,
+    /// `--target`: where the searches look, the interface's too.
     pub target: Option<String>,
+    /// The last `--user`.
+    pub user: Option<String>,
+    /// `--http` or `--https`: the one protocol to use.
+    pub scheme: Option<Scheme>,
     pub discover: bool,
     pub timeout: f64,
     /// The seconds of `--listen`; with none, they depend on the target.
@@ -56,6 +65,13 @@ pub struct Options {
     pub language: Option<String>,
 }
 
+impl Options {
+    /// Where `--discover` and `--active-scan` look, if the line says it: `--target` wins.
+    pub fn place(&self) -> Option<&str> {
+        self.target.as_deref().or(self.device.as_deref())
+    }
+}
+
 /// What is wrong in a command line, with the option as it is written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
@@ -64,7 +80,11 @@ pub enum Problem {
     NoValue(&'static str),
     NotSeconds(&'static str, String),
     NotPorts,
+    /// A `--wait` that is not from 0 to 120.
+    NotWait,
     NotLanguage(String),
+    /// An option, after another one that it does not go with.
+    NotWith(&'static str, &'static str),
 }
 
 impl Problem {
@@ -87,6 +107,11 @@ impl Problem {
             Self::NotPorts => of(
                 "--ports",
                 tr("ports from 1 to 65535, separated by commas", &[]),
+            ),
+            Self::NotWait => of("--wait", tr("from 0 to 120 seconds", &[])),
+            Self::NotWith(option, other) => of(
+                option,
+                tr("not allowed with argument %s", &[]).replace("%s", other),
             ),
             Self::NotLanguage(value) => of(
                 "--lang",
@@ -131,9 +156,11 @@ fn language(args: &[OsString]) -> Option<String> {
 fn command(mut parser: lexopt::Parser) -> Result<Command, Problem> {
     use lexopt::Arg::{Long, Short, Value};
 
-    let (mut device, mut target) = (None, None);
     let mut options = Options {
+        device: None,
         target: None,
+        user: None,
+        scheme: None,
         discover: false,
         timeout: DISCOVERY_SECONDS,
         listen: None,
@@ -167,7 +194,25 @@ fn command(mut parser: lexopt::Parser) -> Result<Command, Problem> {
                 flag(&mut parser, "--debug")?;
                 options.debug = true;
             }
-            Long("target") => target = Some(value(&mut parser, "--target")?),
+            Long("target") => options.target = Some(value(&mut parser, "--target")?),
+            Long("user") => options.user = Some(value(&mut parser, USER)?),
+            // (`-u=x` is `x`, also with the `=` that the parser keeps)
+            Short('u') => {
+                let joined = parser.optional_value();
+                let user = joined.map(|user| {
+                    let user = user.to_string_lossy();
+                    user.strip_prefix('=').unwrap_or(&user).to_owned()
+                });
+                options.user = Some(user.map_or_else(|| value(&mut parser, USER), Ok)?);
+            }
+            Long("http") => only(&mut parser, &mut options, Scheme::Http)?,
+            Long("https") => only(&mut parser, &mut options, Scheme::Https)?,
+            Long("wait") => {
+                let wait = py_int(&value(&mut parser, "--wait")?);
+                if !wait.is_ok_and(|wait| (0..=120).contains(&wait)) {
+                    return Err(Problem::NotWait);
+                }
+            }
             Long("timeout") => options.timeout = seconds(&mut parser, "--timeout")?,
             Long("listen") => options.listen = Some(seconds(&mut parser, "--listen")?),
             Long("ports") => options.ports = ports(&mut parser)?,
@@ -182,16 +227,30 @@ fn command(mut parser: lexopt::Parser) -> Result<Command, Problem> {
             Short(other) => return Err(Problem::Unknown(format!("-{other}"))),
             Value(given) => {
                 let given = given.to_string_lossy().into_owned();
-                if device.is_some() {
+                if options.device.is_some() {
                     return Err(Problem::Unknown(given));
                 }
-                device = Some(given);
+                options.device = Some(given);
             }
         }
     }
-    let given = |text: &String| !text.is_empty();
-    options.target = target.filter(given).or(device.filter(given));
+    for text in [&mut options.device, &mut options.target, &mut options.user] {
+        text.take_if(|text| text.is_empty());
+    }
     Ok(Command::Run(options))
+}
+
+/// `--http` or `--https`, which do not go together.
+fn only(parser: &mut lexopt::Parser, options: &mut Options, scheme: Scheme) -> Result<(), Problem> {
+    let (option, other) = match scheme {
+        Scheme::Http => ("--http", "--https"),
+        Scheme::Https => ("--https", "--http"),
+    };
+    flag(parser, option)?;
+    match options.scheme.replace(scheme) {
+        Some(before) if before != scheme => Err(Problem::NotWith(option, other)),
+        _ => Ok(()),
+    }
 }
 
 /// An option with no value: `--json=1` and `-hx` are errors.

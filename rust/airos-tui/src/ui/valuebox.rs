@@ -1,7 +1,6 @@
-//! A value box (EXPERIENCE.md, Component Patterns; picture 4): a field or a list in a box over the
-//! content. The field's gives its text, an empty one too, or cancelled; Enter in it accepts, as in a
-//! box with one field. The list's gives the row chosen, or cancelled. A password box is one with a
-//! password field.
+//! A list in a box (EXPERIENCE.md, Component Patterns; picture 4): a question of one of some rows, or
+//! the values of a field. It gives the row chosen, or cancelled. A box with a field is a form with one
+//! (`form`).
 
 use airos_tui_core_i18n::port::catalog::tr;
 use ratatui::buffer::Buffer;
@@ -9,156 +8,49 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Position, Rect};
 
 use super::boxes;
-use super::buttons::Buttons;
-use super::field::Field;
-use super::glyphs;
-use super::list::List;
-use super::text::{put, width};
+use super::list::{List, Row};
+use super::scroll::Tall;
+use super::text::{put, width, wrap};
 use super::theme::{Kind, Look, Part};
-use super::widget::{Answer, Draw, ESC, Hint, columns, enter, plain};
+use super::widget::{Answer, Draw, Hint, columns, plain};
 
-/// The least columns inside a value box.
-const INSIDE: u16 = 44;
+/// The least columns inside a value box, and the most that a text takes in it.
+pub(super) const INSIDE: u16 = 44;
+pub(super) const MOST: u16 = 60;
 
-/// A field in a box, with its "Accept".
-#[derive(Clone, Debug)]
-pub struct TextBox {
-    title: String,
-    field: Field,
-    buttons: Buttons,
-    on_buttons: bool,
-}
-
-impl TextBox {
-    pub fn new(title: impl Into<String>, field: Field) -> Self {
-        Self {
-            title: title.into(),
-            field,
-            buttons: Buttons::new(vec![tr("Accept", &[])], 0),
-            on_buttons: false,
-        }
-    }
-
-    pub fn field(&self) -> &Field {
-        &self.field
-    }
-
-    /// Whether the focus is in the field, where `c` and `?` are letters.
-    pub fn typing(&self) -> bool {
-        !self.on_buttons
-    }
-
-    pub fn key(&mut self, event: &KeyEvent) -> Answer<String> {
-        if !self.on_buttons {
-            if self.field.key(event) == Answer::Going {
-                return Answer::Going;
-            }
-            return match plain(event) {
-                Some(KeyCode::Enter) => self.accept(),
-                Some(KeyCode::Down) => {
-                    self.on_buttons = true;
-                    Answer::Going
-                }
-                Some(KeyCode::Esc) => Answer::Cancelled,
-                _ => Answer::Ignored,
-            };
-        }
-        match (plain(event), self.buttons.key(event)) {
-            (Some(KeyCode::Up), _) => {
-                self.on_buttons = false;
-                Answer::Going
-            }
-            (Some(KeyCode::Esc), _) => Answer::Cancelled,
-            (_, Answer::Given(_)) => self.accept(),
-            (_, Answer::Going) => Answer::Going,
-            _ => Answer::Ignored,
-        }
-    }
-
-    /// Its text, if its field has no error; else the focus back in it.
-    fn accept(&mut self) -> Answer<String> {
-        if self.field.check() {
-            Answer::Given(self.field.value().to_owned())
-        } else {
-            self.on_buttons = false;
-            Answer::Going
-        }
-    }
-
-    pub fn hints(&self) -> Vec<Hint> {
-        let back = Hint::new(ESC, tr("leave it as it was", &[]));
-        if self.on_buttons {
-            let mut out = self.buttons.hints(tr("accept", &[]));
-            out.push(Hint::new(glyphs::UP, tr("field", &[])));
-            out.push(back);
-            return out;
-        }
-        vec![
-            Hint::new("", tr("type to change it", &[])),
-            Hint::new(glyphs::DOWN, tr("buttons", &[])),
-            Hint::new(&enter(), tr("accept", &[])),
-            back,
-        ]
-    }
-
-    /// Whether its error goes under the field, which it always does in a box: one more row.
-    fn rows(&self) -> u16 {
-        3 + u16::from(self.field.error().is_some())
-    }
-}
-
-impl Draw for TextBox {
-    fn draw(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
-        let inside = boxes::draw(area, buf, &self.title, Kind::Plain, look);
-        if inside.height == 0 {
-            return None;
-        }
-        let value = Rect {
-            height: 1,
-            ..inside
-        };
-        let mut cursor = self.field.draw_value(value, buf, !self.on_buttons, look);
-        let mut y = inside.y + 2;
-        if let Some(error) = self.field.error() {
-            let text = format!("{} {error}", glyphs::WRONG);
-            put(
-                buf,
-                (inside.x, inside.y + 1),
-                &text,
-                inside.width,
-                look.style(Part::Wrong),
-                look,
-            );
-            y += 1;
-        }
-        if y < inside.bottom() {
-            let row = Rect::new(inside.x, y, inside.width, 1);
-            cursor = cursor.or(self.buttons.draw(row, buf, self.on_buttons, look));
-        }
-        cursor
-    }
-
-    fn size(&self, room: Rect) -> (u16, u16) {
-        let wanted = INSIDE
-            .max(columns(self.buttons.width()))
-            .max(columns(width(&self.title) + 4));
-        let room = room.width.saturating_sub(2 * boxes::EDGE);
-        boxes::outer((wanted.min(room), self.rows()))
-    }
-}
-
-/// A list in a box.
+/// A list in a box, under the text that asks for it, if it has one. When both are taller than their
+/// place, they scroll together with the focus, and up from the first row.
 #[derive(Clone, Debug)]
 pub struct ChoiceBox {
     title: String,
+    text: String,
     list: List,
+    tall: Tall,
 }
 
 impl ChoiceBox {
     pub fn new(title: impl Into<String>, list: List) -> Self {
         Self {
             title: title.into(),
+            text: String::new(),
             list,
+            tall: Tall::default(),
+        }
+    }
+
+    /// Those rows, the focus on the one at `focus`.
+    pub fn of(title: &str, rows: Vec<String>, focus: usize) -> Self {
+        let mut list = List::new(rows.into_iter().map(|row| Row::new([row])).collect());
+        list.set_focus(focus);
+        list.enter = tr("accept", &[]);
+        Self::new(title, list)
+    }
+
+    #[must_use]
+    pub fn with_text(self, text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            ..self
         }
     }
 
@@ -166,42 +58,102 @@ impl ChoiceBox {
         &self.list
     }
 
-    /// The list's keys: Enter gives its row.
+    /// The list's keys: Enter gives its row. ↑ in its first row scrolls up to what is above.
     pub fn key(&mut self, event: &KeyEvent) -> Answer<usize> {
-        self.list.key(event)
+        if plain(event) == Some(KeyCode::Up) && self.list.focus() == 0 {
+            self.tall.up(1);
+            return Answer::Going;
+        }
+        let answer = self.list.key(event);
+        if answer != Answer::Ignored {
+            self.tall.follow();
+        }
+        answer
     }
 
     pub fn hints(&self) -> Vec<Hint> {
         self.list.hints()
+    }
+
+    /// The lines above its list, in `inside` columns: its title, if the border does not hold it whole,
+    /// and its text, each with an empty row after it.
+    fn above(&self, inside: u16) -> Vec<(String, Part)> {
+        let titled = width(&self.title) <= usize::from(inside.saturating_sub(2));
+        let title = if titled { "" } else { &self.title };
+        let mut lines = Vec::new();
+        for (text, part) in [(title, Part::Heading), (self.text.as_str(), Part::Plain)] {
+            if !text.is_empty() {
+                let wrapped = wrap(text, usize::from(inside)).into_iter();
+                lines.extend(wrapped.map(|line| (line, part)));
+                lines.push((String::new(), Part::Plain));
+            }
+        }
+        lines
     }
 }
 
 impl Draw for ChoiceBox {
     fn draw(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
         let inside = boxes::draw(area, buf, &self.title, Kind::Plain, look);
+        if inside.is_empty() {
+            return None;
+        }
         // (its rows from border to border: the box's empty columns are their space before the
         // mark, and the room of their scroll mark)
+        let edge = boxes::EDGE - 1;
         let rows = Rect {
-            x: inside.x.saturating_sub(boxes::EDGE - 1),
-            width: inside.width + 2 * (boxes::EDGE - 1),
+            x: inside.x.saturating_sub(edge),
+            width: inside.width + 2 * edge,
             ..inside
         };
-        self.list.draw(rows, buf, look)
+        let above = self.above(inside.width);
+        if above.is_empty() {
+            return self.list.draw(rows, buf, look);
+        }
+        let (_, list) = self.list.whole_size();
+        let first = above.len() + list - self.list.rows().len() + self.list.focus();
+        let total = above.len() + list;
+        // (as a list that scrolls by itself: an empty column, and the mark's)
+        let mark = if total > usize::from(rows.height) {
+            2
+        } else {
+            0
+        };
+        let all = |place: Rect, buf: &mut Buffer| {
+            for ((line, part), y) in above.iter().zip(place.y..) {
+                let at = (place.x + edge, y);
+                put(buf, at, line, inside.width, look.style(*part), look);
+            }
+            let under = Rect {
+                y: place.y + columns(above.len()),
+                width: place.width.saturating_sub(mark),
+                height: columns(list),
+                ..place
+            };
+            self.list.draw(under, buf, look)
+        };
+        let lines = (total, first..first + 1);
+        let cursor = self.tall.draw(rows, edge, buf, look, lines, all);
+        self.list.set_page(self.tall.shown());
+        cursor
     }
 
     /// As wide as its list's columns need, labels from `{spacing.label}` to half of the row, and as
-    /// tall as its rows and heading row, where the room allows.
+    /// tall as its text, its rows and its heading row, where the room allows.
     fn size(&self, room: Rect) -> (u16, u16) {
         let (across, rows) = self.list.whole_size();
         // (the list takes the box's empty columns, as it is drawn)
         let across = across.saturating_sub(usize::from(2 * (boxes::EDGE - 1)));
-        let wanted = columns(across)
-            .max(INSIDE)
-            .max(columns(width(&self.title) + 4));
+        let text = wrap(&self.text, usize::from(MOST));
+        let text = text.iter().map(|line| width(line)).max().unwrap_or(0);
+        let titled = (width(&self.title) + 4).min(usize::from(MOST));
+        let wanted = columns(across.max(text).max(titled)).max(INSIDE);
         let inside = (
             room.width.saturating_sub(2 * boxes::EDGE),
             room.height.saturating_sub(2 * boxes::EDGE),
         );
-        boxes::outer((wanted.min(inside.0), columns(rows).min(inside.1)))
+        let across = wanted.min(inside.0);
+        let rows = self.above(across).len() + rows;
+        boxes::outer((across, columns(rows).min(inside.1)))
     }
 }

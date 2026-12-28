@@ -3,9 +3,9 @@
 
 usage: python3 tests/compare_programs.py [--rust-flags "FLAGS"] [CASE ...]
 
-Each case runs `airos-tui --discover …` or `airos-tui --active-scan …` with both, and their exit
-codes, their standard output, their standard error and the entries of their debug.log must be the
-same, but for:
+Each case runs `airos-tui --discover …` or `airos-tui --active-scan …` with both, or a command line
+that both refuse, with a search or without (E03-REQ-97.3, 98.1), and their exit codes, their
+standard output, their standard error and the entries of their debug.log must be the same, but for:
 - an uptime of the list, which may be MARGIN seconds apart;
 - the usage that argparse writes above what is wrong in a command line, which the Rust one does not
   have;
@@ -174,6 +174,10 @@ ALONE = {"en": (NO_IPV4, "Looking for Ubiquiti antennas on your networks (0 s)�
          "es": (NO_IPV4_ES, "Buscando antenas Ubiquiti en tus redes (0 s)…",
                 "No respondió ninguna antena airOS en tus redes.")}
 NO_PORTS = "airos-tui: error: argument --ports: ports from 1 to 65535, separated by commas\n"
+NO_WAIT = "airos-tui: error: argument --wait: from 0 to 120 seconds\n"
+ONE_PROTOCOL = {("--http", "--https"): "argument --https: not allowed with argument --http",
+                ("--https", "--http"): "argument --http: not allowed with argument --https"}
+ONE_PROTOCOL_ES = "argumento --https: no se puede usar junto con --http"
 NO_RANGE = "is not a valid range"
 NO_NAME = "is not an IP or a name that can be resolved"
 CASES = [
@@ -281,6 +285,30 @@ CASES = [
          ["--target", "127.0.0.0/27", "--ports", str(WEB), "--timeout", "600"], 0,
          lambda r: found_by(f"Ubiquiti, {WEB_ALONE}")(r) and INTERRUPTED in r["err"], how=ACTIVE,
          stuck=True, interrupt=True),
+    # (the interface's options)
+    *(Case(f"the interface's options, which a search ignores: {' '.join(more)}", [*TARGET, *more],
+           0, lists_it) for more in (["-u", "ubnt", "--http", "--wait", "1_0"],
+                                     ["127.0.0.9", "--user=ubnt", "--https", "--wait= 7 "])),
+    *(Case(f"both protocols: {' '.join([*how, *both, *more])}", [*both, *more], 2, says(text),
+           antenna=False, how=how)
+      for how in ([], ["--discover"]) for both, text in ONE_PROTOCOL.items()
+      for more in ([], ["--help"], ["--version"])),
+    *(Case(f"both protocols, in Spanish: {' '.join(how) or 'no search'}",
+           ["--http", "--https", "--lang", "es"], 2, says(ONE_PROTOCOL_ES), antenna=False, how=how)
+      for how in ([], ACTIVE)),
+    *(Case(f"a bad wait: {' '.join([*how, repr(wait)])}", ["--wait", wait], 2, says(NO_WAIT),
+           antenna=False, how=how)
+      for how in ([], ["--discover"]) for wait in ("121", "-1", "5.0", "x", "")),
+    Case("a bad wait, in Spanish", ["--wait", "121", "--lang", "es"], 2,
+         says("argumento --wait: de 0 a 120 segundos"), antenna=False, how=[]),
+    *(Case(f"a bad time, with no search: {option} x", [option, "x"], 2,
+           says(f"argument {option}: invalid float value: 'x'"), antenna=False, how=[])
+      for option in ("--timeout", "--listen")),
+    *(Case(f"no value, with no search: {option}", [option], 2,
+           says(f"argument {name}: expected one argument"), antenna=False, how=[])
+      for option, name in (("--wait", "--wait"), ("--timeout", "--timeout"),
+                           ("--listen", "--listen"), ("-u", "-u/--user"),
+                           ("--user", "-u/--user"))),
 ]
 
 

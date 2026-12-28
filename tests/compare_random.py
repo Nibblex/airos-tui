@@ -11,6 +11,7 @@ there are as many as KINDS says, from 0 on; --seed is the first one, and --count
 - udp: Ubiquiti discovery, with datagrams that are right, odd, cut or of another protocol;
 - both: the two searches together;
 - cli: a command line, most of them wrong, where webs hear what they are asked and give no answer.
+  Some have the interface's options too, which a search checks and ignores.
 
 Both programs run one after the other, against the same things, in a network namespace of the
 seed's own (unshare -rn), with only 127.0.0.0/8: nothing leaves this computer (INV-3). What they
@@ -249,7 +250,7 @@ def webs(r: random.Random) -> dict[tuple[str, int], tuple[bool, dict[str, bytes]
 # -- its command line ------------------------------------------------------------------------------
 
 SEARCHES = ("--discover", "--active-scan")
-VALUED = ("--timeout", "--listen", "--target", "--ports", "--lang")
+VALUED = ("--timeout", "--listen", "--target", "--ports", "--lang", "-u", "--user", "--wait")
 # (nothing here waits: whoever is asked, nobody answers)
 SECONDS = ["0", "1e-3", "-0", "nan", "0_0", "+0", ".0", "0.", "0x1", "", "-", "-1", "-.5", "a b",
            "-a b", "0,5", " 0 ", "\u0660", "\uff10", "1__0", "_1", "-inf", "-nan", "0e", "--", "-x",
@@ -269,7 +270,14 @@ TARGETS = ["127.0.0.9", "127.0.0.9/32", "127.0.0.9/255.255.255.255", "http://127
 HEARD = {(f"127.0.0.{n}", port): (False, {}) for n in (1, *range(8, 16))
          for port in (1, 2, 80, 81, 443, 65535)}
 LANGUAGES = ["es", "en", "", "fr", "ES", "es_AR", "-", "e"]
-ODD = ["-z", "--nope", "--nope=1", "-h=x", "--", "-", "--discover=", "--json=", "---"]
+# The interface's options, which a search takes and ignores (E03-REQ-97.4)
+USERS = ["ubnt", "", "a b", "-5", "-", "-a b", "=x", "A=B", "--", "-x", "\u00f1and\u00fa", "\n"]
+WAITS = ["0", "120", "121", "-1", "1_0", " 7 ", "+5", "5.0", "x", "", "\u0663", "-0", "--", "-x",
+         "1__0", "0x1", "\uff15", "120\n", "- 1"]
+PROTOCOLS = [["--http"], ["--https"], ["--http", "--https"], ["--https", "--http"],
+             ["--http", "--http"]]
+ODD = ["-z", "--nope", "--nope=1", "-h=x", "--", "-", "--discover=", "--json=", "---",
+       "--https=1"]
 
 
 def line(r: random.Random) -> tuple[list[str], dict[str, str]]:
@@ -290,6 +298,14 @@ def line(r: random.Random) -> tuple[list[str], dict[str, str]]:
         parts.append(option("--ports", PORTS))
     if r.random() < .3:
         parts.append(option("--lang", LANGUAGES))
+    if r.random() < .25:
+        user = r.choice(USERS)
+        parts.append(r.choice([["-u", user], [f"-u{user or '='}"], [f"-u={user}"],
+                               ["--user", user], [f"--user={user}"]]))
+    if r.random() < .25:
+        parts.append(option("--wait", WAITS))
+    if r.random() < .25:
+        parts += [[protocol] for protocol in r.choice(PROTOCOLS)]
     for more, how_often in ((["--json"], .3), (["--debug"], .15), ([r.choice(TARGETS)], .07),
                             (["--"], .06), (["--json=1"], .02), ([r.choice(ODD)], .08)):
         if r.random() < how_often:

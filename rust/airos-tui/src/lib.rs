@@ -6,16 +6,20 @@
 //! leaves. Each of these imports only from those after it, and none from this one
 //! (`tests/modules.rs` checks that no crate of the workspace has a circle):
 //!
+//! - `app`, the interface (E03): what the main thread runs, which nothing opens yet.
 //! - `discover` searches; `cli` reads the command line (C14).
-//! - `interrupt`, what Ctrl+C does; `log`, the debug log of a run; `output`, the two outputs; and
-//!   `version`, what the program says that it is to a web.
-//! - `ui`, the interface's ground (E03), which nothing opens yet.
+//! - `ends`, what ends the interface from outside: a signal, a terminal that goes away (AD-56).
+//! - `ui`, what the interface is drawn with.
+//! - `interrupt`, what Ctrl+C does in a search; `log`, the debug log of a run; `output`, the two
+//!   outputs; and `version`, what the program says that it is to a web.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::too_many_lines)]
 
+pub mod app;
 pub mod cli;
 pub mod discover;
+mod ends;
 pub mod interrupt;
 mod log;
 mod output;

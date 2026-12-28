@@ -49,11 +49,11 @@ pub struct Connect {
     pub data: DataDir,
 }
 
-/// The sections that read the antenna.
+/// The sections that read the antenna. Each comes with its flow, as each of `Tool` does: a `match` that
+/// forgets it does not compile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
     Status,
-    Stations,
     Graphs,
     Alignment,
     AirView,
@@ -67,8 +67,6 @@ pub enum Tool {
     Ping,
     Traceroute,
     SpeedTest,
-    /// The search from this computer.
-    Search,
 }
 
 /// A command as the session's thread gets it.
@@ -186,13 +184,8 @@ pub enum Filled {
 pub enum End {
     /// The session goes on.
     Stay,
-    /// Connecting alone: back to the list, with nothing left to say.
+    /// Connecting and disconnecting alone: back to the list, with nothing left to say.
     NotConnected,
-    /// Nothing is left to do on this antenna, and why (the Python's `SessionEnded`).
-    Ended {
-        title: String,
-        text: String,
-    },
     /// Another address to connect to (the Python's `SwitchDevice`).
     Switch(String),
     Failed(Error),
@@ -237,6 +230,11 @@ impl<T> Reply<T> {
         self.set(Some(answer));
     }
 
+    /// Whether the flow still waits for it: not once its time is over, nor if it panicked.
+    pub fn waits(&self) -> bool {
+        self.place.strong_count() > 0
+    }
+
     /// The user's Esc.
     pub fn cancel(self) {
         self.set(None);
@@ -254,7 +252,7 @@ impl<T> Reply<T> {
 
 impl<T> Drop for Reply<T> {
     fn drop(&mut self) {
-        if !self.given.is_set() && self.place.strong_count() > 0 {
+        if !self.given.is_set() && self.waits() {
             self.command.set();
         }
     }

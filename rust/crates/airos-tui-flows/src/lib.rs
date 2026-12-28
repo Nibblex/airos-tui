@@ -10,6 +10,7 @@
 //! - `channel`, what crosses between the interface and the session's thread (C19), with `live`, the
 //!   readings and the one loop that repeats them (C18); on both, `asking`, the `Prompt` that sends each
 //!   question as an event and waits for its answer (AD-51).
+//! - `runner`, the session's thread (AD-50): it runs the commands of `channel`, one at a time.
 //!
 //! No two modules import each other, nor more of them in a circle: `airos-tui`'s `tests/modules.rs`
 //! checks it.
@@ -23,9 +24,10 @@ mod connect;
 pub mod fields;
 pub mod helper;
 pub mod live;
-mod notices;
+pub mod notices;
 mod probes;
 pub mod prompt;
+pub mod runner;
 mod scans;
 mod sections;
 pub mod session;

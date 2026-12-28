@@ -18,6 +18,8 @@ simulator = ["dep:airos-tui-sim"]
 [dependencies]
 # The Spanish catalog, which `main` installs in core-i18n (AD-35).
 airos-tui-catalog = { path = "../crates/airos-tui-catalog" }
+# What the program does with an antenna: the session's thread, and what its flows ask (E03).
+airos-tui-flows = { path = "../crates/airos-tui-flows" }
 # The sockets, the Data folder, the debug log, the clock and the report of a panic.
 airos-tui-io = { path = "../crates/airos-tui-io" }
 airos-tui-sim = { path = "../crates/airos-tui-sim", optional = true }
@@ -31,18 +33,23 @@ lexopt = "0.3.2"
 # The screens (AD-15), on crossterm alone, which comes with it as `ratatui::crossterm`: never
 # another copy of it (E03's Stack).
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+# Whether the terminal went away (AD-56): crossterm does not say it, and has this crate already.
+rustix = { version = "1.1.6", features = ["event"] }
 # The list as JSON, written as `json.dumps` with an indent of two spaces.
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 # Ctrl+C as a flag (AD-41).
 signal-hook = { version = "0.3.18", default-features = false, features = ["iterator"] }
 
 [dev-dependencies]
+# The webs that tests/connected.rs shares with airos-tui-io's tests may be an antenna of the simulator,
+# also without the feature.
+airos-tui-sim = { path = "../crates/airos-tui-sim" }
 # What the tests share with other crates' (E02-REQ-81).
 airos-tui-testing = { path = "../crates/airos-tui-testing" }
 # tests/modules.rs reads the sources with it.
 regex = "1.13.2"
-# tests/terminal.rs gives a program of the tests a pseudo-terminal, and reads its settings.
-rustix = { version = "1.1.6", features = ["pty", "termios"] }
+# tests/pty gives a program of the tests a pseudo-terminal, reads its settings and sends it signals.
+rustix = { version = "1.1.6", features = ["event", "process", "pty", "termios"] }
 
 [[bin]]
 name = "airos-tui"

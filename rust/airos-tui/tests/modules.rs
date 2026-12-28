@@ -6,7 +6,8 @@
 //! each root denies clippy's `too_many_lines`, and the modules of `ui/` use no antenna client
 //! (E03-REQ-01.1, 03, 06). What draws the screen stays in its place: no terminal of ratatui's own,
 //! the one panic hook in `airos-tui-io`'s `panic.rs`, no print in `ui/`, the colors in `ui/theme.rs`
-//! and the symbols in `ui/glyphs.rs` (E03-REQ-68, 70, 71, 73, 74.1). Only the command line stops at
+//! and the symbols in `ui/glyphs.rs` (E03-REQ-68, 70, 71, 73, 74.1). Nothing in `airos-tui` has what
+//! asks an antenna, which is the session's thread's alone (E03-REQ-85). Only the command line stops at
 //! Ctrl+C (E03-REQ-14.1). And no program links the crate of the tests' helpers (E02-REQ-81.1).
 //!
 //! The tests below plant each fault in a copy of the sources, in memory, to see that it is found.
@@ -37,6 +38,10 @@ const LONGEST: usize = 600;
 const UI: &str = "ui";
 /// The antenna's client, of which the modules of `ui/` use only some (AD-47).
 const CLIENT: &str = "airos_tui_io";
+/// The antenna's client by its type, and the crate of the flows, which only the session's thread runs
+/// (E03-REQ-85).
+const ANTENNA: &str = "AirOS";
+const FLOWS: &str = "airos_tui_flows";
 /// What of ratatui would make a terminal of its own, which installs its own panic hook (AD-53), or
 /// hide it from this test: `ratatui::init` and its kin; `DefaultTerminal` is read by itself.
 const RATATUI_TERMINAL: [&str; 9] = [
@@ -534,33 +539,54 @@ fn named(manifest: &str) -> (Vec<&str>, Vec<&str>) {
     (dev, others)
 }
 
-/// What a source uses of the antenna's client, which no module of `ui/` may (AD-47):
-/// `airos_tui_io::airos`, `airos_tui_io::http` and `DeviceLimits`; and what would hide them, a `*`
-/// or a `self` of `airos_tui_io`, or the crate whole, by its name or by another.
-fn client_in(source: &str) -> Result<BTreeSet<String>> {
-    let tokens = tokens(source)?;
+/// What a source uses of those `parts` of a crate; and what would hide them, a `*` or a `self` of it,
+/// or the crate whole, by its name or by another.
+fn parts_in(tokens: &[&str], of: &str, parts: &[&str]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    for (i, token) in tokens.iter().enumerate() {
-        if *token == "DeviceLimits" {
-            out.insert((*token).to_owned());
-        }
-        if *token != CLIENT {
-            continue;
-        }
+    for (i, _) in tokens.iter().enumerate().filter(|(_, token)| **token == of) {
         let mut at = i;
-        // (as in a `use`: what `as` names is not read here, and each path of the client is read
+        // (as in a `use`: what `as` names is not read here, and each path of the crate is read
         // from its own first word)
-        for (path, _) in expand(&tokens, &mut at, Vec::new(), true) {
-            match path.get(1).copied() {
-                Some(part @ ("airos" | "http" | "*" | "self")) => {
-                    out.insert(format!("{CLIENT}::{part}"));
+        for (path, _) in expand(tokens, &mut at, Vec::new(), true) {
+            match path.get(1) {
+                Some(part) if parts.contains(part) || ["*", "self"].contains(part) => {
+                    out.insert(format!("{of}::{part}"));
                 }
                 None => {
-                    out.insert(format!("{CLIENT} whole"));
+                    out.insert(format!("{of} whole"));
                 }
                 Some(_) => {}
             }
         }
+    }
+    out
+}
+
+/// What a source uses of the antenna's client, which no module of `ui/` may (AD-47):
+/// `airos_tui_io::airos`, `airos_tui_io::http` and `DeviceLimits`.
+fn client_in(source: &str) -> Result<BTreeSet<String>> {
+    let tokens = tokens(source)?;
+    let mut out = parts_in(&tokens, CLIENT, &["airos", "http"]);
+    let limits = tokens.iter().find(|token| **token == "DeviceLimits");
+    out.extend(limits.map(|limits| (*limits).to_owned()));
+    Ok(out)
+}
+
+/// What the sources of `airos-tui` have that asks an antenna, each by its file (E03-REQ-85): the client
+/// `AirOS`, which is not the error `Error::AirOS`; `airos_tui_io::http`; and the flows' `Session`.
+fn asking(sources: &Sources) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for (path, source) in sources {
+        let tokens = tokens(source).map_err(|e| format!("{path}: {e}"))?;
+        let mut found = parts_in(&tokens, CLIENT, &["http"]);
+        found.extend(parts_in(&tokens, FLOWS, &["session"]));
+        let client = |(i, token): (usize, &&str)| {
+            *token == ANTENNA && !tokens[..i].ends_with(&["Error", "::"])
+        };
+        if tokens.iter().enumerate().any(client) {
+            found.insert(ANTENNA.to_owned());
+        }
+        out.extend(found.into_iter().map(|what| format!("{path} uses {what}")));
     }
     Ok(out)
 }
@@ -1151,6 +1177,75 @@ fn the_interface_uses_no_client() {
     for path in ["theme.rs", "uis/theme.rs"] {
         let found = with(path, "use airos_tui_io::airos::AirOS;").unwrap();
         assert_eq!(found, [""; 0], "{path}");
+    }
+}
+
+/// E03-REQ-85: nothing in `airos-tui` has what asks an antenna, in any folder and in a binary too: only
+/// the session's thread does, of `airos-tui-flows`. Each fault planted in a copy is found.
+#[test]
+fn only_the_sessions_thread_asks_the_antenna() {
+    let copy = Copy::of("airos-tui").unwrap();
+    for known in ["app/run.rs", "discover.rs", "main.rs", "ui/asked.rs"] {
+        copy.source(known).unwrap();
+    }
+    assert_eq!(asking(&copy.sources).unwrap(), [""; 0]);
+    for (line, what) in [
+        ("use airos_tui_io::airos::AirOS;", "AirOS"),
+        ("fn f(device: &AirOS) {}", "AirOS"),
+        (
+            "use airos_tui_io::{airos::{AirOS as Device, Scheme}};",
+            "AirOS",
+        ),
+        ("fn f() -> airos_tui_io::airos::AirOS { g() }", "AirOS"),
+        ("use airos_tui_io::http::Request;", "airos_tui_io::http"),
+        (
+            "use airos_tui_io::{clock::Stop, http};",
+            "airos_tui_io::http",
+        ),
+        (
+            "fn f() { ::airos_tui_io::http::ask() }",
+            "airos_tui_io::http",
+        ),
+        ("use airos_tui_io::*;", "airos_tui_io::*"),
+        ("use airos_tui_io as io;", "airos_tui_io whole"),
+        (
+            "use airos_tui_flows::session::Session;",
+            "airos_tui_flows::session",
+        ),
+        (
+            "use airos_tui_flows::{channel::Command, session::{self, Session}};",
+            "airos_tui_flows::session",
+        ),
+        (
+            "fn f(_: &airos_tui_flows::session::Session) {}",
+            "airos_tui_flows::session",
+        ),
+        (
+            "use airos_tui_flows::{self as flows};",
+            "airos_tui_flows::self",
+        ),
+        ("use airos_tui_flows as flows;", "airos_tui_flows whole"),
+    ] {
+        for path in ["app/run.rs", "main.rs"] {
+            let planted = Sources::from([(path.to_owned(), line.to_owned())]);
+            let found = asking(&planted).unwrap();
+            assert_eq!(found, [format!("{path} uses {what}")], "{line}");
+        }
+    }
+    let run = copy.source("app/run.rs").unwrap();
+    let planted = format!("{run}\nuse airos_tui_io::airos::AirOS;\n");
+    let found = asking(&copy.changed(&[("app/run.rs", planted.as_str())]));
+    assert_eq!(found.unwrap(), ["app/run.rs uses AirOS"]);
+    for line in [
+        "// use airos_tui_io::airos::AirOS;",
+        "const X: &str = \"AirOS, airos_tui_io::http, airos_tui_flows::session\";",
+        "fn f(e: &Error) -> bool { matches!(e, Error::AirOS(_)) }",
+        "use airos_tui_io::airos::Scheme;",
+        "use airos_tui_flows::{channel::Command, runner::Running};",
+        "fn session() { http::f() }",
+    ] {
+        let found = asking(&Sources::from([("app/run.rs".to_owned(), line.to_owned())]));
+        assert_eq!(found.unwrap(), [""; 0], "{line}");
     }
 }
 

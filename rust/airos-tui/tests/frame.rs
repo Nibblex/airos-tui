@@ -7,9 +7,9 @@ mod screens;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
+use std::sync::Arc;
 
 use airos_tui::ui::bar::Bar;
-use airos_tui::ui::field::Field;
 use airos_tui::ui::form::Form;
 use airos_tui::ui::frame::{Focus, Frame, Route, Situation, View};
 use airos_tui::ui::keys;
@@ -20,6 +20,7 @@ use airos_tui::ui::text::width;
 use airos_tui::ui::theme::{Look, Token};
 use airos_tui::ui::widget::{Answer, Draw, Hint};
 use airos_tui_core_i18n::port::catalog::tr;
+use airos_tui_flows::prompt::{self, Field, Kind};
 use airos_tui_io::data::DataDir;
 use airos_tui_io::settings::{Colors, SETTINGS_FILE, colors};
 use airos_tui_testing::Scratch;
@@ -235,7 +236,7 @@ impl Screen {
             panel: &self.panel,
             content: self,
             boxed: self.boxed.as_ref().map(|boxed| boxed as &dyn Draw),
-            hints,
+            hints: Box::new(move || hints.clone()),
             typing: false,
             help: "Here, the help of the section.",
         }
@@ -708,6 +709,42 @@ fn the_keys_row_has_the_frame_s_keys_after_the_focus_s() {
     );
 }
 
+/// E03-REQ-78.22: with no section in the panel, Tab is not offered.
+#[test]
+fn an_empty_panel_has_no_tab() {
+    let _turn = speaking("en");
+    let mut screen = Screen::new();
+    screen.panel = Panel::default();
+    let mut frame = frame(DARK);
+    frame.to_content();
+    let line = keys::line(&frame.hints(&screen.view(&frame)));
+    assert_eq!(
+        line,
+        "↑↓ choose   Enter open   Esc back   c colors   ? help"
+    );
+}
+
+/// E03-REQ-78.27: the panel beside a box, which has the focus, that was in the panel.
+#[test]
+fn the_panel_under_a_box_rests() {
+    every(|case| {
+        if case.size.0 < 80 {
+            return;
+        }
+        let mut screen = Screen::new();
+        let frame = frame(case.look);
+        assert_eq!(frame.focus(), Focus::Panel);
+        let before = window(case.size, &frame, &screen);
+        assert!(before.is((0, 2), Token::OnAccent, Token::Accent));
+        let buttons = vec![tr("Cancel", &[])];
+        screen.boxed = Some(Confirmation::new("Aviso", "¿Seguro?", buttons, 0));
+        let drawn = window(case.size, &frame, &screen);
+        assert_eq!(drawn.span(0, 2, 7), " Estado");
+        assert!(drawn.is((0, 2), Token::RestingInk, Token::Resting));
+        assert!(drawn.is((17, 2), Token::RestingInk, Token::Resting));
+    });
+}
+
 /// The help scrolled to its end at 60×18, then the window at 98×30: its lines fill the page up to
 /// their end, and ↑ scrolls at once.
 #[test]
@@ -808,9 +845,17 @@ fn a_keys_row_too_wide_loses_c_then_tab_and_keeps_help() {
         let _turn = speaking(language);
         let screen = Screen::new();
         let mut frame = frame(DARK);
-        let fields = vec![Field::text("SSID", "South-Tower")];
-        let mut form = Form::new(fields, tr("Accept", &[]), tr("Cancel", &[]));
-        assert_eq!(form.key(&key(KeyCode::Down)), Answer::Going);
+        let field = |label: &str| Field::new(label, Kind::Text("South-Tower".to_owned()));
+        let mut form = Form::new(Arc::new(prompt::Form {
+            title: String::new(),
+            text: String::new(),
+            fields: vec![field("SSID"), field("Name")],
+            accept: tr("Accept", &[]),
+            back: tr("Cancel", &[]),
+            focus: 1,
+            enter_accepts: false,
+        }));
+        assert!(form.key(&key(KeyCode::Down)) == Answer::Going);
         let hints = if focus == "form" {
             frame.to_content();
             form.hints()
@@ -818,7 +863,7 @@ fn a_keys_row_too_wide_loses_c_then_tab_and_keeps_help() {
             screen.panel.hints()
         };
         let view = View {
-            hints,
+            hints: Box::new(move || hints.clone()),
             ..screen.view(&frame)
         };
         let h = if w == 80 { 22 } else { 18 };

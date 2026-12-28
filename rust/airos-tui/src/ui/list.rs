@@ -103,6 +103,15 @@ impl List {
         self.focus = row.min(self.rows.len().saturating_sub(1));
     }
 
+    /// Drawn whole in a place that scrolls, it has every row in its window: `rows` are those in
+    /// sight, which PgUp and PgDn move.
+    pub(super) fn set_page(&self, rows: usize) {
+        self.window.set(Window {
+            shown: rows,
+            ..self.window.get()
+        });
+    }
+
     /// ↑↓, PgUp, PgDn, Home and End move; Enter gives the row; Esc and ← go back.
     pub fn key(&mut self, event: &KeyEvent) -> Answer<usize> {
         let last = self.rows.len().saturating_sub(1);
