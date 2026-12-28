@@ -1,7 +1,7 @@
 ---
 name: airos-tui
 status: final
-updated: "2026-12-20"
+updated: "2026-12-28"
 sources: [ux-system-rust-port.md, ../prd-rust-port/prd-rust-port.md, ../arch-spine-rust-port/arch-spine-rust-port.md, ../../../docs/design.md]
 ---
 
@@ -141,7 +141,7 @@ Cancelled leaves everything as it was. An antenna that does not answer, or a ses
 | **First reading** | The panel and the headings at once, with `…` in place of each value. No empty window. |
 | **Reading again** | The last data stays. Nothing blinks. |
 | **Empty** | One sentence with the reason and the next step: "No stations connected." |
-| **No answer, in a live section** | A line in `{colors.bad}` with the seconds since the last answer. It goes on trying at its own rate. The last data stays, in `{colors.muted}`; nothing takes the focus (picture 9). |
+| **No answer, in a live section** | From 3 s after the last answer, or as soon as a read fails, a line in `{colors.bad}` with the seconds since it, or with the text of an answer that is an error. It goes on trying at its own rate. The last data stays, in `{colors.muted}`; nothing takes the focus (picture 9). |
 | **No answer, to something the user asked for** | A notice with the error, as today. What was written and the changes stay. |
 | **Session ended** | Nothing: the program logs in again by itself, once. If the antenna refuses, it asks for the password over the same section. |
 | **Wrong value** | The reason beside the field. The value stays as it was written. |
@@ -174,7 +174,7 @@ Some of these notices have buttons that write in the antenna. An epic that only 
 
 ## Interaction Primitives
 
-Esc always goes back. ← goes back too, only where nothing is side by side. In the list before connecting, Esc leaves the program.
+Esc always goes back. ← goes back too, only where nothing is side by side. In the list before connecting, Esc leaves the program and ← does nothing.
 
 | Focus on | ↑ ↓ | ← | → | Enter | Esc |
 |---|---|---|---|---|---|

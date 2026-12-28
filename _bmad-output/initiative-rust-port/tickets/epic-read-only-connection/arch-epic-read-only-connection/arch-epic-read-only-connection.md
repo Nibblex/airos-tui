@@ -185,9 +185,9 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> First: entered
   First --> Fresh: a reading
-  First --> Silent: a failure that goes on
+  First --> Silent: a failure that goes on, or 3 s
   Fresh --> Fresh: a reading
-  Fresh --> Silent: a failure that goes on
+  Fresh --> Silent: a failure that goes on, or 3 s
   Silent --> Fresh: a reading
   Silent --> Silent: a failure, its seconds grow
   First --> Over: a failure that ends (ping, traceroute, the site survey)
@@ -312,7 +312,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 - **Rule:** A request already sent is not cut: it ends, or its time runs out. The next command waits for it, and the section says that it is reading.
 - **Rule:** Events carry the number of their command. The interface drops those of a command that it left, but for its `Snapshot` and its end (the maintainer, 2026-12-27).
 - **Rule:** The interface holds only what the events give it (C19's `Snapshot`). A computation that may ask the antenna, such as a limit that needs a country's channels, runs as a command.
-- **Rule:** The bar shows the last status of a `Reading` or a `Snapshot`, and asks for nothing.
+- **Rule:** The bar shows the signal of the last `Reading` while the section that reads is open, and asks for nothing. With no link, with old data or from the panel it shows none (the maintainer, 2026-12-28).
 - **Rule:** Disconnecting sends `Disconnect`. The session's thread ends its command, writes `recent.json` with where the antenna is now, and gives `Ended`. Meanwhile the interface shows a progress, "Disconnecting…".
 - **Rule:** A new connection, a search from the connection screen and the user's leaving wait for that `Ended`. So one thread at a time writes `recent.json`, in the Python's order.
 - **Rule:** A signal does not wait: AD-56 ends the program at once, and `recent.json` is not written again, as in the Python.
@@ -345,7 +345,8 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
   | Ping, traceroute | 200 ms after the last one ended, until the count or the last hop | Ends |
   | Speed test | 500 ms after the last one ended, until its time | Goes on |
 
-- **Rule:** A failure that goes on keeps the last reading in sight, muted, with the seconds since it.
+- **Rule:** A failure that goes on keeps the last reading in sight, muted, with its age.
+- **Rule:** The interface says that nobody answers from 3 s after the last answer, or as soon as a read fails, with the seconds since that answer. IF the last answer was an error, THEN it says that error's text until 3 s pass with no other (the maintainer, 2026-12-28).
 - **Rule:** An airView that is turned off, or whose management radio is turned on, while it is open goes on at its rate, as in the Python, with its message in the chart's place (the maintainer, 2026-12-26). One that is off as it is entered says so, and reads nothing more.
 - **Rule:** Device Discovery's three scans, with their fixed pauses (`ANTENNA_DISCOVERY_SCANS`), are a flow that sleeps on the `Clock` with its command's `Stop`, not a loop.
 - **Rule:** The loop takes a `Clock`, so its tests wait for nothing.
@@ -406,7 +407,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 - **Binds:** E03 to E09; completes AD-12 and E02's AD-43
 - **Prevents:** two interfaces with different keys that nobody can compare.
 - **Rule:** A case of `tests/compare_journals.py` may be a journey: steps, each with the keys of each program and the text that says it is there on each (C21). It runs in a tmux of its own, inside the case's namespace.
-- **Rule:** The script cuts each journal at the steps, and compares step by step.
+- **Rule:** The script cuts each journal at the steps, and compares step by step. A step may change the simulator before its keys, as when the antenna forgets a session, and say how long it stays open.
 - **Rule:** In a step that is not live, both sequences are equal.
 - **Rule:** In a live step, both send the same distinct requests, each first in the same order. The mean time between two equal requests differs by 20 % at most.
 - **Rule:** The speed test's pings are a sequence of their own, as C12's datagrams are.
@@ -478,7 +479,7 @@ crossterm 0.29.0 comes with it and is used as `ratatui::crossterm`, so there is 
 | A control character of the antenna is drawn as `?`, a tab as a space | AD-54 |
 | A failed read of the status or of the configuration after the login goes back to the list, with its notice; the Python ends | C16 |
 
-Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26. Story 10 brings four, which its ticket lists; accepted on 2026-12-27.
+Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26. Story 10 brings four, which its ticket lists; accepted on 2026-12-27. Story 11 brings nine, some of them the `ux-epic`'s, which its ticket lists; accepted on 2026-12-28.
 
 Until E08, the 0.x does not send the daily firmware check that the Python sends on connecting. C21 names it, and E08 removes that line. It is not a difference of 3.0.0, so it does not go to `docs/design.md`. Nor do the first setup, until E08, and the notices just after connecting with "Got it" alone, until E04 and E08 (the maintainer, 2026-12-25).
 

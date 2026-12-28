@@ -59,7 +59,7 @@ prompt:                             # C17 / AD-51: what a flow may ask
   calls:
     choose: {gives: "the index of the row, or none (cancelled)", takes: "title, text, rows, the row where the focus starts; whether what is written filters them"}
     fill: {gives: "every value, or none (cancelled); never some of them", takes: "title, text, fields, a check of them all together, the verbs of its buttons, where the focus starts, and whether Enter in the last field accepts"}
-    decide: {gives: "Button(index), Cancelled or TimedOut", takes: "title, text, warnings, two or three buttons with verbs, the one where the focus starts; a time limit or none; a reading every second, or none (built in E03, first shown by E04): the first 1 s after it opens, the others as C18's from_start of 1 s"}
+    decide: {gives: "Button(index), Cancelled or TimedOut", takes: "title, text, warnings, whether it is itself a warning (the border of one, with its text as it is), two or three buttons with verbs, the one where the focus starts; a time limit or none; a reading every second, or none (built in E03, first shown by E04): the first 1 s after it opens, the others as C18's from_start of 1 s"}
     tell: {gives: "nothing: it was seen", takes: "title, text"}
     progress: {gives: "whether to go on, or that the user stopped it", takes: "what it does now, how much is done if known, whether it can be stopped"}
   field:
@@ -97,9 +97,9 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     SwitchTo: "another address to connect to: Switch if this computer reaches its web, else its notice and Stay. It sends nothing (the maintainer, 2026-12-26)"
     Disconnect: "ends the command under way, writes recent.json, gives Ended (NotConnected), ends the thread. It sends nothing"
   events:                           # each with its command's number
-    Connected: "what the bar shows: name, model, firmware, address"
-    Snapshot: "after Connected, and at the end of each command that changed them: the status with its time, the configuration, the board. Not after each Reading"
-    Reading: "C18's; the bar takes its status, if it has one"
+    Connected: "what the bar shows: name, model, firmware, address. The panel is drawn from here on"
+    Snapshot: "after Connected, and at the end of each command that changed them: the status with its time, the configuration, the board, and of the login its airOS and its full version. Not after each Reading. The last status is the last one that its section could show"
+    Reading: "C18's; the bar takes its signal, if it has a status, while its section is open"
     Failure: "C18's"
     Over: "C18's"
     Data: "what a command that is not live read"
@@ -135,27 +135,31 @@ journeys:                           # C21 / AD-58: what E03 adds to C12
   consumers: ["E03 to E09"]
   step:
     name: text
+    before: "what is done to the simulator before the keys, by its control API, or nothing: a new password, its sessions forgotten"
     keys: {python: "its keys", rust: "its keys"}
     there: {python: "the text that its screen shows once it is there", rust: "the same, for the Rust"}
     live: "seconds, or none"
+    stays: "in a step that is not live, how many seconds its screen stays open: 3 for Status"
     differs: "the names of the differences below that this step has, with the count of each where it has one"
   compares:
     not_live: "the same entries, in the same order (C12's normalization)"
     live: "the same distinct requests, each first in the same order; the mean time between two equal ones within 20 %"
     own_sequences: "the speed test's pings (/pingtest_action.cgi while it lasts), as C12's datagrams"
-    differs: "the script takes each named difference out of both sequences, and compares the rest as above. It fails when a named one is not there, and on any other"
-  runs: "each program in a tmux of its own (-L, its own socket) of 98×30, inside its namespace"
+    differs: "the script takes each named difference out of both sequences, in the order of the list below, and compares the rest as above. It fails when a named one is not there, and on any other"
+  runs: "each program in a tmux of its own (-L, its own socket) of 98×30, inside its namespace. One journey at a time, as their seconds are compared"
   cases:
     - "UJ-1: recent devices, an address, the password, Status, Alignment, airView, leaving"
     - "each other screen of this epic, on airOS 8: stations, graphs, site survey, Device Discovery, ping with ip_scan's addresses, traceroute, speed test, the search and the active search"
-    - "airOS 6: connecting, Status, Alignment; over HTTP and through the TLS front"
+    - "airOS 6: connecting, Status, Alignment; over HTTP (story 11, up to Status) and through the TLS front (story 14)"
     - "a wrong password, then the right one; an antenna with only HTTP, refused and accepted"
-    - "airOS 8: a web session that the antenna lost, and a password changed meanwhile: asked again, then accepted"
+    - "airOS 8: a web session that the antenna lost: the program logs in again by itself"
+    - "airOS 8: the same, and a password changed meanwhile: asked again, then accepted"
+    - "a closed port, and then another address"
   differences:                      # the only ones that a step may name. kind only: one program sends it, the other never in that step; kind more: both send it, and one sends it more times
-    status_every_second: {method: GET, path: /status.cgi, kind: more, program: rust, how_many: "one a second while Status is open; the Python, one on entering", why: "AD-52"}
     daily_check: {method: POST, path: /api/fw/update-check, kind: only, program: python, why: "it comes with E08, which removes this entry"}
     password_again_login: {method: POST, path: /api/auth, kind: more, program: rust, how_many: 1, why: "the login with the password asked again (AD-49)"}
-    password_again_request: {method: "the request that was refused", path: "its own", kind: more, program: rust, how_many: 1, why: "the request once more after that login (AD-49)"}
+    password_again_request: {method: "the request that was refused", path: "its own", kind: more, program: rust, how_many: "1, the first request after that login", why: "the request once more after it (AD-49)"}
+    status_every_second: {method: GET, path: /status.cgi, kind: more, program: rust, how_many: "one a second while Status is open, a mean of 1 s within 20 %; the Python, one on entering", why: "AD-52"}
 
 bench_steps:                        # C22 / AD-60: tests/bench/bench.py
   consumers: ["each 0.x, from E03"]
@@ -217,6 +221,7 @@ command_line:                       # C14, amended: what the interface adds
     environment: [AIROS_PASSWORD, AIROS_LANG, XDG_DATA_HOME, TERM, TMUX, COLORTERM]
     later: {--wait: "E04, with the first write"}
     gone: "C14's text that sends to the Python version"
+    help: "each option with the Python's text, under a description of its own: this version connects, shows and changes nothing (story 11)"
     accepted_and_ignored: "--timeout, --listen and --json, as the Python does; --wait too, until E04 uses it"
     exit_codes: {0: "the user left, or a SIGINT from outside", 1: "no terminal, an error that ends it, or a second panic with no drawing between both", 2: "a bad option or target, as C14", 129: SIGHUP, 143: SIGTERM}
     signals: "SIGHUP and SIGTERM are caught only where they are at their default, as the Python's ending_signals. Each signal ends at once, waits for no session and writes no recent.json"

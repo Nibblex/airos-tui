@@ -1,7 +1,7 @@
 ---
 name: airos-tui, read-only connection
 status: final
-updated: "2026-12-20"
+updated: "2026-12-28"
 sources: [../../../ux-system-rust-port/EXPERIENCE.md, ../../../ux-system-rust-port/DESIGN.md, ../arch-epic-read-only-connection/arch-epic-read-only-connection.md, ../epic-read-only-connection.md]
 ---
 
@@ -16,7 +16,7 @@ The [system's EXPERIENCE.md](../../../ux-system-rust-port/EXPERIENCE.md) holds f
 - E03 shows what the antenna says and sends nothing that changes it. A row or a button that would write comes with its epic, and until then it is not shown.
 - What this antenna or this version does not have is not shown (the system's "Not in this antenna"). The help of the section names what is in the antenna's web instead, with today's sentence ("On airOS 6 the site survey is in the device's web (Tools).", and the like).
 - airOS 6 has Status, Alignment and, in Tools, the search from this computer. Stations, Graphs, airView, the site survey, Device Discovery, ping, traceroute and the speed test are airOS 8's, as today.
-- The sentence that a section shows beside the panel, before it is entered, is today's entry of the menu that opened it ("Device and link status", "Graphs: capacity, throughput and latency, live", "Align the antenna: the signal of the link, live", and the like). Its `?` help is that sentence, today's introduction of the screen, and the keys that the screen has.
+- The sentence that a section shows beside the panel, before it is entered, is today's entry of the menu that opened it ("Device and link status", "Graphs: capacity, throughput and latency, live", "Align the antenna: the signal of the link, live", and the like). Its `?` help is that sentence, today's introduction of the screen, and the keys that the screen has. Status shows its last status there instead, muted, with its age, as the system's table says (the maintainer, 2026-12-28).
 
 ## Connect
 
@@ -32,7 +32,7 @@ The list before connecting (system picture 1). It sends nothing until the user c
 - "Search again" searches where the last search did: the network, `--target`, or the place given to "Search at an address", as today. The other two searches come after a first one, as today's discovery screen offers them only there.
 - The group "Found on your network" appears after the first search. A search again replaces it and forgets what the active search added, as today.
 - With no recent devices and nothing found, the list has only "Other ways", and the focus is on "Another address…".
-- The help line of a recent device says **new** "Enter asks for the password of {user} at {address}." and, always, **new** "The address and the user are remembered, never the password."
+- The help line of a recent device says **new** "Enter asks for the password of {user} at {address}." and, always, **new** "The address and the user are remembered, never the password." It says the second one alone where Enter asks for no password, as `AIROS_PASSWORD` is there, or gives no user (the maintainer, 2026-12-28).
 - The help line of a found device is today's sentence of the list, "{count} device(s) on {where}. Choose one to see its data; no user or password needed.", with today's legends ("⚠ = it waits for its first setup.", and the like).
 - `DEVICE` on the command line skips the list and connects at once. `--target` and `--ports` start the searches there, as today.
 
@@ -56,7 +56,7 @@ A value box with today's text and the same forms (IP, name, `IP:port`, IPv6, `ht
 
 ### Forgetting the recent devices
 
-A confirmation with today's text, "Forget the {count} recent device(s)? ({path} is removed.)". Buttons **new** "Forget them" and **new** "Keep them", with the focus on "Keep them", as today's default is No.
+A confirmation with today's text, "Forget the {count} recent device(s)? ({path} is removed.)". Buttons **new** "Forget them" and **new** "Keep them", with the focus on "Keep them", as today's default is No. IF the file cannot be removed, THEN a notice, "Error", says why and the list stays; today the program ends with a traceback (the maintainer, 2026-12-28).
 
 ### Connecting
 
@@ -70,6 +70,7 @@ A confirmation with today's text, "Forget the {count} recent device(s)? ({path} 
    - Enter in "Password" presses "Connect" (a delta of the system's forms, for logging in; the maintainer, 2026-12-20).
    - An empty "User" has today's "User is required" beside it, and nothing is sent.
    - Its help line is today's "The password is asked on screen or taken from AIROS_PASSWORD."
+   - `AIROS_PASSWORD` is there for each connection until an antenna refuses it, and again after each session. What was typed for an address is never used for another (the maintainer, 2026-12-28).
    - On the first try, `AIROS_PASSWORD` is the password, as today. With the user known (`-u`, or the recent device's), the form is skipped. Without it, the form asks the user, with the password field already filled.
 5. Logging in shows the progress of step 1, with **new** "Logging in as {user}…".
 
@@ -119,15 +120,15 @@ The section of system picture 2, live: it reads the status every second while op
      - `CINR`, "Noise floor", "Capacity ↓/↑" and "Distance", with "Distance (coord.)" and today's `⚠` lines. They leave "── Wireless ──" (the maintainer, 2026-12-20).
      - "Latency", new in Status (the station's `tx_latency`).
      - "Connection Time", which leaves "── Wireless (the other end) ──".
-  2. **Several links**: on airOS 8 with two stations or more, in place of the first group, **new** "{count} stations connected: their list is in Stations." and today's "── Connected devices ──", up to 40.
+  2. **Several links**: on airOS 8 with two stations or more, in place of the first group, "Link" with **new** "{count} stations connected: their list is in Stations." and then today's "── Connected devices ──", up to 40. That group goes there too on airOS 6 and with the radio off, whenever today shows it (the maintainer, 2026-12-28).
   3. **"Link"** (**new**), on airOS 6 when "Connected links" is 1 or more: today's airOS 6 rows "Signal" with its meter, `CCQ`, "TX / RX rate", "airMAX quality/cap." or "Capacity ↓/↑", and "Distance". They leave "── Wireless ──".
   4. Today's "── Wireless ──", with what is left of it.
   5. **"Device"**: today's device rows, which today have no heading.
   6. Today's "── Ethernet ──", "── GPS ──", the other end ("── The other end: {name} ──", then its three groups), and "── IP addresses ──", only when today shows them.
-- A meter is filled as Alignment's, by the RSSI out of 36. Status has no best, so its meters and values take no green or yellow.
+- A meter is filled as Alignment's, by the RSSI out of 36. Status has no best, so its meters and values take no green or yellow: the meters are in `{colors.ink}`, up to 40 columns wide. Today's `⚠` lines are in `{colors.warn}` (the maintainer, 2026-12-28).
 - A row keeps today's label and format. Two rows go side by side where the content has 70 columns or more and both values fit their half; else one per row.
 - Status scrolls with ↑↓, with the system's marks, **new** "↓ {count} more lines" and **new** "↑ {count} lines before". The values change in place, and the scroll stays where it was.
-- With no link, the first group says today's "No link: the device is not connected (to an access point, or no station is connected to it). The signal shows up as soon as there is one."
+- With no link, the first group says today's "No link: the device is not connected (to an access point, or no station is connected to it). The signal shows up as soon as there is one." With the radio off there is no group of the link, as "── Wireless ──" says so (the maintainer, 2026-12-28).
 
 ## Stations
 
@@ -240,7 +241,7 @@ A list, with **new** "The colors, the panel, the help and the version." as its s
 
 - Esc in the panel asks **new** "Disconnect from {name}?", with **new** "Disconnect" and **new** "Stay", the focus on "Stay".
 - Disconnecting shows **new** "Disconnecting…" until the session ends. Then the connection list, with this antenna first among the recent devices (the maintainer, 2026-12-20; today "Exit" ends the program).
-- Esc in the connection list leaves the program, as today's "Exit". Ctrl+C leaves it from any screen, as today; it asks first only with changes, which E03 has none of.
+- Esc in the connection list leaves the program, as today's "Exit"; ← does nothing there. Ctrl+C leaves it from any screen, as today; it asks first only with changes, which E03 has none of.
 
 ## Lists in a narrow window
 
@@ -269,7 +270,7 @@ The system's [State Patterns](../../../ux-system-rust-port/EXPERIENCE.md#state-p
 | Site survey, Device Discovery | Their progress | Their empty sentence | A notice | As Stations | — |
 | Ping, traceroute, speed test | Their live text | "No data available." | `Error: …` under the table, as today | As Stations | Stopped by the user: the results so far |
 
-The line of seconds of a live section is **new** "No answer for {seconds} s. Still trying.", and the heading of its muted data adds **new** "{seconds} s ago" (system picture 9).
+The line of seconds of a live section is **new** "No answer for {seconds} s. Still trying.", from 3 s after the last answer or as soon as a read fails. An answer that is an error says its own text there, until 3 s pass with no other (the maintainer, 2026-12-28). That line goes over the data, and the heading of its muted data adds **new** "{seconds} s ago" (system picture 9).
 
 ## Key flows
 
