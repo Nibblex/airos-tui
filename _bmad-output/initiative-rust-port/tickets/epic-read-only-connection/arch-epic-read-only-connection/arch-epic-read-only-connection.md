@@ -393,6 +393,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 - **Rule:** Each search of the interface has its own `Stop`, which Esc sets. `stop_at_ctrl_c` serves only `--discover`.
 - **Rule:** In the interface Ctrl+C is a key, not a signal. SIGHUP and SIGTERM end the program with 128 plus their number, only where they are at their default, as `_end_on_signal` does. A SIGINT from outside ends it with 0, as the Python's `KeyboardInterrupt`. Each ends the program at once: it leaves the screen, closes `--debug`'s `debug.log`, and waits for no session.
 - **Rule:** A search before connecting runs on a thread of its own. One from Tools is a command of the session.
+- **Rule:** That thread resolves the names too. `discover` takes its resolver from who calls it, as `target_problem` does, and looks at its `Stop` after each name, before it sends.
 - **Rule:** With no IPv4 address on this computer, a search says the Python's `NO_IPV4` text and blames neither the antenna nor the network (E02-REQ-83.2).
 
 ### AD-57 — The classes of the live screens

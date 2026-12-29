@@ -1,7 +1,7 @@
 ---
 name: airos-tui, read-only connection
 status: final
-updated: "2026-12-28"
+updated: "2026-12-29"
 sources: [../../../ux-system-rust-port/EXPERIENCE.md, ../../../ux-system-rust-port/DESIGN.md, ../arch-epic-read-only-connection/arch-epic-read-only-connection.md, ../epic-read-only-connection.md]
 ---
 
@@ -25,12 +25,12 @@ The list before connecting (system picture 1). It sends nothing until the user c
 | Group | Rows | Enter |
 |---|---|---|
 | **new** "Recent devices" | Up to 10, newest first: the address, and the user when it has one | Connects with that address and user |
-| **new** "Found on your network: {count} · {age}" | After a search, each antenna found, as today's row (`discovery_line`): IP, name, model, mode, airOS version, and `⚠` with its warning. `{count}` is a number, or today's "none"; `{age}` is **new** "{seconds} s ago" or **new** "{minutes} min ago" | Opens its data (picture E1) |
+| **new** "Found on your network: {count} · {age}" | After a search, each antenna found, as today's row (`discovery_line`): IP, name, model, mode, airOS version, and `⚠` with its warning. `{count}` is a number, or today's "none"; `{age}` is **new** "{seconds} s ago" or **new** "{minutes} min ago". Where another place was searched, the title is **new** "Found on {where}: {count} · {age}" (the maintainer, 2026-12-29) | Opens its data (picture E1) |
 | **new** "Other ways" | "Another address…"; "Search for antennas on your network (no user or password)" before any search, "Search again" after one; after a search, "Search at an address: an IP, a range (10.3.0.0/24) or a broadcast" and "Active search: each address's web (even with discovery off)"; "Forget these devices", with recent devices only; **new** "Program: colors and help" | Each opens what its name says |
 
 - System picture 1 drew "Other ways" with other words: the rows are today's, as this table lists them.
-- "Search again" searches where the last search did: the network, `--target`, or the place given to "Search at an address", as today. The other two searches come after a first one, as today's discovery screen offers them only there.
-- The group "Found on your network" appears after the first search. A search again replaces it and forgets what the active search added, as today.
+- "Search again" searches where the last search did: the network, `--target`, or the place given to "Search at an address", as today. The other two searches come after a first one, as today's discovery screen offers them only there. A first search whose place is refused, as a bad `--target`, counts as one (the maintainer, 2026-12-29).
+- The group "Found on your network" appears after the first search. A search again replaces it and forgets what the active search added, as today. It stays, with its age, after a connection and after a session (the maintainer, 2026-12-29).
 - With no recent devices and nothing found, the list has only "Other ways", and the focus is on "Another address…".
 - The help line of a recent device says **new** "Enter asks for the password of {user} at {address}." and, always, **new** "The address and the user are remembered, never the password." It says the second one alone where Enter asks for no password, as `AIROS_PASSWORD` is there, or gives no user (the maintainer, 2026-12-28).
 - The help line of a found device is today's sentence of the list, "{count} device(s) on {where}. Choose one to see its data; no user or password needed.", with today's legends ("⚠ = it waits for its first setup.", and the like).
@@ -38,9 +38,9 @@ The list before connecting (system picture 1). It sends nothing until the user c
 
 ### Searching
 
-- A search is a progress in place of the group "Found on your network", with today's text, "Looking for Ubiquiti antennas on {where} (about {seconds} s)…", and the seconds that are left.
-- While it runs, only Esc, `?`, `c` and Ctrl+C act: nothing else is sent meanwhile, as today. Esc stops it (**new**: today only Ctrl+C, which ends the program), and what answered stays.
-- With nothing found, the group says today's "No airOS antenna answered on {where}." and its reasons: `NO_IPV4`, or the hint of why nobody answered, and the hint of the active search when it was not done (picture E2).
+- A search is a progress in place of the group "Found on your network", with today's text, "Looking for Ubiquiti antennas on {where} (about {seconds} s)…", and the seconds that are left, **new** "{seconds} s left".
+- While it runs, only Esc, `?`, `c` and Ctrl+C act: nothing else is sent meanwhile, as today. Esc stops it (**new**: today only Ctrl+C, which ends the program), and what answered stays. IF nobody had answered yet, THEN the list is as it was before that search (the maintainer, 2026-12-29).
+- With nothing found, the group says today's "No airOS antenna answered on {where}." and its reasons: `NO_IPV4`, or the hint of why nobody answered, and the hint of the active search when it was not done, without the key that today's names (picture E2). Where all of it does not fit with "Other ways", the group has its first sentence alone, and `?` the rest; `NO_IPV4` stays (the maintainer, 2026-12-29).
 - Searching at an address opens a value box with today's text, starting with the last place searched. A bad place shows its reason beside the field, in today's words, and searches nothing.
 - The active search opens a form with both of today's fields at once: where, and the ports (`443, 80`, or `--ports`, or the last used). Their reasons go beside each field. Its progress shows today's texts ("Asking {total} addresses for their web: {done} done…", and its second round) over a meter of `done` of `total`. Esc stops it (**new**). Its notes come after it, in a notice.
 
@@ -48,7 +48,7 @@ The list before connecting (system picture 1). It sends nothing until the user c
 
 A page in place of the list, with its data as today (`format_discovered`): name, model, firmware, mode, up for, MAC, web, addresses, replied from, and then today's notes. Two buttons: "Connect" (focus) and "Back".
 
-IF it waits for its first setup or keeps its factory password, THEN under today's note the page says **new** "This version cannot do its first setup yet: use its web, or airos-tui 2.x.", and only "Back" is there. E08 brings first setup.
+IF it waits for its first setup or keeps its factory password, THEN a **new** note says so in place of today's, whose "connecting to it does it" is not true of this version (the maintainer, 2026-12-29): "It waits for its first setup (country, language and its terms, and the administrator). This version cannot do it yet: use its web, or airos-tui 2.x.", or "It still has the factory user and password. This version cannot set new ones yet: use its web, or airos-tui 2.x.". The page does not say that this computer can connect, and only "Back" is there. E08 brings first setup.
 
 ### Writing an address
 
@@ -260,7 +260,7 @@ The system's [State Patterns](../../../ux-system-rust-port/EXPERIENCE.md#state-p
 
 | Screen | First reading | Empty | No answer | Access refused | Other |
 |---|---|---|---|---|---|
-| Connect | — | Only "Other ways" | A notice, then the list | The form's reason | No IPv4: `NO_IPV4` in place of the found group |
+| Connect | — | Only "Other ways" | A notice, then the list | The form's reason | No IPv4: `NO_IPV4` in the found group, in place of its reasons |
 | Just connected | The panel with `…` | No notices: Status at once | Status or configuration: a notice, then the list | The form's reason | — |
 | Status | `…` in each value | — | Muted data, seconds since | [The password box](#asked-again-for-the-password); Esc: muted, "Access denied" | No link; several links |
 | Stations | Today's progress | Today's sentences | A notice; the last list stays, else the section's sentence | The password box; Esc: a notice | — |

@@ -204,6 +204,7 @@ searches:                           # C11, amended / AD-56
   clock: "discover and listen_neighbors take a Clock, as active::scan does"
   progress: "active::scan calls a function with the addresses asked, of how many, and whether it is the second round"
   stop: "each search of the interface has its own Stop; stop_at_ctrl_c serves only --discover"
+  names: "discover takes the resolver, as target_problem does, and looks at its Stop after each name, before it sends (story 12)"
   no_ipv4: "with no IPv4 address on this computer, a search says NO_IPV4's text (E02-REQ-83.2)"
 
 command_line:                       # C14, amended: what the interface adds

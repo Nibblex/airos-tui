@@ -4,7 +4,7 @@ template: ux-epic
 version: 1.0.0
 status: final
 created: "2026-12-20"
-updated: "2026-12-28"
+updated: "2026-12-29"
 sources: [_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/epic-read-only-connection.md, _bmad-output/initiative-rust-port/ux-system-rust-port/ux-system-rust-port.md, _bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md, _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md, _bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml, airos_tui/cli.py, airos_tui/screens/, airos_tui/device/status.py, airos_tui/device/stations.py, airos_tui/device/graphs.py, airos_tui/device/airview.py, airos_tui/device/tools.py, airos_tui/device/discovery.py, airos_tui/locales/es.json]
 companions: [EXPERIENCE.md]
 ---
@@ -106,12 +106,17 @@ No new token or component. These are behaviors of existing ones, for this epic:
 | `--help`, until E04 | Finds Ubiquiti airMAX antennas (airOS 8 and 6), connects to them and shows their status. This version changes nothing in them. | Encuentra antenas Ubiquiti airMAX (airOS 8 y 6), se conecta a ellas y muestra su estado. Esta versión no cambia nada en ellas. |
 | Panel | Alignment · Program | Alinear · Programa |
 | Connect | Recent devices · Found on your network: {count} · {age} · Other ways | Recientes · Encontradas en tu red: {count} · {age} · Otras formas |
+| Connect | Found on {where}: {count} · {age} | Encontradas en {where}: {count} · {age} |
+| Connect | {seconds} s left | faltan {seconds} s |
+| Connect | The active search also finds antennas with discovery off: it asks each address for its web, without a user or password. | La búsqueda activa encuentra también las antenas con el descubrimiento apagado: pregunta a cada dirección por su web, sin usuario ni contraseña. |
+| Connect | Where · Search | Dónde · Buscar |
 | Connect | Program: colors and help | Programa: colores y ayuda |
 | Connect | Enter asks for the password of {user} at {address}. | Intro pide la contraseña de {user} en {address}. |
 | Connect | The address and the user are remembered, never the password. | Se recuerdan la dirección y el usuario, nunca la contraseña. |
 | Bar | not connected · {count} stations | sin conexión · {count} estaciones |
 | Ages | {seconds} s ago · {minutes} min ago | hace {seconds} s · hace {minutes} min |
-| A found device | This version cannot do its first setup yet: use its web, or airos-tui 2.x. | Esta versión todavía no hace su primera configuración: usa su web, o airos-tui 2.x. |
+| A found device | It waits for its first setup (country, language and its terms, and the administrator). This version cannot do it yet: use its web, or airos-tui 2.x. | Espera su primera configuración (país, idioma y sus términos, y el administrador). Esta versión todavía no la hace: usa su web, o airos-tui 2.x. |
+| A found device | It still has the factory user and password. This version cannot set new ones yet: use its web, or airos-tui 2.x. | Conserva el usuario y la contraseña de fábrica. Esta versión todavía no puede poner otros: usa su web, o airos-tui 2.x. |
 | Forgetting | Forget them · Keep them | Olvidarlos · Conservarlos |
 | Connecting | Connect over HTTP · Do not connect | Conectar por HTTP · No conectar |
 | Connecting | {target} waits for its first setup. This version cannot do it yet: use its web, or airos-tui 2.x. | {target} espera su primera configuración. Esta versión todavía no la hace: usa su web, o airos-tui 2.x. |
@@ -184,7 +189,9 @@ System pictures 1 (Connect), 2 (Status), 9 (no answer), 10 and 11 (Alignment), 1
 | `AIROS_PASSWORD` is used again after a session, and what was typed for an address is not used for another; today both go on to the next address until a login is refused | The maintainer, 2026-12-28 |
 | With no recent device the program starts in the list; today, in the address box | The UX system (Connect); the maintainer, 2026-12-28 |
 | A `recent.json` that cannot be removed is told in a notice, and the address box does not offer a device that was forgotten, unless it is the last one tried | The maintainer, 2026-12-28 |
-| A found device that waits for its first setup offers no "Connect" | The initiative (first setup is E08's); the maintainer, 2026-12-20 |
+| A found device that waits for its first setup offers no "Connect", and its note says so | The initiative (first setup is E08's); the maintainer, 2026-12-20 and 2026-12-29 |
+| What was found stays after a connection and after a session, and a search stopped before anybody answered leaves the list as it was | The maintainer, 2026-12-29 |
+| A place or ports that cannot be searched are told beside their field, with what was typed, and a bad `--target` in a notice alone | The UX system (Forms); the maintainer, 2026-12-29 |
 
 **Deferred:**
 
