@@ -70,6 +70,14 @@ pub fn child(name: &str, home: &Path) -> R<Command> {
     Ok(environment(process, home))
 }
 
+/// `airos-tui` itself with those arguments, with its Data folder in `home`, in English.
+pub fn program(args: &[&str], home: &Path) -> Command {
+    let mut process = Command::new(env!("CARGO_BIN_EXE_airos-tui"));
+    process.args(args).env("TERM", "xterm-256color");
+    process.env_remove("AIROS_PASSWORD");
+    environment(process, home)
+}
+
 fn arguments(name: &str) -> [&str; 5] {
     [
         "--ignored",
@@ -114,6 +122,15 @@ pub struct Pty {
     pid: Option<Pid>,
 }
 
+fn window((columns, rows): (u16, u16)) -> Winsize {
+    Winsize {
+        ws_row: rows,
+        ws_col: columns,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    }
+}
+
 impl Pty {
     pub fn new() -> R<Self> {
         let flags = OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC;
@@ -124,13 +141,7 @@ impl Pty {
         let flags = OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC;
         let slave =
             rustix::fs::open(name.as_c_str(), flags, Mode::empty()).map_err(told("slave"))?;
-        let size = Winsize {
-            ws_row: 30,
-            ws_col: 98,
-            ws_xpixel: 0,
-            ws_ypixel: 0,
-        };
-        tcsetwinsize(&master, size).map_err(told("tcsetwinsize"))?;
+        tcsetwinsize(&master, window((98, 30))).map_err(told("tcsetwinsize"))?;
         let master = File::from(master);
         let (said, closes) = (Arc::default(), Arc::default());
         let (from, into, over) = (
@@ -180,6 +191,11 @@ impl Pty {
     pub fn signal(&self, signal: Signal) -> R<()> {
         let pid = self.pid.ok_or("no program")?;
         kill_process(pid, signal).map_err(told("a signal"))
+    }
+
+    /// Its window has now that size, of 98×30 at most: the program sees it at its next drawing.
+    pub fn resizes(&self, size: (u16, u16)) -> R<()> {
+        tcsetwinsize(&self.master, window(size)).map_err(told("tcsetwinsize"))
     }
 
     /// Holds what the program writes, as a terminal that stopped.

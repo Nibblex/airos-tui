@@ -167,6 +167,119 @@ fn a_list_with_columns_has_a_muted_heading_row() {
     });
 }
 
+/// The list before connecting, as `ui` has it: a group with two cells in each row, and one with a cell.
+fn grouped(devices: usize) -> List {
+    let device = |i| Row::new([format!("10.1.0.{i}"), "ubnt".to_owned()]).enter("connect");
+    let others = [
+        "Another address…",
+        "Program: colors, panel, help and version",
+    ];
+    List::grouped([
+        ("Recent".to_owned(), (1..=devices).map(device).collect()),
+        ("Nothing".to_owned(), Vec::new()),
+        (
+            "Other ways".to_owned(),
+            vec![Row::new([others[0]]), Row::new([others[1]]).enter("")],
+        ),
+    ])
+}
+
+/// E03-REQ-99.1, 141.1: each group under its heading, an empty row between two, and none for a group with
+/// no row; the focus goes through the rows alone.
+#[test]
+fn a_list_in_groups() {
+    every(|case| {
+        let area = content(case.size);
+        let mut list = grouped(2);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        let rows: Vec<String> = (area.y..area.y + 9)
+            .map(|y| screen.span(area.x, y, area.width).trim_end().to_owned())
+            .collect();
+        assert!(rows[0].starts_with("─ Recent ──"), "{rows:#?}");
+        // (the labels of a group of one cell do not widen the column of the others)
+        assert_eq!(rows[1], format!("   {:22}ubnt", "10.1.0.1"));
+        assert_eq!(rows[2], format!("   {:22}ubnt", "10.1.0.2"));
+        assert_eq!(rows[3], "");
+        assert!(rows[4].starts_with("─ Other ways ──"), "{rows:#?}");
+        assert_eq!(rows[5], "   Another address…");
+        assert_eq!(rows[6], "   Program: colors, panel, help and version");
+        assert_eq!(rows[7], "");
+        let (x, end) = (area.x, area.right() - 1);
+        assert!(screen.is((x + 2, area.y), Token::Accent, Token::Surface));
+        assert!(screen.is((end, area.y + 1), Token::OnAccent, Token::Accent));
+        assert_eq!(screen.cursor, Some(Position::new(x + 3, area.y + 1)));
+
+        for (row, does) in [(1, "connect"), (2, "open"), (3, ""), (3, "")] {
+            assert_eq!(list.key(&key(KeyCode::Down)), Answer::Going);
+            assert_eq!(list.focus(), row);
+            let hints = list.hints();
+            let hint = hints.iter().find(|hint| hint.key == enter());
+            let open = spoken(case, "open", "abrir");
+            let does = if does == "open" { open.as_str() } else { does };
+            assert_eq!(hint.map_or("", |hint| hint.does.as_str()), does);
+        }
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        assert_eq!(screen.cursor, Some(Position::new(x + 3, area.y + 6)));
+        assert_eq!(list.key(&key(KeyCode::Enter)), Answer::Given(3));
+        list.back = "exit".to_owned();
+        assert_eq!(
+            list.hints().last(),
+            Some(&Hint::new(ESC, "exit".to_owned()))
+        );
+
+        // One with no device starts in the other group.
+        let list = grouped(0);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        assert!(screen.span(x, area.y, 13).starts_with("─ Other ways "));
+        assert_eq!(screen.cursor, Some(Position::new(x + 3, area.y + 1)));
+    });
+}
+
+/// E03-REQ-78.12: groups that do not fit scroll with the focus, and the first row of a group comes with its
+/// heading.
+#[test]
+fn a_long_list_in_groups_scrolls() {
+    every(|case| {
+        let area = Rect {
+            height: 8,
+            ..content(case.size)
+        };
+        let mut list = grouped(10);
+        let shows = |list: &List| {
+            let screen = drawn(case.size, case.look, |_, buf, look| {
+                list.draw(area, buf, look)
+            });
+            let row = |y| screen.span(area.x, y, area.width - 2).trim().to_owned();
+            let rows: Vec<String> = (area.y..area.bottom()).map(row).collect();
+            let at = screen.cursor.unwrap();
+            let focused = screen.span(at.x, at.y, 12).trim().to_owned();
+            (rows, focused)
+        };
+        let (rows, focused) = shows(&list);
+        assert!(rows[0].starts_with("─ Recent ") && focused.starts_with("10.1.0.1"));
+        assert_eq!(rows[7], more(8)); // (15 lines, 7 in sight)
+        for _ in 0..10 {
+            list.key(&key(KeyCode::Down));
+        }
+        let (rows, focused) = shows(&list);
+        assert_eq!(focused, "Another addr");
+        assert!(rows[5].starts_with("─ Other ways "), "{rows:#?}");
+        list.key(&key(KeyCode::Down));
+        let (rows, focused) = shows(&list);
+        assert_eq!((focused.as_str(), rows[7].as_str()), ("Program: col", ""));
+        // (and up again, to the first heading)
+        list.key(&key(KeyCode::Home));
+        let (rows, focused) = shows(&list);
+        assert!(rows[0].starts_with("─ Recent ") && focused.starts_with("10.1.0.1"));
+    });
+}
+
 /// E03-REQ-78.12: a list taller than its place shows its scroll mark down its last column and what
 /// is left in its last row; its focused row stays in sight.
 #[test]

@@ -192,6 +192,9 @@ pub struct Problem {
 pub struct Decision {
     pub title: String,
     pub text: String,
+    /// Whether it is itself a warning, with its text as it is.
+    pub warns: bool,
+    /// What it warns of, after its text: it is a warning then too.
     pub warnings: Vec<String>,
     /// Their verbs.
     pub buttons: Vec<String>,

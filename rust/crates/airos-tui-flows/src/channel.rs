@@ -7,7 +7,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use airos_tui_core_config::port::config::Config;
+use airos_tui_core_config::port::config::{Config, Flavor};
 use airos_tui_device_status::port::value::Fields;
 use airos_tui_io::airos::Scheme;
 use airos_tui_io::clock::{Clock, Stop};
@@ -120,6 +120,8 @@ pub struct Event {
 }
 
 pub enum What {
+    /// The antenna refused the password that `Connect` came with.
+    Refused,
     Connected(Connected),
     Snapshot(Snapshot),
     Reading(Reading),
@@ -134,7 +136,7 @@ pub enum What {
     Ended(End),
 }
 
-/// What the bar shows of an antenna.
+/// What the interface knows of an antenna once its login is done: what the bar shows, and its user.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connected {
     /// Its name, or its host.
@@ -145,6 +147,8 @@ pub struct Connected {
     pub firmware: String,
     /// Its web's address: `http://192.168.1.20`.
     pub address: String,
+    /// Who logged in.
+    pub user: String,
 }
 
 /// What the interface knows of a session.
@@ -156,6 +160,10 @@ pub struct Snapshot {
     pub config: Arc<Config>,
     /// Its board, or empty if it did not give it.
     pub board: Arc<Fields>,
+    /// Its airOS, as its login found it.
+    pub flavor: Flavor,
+    /// airOS 8: its firmware's whole version, as its login said it, or empty.
+    pub full_version: String,
 }
 
 /// What a flow asks, with where its answer goes.

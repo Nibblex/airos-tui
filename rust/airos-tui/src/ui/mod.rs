@@ -13,8 +13,8 @@
 //!   `meter`, `keys` (the keys row), `help` (the help line), `list` (rows, with columns or labels),
 //!   `field` (a text or a password), `buttons`, `boxes` (a box over the content), `valuebox` (a list
 //!   in a box), `form` (C17's, also as a value box), `notice` (a notice and a confirmation),
-//!   `progress`, `page`, `tabs`. `asked` is a question of a flow (AD-51), drawn with them, with where
-//!   its answer goes.
+//!   `progress`, `page`, `tabs`, `sheet` (groups of rows of data). `asked` is a question of a flow
+//!   (AD-51), drawn with them, with where its answer goes.
 //! - The window: `bar`, `panel`, and `frame`, which places them and takes Tab, `?` and `c`.
 //!
 //! A widget is a value with its drawing and, if it takes keys, its answer to each; it knows nothing
@@ -38,6 +38,7 @@ pub mod page;
 pub mod panel;
 pub mod progress;
 pub mod scroll;
+pub mod sheet;
 pub mod tabs;
 pub mod terminal;
 pub mod text;

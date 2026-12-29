@@ -299,13 +299,15 @@ fn ports(parser: &mut lexopt::Parser) -> Result<Vec<u16>, Problem> {
     found.map_err(|_| Problem::NotPorts)
 }
 
-/// `--help`: the usage, what the program does and each option.
+/// `--help`: the usage, what the program does, each option and where the password comes from. `--wait`,
+/// which nothing uses yet, is not in it (E03-REQ-96.1).
 #[expect(
     clippy::too_many_lines,
     reason = "it is one text, with an entry for each option (E02-REQ-77)"
 )]
 pub fn help(dir: &DataDir) -> String {
     let (device, sec, ports) = (tr("DEVICE", &[]), tr("SEC", &[]), tr("PORTS", &[]));
+    let user = tr("USER", &[]);
     let usual = ACTIVE_PORTS.map(|port| port.to_string()).join(",");
     let seconds = |x: f64| [("seconds", Arg::Num(fmt_g(x)))];
     let path = dir.path().join(DEBUG_FILE).display().to_string();
@@ -317,6 +319,15 @@ pub fn help(dir: &DataDir) -> String {
                 &[],
             ),
         ),
+        (
+            format!("-u {user}, --user {user}"),
+            tr("user (asked by default; it is usually ubnt)", &[]),
+        ),
+        (
+            "--http".to_owned(),
+            tr("use HTTP without trying HTTPS", &[]),
+        ),
+        ("--https".to_owned(), tr("use HTTPS only", &[])),
         (
             "--discover".to_owned(),
             tr(
@@ -335,7 +346,8 @@ pub fn help(dir: &DataDir) -> String {
                     "between), a range such as 10.3.0.0/24 (one of your networks, with ",
                     "its broadcast; any other, address by address, up to a /22) or the ",
                     "broadcast of one of your networks (only there); by default, all ",
-                    "your networks"
+                    "your networks. It also applies to the discovery of the connection ",
+                    "screen and of Tools"
                 ),
                 &[],
             ),
@@ -375,7 +387,10 @@ pub fn help(dir: &DataDir) -> String {
         (
             format!("--ports {ports}"),
             tr(
-                "the web's ports the active search asks (default {ports})",
+                concat!(
+                    "the web's ports the active search asks (default {ports}); also ",
+                    "those the discovery screen proposes"
+                ),
                 &[("ports", Arg::Str(&usual))],
             ),
         ),
@@ -410,8 +425,11 @@ pub fn help(dir: &DataDir) -> String {
         ),
     ];
     let usage = [
-        format!("{}airos-tui --discover", tr("usage: ", &[])),
-        format!("[{device}]"),
+        format!("{}airos-tui", tr("usage: ", &[])),
+        "[-h]".to_owned(),
+        format!("[-u {user}]"),
+        "[--http | --https]".to_owned(),
+        "[--discover]".to_owned(),
         "[--target IP]".to_owned(),
         format!("[--timeout {sec}]"),
         format!("[--listen {sec}]"),
@@ -420,10 +438,19 @@ pub fn help(dir: &DataDir) -> String {
         "[--json]".to_owned(),
         format!("[--lang {{{}}}]", LANGUAGES.join(",")),
         "[--debug]".to_owned(),
+        "[--version]".to_owned(),
+        format!("[{device}]"),
     ];
     let usage = usage.iter().map(String::as_str);
     let what = tr(
-        "Finds the Ubiquiti airMAX antennas (airOS 8 and 6) of your networks.",
+        concat!(
+            "Finds Ubiquiti airMAX antennas (airOS 8 and 6), connects to them and shows ",
+            "their status. This version changes nothing in them."
+        ),
+        &[],
+    );
+    let password = tr(
+        "The password is asked on screen or taken from AIROS_PASSWORD.",
         &[],
     );
     let mut out = format!(
@@ -437,7 +464,7 @@ pub fn help(dir: &DataDir) -> String {
             wrapped(text.split(' '), "      ", "      ")
         );
     }
-    out
+    out + "\n" + &wrapped(password.split(' '), "", "")
 }
 
 /// Those words in lines of `WIDTH` columns at most, if none is longer: the first one after `first`,

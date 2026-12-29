@@ -1,9 +1,11 @@
-"""Tests of the comparison of what both programs send (compare_journals.py; E02-REQ-50.2 to 53):
-what it lets pass and what it does not, and what it says of it, on journals written by hand; the
-script itself, with stand-ins for the simulator and for both programs, in a folder of its own
-(AIROS_TEST_WORK/journals); and, with AIROS_SIM=rust, the whole of it on the real simulator, with
-the Python program in the Rust one's place and with a copy of it that sends a header in another
-place. Whatever opens a socket runs in a network namespace of its own (unshare -rn; INV-3)."""
+"""Tests of the comparison of what both programs send (compare_journals.py; E02-REQ-50.2 to 53 and
+E03-REQ-144 to 149): what it lets pass and what it does not, and what it says of it, on journals
+written by hand; the script itself, with stand-ins for the simulator and for both programs, in a
+folder of its own (AIROS_TEST_WORK/journals); and, with AIROS_SIM=rust, the whole of it on the real
+simulator, with the Python program in the Rust one's place, with copies of it that send a header in
+another place and one request more, and with programs that do not go through their steps: this needs
+tmux and dialog. Whatever opens a socket runs in a network namespace of its own (unshare -rn;
+INV-3)."""
 import contextlib
 import io
 import json
@@ -11,8 +13,10 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -327,6 +331,194 @@ def not_compared():
     check("each case of the script names an entry", C.CASES and not silent, str(silent))
 
 
+# -- the steps of a journey, on journals written by hand -------------------------------------------
+
+NOTHING = C.Keys([])
+STATUS, DAILY = "/status.cgi", http(method="POST", path="/api/fw/update-check")
+LOGIN, REFUSED = http(method="POST", path="/api/auth"), http(path=STATUS, status=403)
+EVERY = "status_every_second"
+AGAIN = ["password_again_login", "password_again_request"]
+
+
+def at(second, entry):
+    return {**entry, "t": 1_790_000_000 + second}
+
+
+def every(seconds, times, entry, first=0.0):
+    """That request, that many times, with that much between them."""
+    return [at(first + seconds * n, entry) for n in range(times)]
+
+
+def step(theirs, ours, differs=(), live=None, before=(), named=True):
+    """The exit code and the output for a journey of one step with those journals, or of two, where
+    `before` has what both sent in the first one."""
+    steps = [C.Step(name, NOTHING, NOTHING) for name in (["the first"] if before else [])]
+    steps.append(C.Step("the last", NOTHING, NOTHING, list(differs), live=live))
+    journey = C.Journey("a journey by hand", ["--http"], steps)
+    theirs, ours = ({"code": 0, "err": "", "steps": [*([list(before)] if before else []), sent]}
+                    for sent in (theirs, ours))
+    return told_of(journey, theirs, ours, named)
+
+
+def told_of(journey, theirs, ours, named=True):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = _apart.verdict([journey], lambda case: case.args,
+                              lambda case: C.went(case, theirs, ours, named))
+    return code, out.getvalue()
+
+
+def in_steps():
+    print("=== the steps of a journey, on journals by hand ===")
+    read, info, poll = http(path=STATUS), http(), http(path="/poll.cgi")
+    entering, one = [LOGIN, at(1, DAILY), at(2, read)], [at(2, read)]
+    seconds = [LOGIN, *every(1, 4, read, 2)]
+    late = every(1, 3, read, 3)
+    ends = [REFUSED, at(1, LOGIN), at(1.1, read)]
+    lost = http(method="POST", path="/api/auth", status=403)
+    equal = [
+        ("the same requests, seconds apart", [info, read], [at(5, info), at(9, read)], {}),
+        ("the daily check, named", entering, [LOGIN, *one], {"differs": ["daily_check"]}),
+        ("Status every second, named", [LOGIN, read], seconds, {"differs": [EVERY]}),
+        ("  1.19 s apart", [LOGIN, read], [LOGIN, *every(1.19, 4, read)], {"differs": [EVERY]}),
+        ("  0.81 s apart", [LOGIN, read], [LOGIN, *every(0.81, 4, read)], {"differs": [EVERY]}),
+        ("both, named in another order", entering, seconds, {"differs": [EVERY, "daily_check"]}),
+        ("the login and the request once more, and Status, named", [REFUSED, lost],
+         [REFUSED, lost, *ends[1:], *late], {"differs": [*AGAIN, EVERY]}),
+        ("  with what was refused in the step before", [], [*ends[1:], *late],
+         {"differs": [*AGAIN, EVERY], "before": [REFUSED, lost]}),
+        ("a live step, with more of the same", every(1, 4, read), every(1, 9, read), {"live": 4}),
+        ("  every 1.19 s and every second", every(1, 4, read), every(1.19, 4, read), {"live": 4}),
+        ("  two requests, in another mix", [read, info, at(1, read), at(1, info)],
+         [read, info, at(1, info), at(1, read)], {"live": 4})]
+    for what, theirs, ours, how in equal:
+        code, out = step(theirs, ours, **how)
+        check(f"{what}: equal, exit code 0", code == 0 and "equal " in out, flat(out))
+    differ = [
+        ("two requests in another order", [info, read], [read, info], {}, "only one has it there"),
+        ("one more", [info], [info, read], {}, "the Python one has no such entry there"),
+        ("one fewer", [info, read], [info], {}, "the Rust one has no such entry there"),
+        ("one more datagram", [info], [info, udp()], {}, "the Rust one, udp entry 1"),
+        ("  in a live step", every(1, 4, read), [*every(1, 4, read), udp()], {"live": 4},
+         "the Rust one, udp entry 1"),
+        ("another first request in a live step", [read, info, at(1, read)],
+         [info, read, at(1, read)], {"live": 4}, "only one has it there"),
+        ("a request that only one sends in a live step", every(1, 4, read),
+         [*every(1, 4, read), at(5, poll)], {"live": 4}, "the Python one has no such entry there"),
+        ("a live step, every 1.21 s and every second", every(1, 4, read), every(1.21, 4, read),
+         {"live": 4}, "at another rate, the Python one every 1.00 s and the Rust one every 1.21 s"),
+        ("  every 0.79 s", every(1, 4, read), every(0.79, 4, read), {"live": 4},
+         "at another rate, the Python one every 1.00 s and the Rust one every 0.79 s"),
+        ("  only once in one of them", every(1, 4, read), [read], {"live": 4},
+         "at another rate, the Python one every 1.00 s and the Rust one once"),
+        ("the daily check, not named", entering, [LOGIN, *one], {}, "/api/fw/update-check"),
+        ("  sent by the Rust one", [LOGIN, *one], entering, {}, "/api/fw/update-check"),
+        ("  sent by both, and named", entering, entering, {"differs": ["daily_check"]},
+         "the Rust one, http entry 2"),
+        ("  named, and not there", [LOGIN, *one], [LOGIN, *one], {"differs": ["daily_check"]},
+         "daily_check: the Python one did not send it"),
+        ("Status every second, not named", [LOGIN, read], seconds, {},
+         "the Python one has no such entry there"),
+        ("  named, and read once by both", [LOGIN, read], [LOGIN, read], {"differs": [EVERY]},
+         f"{EVERY}: the Rust one did not read the status more times"),
+        ("  0.5 s apart", [LOGIN, read], [LOGIN, *every(0.5, 7, read)], {"differs": [EVERY]},
+         f"{EVERY}: the Rust one read the status every 0.50 s, not every second"),
+        ("  1.3 s apart", [LOGIN, read], [LOGIN, *every(1.3, 4, read)], {"differs": [EVERY]},
+         f"{EVERY}: the Rust one read the status every 1.30 s, not every second"),
+        ("  once in the Rust one and never in the other", [LOGIN], [LOGIN, read],
+         {"differs": [EVERY]}, f"{EVERY}: the Rust one read the status once"),
+        ("  with another request among them", [LOGIN, read],
+         [LOGIN, *every(1, 2, read), at(1.5, poll), *every(1, 2, read, 2)], {"differs": [EVERY]},
+         "/poll.cgi"),
+        ("the login once more, not named", [REFUSED], [REFUSED, *ends[1:]], {"differs": [AGAIN[1]]},
+         f"{AGAIN[1]}: the Rust one sent nothing after that login"),
+        ("  named, and not there", [REFUSED, lost], [REFUSED, lost, *late],
+         {"differs": [AGAIN[0], EVERY]}, f"{AGAIN[0]}: the Rust one did not log in once more"),
+        ("  twice more", [REFUSED], [REFUSED, at(0.5, lost), *ends[1:]], {"differs": AGAIN},
+         "the Python one has no such entry there"),
+        ("  with nothing after it", [REFUSED, lost], [REFUSED, lost, at(1, LOGIN)],
+         {"differs": AGAIN}, f"{AGAIN[1]}: the Rust one sent nothing after that login"),
+        ("  with another request after it than the refused one", [REFUSED, lost],
+         [REFUSED, lost, at(1, LOGIN), at(1.1, info), *late], {"differs": [*AGAIN, EVERY]},
+         f"{AGAIN[1]}: what the Rust one sent after that login is not what was refused"),
+        ("  the refused one in the step before", [], [at(1, LOGIN), at(1.1, info), *late],
+         {"differs": [*AGAIN, EVERY], "before": [REFUSED, lost]},
+         f"{AGAIN[1]}: what the Rust one sent after that login is not what was refused"),
+        ("  and the request once more, not named", [REFUSED, lost], [REFUSED, lost, *ends[1:]],
+         {"differs": AGAIN[:1]}, "the Python one has no such entry there")]
+    for what, theirs, ours, how, why in differ:
+        code, out = step(theirs, ours, **how)
+        check(f"{what}: different, exit code 1, with the step", code == 1 and why in out
+              and "DIFFERENCE     a journey by hand\n  --http\n  in the step 'the last': " in out,
+              flat(out))
+    code, out = step(entering, entering, ["daily_check"], named=False)
+    check("the Python program twice, in a step with a named difference: equal", code == 0,
+          flat(out))
+    code, out = step([LOGIN, read], seconds, [EVERY], named=False)
+    check("  and nothing is taken out: different", code == 1, flat(out))
+    refused = False
+    try:
+        step([info], [info], ["another"])
+    except ValueError:
+        refused = True
+    check("a difference that the script has not cannot be named", refused)
+
+    print("=== what could not be compared of a journey, by hand ===")
+    journey = C.Journey("a journey by hand", [], [C.Step("alone", NOTHING, NOTHING)])
+    good = {"code": 0, "err": "Its screen:\nplanted", "steps": [[info]]}
+    for what, theirs, ours, reasons in (
+            ("a program that could not go through it", good, {"failed": "planted"},
+             ["the Rust one: planted"]),
+            ("another exit code", {**good, "code": 1}, good,
+             ["the Python one: it ended with 1, not 0. Its screen:\n  planted"]),
+            ("both with another exit code", {**good, "code": 2}, {**good, "code": 3},
+             ["the Python one: it ended with 2, not 0", "the Rust one: it ended with 3, not 0"]),
+            ("nothing sent", {**good, "steps": [[]]}, {**good, "steps": [[]]},
+             ["the Python one: it sent nothing", "the Rust one: it sent nothing"])):
+        code, out = told_of(journey, theirs, ours)
+        check(f"{what}: exit code 2, with the journey and the reason", code == 2
+              and "CANNOT COMPARE a journey by hand\n" in out
+              and all(why in out for why in reasons), flat(out))
+
+    print("=== the journeys of the script ===")
+    check("there are six", len(C.JOURNEYS) == 6, str(len(C.JOURNEYS)))
+    for journey in C.JOURNEYS:
+        opened = [one for one in journey.steps if one.stays and one.live is None]
+        check(f"{journey.name}: Status open for 3 s, in a step that is not live",
+              opened and all(one.stays == 3 and one.rust.there == C.STATUS for one in opened),
+              str(opened))
+        last = journey.steps[-1]
+        check("  and its last step, and no other, leaves both programs", all(
+            keys.keys and keys.there is None for keys in (last.python, last.rust)) and not any(
+            keys.keys and keys.there is None for one in journey.steps[:-1]
+            for keys in (one.python, one.rust)), str(last))
+        named = {name for one in journey.steps for name in one.differs}
+        check("  and it names only the script's differences", named and named <= {*C.DIFFERENCES},
+              str(named))
+
+    print("=== one journey at a time ===")
+    running, most, order = [], [], []
+
+    def compare(case):
+        running.append(case)
+        order.append(case)
+        time.sleep(0.05)
+        most.append((case, len(running)))
+        running.remove(case)
+        return None, None
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        _apart.verdict([C.JOURNEYS[0], *C.CASES[:3], *C.JOURNEYS[1:3]], lambda case: [], compare,
+                       alone=lambda case: isinstance(case, C.Journey))
+    names = [text.split(None, 1)[1] for text in out.getvalue().splitlines()[:-1]]
+    check("the searches at once, and then the journeys one after another; told in their order",
+          {case.name for case in order[:3]} == {case.name for case in C.CASES[:3]}
+          and order[3:] == C.JOURNEYS[:3]
+          and all(count == 1 for case, count in most if isinstance(case, C.Journey))
+          and any(count > 1 for case, count in most if isinstance(case, C.Case))
+          and names == [case.name for case in (C.JOURNEYS[0], *C.CASES[:3], *C.JOURNEYS[1:3])],
+          str((names, most)))
+
+
 # -- the script, with stand-ins ------------------------------------------------------------------
 
 # In the simulator's place: its journal has the lines that each connection sends it. HOW says what
@@ -403,16 +595,21 @@ def box():
     return debug, rust, command
 
 
-def script(program, *args, theirs=GOOD, ours=GOOD, how="", **env):
-    """The box's script on FIRST, with that in the Rust program's place (none: the box's own), what
-    each program sends and its exit code: its exit code and its output."""
+def stood_in(program, *args, theirs=GOOD, ours=GOOD, how="", **env):
+    """How the box's script runs on FIRST, with that in the Rust program's place (none: the box's
+    own), and with what each program sends and its exit code."""
     says = json.dumps([{"journal": journal, "code": code} for journal, code in (theirs, ours)])
     env = {**{k: v for k, v in os.environ.items() if k not in ("AIROS_SIM_BIN", "AIROS_TUI_BIN")},
            "HOW": how, "SAYS": says, **env}
     place = [] if program is None else ["--rust", program]
-    r = subprocess.run([sys.executable, os.path.join(BOX, "tests", "compare_journals.py"), *place,
-                        *(args or [FIRST])], env=env, text=True, stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, timeout=600)
+    return {"args": [sys.executable, os.path.join(BOX, "tests", "compare_journals.py"), *place,
+                     *(args or [FIRST])], "env": env, "text": True, "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT}
+
+
+def script(program, *args, **how):
+    """It, run: its exit code and its output."""
+    r = subprocess.run(**stood_in(program, *args, **how), timeout=600)
     return r.returncode, r.stdout
 
 
@@ -468,12 +665,36 @@ def stand_ins():
     code, out = script(program, PATH=empty)
     check("no unshare: exit code 2, it says so, and nothing starts", code == 2
           and out == "cannot compare: there is no unshare\n", flat(out))
+    tools = ("unshare", "ip", "openssl", "tmux", "dialog")
+    for missing in ("tmux", "dialog"):
+        for tool in tools:
+            if tool != missing:
+                write(f"no-{missing}/{tool}", "#!/bin/sh\n", 0o755)
+        code, out = script(program, C.JOURNEYS[0].name, PATH=os.path.join(BOX, f"no-{missing}"))
+        check(f"a journey with no {missing}: exit code 2, it says so, and nothing starts",
+              code == 2 and out == f"cannot compare: there is no {missing}\n", flat(out))
     for what, args, said in (
             ("a case that there is not", ["no such case"], "no case has that name"),
             ("no command in the Rust program's place", ["--rust", "", FIRST],
              "--rust needs a command")):
         code, out = script(program, *args)
         check(f"{what}: exit code 2, and it says so", code == 2 and said in out, flat(out))
+
+    with tempfile.TemporaryDirectory(prefix="j") as folder:
+        process = subprocess.Popen(**stood_in(program, ours=([http()], None), TMPDIR=folder))
+        late, busy = time.monotonic() + 60, []
+        while not any("program.py" in one for one in busy) and time.monotonic() < late:
+            time.sleep(0.05)
+            # (the script has the program's name too, in its arguments)
+            busy = [one for one in left(folder) if "--inside" not in one]
+        process.terminate()                  # (it alone, and not what it started)
+        out, _ = process.communicate(timeout=60)
+        check("a SIGTERM to the script in the middle of a search: exit code 130, and it compares "
+              "nothing", process.returncode == 130 and "1 cases in" not in out
+              and "Traceback" not in out, f"{process.returncode} {flat(out)}")
+        check("  with a program and the simulator running", all(
+            any(name in one for one in busy) for name in ("program.py", "simulator.py")), str(busy))
+        check("  and nothing of it is left", left(folder) == [], str(left(folder)))
 
     # (with less patience, for what never comes)
     apart = os.path.join(BOX, "tests", "_apart.py")
@@ -493,32 +714,68 @@ def stand_ins():
 
 # -- the script, on the Rust simulator -------------------------------------------------------------
 
+# In the place of the Python program: it goes through every step, and then it does not end, not even
+# as its terminal is closed.
+ENDLESS = """import signal, subprocess, sys, time
+signal.signal(signal.SIGHUP, signal.SIG_IGN)
+subprocess.run([sys.executable, "-m", "airos_tui", *sys.argv[1:]])
+print("planted: it does not end", flush=True)
+time.sleep(1000)
+"""
+# The journey of these tests
+SIX = next(journey.name for journey in C.JOURNEYS if journey.airos == 6)
+
+
+def command(tests, program, *cases):
+    """The script of that folder, with the real simulator and that in the Rust program's place."""
+    return {"args": [sys.executable, os.path.join(tests, "compare_journals.py"), "--rust",
+                     shlex.join(program), *cases], "text": True,
+            "env": {**os.environ, "AIROS_SIM_BIN": SIM_CMD[0]}, "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT}
+
+
+def left(folder):
+    """What is left of the script's cases, whose folders are in that one: them, and the processes
+    that were started with one of them in their arguments or in their environment."""
+    found = os.listdir(folder)
+    for process in filter(str.isdigit, os.listdir("/proc")):
+        for what in ("cmdline", "environ"):
+            with contextlib.suppress(OSError):
+                if f"{folder}/airos-tui-apart-".encode() in open(f"/proc/{process}/{what}",
+                                                                 "rb").read():
+                    found.append(open(f"/proc/{process}/cmdline").read().replace("\0", " "))
+    return found
+
+
 def whole():
     print("=== the script, on the Rust simulator ===")
 
-    def real(*command):
+    def real(*program, cases=()):
         """It, with that in the Rust program's place: its exit code, its output, and what it says of
         each case."""
-        r = subprocess.run([sys.executable, os.path.join(HERE, "compare_journals.py"), "--rust",
-                            shlex.join([sys.executable, *command])], text=True, timeout=600,
-                           env={**os.environ, "AIROS_SIM_BIN": SIM_CMD[0]}, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT)
+        r = subprocess.run(**command(HERE, [sys.executable, *program], *cases), timeout=900)
         return r.returncode, r.stdout, {
-            case.name: said for case in C.CASES for said in ("equal", "DIFFERENCE")
+            case.name: said for case in everything for said in ("equal", "DIFFERENCE")
             if f"\n{said:<15}{case.name}\n" in r.stdout}
 
+    everything = [*C.CASES, *C.JOURNEYS]
     code, out, said = real("-m", "airos_tui")
-    check("the Python program twice: equal in every case, exit code 0", code == 0
-          and said == dict.fromkeys([case.name for case in C.CASES], "equal"), flat(out))
-    copy = os.path.join(BOX, "moved", "airos_tui")
-    shutil.copytree(PACKAGE, copy, ignore=shutil.ignore_patterns("__pycache__"))
-    path = os.path.join(copy, "device", "discovery.py")
-    text = open(path, encoding="utf-8").read()
+    check("the Python program twice: equal in every search and in every journey, exit code 0",
+          code == 0 and said == {case.name: "equal" for case in everything}, flat(out))
+
+    def copy(name, path, old, new):
+        """A copy of the program with that in one of its files, in the place of that."""
+        folder = os.path.join(BOX, name, "airos_tui")
+        shutil.copytree(PACKAGE, folder, ignore=shutil.ignore_patterns("__pycache__"))
+        path = os.path.join(folder, *path)
+        text = open(path, encoding="utf-8").read()
+        check(f"(the copy {name} has its change)", text.count(old) == 1)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text.replace(old, new))
+        return folder
     agent, accept = '"User-Agent": USER_AGENT', '"Accept": "*/*"'
-    check("(the copy sends Accept before User-Agent)", text.count(f"{agent}, {accept}") == 1)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text.replace(f"{agent}, {accept}", f"{accept}, {agent}"))
-    code, out, said = real(copy)
+    moved = copy("moved", ("device", "discovery.py"), f"{agent}, {accept}", f"{accept}, {agent}")
+    code, out, said = real(moved, cases=[case.name for case in C.CASES])
     asks = {case.name: any(like["kind"] == "http" for entries in case.must_have.values()
                            for like in entries) for case in C.CASES}
     check("a copy of it that sends a header in another place: different in each case with a "
@@ -526,6 +783,66 @@ def whole():
           and said == {name: "DIFFERENCE" if any_request else "equal"
                        for name, any_request in asks.items()}
           and set(re.findall(r"they differ in (.*):$", out, re.M)) == {"headers"}, flat(out))
+    reads = '        self.status = self.dev.status()\n        ntp = date_settings('
+    twice = copy("twice", ("screens", "app.py"), reads, reads.replace(
+        "        ntp", "        self.dev.status()\n        ntp"))
+    code, out, said = real(twice, cases=[SIX])
+    check("a copy of it that reads the status once more on entering Status: different, with that "
+          "request and in that step, exit code 1", code == 1 and said == {SIX: "DIFFERENCE"}
+          and "in the step 'connecting, and Status': only one has it there:\n" in out
+          and "the Python one has no such entry there\n" in out
+          and out.count('"path": "/status.cgi"') == 1, flat(out))
+    ends_badly()
+
+
+def ends_badly():
+    """Programs that do not go through their steps, with less patience, and Ctrl+C in the middle of
+    a journey: what is said, and that nothing is left."""
+    print("=== a journey that cannot be gone through, and what is left of it ===")
+    tests = os.path.join(BOX, "hasty", "tests")
+    shutil.copytree(PACKAGE, os.path.join(BOX, "hasty", "airos_tui"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    os.makedirs(tests)
+    for name in ("_apart.py", "_binary.py", "compare_journals.py", "tls_front.py"):
+        shutil.copy(os.path.join(HERE, name), tests)
+    apart = os.path.join(tests, "_apart.py")
+    text = open(apart, encoding="utf-8").read()
+    with open(apart, "w", encoding="utf-8") as f:
+        f.write(re.sub(r"^PATIENCE = \d+", "PATIENCE = 20", text, flags=re.M))
+    endless = [sys.executable, write("endless.py", ENDLESS)]
+    silent = ["sh", "-c", "echo planted: its screen; exec sleep 1000"]
+    for what, program, step, why, screen in (
+            ("a program that does not show what it must", silent, "connecting, and Status",
+             "'Esc back' did not come in 20 s", "planted: its screen"),
+            ("one that does not end, not even with its terminal", endless, "leaving",
+             "it did not end in 20 s", "planted: it does not end")):
+        with tempfile.TemporaryDirectory(prefix="j") as folder:   # (a socket's path must be short)
+            how = command(tests, program, SIX)
+            how["env"]["TMPDIR"] = folder
+            r = subprocess.run(**how, timeout=300)
+            check(f"{what}: exit code 2, with its step, the reason and its screen",
+                  r.returncode == 2 and f"CANNOT COMPARE {SIX}\n" in r.stdout
+                  and f"the Rust one: in the step {step!r}, {why}. Its screen:\n" in r.stdout
+                  and screen in r.stdout and "the Python one:" not in r.stdout, flat(r.stdout))
+            check("  and nothing of it is left", left(folder) == [], str(left(folder)))
+    with tempfile.TemporaryDirectory(prefix="j") as folder:
+        how = command(HERE, [sys.executable, "-m", "airos_tui"], SIX)
+        how["env"]["TMPDIR"] = folder
+        process = subprocess.Popen(**how, start_new_session=True)
+        late, sent = time.monotonic() + 60, []
+        while len(sent) < 2 and time.monotonic() < late:
+            time.sleep(0.05)
+            sent = [case for case in os.listdir(folder) for path in [os.path.join(
+                folder, case, "journal")] if os.path.exists(path) and os.path.getsize(path)]
+        busy = left(folder)
+        os.killpg(process.pid, signal.SIGINT)            # (what a terminal does with Ctrl+C)
+        out, _ = process.communicate(timeout=60)
+        check("Ctrl+C in the middle of a journey: exit code 130, and it compares nothing",
+              process.returncode == 130 and "1 cases in" not in out and "Traceback" not in out,
+              f"{process.returncode} {flat(out)}")
+        check("  with both programs, tmux and the simulator running", len(sent) == 2 and all(
+            any(name in one for one in busy) for name in ("tmux", "airos_tui", NAME)), str(busy))
+        check("  and nothing of it is left", left(folder) == [], str(left(folder)))
 
 
 if __name__ == "__main__":
@@ -537,6 +854,7 @@ if __name__ == "__main__":
         said()
         other_web()
         not_compared()
+        in_steps()
         stand_ins()
         if RUST_SIM:
             whole()

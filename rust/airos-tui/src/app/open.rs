@@ -52,10 +52,11 @@ pub fn open(dir: &DataDir, debug: bool, app: impl FnOnce(Look) -> App) -> u8 {
         return 1;
     }
     let look = Look::detect(colors(dir));
-    let mut app = app(look);
     let over = ends::hear(keys)
         .and_then(|()| Screen::enter())
         .and_then(|screen| {
+            // (only now: with `DEVICE`, it connects as it is made)
+            let mut app = app(look);
             let over = app.run(&mut Real(screen));
             if over.is_err() {
                 thread::sleep(LOST);

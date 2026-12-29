@@ -6,7 +6,7 @@ use airos_tui_flows::notices::{failed, panicked};
 use airos_tui_flows::prompt;
 use airos_tui_io::error::{Error, Refusal};
 
-use super::{After, App, Counted, Over, Told};
+use super::{After, App, Counted, Over, Told, no_antenna};
 use crate::app::link::{Got, Kind, Standing};
 use crate::app::section::Gives;
 use crate::ui::asked::Asked;
@@ -30,9 +30,18 @@ impl App {
 
     fn shows(&mut self, what: What) {
         match what {
+            What::Refused => return self.owner.refused(),
             // (what the interface holds of the session)
-            What::Snapshot(snapshot) => return self.snapshot = Some(snapshot),
-            What::Connected(connected) => self.bar = bar(connected),
+            What::Snapshot(snapshot) => {
+                self.snapshot = Some(snapshot.clone());
+                // (what it changes of a section, its `tick` says)
+                return self.section.takes(Gives::Snapshot(snapshot));
+            }
+            What::Connected(connected) => {
+                self.bar = bar(&connected);
+                self.antenna = Some(connected);
+                self.arrives();
+            }
             What::Question(question) => self.asks(question),
             What::Progress(progress, _) => self.goes(progress),
             What::Reading(reading) => self.gives(Gives::Reading(reading)),
@@ -66,6 +75,7 @@ impl App {
         self.asked_seen = false;
         self.frame.close_help();
         self.frame.to_content();
+        self.section.takes(Gives::Asked);
     }
 
     /// Closes the question. The next round of its form has what was typed in it (E03-REQ-49.13).
@@ -145,8 +155,14 @@ impl App {
         match (kind, end) {
             (Kind::Connect, End::Stay) => {
                 self.connected = true;
+                if self.panel.sections().is_empty() {
+                    self.arrives(); // (where its `Connected` was lost in a panic)
+                }
+                if let Some(to) = &self.antenna {
+                    self.owner.connected(to);
+                }
                 if standing == Standing::Live {
-                    self.connects();
+                    self.enters(); // (E03-REQ-116)
                 } else {
                     self.disconnects(); // (E03-REQ-90.4)
                 }
@@ -161,41 +177,45 @@ impl App {
         }
     }
 
-    /// A session: its panel, with the focus.
-    fn connects(&mut self) {
+    /// The login is done: the panel, and its first section, which is entered once there is a session
+    /// (E03-REQ-116.1).
+    fn arrives(&mut self) {
         self.panel = Panel::new(self.owner.panel());
-        self.section = self.owner.section(self.panel.focus());
-        self.frame.to_panel();
+        self.frame.hide_panel(false);
+        self.frame.to_content();
+        let first = self.owner.section(self.panel.focus());
+        self.stands(first);
     }
 
-    /// No session, and what waited for it.
-    fn no_session(&mut self) {
+    /// No session: the owner's start, and what waited for it.
+    pub(super) fn no_session(&mut self) {
         self.closes();
-        if self.connected {
-            self.connected = false;
-            self.panel = Panel::default();
-            self.section = self.owner.start();
-            self.frame.hide_panel(true);
-        }
+        self.parting = None;
+        self.connected = false;
+        self.antenna = None;
         self.snapshot = None;
-        self.bar = Bar::default();
-        self.changed = true;
+        self.panel = Panel::default();
+        self.bar = no_antenna();
+        self.frame.hide_panel(true);
+        let start = self.owner.start();
+        self.stands(start);
+        self.enters();
         self.goes_on();
     }
 }
 
 /// What the bar shows of an antenna.
-fn bar(of: Connected) -> Bar {
+fn bar(of: &Connected) -> Bar {
     let firmware = if of.firmware.is_empty() {
         String::new()
     } else {
         format!("airOS {}", of.firmware)
     };
     Bar {
-        device: of.name,
-        model: of.model,
+        device: of.name.clone(),
+        model: of.model.clone(),
         firmware,
-        address: of.address,
+        address: of.address.clone(),
         signal: None,
     }
 }

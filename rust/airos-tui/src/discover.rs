@@ -324,15 +324,17 @@ fn note_old_tls<'a>(mut addresses: Vec<String>, found: impl Iterator<Item = &'a 
     if addresses.is_empty() {
         return;
     }
-    let message = concat!(
-        "{count} address(es) answer over HTTPS with a TLS that this version does not support: ",
-        "{addresses}. airos-tui 2.x (the Python version, on PyPI) can open them."
-    );
     let values = [
         ("count", Arg::Num(addresses.len().to_string())),
         ("addresses", Arg::Str(&addresses.join(", "))),
     ];
-    say(&tr(message, &values));
+    say(&tr(
+        concat!(
+            "{count} address(es) answer over HTTPS with a TLS that this version does not support: ",
+            "{addresses}. airos-tui 2.x (the Python version, on PyPI) can open them."
+        ),
+        &values,
+    ));
 }
 
 /// Says why CDP and LLDP were not listened for.

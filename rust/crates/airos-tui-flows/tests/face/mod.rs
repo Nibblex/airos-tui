@@ -8,7 +8,7 @@
 
 #![allow(dead_code)] // (each test binary uses some of them)
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -241,8 +241,14 @@ impl Site {
 
     /// With those answers to a page, in place of the ones that it had.
     #[must_use]
-    pub fn with<const N: usize>(mut self, page: &'static str, answers: [Vec<u8>; N]) -> Self {
-        self.0.insert(page, answers.to_vec());
+    pub fn with<const N: usize>(self, page: &'static str, answers: [Vec<u8>; N]) -> Self {
+        self.with_all(page, answers.into())
+    }
+
+    /// The same, with as many as there are.
+    #[must_use]
+    pub fn with_all(mut self, page: &'static str, answers: Vec<Vec<u8>>) -> Self {
+        self.0.insert(page, answers);
         self
     }
 
@@ -314,8 +320,9 @@ pub fn web(
         let page = format!("{method} {page}");
         let mut came = came.borrow_mut();
         let n = came.entry((agent.to_owned(), page.clone())).or_default();
+        // (the program itself, whose agent has no number, gets the first one)
         let site = agent.rsplit(' ').next().and_then(|n| n.parse().ok());
-        let site = site.and_then(|site: usize| sites.get(site));
+        let site = sites.get(site.unwrap_or(0));
         let answer = site.map(|site| site.answer(&page, *n)).unwrap_or_default();
         *n += 1;
         log.add(json!(["request", request]));
@@ -418,6 +425,8 @@ pub struct Face {
     /// `recent.json`, as it was last seen.
     remembered: RefCell<Option<String>>,
     pub connected: RefCell<Vec<Connected>>,
+    /// How many times it was told that the password that it gave was refused.
+    pub refusals: Cell<usize>,
     pub snapshots: RefCell<Vec<Snapshot>>,
     /// Each time that a form was shown, with the problems beside its fields.
     pub forms: RefCell<Vec<(Arc<Form>, Vec<Problem>)>>,
@@ -442,6 +451,7 @@ impl Face {
             remembered: RefCell::new(fs::read_to_string(&recent).ok()),
             recent,
             connected: RefCell::default(),
+            refusals: Cell::new(0),
             snapshots: RefCell::default(),
             forms: RefCell::default(),
             decisions: RefCell::default(),
@@ -467,6 +477,7 @@ impl Face {
         }
         self.commands.borrow_mut().push(event.command);
         match event.what {
+            What::Refused => self.refusals.set(self.refusals.get() + 1),
             What::Connected(bar) => {
                 self.log.add(json!(["connected", title(&bar), bar.address]));
                 self.connected.borrow_mut().push(bar);

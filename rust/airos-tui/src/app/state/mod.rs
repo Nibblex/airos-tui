@@ -1,18 +1,20 @@
 //! What the interface holds (AD-50, AD-51, C19): the window, the section that is open, the question,
 //! the progress and the notices over it, and what waits for the last session to end. A key and an
-//! event change it, `came` has what each event does, and `drawn` draws it.
+//! event change it: `keys` has what each key does, and `came`, what each event; and `drawn` draws it.
 //!
-//! What is over what: a notice of a panic or of an error; then the question; then "Stopping…" or
-//! "Disconnecting…"; then the progress of the command.
+//! What is over what: a notice of a panic or of an error; then whether to disconnect; then the question
+//! of a flow; then "Stopping…" or "Disconnecting…"; then the progress of the command; and then a box of
+//! the section's own.
 
 mod came;
 mod drawn;
+mod keys;
 
 use std::collections::VecDeque;
 use std::sync::Arc;
 
 use airos_tui_core_i18n::port::catalog::tr;
-use airos_tui_flows::channel::{Command, Connect, Snapshot};
+use airos_tui_flows::channel::{Command, Connect, Connected, Snapshot};
 use airos_tui_flows::notices::failed;
 use airos_tui_io::clock::Clock;
 use airos_tui_io::data::DataDir;
@@ -20,16 +22,24 @@ use airos_tui_io::error::Error;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::link::{Link, Starts, Waiting};
-use super::section::{Act, Owner, Section};
+use super::section::{Gives, Owner, Section, Sees};
 use crate::ui::asked::Asked;
 use crate::ui::bar::Bar;
 use crate::ui::form::Form;
-use crate::ui::frame::{Focus, Frame, Route, Situation};
+use crate::ui::frame::{Focus, Frame};
 use crate::ui::notice::Confirmation;
 use crate::ui::panel::Panel;
 use crate::ui::progress::Progress;
 use crate::ui::theme::Look;
-use crate::ui::widget::{Answer, Draw, plain, pressed};
+use crate::ui::widget::{Draw, pressed};
+use crate::version;
+
+/// Ctrl+C, which in raw mode is a key.
+pub(super) fn is_ctrl_c(event: &KeyEvent) -> bool {
+    pressed(event).is_some_and(|(code, modifiers)| {
+        matches!(code, KeyCode::Char('c' | 'C')) && modifiers.contains(KeyModifiers::CONTROL)
+    })
+}
 
 /// How the interface ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +86,7 @@ struct Told {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Top {
     Notice,
+    Parting,
     Question,
     Waiting,
     Progress,
@@ -94,8 +105,12 @@ pub struct App {
     section: Box<dyn Section>,
     /// Whether there is a session: its `Connect` ended with it.
     connected: bool,
+    /// The antenna of that session, or of the one that is coming, from its login on.
+    antenna: Option<Connected>,
     /// What it holds of the session.
     snapshot: Option<Snapshot>,
+    /// Whether to disconnect, which Esc in the panel asks.
+    parting: Option<Confirmation>,
     question: Option<Asked>,
     /// Whether that question has been in sight.
     asked_seen: bool,
@@ -112,15 +127,17 @@ pub struct App {
     pub(super) over: Option<Over>,
 }
 
-/// Ctrl+C, which in raw mode is a key.
-pub(super) fn is_ctrl_c(event: &KeyEvent) -> bool {
-    pressed(event).is_some_and(|(code, modifiers)| {
-        matches!(code, KeyCode::Char('c' | 'C')) && modifiers.contains(KeyModifiers::CONTROL)
-    })
+/// What the bar says with no antenna.
+fn no_antenna() -> Bar {
+    Bar {
+        device: version::PROGRAM.to_owned(),
+        signal: Some(tr("not connected", &[])),
+        ..Bar::default()
+    }
 }
 
 impl App {
-    /// With no session, `owner`'s start in sight. `starts` starts a session's thread, and `data` is
+    /// With no session, in `owner`'s start. `starts` starts a session's thread, and `data` is
     /// where the colors are kept and the reports go.
     pub fn new(
         mut owner: Box<dyn Owner>,
@@ -131,17 +148,19 @@ impl App {
     ) -> Self {
         let mut frame = Frame::new(look, data.clone());
         frame.hide_panel(true);
-        Self {
+        let mut new = Self {
             section: owner.start(),
             owner,
             link: Link::new(starts),
             clock,
             data,
             frame,
-            bar: Bar::default(),
+            bar: no_antenna(),
             panel: Panel::default(),
             connected: false,
+            antenna: None,
             snapshot: None,
+            parting: None,
             question: None,
             asked_seen: false,
             form: None,
@@ -152,7 +171,9 @@ impl App {
             changed: true,
             panicked: false,
             over: None,
-        }
+        };
+        new.enters();
+        new
     }
 
     /// What it holds of the session.
@@ -165,9 +186,16 @@ impl App {
         self.connected
     }
 
+    /// Whether a session's thread is there: that of a session, or of a connection that goes on.
+    pub fn is_busy(&self) -> bool {
+        self.link.is_there()
+    }
+
     fn top(&self) -> Top {
         if !self.notices.is_empty() {
             Top::Notice
+        } else if self.parting.is_some() {
+            Top::Parting
         } else if self.question.is_some() {
             Top::Question
         } else if self.waiting.is_some() {
@@ -183,12 +211,13 @@ impl App {
     fn boxed(&self) -> Option<&dyn Draw> {
         match self.top() {
             Top::Notice => self.notices.front().map(|told| &told.notice as &dyn Draw),
+            Top::Parting => self.parting.as_ref().map(|asks| asks as &dyn Draw),
             Top::Question => self.question.as_ref().and_then(Asked::boxed),
             Top::Waiting => {
                 (self.waiting.as_ref()).map(|(_, box_of)| &box_of.progress as &dyn Draw)
             }
             Top::Progress => (self.progress.as_ref()).map(|box_of| &box_of.progress as &dyn Draw),
-            Top::Nothing => None,
+            Top::Nothing => self.section.boxed(),
         }
     }
 
@@ -213,111 +242,36 @@ impl App {
             Top::Notice => self.notices.front_mut().map(|told| &mut told.seen),
             Top::Question => Some(&mut self.asked_seen),
             Top::Progress => self.progress.as_mut().map(|shown| &mut shown.seen),
-            Top::Waiting | Top::Nothing => None,
+            Top::Parting | Top::Waiting | Top::Nothing => None,
         };
         seen.is_some_and(|seen| !std::mem::replace(seen, true))
     }
 
-    // The keys.
+    // The section.
 
-    pub(super) fn key(&mut self, event: &KeyEvent) {
-        if is_ctrl_c(event) {
-            return self.leaves();
+    /// `section` in the content's place, with what the interface holds of the session.
+    fn stands(&mut self, section: Box<dyn Section>) {
+        self.section = section;
+        if let Some(snapshot) = &self.snapshot {
+            self.section.takes(Gives::Snapshot(snapshot.clone()));
         }
-        // (a release does nothing, nor does Tab with no session, which has no panel)
-        let tab = plain(event) == Some(KeyCode::Tab);
-        if pressed(event).is_none() || (tab && !self.connected) {
-            return;
-        }
-        let help = self.section.help();
-        let now = Situation {
-            boxed: self.boxed().is_some(),
-            typing: self.typing(),
-            help: &help,
-        };
-        match self.frame.key(event, now) {
-            Route::Taken => self.changed = true,
-            Route::Box => self.box_key(event),
-            Route::Panel => self.panel_key(event),
-            Route::Content if self.top() == Top::Question => self.question_key(event),
-            Route::Content => {
-                let act = self.section.key(event);
-                self.acts(act);
-            }
+        self.changed = true;
+    }
+
+    /// Goes into the section, which sends what it needs.
+    fn enters(&mut self) {
+        self.frame.to_content();
+        self.changed = true;
+        if let Some(command) = self.section.enter() {
+            self.sends(command);
         }
     }
 
-    fn box_key(&mut self, event: &KeyEvent) {
-        match self.top() {
-            Top::Notice => {
-                let answer = self.notices.front_mut().map(|told| told.notice.key(event));
-                match answer {
-                    Some(Answer::Ignored) | None => return,
-                    Some(Answer::Going) => {}
-                    Some(Answer::Given(_) | Answer::Cancelled) => {
-                        self.notices.pop_front();
-                        if !self.link.is_there() {
-                            self.goes_on(); // (to leave, which waited for it)
-                        }
-                    }
-                }
-                self.changed = true;
-            }
-            Top::Question => self.question_key(event),
-            Top::Progress => {
-                let progress = self.progress.as_mut();
-                let answer = progress.map(|shown| shown.progress.key(event));
-                if answer == Some(Answer::Cancelled) {
-                    self.stops();
-                }
-            }
-            Top::Waiting | Top::Nothing => {}
-        }
-    }
-
-    fn question_key(&mut self, event: &KeyEvent) {
-        // (its answer closes it as the turn ends: `settles`)
-        let taken = self.question.as_mut().map(|question| question.key(event));
-        self.changed |= taken == Some(true);
-    }
-
-    fn panel_key(&mut self, event: &KeyEvent) {
-        let before = self.panel.focus();
-        match self.panel.key(event) {
-            Answer::Going if self.panel.focus() != before => {
-                self.quits();
-                self.section = self.owner.section(self.panel.focus());
-                self.changed = true;
-            }
-            Answer::Given(_) => {
-                self.quits();
-                self.frame.to_content();
-                self.changed = true;
-                if let Some(command) = self.section.enter() {
-                    self.sends(command);
-                }
-            }
-            // (Esc asks whether to disconnect: story 11)
-            Answer::Going | Answer::Cancelled | Answer::Ignored => {}
-        }
-    }
-
-    /// Does what a section says.
-    fn acts(&mut self, act: Act) {
-        match act {
-            Act::Ignored => return,
-            Act::Going => {}
-            Act::Back => {
-                self.quits();
-                if self.connected {
-                    self.frame.to_panel();
-                }
-            }
-            Act::Runs(command) => self.sends(command),
-            Act::Stops => self.stops(),
-            Act::Searches(search) => self.then(After::Search(search)),
-            Act::Leaves => self.leaves(),
-        }
+    /// The focus goes from the section to the panel: its command is left.
+    fn goes_out(&mut self) {
+        self.quits();
+        self.section.leaves();
+        self.frame.to_panel();
         self.changed = true;
     }
 
@@ -365,8 +319,15 @@ impl App {
 
     /// Leaves the antenna: its commands, and then its session.
     fn disconnects(&mut self) {
+        // (with a form in the content's place, the panel may have the focus and the section be open)
+        let form = self.question.as_ref().and_then(Asked::content);
+        let open = form.is_some() || self.frame.focus() == Focus::Content;
+        self.parting = None;
         self.quits();
         if self.connected && self.link.waiting() != Some(Waiting::Disconnecting) {
+            if open {
+                self.section.leaves();
+            }
             self.tells(Command::Disconnect);
         }
     }
@@ -403,7 +364,12 @@ impl App {
         }
         match self.after.take() {
             None => {}
-            Some(After::Connect(to)) => self.tells(Command::Connect(to)),
+            Some(After::Connect(to)) => {
+                self.tells(Command::Connect(to));
+                if !self.link.is_there() {
+                    self.no_session(); // (its thread did not start: the list, and why over it)
+                }
+            }
             Some(After::Search(search)) => search(),
             Some(After::Leave) => self.over = Some(Over::Left),
         }
@@ -416,6 +382,7 @@ impl App {
     pub(super) fn settles(&mut self) {
         if self.question.as_ref().is_some_and(|asked| !asked.waits()) {
             self.keeps_form();
+            self.section.takes(Gives::Answered);
             self.changed = true;
         }
         let now = self.clock.monotonic();
@@ -447,5 +414,9 @@ impl App {
             self.changed |= shown.tick(now) && top == Top::Waiting;
         }
         self.changed |= self.section.tick(now);
+        self.changed |= self.section.sees(Sees {
+            colors: self.frame.look().colors,
+            panel: self.frame.panel_in_sight(),
+        });
     }
 }

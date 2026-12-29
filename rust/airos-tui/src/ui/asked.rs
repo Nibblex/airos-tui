@@ -12,6 +12,7 @@ use ratatui::crossterm::event::KeyEvent;
 
 use super::form::Form;
 use super::notice::{Confirmation, notice};
+use super::theme::Kind;
 use super::valuebox::ChoiceBox;
 use super::widget::{Answer, Draw, Hint};
 
@@ -55,6 +56,12 @@ impl Asked {
             Question::Decide(decision, reply) => {
                 let (title, text) = (decision.title, decision.text);
                 let decides = Confirmation::new(title, text, decision.buttons, decision.focus);
+                let kind = if decision.warns {
+                    Kind::Warning
+                } else {
+                    Kind::Plain
+                };
+                let decides = decides.kind(kind);
                 Which::Decide(decides.with_warnings(&decision.warnings), Some(reply))
             }
             Question::Tell(told, reply) => Which::Tell(notice(told.title, told.text), Some(reply)),

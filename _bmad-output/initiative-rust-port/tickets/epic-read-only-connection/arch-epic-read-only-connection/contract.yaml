@@ -97,7 +97,8 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     SwitchTo: "another address to connect to: Switch if this computer reaches its web, else its notice and Stay. It sends nothing (the maintainer, 2026-12-26)"
     Disconnect: "ends the command under way, writes recent.json, gives Ended (NotConnected), ends the thread. It sends nothing"
   events:                           # each with its command's number
-    Connected: "what the bar shows: name, model, firmware, address. The panel is drawn from here on"
+    Refused: "the antenna refused, in the login, the password that Connect came with, and not one that the user typed. So the interface does not give AIROS_PASSWORD again until a session"
+    Connected: "what the bar shows: name, model, firmware, address; and the user that logged in, whom the form offers for the next address. The panel is drawn from here on"
     Snapshot: "after Connected, and at the end of each command that changed them: the status with its time, the configuration, the board, and of the login its airOS and its full version. Not after each Reading. The last status is the last one that its section could show"
     Reading: "C18's; the bar takes its signal, if it has a status, while its section is open"
     Failure: "C18's"
@@ -140,6 +141,7 @@ journeys:                           # C21 / AD-58: what E03 adds to C12
     there: {python: "the text that its screen shows once it is there", rust: "the same, for the Rust"}
     live: "seconds, or none"
     stays: "in a step that is not live, how many seconds its screen stays open: 3 for Status"
+    ends: "each journal is cut there: once no request comes for 0.5 s; or, where that program's screen goes on reading (a live step, and the Rust's one with status_every_second), right after one more request, and the next keys go at once"
     differs: "the names of the differences below that this step has, with the count of each where it has one"
   compares:
     not_live: "the same entries, in the same order (C12's normalization)"

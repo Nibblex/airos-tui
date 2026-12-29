@@ -104,7 +104,9 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Both programs print the same for the same search
         run: python -u tests/compare_programs.py
-      - name: Both programs send the same for the same search
+      - name: Install tmux and dialog (the screens of both programs, in the next step)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tmux dialog
+      - name: Both programs send the same for the same search and through the same screens
         run: python -u tests/compare_journals.py
       - name: The namespace suite with the Rust program (CDP, LLDP and ARP)
         env:

@@ -2,7 +2,9 @@
 
 use super::{App, Top};
 use crate::ui::asked::Asked;
+use crate::ui::bar::Bar;
 use crate::ui::frame::View;
+use crate::ui::notice::Confirmation;
 use crate::ui::widget::Hint;
 
 impl App {
@@ -11,8 +13,12 @@ impl App {
         let help = self.section.help();
         let question = self.question.as_ref();
         let content = question.and_then(Asked::content);
+        let bar = Bar {
+            signal: (self.bar.signal.clone()).or_else(|| self.section.signal()),
+            ..self.bar.clone()
+        };
         let view = View {
-            bar: &self.bar,
+            bar: &bar,
             panel: &self.panel,
             content: content.unwrap_or(&*self.section),
             boxed: self.boxed(),
@@ -28,6 +34,7 @@ impl App {
         let shown = match self.top() {
             _ if self.in_panel() => Some(self.panel.hints()),
             Top::Notice => self.notices.front().map(|told| told.notice.hints()),
+            Top::Parting => self.parting.as_ref().map(Confirmation::hints),
             Top::Question => self.question.as_ref().map(Asked::hints),
             Top::Waiting => None,
             Top::Progress => self.progress.as_ref().map(|shown| shown.progress.hints()),

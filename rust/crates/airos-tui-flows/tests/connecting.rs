@@ -10,6 +10,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use airos_tui_core_config::port::config::Flavor;
 use airos_tui_core_i18n::port::catalog::{install, set_language, tr};
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{Connect, Given, What};
@@ -24,8 +25,8 @@ use airos_tui_io::recent::RECENT_FILE;
 use airos_tui_testing::{Scratch, catalog};
 use common::{R, Web, data_dir, outside};
 use face::{
-    Face, Hands, Log, NONE, Site, USER, agent, api, asked, configuration, connect_to, locked,
-    login_page, ok, only, page_of, refused, requests, status, testing, to, too_deep, web,
+    FIRMWARE, Face, Hands, Log, NONE, Site, USER, agent, api, asked, configuration, connect_to,
+    locked, login_page, ok, only, page_of, refused, requests, status, testing, to, too_deep, web,
 };
 use serde_json::{Value, json};
 
@@ -208,6 +209,69 @@ fn the_login_form_again() {
     );
 }
 
+/// E03-REQ-114.3: it says that the password that it was given was refused, each time that it is, and
+/// nothing of another one that was typed.
+#[test]
+fn the_password_given_is_refused() {
+    let given = "made-up-given";
+    let known = [Some("ubnt"), Some(given)];
+    let unknown = [None, Some(given)];
+    // What the user types each time that the form comes, and how many refusals of the given one.
+    type Case<'a> = ([Option<&'a str>; 2], &'a [&'a str], usize);
+    let cases: [Case<'_>; 7] = [
+        (known, &[], 1),
+        (known, &["made-up-other"], 1),
+        (known, &[given], 2),
+        (unknown, &[given], 1),
+        (unknown, &["made-up-other"], 0),
+        ([Some("ubnt"), Some("")], &[], 1),
+        ([Some("ubnt"), None], &[""], 0),
+    ];
+    for (login, typed, refusals) in cases {
+        let site = Site::v8().with("POST /api/auth", [refused()]);
+        let stand = Stand::new("given", "127.0.0.170", site, nothing).unwrap();
+        let face = stand.face();
+        let logins = typed.iter().map(|p| ["ubnt", p].map(str::to_owned));
+        face.logins.replace(logins.collect());
+        assert!(connects(&face, stand.to(login)).unwrap().is_none());
+        assert_eq!(face.refusals.get(), refusals, "{login:?}, {typed:?}");
+    }
+    // One that is taken, a page that fails and a slip are no refusal.
+    for login in [api(1), NONE.to_vec(), page_of(500), too_deep()] {
+        let site = Site::v8().with("POST /api/auth", [login]);
+        let stand = Stand::new("given", "127.0.0.170", site, nothing).unwrap();
+        let face = stand.face();
+        let _ = connects(&face, stand.to(known));
+        assert_eq!(face.refusals.get(), 0);
+    }
+    // Nor is a status that is rejected after a good login, whose reason the form says.
+    let site = Site::v8().with("GET /status.cgi", [page_of(403)]);
+    let stand = Stand::new("given", "127.0.0.170", site, nothing).unwrap();
+    let face = stand.face();
+    face.logins.take();
+    assert!(connects(&face, stand.to(known)).unwrap().is_none());
+    assert_eq!((face.refusals.get(), face.forms.borrow().len()), (0, 1));
+    // The user stops it while the antenna answers: it is said all the same.
+    let stop = Arc::<Mutex<Option<Stop>>>::default();
+    let stops = Arc::clone(&stop);
+    let then = move |request: &str| {
+        if request.starts_with("POST /api/auth") {
+            locked(&stops).iter().for_each(Stop::set);
+        }
+    };
+    let site = Site::v8().with("POST /api/auth", [refused()]);
+    let stand = Stand::new("given", "127.0.0.170", site, then).unwrap();
+    let mut face = stand.face();
+    face.at_event = Box::new(move |event| {
+        if let What::Progress(_, Some(progress)) = &event.what {
+            *locked(&stop) = Some(progress.clone());
+        }
+        true
+    });
+    assert!(connects(&face, stand.to(known)).unwrap().is_none());
+    assert_eq!((face.refusals.get(), face.forms.borrow().len()), (1, 0));
+}
+
 /// E03-REQ-40.14: a cancel ends it, with nothing more sent, on the first try and on the second.
 #[test]
 fn a_cancel_ends_it() {
@@ -245,6 +309,13 @@ fn no_means_nothing_more() {
         let decision = decisions.first().unwrap();
         assert_eq!(decision.buttons, ["Connect over HTTP", "Do not connect"]);
         assert_eq!((decision.focus, decision.limit), (1, None));
+        // (E03-REQ-110.1: a warning, with its whole text in its order)
+        assert!(decision.warns);
+        assert!(
+            decision
+                .text
+                .ends_with("(With http:// before the address, or --http, this is not asked.)")
+        );
         assert!(decision.warnings.is_empty() && !stand.remembers());
     }
 }
@@ -387,6 +458,8 @@ fn the_events_and_the_session() {
         assert_eq!(snapshot.when, when);
         assert_eq!(snapshot.config.text(None), working);
         assert_eq!(Value::Object((*snapshot.board).clone()), board);
+        assert_eq!(snapshot.flavor, Flavor::V8);
+        assert_eq!(snapshot.full_version, FIRMWARE);
         before["wireless"]["frequency"] = json!(5500);
     }
     assert_eq!(cfg.lines().count(), working.lines().count() + 1);
@@ -399,6 +472,7 @@ fn the_events_and_the_session() {
     assert_eq!(session.warnings.get("emergReasonCode"), Some(&json!(2)));
     assert!(session.tools == Tools::default());
     assert_eq!(session.device.username, USER[0]);
+    assert_eq!(face.connected.borrow()[0].user, USER[0]);
 
     // With no test, one `Snapshot`; and with no limits, no board.
     for (site, notices, board) in [
@@ -426,6 +500,10 @@ fn the_events_and_the_session() {
             board
         );
         assert_eq!(session.limits.is_none(), board == json!({}));
+        let snapshot = &face.snapshots.borrow()[0];
+        let login = (snapshot.flavor, snapshot.full_version.as_str());
+        let expected = [(Flavor::V8, FIRMWARE), (Flavor::V6, "")];
+        assert_eq!(login, expected[usize::from(session.limits.is_none())]);
         assert!(session.warnings.is_empty());
     }
 }

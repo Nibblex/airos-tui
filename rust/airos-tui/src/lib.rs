@@ -1,12 +1,13 @@
 //! airos-tui: configures Ubiquiti airMAX antennas from the terminal, as each device's own web does.
-//! The Rust port is under way: this version finds them (`--discover`, `--active-scan`), and its
-//! screens come with E03.
+//! The Rust port is under way: this version finds them (`--discover`, `--active-scan`), and its screens
+//! connect to them and show their status, and change nothing in them.
 //!
 //! This module is what is around them: the order in which the program starts, and what a panic
 //! leaves. Each of these imports only from those after it, and none from this one
 //! (`tests/modules.rs` checks that no crate of the workspace has a circle):
 //!
-//! - `app`, the interface (E03): what the main thread runs, which nothing opens yet.
+//! - `sections`, what stands in the interface: the list before connecting, Status and Program.
+//! - `app`, the interface (E03): what the main thread runs.
 //! - `discover` searches; `cli` reads the command line (C14).
 //! - `ends`, what ends the interface from outside: a signal, a terminal that goes away (AD-56).
 //! - `ui`, what the interface is drawn with.
@@ -23,22 +24,28 @@ mod ends;
 pub mod interrupt;
 mod log;
 mod output;
+pub mod sections;
 pub mod ui;
 mod version;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use airos_tui_core_i18n::port::catalog::{Arg, detect_language, install, set_language, tr};
-use airos_tui_io::clock::{Stop, SystemClock};
+use airos_tui_flows::runner;
+use airos_tui_io::clock::{Clock, Stop, SystemClock};
 use airos_tui_io::data::DataDir;
 use airos_tui_io::discovery;
 use airos_tui_io::error::Error;
 use airos_tui_io::found::Found;
 use airos_tui_io::panic;
 
+use app::state::App;
 use cli::{Command, Options, Parsed, Problem};
 use output::{say, write};
+use sections::antennas::Antennas;
+use sections::known::Known;
 
 /// `airos-tui`'s entry point.
 pub fn main() -> ExitCode {
@@ -76,19 +83,27 @@ fn answer(language: Option<&str>, command: Result<Command, Problem>, dir: &DataD
         set_language(language);
     }
     if !options.discover && !options.active_scan {
-        say(&tr(
-            concat!(
-                "This version only searches: use --discover. For the screens, airos-tui 2.x ",
-                "(the Python version, on PyPI)."
-            ),
-            &[],
-        ));
-        return 2;
+        return screens(options, dir);
     }
     let ask = |seconds: f64, target: &str, found: &Found, stop: &Stop| {
         discovery::discover(seconds, target, found, stop, &SystemClock)
     };
     search(&options, dir, ask)
+}
+
+/// The interface (E03-REQ-96, 97), with `AIROS_PASSWORD`: an empty one is a password too, and one that is
+/// not UTF-8 is none, which the form asks for; the exit code.
+fn screens(options: Options, dir: &DataDir) -> u8 {
+    let password = std::env::var("AIROS_PASSWORD").ok();
+    let agent = version::USER_AGENT;
+    let known = Known::new(options.user, options.scheme, password, agent, dir.clone());
+    app::open::open(dir, options.debug, |look| {
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+        let owner = Antennas::new(known, options.device, Arc::clone(&clock));
+        let (data, clocked) = (dir.clone(), Arc::clone(&clock));
+        let starts = move || runner::start(data.clone(), Arc::clone(&clocked));
+        App::new(Box::new(owner), Box::new(starts), clock, look, dir.clone())
+    })
 }
 
 /// The search with its debug log, if it was asked for, in `dir`, and where that is at its end, a

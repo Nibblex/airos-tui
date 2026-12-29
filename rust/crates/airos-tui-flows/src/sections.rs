@@ -16,6 +16,7 @@ use serde_json::Value;
 
 use crate::asking::Asking;
 use crate::live::{Data, Step, Then, is_final};
+use crate::look::look;
 use crate::session::{Reads, Session};
 
 /// The seconds between two reads of the status: from the start of one, or from its end in Alignment.
@@ -23,20 +24,31 @@ const EVERY: f64 = 1.0;
 
 impl Session {
     /// Status. It starts with the last status that the session has, whichever section read it, and
-    /// reads it again 1 s after that one was asked. (The Python reads it once: `docs/design.md`.)
+    /// reads it again 1 s after that one was asked. (The Python reads it once: `docs/design.md`.) One
+    /// that it cannot show ends it, and the next time it starts with a request.
     pub fn read_status(&mut self, asking: &Asking<'_>) -> Result<(), Error> {
-        self.reading(asking, |reads| {
-            let mut first = Some((reads.session.when, Ok(Arc::clone(&reads.session.status))));
+        let of = self.snapshot();
+        let mut asks_first = self.asks_first;
+        let ended = self.reading(asking, |reads| {
+            let had = (of.when, Ok(Arc::clone(&of.status)));
+            let mut first = (!asks_first).then_some(had);
             asking.repeat(&mut || {
                 let (when, got) = first.take().unwrap_or_else(|| reads.status());
+                if let Ok(status) = &got {
+                    // (as the interface draws it)
+                    asks_first = true;
+                    reads.made(look(status, &of))?;
+                    asks_first = false;
+                }
                 Ok(Some(Step {
                     when,
                     got: got.map(Data::Status),
                     then: Then::FromStart(EVERY),
                 }))
             })
-        })?;
-        Ok(())
+        });
+        self.asks_first = asks_first;
+        ended.map(|_| ())
     }
 
     /// `graphs_screen`: the graphs of airOS 8's main page, of this device and of each station.
@@ -47,7 +59,7 @@ impl Session {
                 let (when, got) = reads.status();
                 if let Ok(status) = &got {
                     // (a copy, while the interface still has the last one)
-                    of_unit(Arc::make_mut(&mut graphs).feed(status))?;
+                    reads.made(Arc::make_mut(&mut graphs).feed(status))?;
                 }
                 let with_graphs = |status| Data::Graphs {
                     status,
@@ -75,10 +87,10 @@ impl Session {
             asking.repeat(&mut || {
                 let (when, got) = reads.status();
                 let mut aligned = |status: Arc<Fields>| {
-                    let link = of_unit(align_link(&status, flavor, mac))?;
+                    let link = reads.made(align_link(&status, flavor, mac))?;
                     let link = link.as_ref().and_then(Value::as_object);
                     // (for the bests alone, which it keeps: the interface draws)
-                    of_unit(align_text(link, &mut best))?;
+                    reads.made(align_text(link, &mut best))?;
                     Ok::<_, Error>(Data::Alignment {
                         status,
                         link: link.cloned().map(Arc::new),

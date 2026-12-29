@@ -1,5 +1,6 @@
 //! The scroll mark (DESIGN.md, Components; E03-REQ-78.12): `█` for what is in sight and `░` for the
-//! rest, down a column, and `↓` with what is left. Hidden when everything fits.
+//! rest, down a column, and `↓` with what is left, or `↑` with what is before. Hidden when everything
+//! fits.
 
 use std::cell::Cell;
 use std::ops::Range;
@@ -57,6 +58,12 @@ pub fn more(count: usize) -> String {
     tr("↓ {count} more lines", &[("count", Arg::Str(&count))])
 }
 
+/// `↑ {count} lines before`.
+pub fn before(count: usize) -> String {
+    let count = count.to_string();
+    tr("↑ {count} lines before", &[("count", Arg::Str(&count))])
+}
+
 /// Draws the mark of `window` down `column`, if something is out of sight.
 pub fn mark(column: Rect, buf: &mut Buffer, window: Window, look: &Look) {
     if !window.scrolls() || column.height == 0 || window.total == 0 {
@@ -88,16 +95,20 @@ pub fn mark(column: Rect, buf: &mut Buffer, window: Window, look: &Look) {
 /// Draws `↓ {count} more lines` in the row at `at`, when something is below.
 pub fn left(at: Rect, buf: &mut Buffer, window: Window, look: &Look) {
     if window.below() > 0 {
-        let text = more(window.below());
-        put(
-            buf,
-            (at.x, at.y),
-            &text,
-            at.width,
-            look.style(Part::Muted),
-            look,
-        );
+        note(at, buf, &more(window.below()), look);
     }
+}
+
+/// Draws `↑ {count} lines before` in the row at `at`, when something is above.
+pub fn above(at: Rect, buf: &mut Buffer, window: Window, look: &Look) {
+    if window.offset > 0 {
+        note(at, buf, &before(window.offset), look);
+    }
+}
+
+fn note(at: Rect, buf: &mut Buffer, text: &str, look: &Look) {
+    let style = look.style(Part::Muted);
+    put(buf, (at.x, at.y), text, at.width, style, look);
 }
 
 /// Lines that may not fit in their place: they scroll with the focus among them, and up from there, to

@@ -411,6 +411,32 @@ fn the_rust_catalog_keeps_every_python_entry() -> Result<()> {
     Ok(())
 }
 
+/// The keys that `rust` has and `python` has not, with no msgid literal of theirs under `root`, sorted.
+fn unused(root: &Path, python: &Catalog, rust: &Catalog) -> Result<Vec<String>> {
+    let used: Vec<String> = scan(root)?.into_iter().map(|msgid| msgid.text).collect();
+    let own = rust.keys().filter(|key| !python.contains_key(*key));
+    let mut out: Vec<String> = own.filter(|key| !used.contains(key)).cloned().collect();
+    out.sort();
+    Ok(out)
+}
+
+/// E03-REQ-142.1: the Rust code uses each entry that only its own copy has; one that nothing uses is found.
+#[test]
+fn no_entry_of_its_own_is_unused() -> Result<()> {
+    let root = rust_dir();
+    let python = read_catalog(&root.join("../airos_tui/locales/es.json"))?;
+    let rust = read_catalog(&root.join(CATALOG))?;
+    assert_eq!(unused(&root, &python, &rust)?, [""; 0]);
+
+    let scratch = Scratch::new("unused")?;
+    let source = "// tr(\"left\", &[])\nfn f() { tr(\"used\", &[]); n_(\"noted\"); }";
+    scratch.write("airos-tui/src/lib.rs", source)?;
+    let python = catalog(&[("shared", "común")]);
+    let rust = ["shared", "used", "noted", "left"].map(|key| (key, "x"));
+    assert_eq!(unused(&scratch.0, &python, &catalog(&rust))?, ["left"]);
+    Ok(())
+}
+
 /// E02-REQ-04 and 04.1. A manifest takes the crate when a line of it that is no comment names it.
 #[test]
 fn one_crate_holds_the_catalog_and_only_the_product_crates_take_it() -> Result<()> {

@@ -9,7 +9,8 @@
 //!   thread; and `switch`, another antenna.
 //! - `channel`, what crosses between the interface and the session's thread (C19), with `live`, the
 //!   readings and the one loop that repeats them (C18); on both, `asking`, the `Prompt` that sends each
-//!   question as an event and waits for its answer (AD-51).
+//!   question as an event and waits for its answer (AD-51), and `look`, what the units give of a
+//!   status.
 //! - `runner`, the session's thread (AD-50): it runs the commands of `channel`, one at a time.
 //!
 //! No two modules import each other, nor more of them in a circle: `airos-tui`'s `tests/modules.rs`
@@ -24,6 +25,7 @@ mod connect;
 pub mod fields;
 pub mod helper;
 pub mod live;
+pub mod look;
 pub mod notices;
 mod probes;
 pub mod prompt;

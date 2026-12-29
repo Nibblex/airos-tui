@@ -7,7 +7,8 @@
 //! (E03-REQ-01.1, 03, 06). What draws the screen stays in its place: no terminal of ratatui's own,
 //! the one panic hook in `airos-tui-io`'s `panic.rs`, no print in `ui/`, the colors in `ui/theme.rs`
 //! and the symbols in `ui/glyphs.rs` (E03-REQ-68, 70, 71, 73, 74.1). Nothing in `airos-tui` has what
-//! asks an antenna, which is the session's thread's alone (E03-REQ-85). Only the command line stops at
+//! asks an antenna, which is the session's thread's alone (E03-REQ-85). The interface and what it is
+//! drawn with know nothing of the sections that stand on them. Only the command line stops at
 //! Ctrl+C (E03-REQ-14.1). And no program links the crate of the tests' helpers (E02-REQ-81.1).
 //!
 //! The tests below plant each fault in a copy of the sources, in memory, to see that it is found.
@@ -36,6 +37,9 @@ const ORDERED: [&str; 3] = ["airos-tui", "crates/airos-tui-io", "crates/airos-tu
 const LONGEST: usize = 600;
 /// The interface's folder of `airos-tui` (AD-47).
 const UI: &str = "ui";
+/// Its real sections, and the folders of what they stand on, whose modules import none of them.
+const SECTIONS: &str = "sections";
+const UNDER_THE_SECTIONS: [&str; 2] = ["app", UI];
 /// The antenna's client, of which the modules of `ui/` use only some (AD-47).
 const CLIENT: &str = "airos_tui_io";
 /// The antenna's client by its type, and the crate of the flows, which only the session's thread runs
@@ -669,12 +673,33 @@ fn misplaced(member: &str, sources: &Sources) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// Whether `module` is that folder's, or in it.
+fn is_of(module: &str, folder: &str) -> bool {
+    let rest = module.strip_prefix(folder);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// The modules under the real sections that import one of them.
+fn knows_the_sections(graph: &Graph) -> Vec<String> {
+    let mut out = Vec::new();
+    for (module, imports) in graph {
+        if !UNDER_THE_SECTIONS.iter().any(|under| is_of(module, under)) {
+            continue;
+        }
+        let sections = imports.iter().filter(|name| is_of(name, SECTIONS));
+        out.extend(sections.map(|section| format!("{module} imports {section}, a section")));
+    }
+    out
+}
+
 /// What is wrong with a crate's sources: how its modules import each other and, in a crate of the
 /// program (`ordered`), AD-47's rules. `command_line` has the modules that no other may import.
 fn wrong(sources: &Sources, ordered: bool, command_line: &[&str]) -> Result<Vec<String>> {
     let modules = modules(sources)?;
-    let mut out = problems(&graph(&modules)?, command_line);
+    let graph = graph(&modules)?;
+    let mut out = problems(&graph, command_line);
     if ordered {
+        out.extend(knows_the_sections(&graph));
         out.extend(unordered(sources, &modules)?);
     }
     Ok(out)
@@ -1178,6 +1203,41 @@ fn the_interface_uses_no_client() {
         let found = with(path, "use airos_tui_io::airos::AirOS;").unwrap();
         assert_eq!(found, [""; 0], "{path}");
     }
+}
+
+/// The interface and what it is drawn with know nothing of the real sections, which stand on both: only
+/// `lib.rs` puts them together. Each import planted in a copy is found.
+#[test]
+fn nothing_under_the_sections_knows_them() {
+    let copy = Copy::of("airos-tui").unwrap();
+    for known in [
+        "sections",
+        "sections/known",
+        "sections/status",
+        "app/state",
+        "ui/sheet",
+    ] {
+        assert!(copy.modules.contains_key(known), "{known}");
+    }
+    for (path, module) in [
+        ("app/run.rs", "app/run"),
+        ("app/state/keys.rs", "app/state/keys"),
+        ("ui/sheet.rs", "ui/sheet"),
+    ] {
+        for (line, section) in [
+            ("use crate::sections::known::Known;", "sections/known"),
+            ("fn f(_: &crate::sections::known::Way) {}", "sections/known"),
+            ("use crate::sections::known as other;", "sections/known"),
+        ] {
+            let source = format!("{}\n{line}\n", copy.source(path).unwrap());
+            let found = copy.with(&[(path, &source)]).unwrap();
+            let expected = format!("{module} imports {section}, a section");
+            assert!(found.contains(&expected), "{path}, {line}: {found:?}");
+        }
+    }
+    let source = copy.source("discover.rs").unwrap();
+    let source = format!("{source}\nuse crate::sections::known::Known;\n");
+    assert_eq!(copy.with(&[("discover.rs", &source)]).unwrap(), [""; 0]);
 }
 
 /// E03-REQ-85: nothing in `airos-tui` has what asks an antenna, in any folder and in a binary too: only

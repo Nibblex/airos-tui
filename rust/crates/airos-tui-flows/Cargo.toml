@@ -28,9 +28,11 @@ airos-tui-device-graphs = { path = "../../units/device-graphs", default-features
 airos-tui-device-limits = { path = "../../units/device-limits", default-features = false }
 # An IPv4 address and a netmask, as Python reads them.
 airos-tui-device-network = { path = "../../units/device-network", default-features = false }
-# What the notice of a test going on says of the link.
+# What Status shows, and what the notice of a test going on says of the link.
 airos-tui-device-status = { path = "../../units/device-status", default-features = false }
-# The web's tools: their defaults, their figures and what they find.
+# Whether the NTP client is on, which Status says.
+airos-tui-device-system = { path = "../../units/device-system", default-features = false }
+# The web's tools: their defaults, their figures and what they find; and both sides of a link.
 airos-tui-device-tools = { path = "../../units/device-tools", default-features = false }
 # What an antenna answers.
 serde_json = { version = "1.0.157", features = ["preserve_order"] }

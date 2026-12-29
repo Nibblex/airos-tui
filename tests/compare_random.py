@@ -32,7 +32,7 @@ that each one has for its data and, between the Python and the Rust, what docs/d
 The command lines leave out what the two do not do alike, which that list has too: -hx, a host in
 full-width digits, an argument such as -5 or -.5 that is no option's value, a shortened option
 (--disc, and --=x, which shortens them all), a -- that an option separates from the DEVICE before
-it, and a -- before --discover, which then asks for the screens, that the Rust does not have yet.
+it, and a -- before --discover, which is then a device's name and opens the screens of both.
 Each one has a --listen, or one for every network would take the 65 s that it listens by default.
 
 The Rust program is rust/'s debug build, or AIROS_TUI_BIN, and must be today's code (_binary.py).

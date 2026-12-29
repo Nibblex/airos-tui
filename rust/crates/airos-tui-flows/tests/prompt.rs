@@ -56,6 +56,7 @@ fn decision(limit: Option<f64>) -> Decision {
     Decision {
         title: "a title".to_owned(),
         text: "a text".to_owned(),
+        warns: false,
         warnings: vec!["a warning".to_owned()],
         buttons: ["Keep", "Back", "Later"].map(str::to_owned).to_vec(),
         focus: 1,

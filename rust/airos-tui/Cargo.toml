@@ -28,6 +28,8 @@ airos-tui-core-config = { path = "../units/core-config", default-features = fals
 airos-tui-core-i18n = { path = "../units/core-i18n", default-features = false }
 airos-tui-device-discovery = { path = "../units/device-discovery", default-features = false }
 airos-tui-device-limits = { path = "../units/device-limits", default-features = false }
+# The names of the rows and of the groups of Status.
+airos-tui-device-status = { path = "../units/device-status", default-features = false }
 # The command line's arguments (AD-16, AD-44).
 lexopt = "0.3.2"
 # The screens (AD-15), on crossterm alone, which comes with it as `ratatui::crossterm`: never

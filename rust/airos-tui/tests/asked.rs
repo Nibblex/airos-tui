@@ -25,18 +25,13 @@ const LONG: &str = "The antenna says that this takes a while: it stops what it d
                     other one that it hears, and only then goes on with its own link, which is down \
                     meanwhile.";
 
-/// Runs `test` in a section of each window and language, the focus in the panel where it can be: in a
-/// small window, Tab goes there while the section goes on.
+/// Runs `test` in a section of each window and language.
 fn every(name: &str, mut test: impl FnMut(&mut Loop, (u16, u16))) -> R<()> {
     for size in SIZES {
         for language in LANGUAGES {
             let _turn = speaking(language);
             let mut on = Loop::within(name, STATUS)?;
             on.bench.hears(Event::Resize(size.0, size.1))?;
-            if size.0 < 80 {
-                on.bench.press(KeyCode::Tab)?;
-                assert!(!on.has("[Status]"));
-            }
             test(&mut on, size);
         }
     }
@@ -131,16 +126,19 @@ fn a_choice() {
 #[test]
 fn a_decision() {
     every("asked-decide", |on, _| {
-        for warns in [false, true] {
+        // (a warning by itself, with its text alone: E03-REQ-110.1)
+        for (itself, more) in [(false, false), (false, true), (true, false)] {
+            let warns = itself || more;
             let warnings: Vec<String> = ["It is not encrypted.", "Nobody is there."]
                 .into_iter()
-                .filter(|_| warns)
+                .filter(|_| more)
                 .map(str::to_owned)
                 .collect();
             let asks = move |asking: &Asking<'_>| {
                 let decision = Decision {
                     title: "Go on?".to_owned(),
                     text: LONG.to_owned(),
+                    warns: itself,
                     warnings,
                     buttons: vec!["Go on".to_owned(), "Leave it".to_owned()],
                     focus: 1,
@@ -161,7 +159,7 @@ fn a_decision() {
                 shown.look.color(Token::Accent)
             );
             let mut texts = vec![LONG, "Go on", "Leave it"];
-            if warns {
+            if more {
                 texts.extend(["It is not encrypted.", "Nobody is there."]);
             }
             reads(on, &texts, KeyCode::Down).unwrap();

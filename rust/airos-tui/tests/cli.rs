@@ -5,6 +5,7 @@
 //! No test searches a network (INV-3): those that search ask an address of 127.0.0.0/8, which one
 //! of them answers itself. Every process gets a Data folder of its own.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
@@ -22,7 +23,8 @@ use airos_tui_io::clock::{Clock as _, Stop, SystemClock};
 use airos_tui_io::data::DataDir;
 use airos_tui_io::error::Error;
 use airos_tui_io::found::Found;
-use airos_tui_testing::Scratch;
+use airos_tui_testing::{Scratch, python};
+use serde_json::json;
 
 type R<T> = Result<T, String>;
 
@@ -466,42 +468,98 @@ fn the_language_is_the_first_one_wherever_it_is() {
 
 // -- what it answers without a search --------------------------------------------------------
 
+/// The options of a help, with their values, each with its text: `texts` has them as `(names, text)`. An
+/// option goes by its long name.
+fn by_name<'a>(texts: impl IntoIterator<Item = (&'a str, &'a str)>) -> BTreeMap<String, String> {
+    let named = |(names, text): (&str, &str)| {
+        let name = names.rsplit(", ").next().unwrap_or(names);
+        (name.to_owned(), text.to_owned())
+    };
+    texts.into_iter().map(named).collect()
+}
+
+/// E03-REQ-96.1 to 96.4: what it is; each option but `--wait`, with the Python's whole text; and the
+/// password's sentence last. Its usage has them all, after `airos-tui`.
 #[test]
-fn the_help_has_each_option_in_both_languages() {
+fn the_help_is_the_pythons() {
+    let script = r#"
+import contextlib, io, os, re
+from airos_tui import cli
+os.environ["COLUMNS"] = "9999"
+for language in lines():
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said), contextlib.suppress(SystemExit):
+        cli.main(["--help", "--lang", language])
+    said = said.getvalue().replace(str(cli.DEBUG_FILE), "DEBUG FILE")
+    say([re.findall(r"^  (\S.*?)(?:  +|\n +)(\S.*)$", said, re.M), said.splitlines()[-1]])
+"#;
     let scratch = Scratch::new("help").unwrap();
-    for (language, device, what) in [
-        ("en", "DEVICE", "Finds the Ubiquiti airMAX antennas"),
-        ("es", "EQUIPO", "Busca las antenas Ubiquiti airMAX"),
-    ] {
+    let theirs = python(script, &[json!("en"), json!("es")]);
+    let file = scratch.path("airos-tui/debug.log").display().to_string();
+    for ((language, usage, device, wait, what), theirs) in [
+        (
+            "en",
+            "usage: airos-tui [-h] ",
+            "DEVICE",
+            "--wait SEC",
+            "Finds Ubiquiti airMAX antennas (airOS 8 and 6), connects to them and shows their status. \
+             This version changes nothing in them.",
+        ),
+        (
+            "es",
+            "uso: airos-tui [-h] ",
+            "EQUIPO",
+            "--wait SEG",
+            "Encuentra antenas Ubiquiti airMAX (airOS 8 y 6), se conecta a ellas y muestra su estado. \
+             Esta versión no cambia nada en ellas.",
+        ),
+    ]
+    .into_iter()
+    .zip(&theirs)
+    {
         let (code, out, err) = run(&["--help", "--lang", language], &scratch.0).unwrap();
         assert_eq!((code, err.as_str()), (Some(0), ""));
-        assert!(out.contains(what), "{out}");
-        let options = [
-            device,
-            "--discover",
-            "--target IP",
-            "--timeout SE",
-            "--listen SE",
-            "--active-scan",
-            if language == "es" {
-                "--ports PUERTOS"
-            } else {
-                "--ports PORTS"
-            },
-            "--json",
-            "--lang {en,es}",
-            "--debug",
-            "--version",
-            "-h, --help",
-        ];
-        for option in options {
-            let line = format!("\n  {option}");
-            assert!(out.contains(&line), "{option} is not in {out}");
-        }
-        assert_eq!(out.matches("443,80").count(), 1, "{out}");
         // (the path of the Data folder, in one piece, may be longer)
         let long = out.lines().find(|l| l.chars().count() > 79);
         assert!(long.is_none_or(|l| l.contains("debug.log")), "{long:?}");
+
+        // Its parts: the usage, what it is, the options and the password.
+        let parts: Vec<&str> = out.trim_end().split("\n\n").collect();
+        assert_eq!(parts.len(), 4, "{out}");
+        let line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(line(parts[0]).starts_with(usage), "{out}");
+        assert_eq!(line(parts[1]), what);
+        assert_eq!(line(parts[3]), theirs[1].as_str().unwrap());
+
+        let options = parts[2].replace(&file, "DEBUG FILE");
+        let options = options.strip_prefix("  ").unwrap().split("\n  ");
+        let mut ours = Vec::<(String, String)>::new();
+        for piece in options {
+            match (piece.strip_prefix("    "), ours.last_mut()) {
+                (Some(more), Some((_, text))) if text.is_empty() => more.clone_into(text),
+                (Some(more), Some((_, text))) => *text += &format!(" {more}"),
+                _ => ours.push((piece.to_owned(), String::new())),
+            }
+        }
+        let ours = by_name(ours.iter().map(|(names, text)| (&**names, &**text)));
+        let rows = theirs[0].as_array().unwrap().iter();
+        let mut theirs = by_name(rows.map(|row| {
+            let text = |at: usize| row[at].as_str().unwrap_or_default();
+            (text(0), text(1))
+        }));
+        assert!(theirs.remove(wait).is_some(), "{theirs:?}");
+        assert_eq!(ours, theirs);
+        assert!(ours.contains_key(device) && ours.len() == 15, "{ours:?}");
+        for option in ours.keys() {
+            let option = match option.as_str() {
+                "--help" => "-h",
+                option if option == device => &format!("[{device}]"),
+                option => option,
+            };
+            let option = option.replace("--user", "-u");
+            assert!(line(parts[0]).contains(&option), "{option}: {out}");
+        }
+        assert!(!out.contains("--wait"));
     }
     let short = run(&["-h"], &scratch.0).unwrap();
     assert_eq!(short, run(&["--help"], &scratch.0).unwrap());
@@ -521,41 +579,6 @@ fn the_version_needs_no_data_folder() {
         let out = program.env("AIROS_LANG", "es").output().unwrap();
         assert_eq!(end(&out), (Some(0), version.clone(), String::new()));
     }
-}
-
-#[test]
-fn with_no_search_it_says_what_this_version_does() {
-    let scratch = Scratch::new("no-search").unwrap();
-    for args in [
-        &[][..],
-        &["--json"],
-        &["--debug"],
-        &["127.0.0.1"],
-        &["192.168.1.20", "-u", "ubnt", "--http"],
-        &["--timeout", "5"],
-        &["--listen", "5"],
-        &["--wait", "20"],
-        &["--target=127.0.0.1", "--ports=80", "--https", "--user=ubnt"],
-    ] {
-        for (language, said) in [
-            (
-                "en",
-                "This version only searches: use --discover. For the screens, airos-tui 2.x (the \
-                 Python version, on PyPI).\n",
-            ),
-            (
-                "es",
-                "Esta versión sólo busca: usa --discover. Para las pantallas, airos-tui 2.x (la \
-                 versión en Python, en PyPI).\n",
-            ),
-        ] {
-            let args = [args, &["--lang", language]].concat();
-            let expected = (Some(2), String::new(), said.to_owned());
-            assert_eq!(run(&args, &scratch.0).unwrap(), expected, "{args:?}");
-        }
-    }
-    let left: Vec<_> = fs::read_dir(&scratch.0).unwrap().collect();
-    assert!(left.is_empty(), "{left:?}");
 }
 
 // -- an output that is closed ------------------------------------------------------------------

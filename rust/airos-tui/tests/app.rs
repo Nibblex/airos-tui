@@ -15,6 +15,7 @@ use std::time::Duration;
 use airos_tui::app::link::Starts;
 use airos_tui::app::run::WAIT;
 use airos_tui::app::state::Over;
+use airos_tui::ui::theme::Token;
 use airos_tui_core_config::port::config::{Config, Flavor};
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{
@@ -33,7 +34,7 @@ use screens::{key, speaking};
 use serde_json::json;
 use stage::{
     ALIGNMENT, Bench, Flows, GRAPHS, Hours, Loop, PING, QUIET, R, START, STATUS, SURVEY, connect,
-    patiently, reading,
+    patiently, reading, tower,
 };
 
 const ENTER: KeyCode = KeyCode::Enter;
@@ -64,6 +65,8 @@ fn snapshot(n: i64) -> Snapshot {
         when: 1.0,
         config: Arc::new(Config::new("", Flavor::V8)),
         board: Arc::default(),
+        flavor: Flavor::V8,
+        full_version: String::new(),
     }
 }
 
@@ -210,6 +213,7 @@ fn decision(limit: Option<f64>) -> Decision {
     Decision {
         title: "Asked to decide".to_owned(),
         text: "This or that?".to_owned(),
+        warns: false,
         warnings: Vec::new(),
         buttons: vec!["This".to_owned(), "That".to_owned()],
         focus: 1,
@@ -473,6 +477,7 @@ fn late(asking: &Asking<'_>) {
         model: String::new(),
         firmware: String::new(),
         address: String::new(),
+        user: String::new(),
     }));
     asking.send(What::Snapshot(snapshot(7)));
 }
@@ -592,11 +597,9 @@ fn a_question_that_comes_late_is_cancelled() {
         assert!(!on.has(asks.shows), "{}", asks.name);
         assert!(on.bench.keys().contains("section"));
     }
-    // One of a command that was stopped is not seen either, nor takes the focus from the panel.
+    // One of a command that was stopped is not seen either.
     for asks in &QUESTIONS {
         let mut on = Loop::within("app-late", PING).unwrap();
-        on.bench.hears(Event::Resize(60, 18)).unwrap();
-        on.bench.press(KeyCode::Tab).unwrap();
         on.flows.sends(going("Waiting…")).unwrap();
         on.bench.turn().unwrap();
         assert!(on.has("Waiting…"), "{}", asks.name);
@@ -608,8 +611,8 @@ fn a_question_that_comes_late_is_cancelled() {
         assert_eq!(answer, asks.escape, "{}", asks.name);
         on.flows.ends(End::Stay).unwrap();
         on.bench.until_shown("Stopping…", false).unwrap();
-        assert!(on.bench.keys().contains("section"), "{}", asks.name);
-        assert!(!on.has("[Ping]"), "{}", asks.name);
+        assert!(!on.has(asks.shows) && on.has("[Ping]"), "{}", asks.name);
+        assert!(on.bench.keys().contains("F6 keys of Ping"), "{}", asks.name);
     }
 }
 
@@ -748,7 +751,8 @@ fn a_progress_comes_back_with_its_seconds() {
     on.bench.turn().unwrap();
     assert!(on.has("4 s"));
     on.flows.ends(End::Stay).unwrap();
-    on.bench.until_shown("Logging in…", false).unwrap();
+    on.bench.arrives().unwrap();
+    assert!(!on.has("Logging in…"));
 
     // One in sight has the keys pressed while it says more: each time is not another box.
     on.enters(SURVEY).unwrap();
@@ -785,21 +789,17 @@ fn a_progress_comes_back_with_its_seconds() {
     assert!(on.has("failure made-up silence") && !on.has("Reading…"));
 }
 
-/// E03-REQ-49.24: the focus goes to a question from the panel, and the help goes away.
+/// E03-REQ-49.24: a question has the focus, in a small window too, and the help goes away.
 #[test]
 fn a_question_takes_the_focus() {
     let _turn = speaking("en");
     for (i, asks) in QUESTIONS.iter().enumerate() {
         let mut on = Loop::within("app-focus", STATUS).unwrap();
         if i % 2 == 0 {
-            // (in a small window, Tab goes to the panel, and the section goes on)
             on.bench.hears(Event::Resize(60, 18)).unwrap();
-            on.bench.press(KeyCode::Tab).unwrap();
-            assert!(on.bench.keys().contains("section") && !on.has("[Status]"));
-        } else {
-            on.bench.press(typed('?')).unwrap();
-            assert!(on.has("The help of Status."));
         }
+        on.bench.press(typed('?')).unwrap();
+        assert!(on.has("The help of Status."));
         let answer = on.flows.asks(asks.asks).unwrap();
         on.bench.turn().unwrap();
         assert!(on.has(asks.shows), "{}", asks.name);
@@ -900,7 +900,7 @@ fn a_form_comes_back_in_the_turn_of_its_answer() {
     bench.runs(Command::Connect(to)).unwrap();
     flows.ends(End::Stay).unwrap();
     passes();
-    bench.turn().unwrap();
+    bench.arrives().unwrap();
     bench.enters(STATUS).unwrap();
     let asks = |asking: &Asking<'_>| {
         let password = Field::new("Password", Kind::Password(String::new()));
@@ -998,11 +998,11 @@ fn an_end_of_the_panel_draws_nothing() {
     on.bench.drawn();
     on.bench.press(KeyCode::Up).unwrap();
     assert_eq!(on.bench.drawn(), 0);
-    for _ in 0..QUIET {
+    for _ in 0..PING {
         on.bench.press(KeyCode::Down).unwrap();
     }
-    assert_eq!(on.bench.drawn(), QUIET);
-    assert!(on.has("[Quiet]"));
+    assert_eq!(on.bench.drawn(), PING);
+    assert!(on.has("[Ping]"));
     on.bench.press(KeyCode::Down).unwrap();
     assert_eq!(on.bench.drawn(), 0);
 }
@@ -1561,8 +1561,7 @@ fn a_thread_that_goes_is_told() {
                 what,
             };
             events.send(ended).unwrap();
-            bench.turn().unwrap();
-            assert!(bench.app.is_connected());
+            bench.arrives().unwrap();
         }
         if case == "in a command" || case == "leaving" {
             bench.enters(STATUS).unwrap();
@@ -1617,7 +1616,7 @@ fn a_thread_that_ends_is_not_told() {
         match case {
             "disconnected" => {
                 says(connects, What::Ended(End::Stay));
-                bench.turn().unwrap();
+                bench.arrives().unwrap();
                 bench.enters(QUIET).unwrap();
                 bench.runs(Command::Disconnect).unwrap();
                 let disconnects = orders.recv().unwrap().number;
@@ -1740,6 +1739,177 @@ fn a_panic_of_the_interface_is_told_over_what_it_held() {
     );
 }
 
+/// E03-REQ-99.9, 100: what there is with no session is entered as the program opens, under the bar of no
+/// antenna.
+#[test]
+fn it_opens_in_what_there_is_with_no_session() {
+    let _turn = speaking("en");
+    let mut on = Loop::new("app-opens").unwrap();
+    on.bench.turn().unwrap();
+    assert_eq!(on.bench.told(), ["No session: entered"]);
+    assert!(no_antenna(&on), "{}", on.bench.shown().row(0));
+}
+
+/// Whether the bar is that of no antenna.
+fn no_antenna(on: &Loop) -> bool {
+    let bar = on.bench.shown().row(0);
+    let program = concat!(" airos-tui ", env!("CARGO_PKG_VERSION"), "  ");
+    bar.starts_with(program) && bar.trim_end().ends_with("  not connected")
+}
+
+/// E03-REQ-116 to 116.4: the panel and the bar come with the login, under what comes over them, and the
+/// first section is entered once there is a session; with none, both go.
+#[test]
+fn the_panel_comes_with_the_login() {
+    let _turn = speaking("en");
+    for connects in [true, false] {
+        let mut on = Loop::new("app-login").unwrap();
+        let to = connect("192.0.2.1", &on.bench.data);
+        on.bench.runs(Command::Connect(to)).unwrap();
+        on.flows.sends(going("Connecting…")).unwrap();
+        on.bench.turn().unwrap();
+        assert!(on.has("Connecting…") && !on.has("Graphs") && no_antenna(&on));
+        on.bench.told();
+        on.flows.sends(What::Refused).unwrap();
+        on.bench.turn().unwrap();
+        assert_eq!(on.bench.told(), ["refused"]);
+
+        on.flows.sends(What::Connected(tower())).unwrap();
+        on.flows.sends(going("Reading…")).unwrap();
+        on.bench.turn().unwrap();
+        assert!(on.has("Reading…") && on.has("[Quiet]") && on.has("Graphs"));
+        assert!(on.bench.shown().row(0).starts_with(" Tower  NanoBeam"));
+        assert!(on.bench.told().is_empty() && !on.bench.app.is_connected());
+        on.flows.sends(What::Snapshot(snapshot(1))).unwrap();
+        on.bench.turn().unwrap();
+        assert_eq!(on.bench.told(), ["Quiet: snapshot 1"]);
+
+        if connects {
+            on.flows.ends(End::Stay).unwrap();
+            on.bench
+                .until("a session", |bench| bench.app.is_connected())
+                .unwrap();
+            assert_eq!(on.bench.told(), ["connected Tower ubnt", "Quiet: entered"]);
+            assert!(on.bench.keys().contains("F6 keys of Quiet"));
+            // (what comes later has the last snapshot)
+            on.bench.press(ESC).unwrap();
+            on.bench.enters(GRAPHS).unwrap();
+            let told = on.bench.told();
+            assert!(told.contains(&"Graphs: snapshot 1".to_owned()), "{told:?}");
+        } else {
+            on.flows.ends(End::Failed(no_answer())).unwrap();
+            on.bench.until_shown(START, true).unwrap();
+            assert_eq!(on.bench.told(), ["No session: entered"]);
+            assert!(!on.has("Graphs") && no_antenna(&on));
+            assert!(on.bench.app.snapshot().is_none());
+        }
+    }
+}
+
+/// A section is open while the focus is in it, also as Tab moves it in a small window.
+#[test]
+fn a_section_knows_whether_it_is_open() {
+    let _turn = speaking("en");
+    let mut on = Loop::within("app-open", STATUS).unwrap();
+    on.bench.told();
+    on.bench.press(KeyCode::Tab).unwrap(); // (beside it, the panel hides)
+    on.bench.press(KeyCode::Tab).unwrap();
+    assert!(on.bench.told().is_empty());
+    on.bench.hears(Event::Resize(60, 18)).unwrap();
+    on.bench.press(KeyCode::Tab).unwrap();
+    assert_eq!(on.bench.told(), ["Status: left"]);
+    assert!(on.bench.keys().contains("section"));
+    on.flows.ends(End::Stay).unwrap(); // (it was left)
+    let ran = on.flows.ran().len();
+    on.bench.press(KeyCode::Tab).unwrap();
+    assert_eq!(on.bench.told(), ["Status: entered"]);
+    patiently("it", || on.flows.ran().len() > ran).unwrap();
+    on.bench.press(ESC).unwrap();
+    assert_eq!(on.bench.told(), ["Status: left"]);
+    // What its command asks, and that it was answered.
+    on.flows.ends(End::Stay).unwrap();
+    on.enters(SURVEY).unwrap();
+    on.bench.told();
+    let _answer = on.flows.asks(QUESTIONS[0].asks).unwrap();
+    on.bench.turn().unwrap();
+    assert_eq!(on.bench.told(), ["Survey: asked"]);
+    on.bench.press(ENTER).unwrap();
+    on.bench.turn().unwrap();
+    assert_eq!(on.bench.told(), ["Survey: answered"]);
+}
+
+/// E03-REQ-117 to 117.2: Esc in the panel asks, the focus on "Stay", and only "Disconnect" does it.
+#[test]
+fn esc_in_the_panel_asks_whether_to_disconnect() {
+    const ASKS: &str = "Disconnect from Tower?";
+    const RIGHT: KeyCode = KeyCode::Right;
+    const LEFT: KeyCode = KeyCode::Left;
+    let _turn = speaking("en");
+    let mut on = Loop::new("app-parting").unwrap();
+    let to = connect("192.0.2.1", &on.bench.data);
+    on.bench.runs(Command::Connect(to)).unwrap();
+    on.flows.sends(What::Connected(tower())).unwrap();
+    on.flows.ends(End::Stay).unwrap();
+    on.bench.arrives().unwrap();
+    for section in [QUIET, PING] {
+        for _ in 0..section {
+            on.bench.press(KeyCode::Down).unwrap();
+        }
+        on.bench.told();
+        let before = on.bench.shown().rows();
+        let stays: [&[KeyCode]; 4] = [&[ENTER], &[ESC], &[LEFT, RIGHT, ENTER], &[LEFT, ESC]];
+        for keys in stays {
+            on.bench.press(ESC).unwrap();
+            assert!(on.has(ASKS), "{keys:?}");
+            let shown = on.bench.shown();
+            let stay = shown.find("Stay").unwrap();
+            assert_eq!(
+                shown.cell(stay.0, stay.1).bg,
+                shown.look.color(Token::Accent)
+            );
+            for code in [KeyCode::Tab, typed('x')] {
+                on.bench.press(code).unwrap();
+            }
+            assert!(on.has(ASKS));
+            for code in keys {
+                on.bench.press(*code).unwrap();
+            }
+            assert_eq!(on.bench.shown().rows(), before, "{keys:?}");
+        }
+        assert!(on.bench.told().is_empty() && on.bench.app.is_connected());
+        assert_eq!(on.flows.ran().len(), 1);
+    }
+    for code in [ESC, LEFT, ENTER] {
+        on.bench.press(code).unwrap();
+    }
+    assert!(!on.has(ASKS) && on.has("Disconnecting…"));
+    patiently("it", || on.flows.ran().len() == 2).unwrap();
+    assert_eq!(on.flows.ran()[1], "disconnect");
+    on.flows.ends(End::NotConnected).unwrap();
+    on.bench.until_shown(START, true).unwrap();
+    assert_eq!(on.bench.told(), ["No session: entered"]);
+    assert!(no_antenna(&on) && !on.has("Ping"));
+
+    // The session goes meanwhile: so does the question.
+    let (starts, threads) = held_threads();
+    let mut bench = Bench::new("app-parting", |_| starts, Arc::<Hours>::default()).unwrap();
+    reporting(&bench.data);
+    let to = connect("192.0.2.1", &bench.data);
+    bench.runs(Command::Connect(to)).unwrap();
+    let (orders, events) = threads.borrow_mut().pop_front().unwrap();
+    let command = orders.recv().unwrap().number;
+    let what = What::Ended(End::Stay);
+    events.send(Sent { command, what }).unwrap();
+    bench.arrives().unwrap();
+    bench.press(ESC).unwrap();
+    assert!(bench.shown().has("Disconnect from"));
+    drop((orders, events));
+    bench.turn().unwrap();
+    assert!(bench.shown().has("Unexpected error"));
+    bench.press(ENTER).unwrap();
+    assert!(bench.shown().has(START) && !bench.shown().has("Disconnect from"));
+}
+
 /// What the bar says of the antenna, and a section entered with no command.
 #[test]
 fn what_stands_in_the_window() {
@@ -1747,18 +1917,9 @@ fn what_stands_in_the_window() {
     let mut on = Loop::new("app-window").unwrap();
     let to = connect("192.0.2.1", &on.bench.data);
     on.bench.runs(Command::Connect(to)).unwrap();
-    on.flows
-        .sends(What::Connected(Connected {
-            name: "Tower".to_owned(),
-            model: "NanoBeam".to_owned(),
-            firmware: "v8.7.19".to_owned(),
-            address: "http://192.0.2.1".to_owned(),
-        }))
-        .unwrap();
+    on.flows.sends(What::Connected(tower())).unwrap();
     on.flows.ends(End::Stay).unwrap();
-    on.bench
-        .until("a session", |bench| bench.app.is_connected())
-        .unwrap();
+    on.bench.arrives().unwrap();
     assert!(on.has("Tower  NanoBeam · airOS v8.7.19 · http://192.0.2.1"));
     assert!(on.bench.keys().contains("Esc disconnect"));
     on.bench.enters(QUIET).unwrap();

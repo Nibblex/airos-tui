@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use airos_tui_core_config::port::config::Config;
+use airos_tui_core_config::port::config::{Config, Flavor};
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_device_limits::port::limits::DeviceLimits;
 use airos_tui_device_status::port::value::Fields;
@@ -39,6 +39,8 @@ pub struct Session {
     pub warnings: Fields,
     /// What each tool was given.
     pub tools: Tools,
+    /// Whether Status starts with a request, as it could not show the last one that it read.
+    pub asks_first: bool,
 }
 
 /// How an antenna is written to come back to it, as `recent.json` has it.
@@ -63,6 +65,8 @@ impl Session {
             when: self.when,
             config: Arc::clone(&self.original),
             board: Arc::new(board.unwrap_or_default()),
+            flavor: self.device.flavor.unwrap_or(Flavor::V8),
+            full_version: self.device.full_version(),
         }
     }
 
@@ -106,7 +110,8 @@ impl Session {
     }
 
     /// Runs a command that reads the status, through the `Reads` that it gets. As the command ends,
-    /// also with an error, the session takes the last status that answered, and says it.
+    /// also with an error, the session takes the last status that answered and that no unit refused,
+    /// and says it.
     pub(crate) fn reading<T>(
         &mut self,
         asking: &Asking<'_>,
@@ -116,6 +121,7 @@ impl Session {
             session: self,
             asking,
             last: None,
+            before: None,
         };
         let ended = command(&mut reads);
         if let Some((status, when)) = reads.last {
@@ -156,6 +162,8 @@ pub(crate) struct Reads<'a> {
     pub asking: &'a Asking<'a>,
     /// The last status that answered, and when it was asked.
     last: Option<(Arc<Fields>, f64)>,
+    /// The one before it.
+    before: Option<(Arc<Fields>, f64)>,
 }
 
 impl Reads<'_> {
@@ -164,9 +172,25 @@ impl Reads<'_> {
         let (when, got) = self.ask(|device| device.status());
         let got = got.map(Arc::new);
         if let Ok(status) = &got {
-            self.last = Some((Arc::clone(status), when));
+            self.before = self.last.replace((Arc::clone(status), when));
         }
         (when, got)
+    }
+
+    /// What a unit makes of the last status. One that it refuses is not kept: the session goes on with
+    /// the one before. Its `ValueError` is a slip too, as for `_do`: here it is no text for the user
+    /// (E03-REQ-122.14).
+    pub fn made<T>(&mut self, of_it: Result<T, String>) -> Result<T, Error> {
+        of_it.map_err(|text| {
+            self.last = self.before.take();
+            match text.split_once(": ") {
+                Some((class @ "ValueError", message)) => Error::Bug {
+                    class: class.to_owned(),
+                    message: message.to_owned(),
+                },
+                _ => Error::from_unit(&text),
+            }
+        })
     }
 
     /// Any other request, and when it was asked.

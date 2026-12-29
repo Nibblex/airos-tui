@@ -137,6 +137,21 @@ impl Frame {
         self.help.is_some()
     }
 
+    /// Whether the window, as it was last drawn, has no room for the panel beside the content.
+    fn is_small(&self) -> bool {
+        let (width, height) = self.size.get();
+        width < BESIDE.0 || height < BESIDE.1
+    }
+
+    /// Whether the panel is in sight.
+    pub fn panel_in_sight(&self) -> bool {
+        if self.is_small() {
+            self.focus == Focus::Panel
+        } else {
+            !self.panel_hidden
+        }
+    }
+
     /// The focus to the panel, which shows if it was hidden.
     pub fn to_panel(&mut self) {
         self.focus = Focus::Panel;
@@ -208,8 +223,7 @@ impl Frame {
     /// content, or it shows, and the focus stays; in a small window, the panel alone, with the focus
     /// and no longer hidden, or back to the content.
     fn tab(&mut self) {
-        let (width, height) = self.size.get();
-        if width < BESIDE.0 || height < BESIDE.1 {
+        if self.is_small() {
             match self.focus {
                 Focus::Panel => self.focus = Focus::Content,
                 Focus::Content => self.to_panel(),

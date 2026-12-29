@@ -320,6 +320,7 @@ pub fn session(target: &str, flavor: Flavor) -> R<Session> {
         limits: None,
         warnings: Fields::new(),
         tools: Tools::default(),
+        asks_first: false,
     })
 }
 
@@ -390,6 +391,7 @@ pub fn entry(what: &What) -> Value {
             let (error, ends) = (&failure.error, failure.ends);
             json!(["failure", failure.when, kind(error), ends])
         }
+        What::Refused => json!(["refused"]),
         What::Over => json!(["over"]),
         What::Data(data) => json!(["data", name(data)]),
         What::Snapshot(snapshot) => json!(["snapshot", snapshot.when, *snapshot.status]),

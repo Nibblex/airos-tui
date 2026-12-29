@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use crate::asking::{Asking, Left};
 use crate::channel::{Connect, Connected, What};
+use crate::live::is_refused;
 use crate::notices;
 use crate::prompt::{Decided, Decision, Field, Form, Kind, Notice, Progress, Prompt};
 use crate::session::{Session, address};
@@ -86,6 +87,11 @@ fn logged_in(to: &Connect, asking: &Asking<'_>) -> Result<(AirOS, Fields), Left>
             asking,
         )?;
         let status = device.connect();
+        // (before its stop is looked at: who gave the password hears it also if the user left meanwhile)
+        let refused = status.as_ref().is_err_and(is_refused);
+        if refused && to.password.as_ref() == Some(&password) {
+            asking.send(What::Refused);
+        }
         asking.going()?;
         let reason = match status {
             Err(error @ Error::Auth { .. }) => error.to_string(),
@@ -178,6 +184,7 @@ fn ask_http(target: &str, asking: &Asking<'_>) -> Result<(), Left> {
                  this is not asked.)",
                 &[("target", Arg::Str(target))],
             ),
+            warns: true,
             warnings: Vec::new(),
             buttons: vec![tr("Connect over HTTP", &[]), tr("Do not connect", &[])],
             focus: 1,
@@ -221,8 +228,8 @@ fn ask_login(target: &str, login: Login, asking: &Asking<'_>) -> Result<(String,
     }
 }
 
-/// `App.title` and `AirOS.base`: what the bar shows of it. A `host` that is no object is as none, and
-/// so is a `devmodel` that is no text, where the Python ends with an error (`docs/design.md`).
+/// `App.title` and `AirOS.base`: what the bar shows of it, and its user. A `host` that is no object is as
+/// none, and so is a `devmodel` that is no text, where the Python ends with an error (`docs/design.md`).
 fn shown(device: &AirOS, status: &Fields) -> Connected {
     let none = Fields::new();
     let host = match status.get("host").map(py::kind) {
@@ -236,6 +243,7 @@ fn shown(device: &AirOS, status: &Fields) -> Connected {
         model: model.unwrap_or_default().to_owned(),
         firmware: device.fw.clone(),
         address: device.base(),
+        user: device.username.clone(),
     }
 }
 
@@ -261,6 +269,7 @@ fn loaded(device: Arc<AirOS>, asking: &Asking<'_>) -> Result<Session, Left> {
         limits: unless_failed(limits)?,
         warnings: Fields::new(),
         tools: Tools::default(),
+        asks_first: false,
         device,
     })
 }

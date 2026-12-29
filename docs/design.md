@@ -624,8 +624,6 @@ goes here, with the maintainer's yes, in the change that brings it.
   --`) is one more unknown argument for Python, which names it first and ends with 2. For the
   program it is as any other `--`: with nothing after it, it searches; with something, that is what
   it names.
-- **A `--` before `--discover`** makes DEVICE of it, in both, and asks for the screens, which the
-  program does not have yet (E03): it says so and ends with 2.
 - **The colors are remembered** (AD-55): `c` changes between the dark and the light ones, and the
   program writes the choice in `settings.json`, in the Data folder, as it writes `recent.json`:
   indent 1, mode 0600, through a new file that takes its place, keeping the names that it does not
@@ -643,6 +641,18 @@ goes here, with the maintainer's yes, in the change that brings it.
   tried and the reason beside the password, where Python says it in a notice, "Could not log in",
   and then asks for both. An empty user is an error of the form, and going back leaves the antenna:
   neither ends the program, as both do in Python.
+- **With no recent device the program starts in the list**, with its other ways to connect. Python
+  starts in the address box.
+- **What was typed for an address stays there.** After a connection error, Python goes on with that
+  user and that password for the next one, and asks for neither.
+- **`AIROS_PASSWORD` goes on in each connection** until an antenna refuses it, and is used again after
+  each session. In Python a session is the last one, but for the switch from Tools. With a typed
+  address and no `-u`, the form comes first, where Python goes on with the user of a recent device
+  that failed before.
+- **After forgetting the recent devices**, the address box starts with `192.168.1.20`, or with the last
+  address tried. Python still offers the newest one that was forgotten.
+- **A `recent.json` that cannot be removed** is told in a notice, and the list stays. Python ends with
+  a traceback.
 - **The unencrypted connection is asked once** for an antenna while the user tries passwords.
   Python asks again at each try.
 - **Connecting can be stopped** while it looks for the web, logs in or reads. The step under way ends
@@ -651,6 +661,8 @@ goes here, with the maintainer's yes, in the change that brings it.
   Ctrl+C stops it, and ends the program.
 - **What fails once logged in goes back to the list**: the status, the configuration, or an
   unexpected error outside the notices. Python ends with 1 and the error, or with a traceback.
+- **Status opens by itself after connecting.** Python opens its menu.
+- **Disconnecting goes back to the list**, with that antenna first. Python's "Exit" ends the program.
 - **A login that the antenna refuses once connected**, as when its password changed, asks for the
   password again, logs in with it and sends once more the request that was refused (AD-49). Python
   shows the error at each request, and the way out is to connect again.
@@ -664,6 +676,10 @@ goes here, with the maintainer's yes, in the change that brings it.
   unexpected error once it has read everything and told its notices: its main menu's title raises it.
 - **Status reads the antenna again** every second while it is open (AD-52), from the last status that
   any section read, which it shows first. Python reads it once.
+- **Status starts with the link**: both signals with their meters, and the latency, which Python's
+  lacks. The rows that it gathers leave their groups, and the device's go after the wireless ones.
+- **When a read of Status fails, or takes 3 s**, its last data stay, muted, under a line that says why,
+  and it goes on trying. Python shows the error in a box.
 - **airView's four views share one reading**, which goes on as the view changes. Python reads only
   while a view is open, and not while its menu is.
 - **An airView that is left while it reads the status asks for no spectrum.** Python looks at its keys
@@ -705,28 +721,38 @@ by itself, and `core-config` reads every other one of the three, so its `tests/c
 
 ## The Rust program's interface
 
-Nothing opens it yet: `airos-tui` with no search says so and ends with 2. Two threads do its work,
-and they only send each other messages (`channel`, C19): the main one draws, takes the keys and
-answers the questions, and the session's is the only one that asks the antenna something. The main
-one waits for a key, 50 ms at most, and for nothing else. Each crate's `lib.rs`, and the `mod.rs` of
-`ui` and `app`, say what each module does and which ones it may import
-(`rust/airos-tui/tests/modules.rs`):
+`airos-tui` opens it when its command line asks for no search: on the list of the recent devices or,
+with DEVICE, connecting to it. Two threads do its work, and they only send each other messages
+(`channel`, C19): the main one draws, takes the keys and answers the questions, and the session's is
+the only one that asks the antenna something. The main one waits for a key, 50 ms at most, and for
+nothing else. Each crate's `lib.rs`, and the `mod.rs` of `ui`, `app` and `sections`, say what each
+module does and which ones it may import (`rust/airos-tui/tests/modules.rs`); nothing in `app` or
+`ui` knows a section:
 
 ```text
 crates/airos-tui-flows/  what the program does with an antenna, with no screen
   channel                the commands, numbered, and the events of each one
   runner                 the session's thread: a command at a time, a panic of one included
   session, connect, ...  what each command does; asking and prompt, what it asks the user
+  look                   what the units give of a status, for the thread and for who draws it
 airos-tui/src/
   ui/                    what every screen is drawn with: the widgets, the window, the terminal
     form, valuebox       a form of the flows, also as a box of one field; a list in a box
+    sheet                a page of groups of rows, whose values change in place
     asked                a question of a flow, with where its answer goes
   app/                   the interface
     section              what a section of the program gives: its drawing, its keys, its events
     link                 the commands sent and not ended: live, stopped or left
-    state                all that it holds, what is over what, and what waits for the session's end
+    state                all that it holds, what is over what, and what waits for the session's end;
+                         and what each key and each event does to it, and its drawing
     run                  its turns: a key, every event, a drawing; and what a panic leaves
     open                 the interface on this terminal, and its exit code
+  sections/              what stands in it
+    antennas, known      which sections there are; what this run knows for connecting: its command
+                         line, AIROS_PASSWORD and what happened since
+    connect, program     the list before connecting; the colors, the panel, the help, the version
+    live                 whether a live section's data are of now, and what is said if they are not
+    status/              Status: its groups of rows, and what it shows of the last status read
   ends                   what ends it from outside: SIGHUP, SIGTERM, SIGINT, no terminal any more
   cli, discover          the command line; the searches with no screen
 ```
@@ -738,13 +764,14 @@ or SIGTERM does what the system does with it, also while the first one waits for
 held. A signal that was ignored as the program started stays so.
 
 `rust/airos-tui/tests/` runs it in three ways: with a window and keys of the test and commands that
-a script answers (`app.rs`, `asked.rs`), on the real thread with a web of the test (`connected.rs`),
-and as a program in a pseudo-terminal (`ends.rs`).
+a script answers (`app.rs`, `asked.rs`, `list.rs`, `status.rs`), on the real thread with a web of the
+test (`connected.rs`, `connecting.rs`, `live.rs`), and as a program in a pseudo-terminal (`ends.rs`,
+`opens.rs`). `groups.rs` sees that Status has each row of Python's `format_status`, once.
 
-## The Rust program's searches against the Python's
+## The Rust program against the Python's
 
-The Rust `airos-tui` has `--discover` and `--active-scan`, and no screens yet. Five checks run it,
-all in network namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
+Five checks run the Rust `airos-tui` beside the Python program or in its place, all in network
+namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
 
 - `tests/compare_programs.py` runs the same search with both programs, each with a simulator of its
   own, and compares their exit codes, all that they print and the entries of their `debug.log`: the
@@ -763,7 +790,21 @@ all in network namespaces of their own (`unshare -rn`), so that nothing leaves t
   discovery of one address, of a range where two answer, and together with the active search. What may
   differ is what the contract lists (C12), and nothing else: each line of it is in the script, beside
   what does it. A case also names the exit code and an entry of each journal: without them nothing is
-  proved, and the script ends with 2, not with 0 or 1. Each later epic adds its journeys there.
+  proved, and the script ends with 2, not with 0 or 1.
+
+  Its journeys go through the screens of both, each program in a tmux of its own, of 98×30, step by
+  step (C21): the keys of each one, and the text that its screen then shows. A step may change the
+  simulator before its keys, so that it forgets its sessions or has another password. Each journal is
+  cut where each step ends: once no request comes for half a second or, where the Rust program goes
+  on reading Status, right after one more read, as the next one is a second away. In each step both
+  must send the same requests in the same order; in a live one, which none is yet, the same distinct
+  requests, each first in the same order, and as often, within 20 %. A step names what else it has,
+  which is taken out before: the Python's daily check for a new firmware (until E08), the login and
+  the request once more after a new password, and Status read each second, whose mean time must be
+  1 s within 20 %. One that is named and is not there is a difference too. There are six: a wrong
+  password and then the right one; an antenna with only HTTP, refused and then taken; a lost session,
+  also with another password; airOS 6; and a closed port and then another address. They run one at a
+  time, as their seconds are compared. Each later epic adds its journeys there.
 - `tests/compare_random.py` runs both programs on what nobody thought of writing as a case, and
   compares their exit codes, both outputs, the entries of `debug.log` and all that they send. A seed
   is one of four kinds: random webs, over HTTP and over HTTPS, random datagrams of discovery, both
@@ -777,8 +818,9 @@ all in network namespaces of their own (`unshare -rn`), so that nothing leaves t
   both refuse: there the Rust's error must be that of the first thing wrong in the line's order,
   which is the one that the Python's parser gives for the shortest start of the line that it
   refuses. Its command lines leave out what that list has as done in another way: `-hx`, `-5`, a
-  shortened option, a `--` before `--discover` or that an option separates from DEVICE, and a host
-  in full-width digits. It ends with 2 when the searches of a kind list no antenna.
+  shortened option, a `--` that an option separates from DEVICE, and a host in full-width digits. A
+  `--` before `--discover` is out too: it makes DEVICE of it, and both open their screens. The script
+  ends with 2 when the searches of a kind list no antenna.
 - `tests/test_neighbors_netns.py`, with `AIROS_TUI_BIN`, checks the Rust program in the place of the
   Python one, with real CDP and LLDP frames between two interfaces. It then looks also at the four
   multicast groups in `/proc/net/dev_mcast` (frames arrive through a veth with no group joined) and
@@ -798,8 +840,10 @@ simulator, also one that `AIROS_TUI_BIN` names. None goes in the battery with th
 all but the random one on its own binaries (The releases of the Rust programs, below). That the
 second one sees each difference is proved in the battery, by `tests/test_compare_journals.py`: with
 journals written by hand and, with `AIROS_SIM=rust`, with the Python program in the Rust one's
-place, which must be equal, and with a copy of it that sends a header in another place, which must
-not. `tests/test_compare_random.py` does the same for the random one, with no Rust binary.
+place, which must be equal, with its own keys and no named difference, and with copies of it that
+send a header in another place or read the status once more on entering Status, which must not. It
+also sees that nothing is left of a journey that cannot be gone through, nor of one that Ctrl+C ends.
+`tests/test_compare_random.py` does the same for the random one, with no Rust binary.
 
 CI's seeds are the same at every push. A seed that differs is told with its command line, both
 values and the command that repeats it, and it is not corrected, nor let pass, until the maintainer
@@ -814,7 +858,8 @@ AIROS_TUI_BIN=rust/target/debug/airos-tui python3 tests/test_networks_netns.py
 python3 tests/compare_programs.py                    # every case, at the same time
 python3 tests/compare_programs.py "Ctrl+C" Spanish   # the ones whose names hold one of these
 python3 tests/compare_programs.py --rust-flags "--timeout 0"   # to see it fail: exit code 1
-python3 tests/compare_journals.py                    # every case (or CASE, as above)
+python3 tests/compare_journals.py                    # every case (or CASE, as above); tmux and dialog
+python3 tests/compare_journals.py "a lost session"   # the journeys whose names hold that
 python3 tests/compare_journals.py --rust "python3 -m airos_tui"   # in the Rust one's place: equal
 python3 tests/compare_random.py                      # what CI runs: 270 seeds
 python3 tests/compare_random.py --kind cli --seed 1000 --count 50   # others

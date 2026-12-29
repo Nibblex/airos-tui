@@ -126,3 +126,9 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-a-session-connects-as-the-python-does-asking-through-a-promp-plan.md`
   summary: The interface is not told that a decision's time limit passed: its box stays until the next event, and a button pressed then does nothing.
   evidence: `rust/crates/airos-tui-flows/src/channel.rs`, `Question::Decide` and `Reply::give`; C19 has no event that closes a question. No decision of E03 has a limit; E04's test box is the first one that has it (C17).
+
+## Deferred from: code review of story-the-user-connects-from-the-list-and-reads-status-live (2026-12-28)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-user-connects-from-the-list-and-reads-status-live-plan.md`
+  summary: "↓ {count} more lines" has no singular: a list, a page or a notice with one line out of sight says "↓ 1 more lines" ("↓ 1 líneas más").
+  evidence: `rust/airos-tui/src/ui/scroll.rs`, `more`, of story 9, which `list.rs`, `page.rs` and `notice.rs` draw with `Window::below()`, 1 or more. Status never has it: its mark takes a row, so two lines or more are after it.

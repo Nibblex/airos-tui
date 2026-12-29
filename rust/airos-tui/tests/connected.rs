@@ -89,7 +89,7 @@ impl On {
         let mut on = Self::new(name)?;
         let to = web.connect(&on.bench.data);
         on.bench.runs(Command::Connect(to))?;
-        on.bench.until("a session", |on| on.app.is_connected())?;
+        on.bench.arrives()?;
         web.log.take();
         Ok(on)
     }

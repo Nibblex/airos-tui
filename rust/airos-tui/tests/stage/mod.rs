@@ -24,11 +24,12 @@ use airos_tui::ui::text::put;
 use airos_tui::ui::theme::{Look, Part};
 use airos_tui::ui::widget::{Draw, Hint, plain, written};
 use airos_tui_flows::asking::Asking;
-use airos_tui_flows::channel::{self, Command, Connect, End, Tool, What};
+use airos_tui_flows::channel::{self, Command, Connect, Connected, End, Tool, What};
 use airos_tui_flows::live::{Data, Reading};
 use airos_tui_flows::runner::start_with;
 use airos_tui_io::clock::{Clock, Stop};
 use airos_tui_io::data::DataDir;
+use airos_tui_io::settings::colors;
 use airos_tui_testing::Scratch;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -36,7 +37,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
 use ratatui::layout::{Position, Rect};
 
-use crate::screens::{DARK, Drawn, key};
+use crate::screens::{DARK, Drawn, checked, key};
 
 pub type R<T> = Result<T, String>;
 
@@ -135,8 +136,10 @@ impl Window for Keys {
 /// The command that a section sends as it is entered.
 type Enters = fn() -> Command;
 
-/// The sections of a session, by their names.
+/// The sections of a session, by their names. The first one, which is entered as there is a session,
+/// sends nothing.
 const SECTIONS: [(&str, Option<Enters>); 7] = [
+    ("Quiet", None),
     ("Status", Some(|| Command::Enter(channel::Section::Status))),
     ("Graphs", Some(|| Command::Enter(channel::Section::Graphs))),
     (
@@ -149,15 +152,14 @@ const SECTIONS: [(&str, Option<Enters>); 7] = [
     ),
     ("Survey", Some(|| Command::Run(Tool::SiteSurvey))),
     ("Ping", Some(|| Command::Run(Tool::Ping))),
-    ("Quiet", None),
 ];
 
-pub const STATUS: usize = 0;
-pub const GRAPHS: usize = 1;
-pub const ALIGNMENT: usize = 2;
-pub const SURVEY: usize = 4;
-pub const PING: usize = 5;
-pub const QUIET: usize = 6;
+pub const QUIET: usize = 0;
+pub const STATUS: usize = 1;
+pub const GRAPHS: usize = 2;
+pub const ALIGNMENT: usize = 3;
+pub const SURVEY: usize = 5;
+pub const PING: usize = 6;
 
 /// The name of what there is with no session.
 pub const START: &str = "No session";
@@ -167,6 +169,8 @@ pub const START: &str = "No session";
 pub struct Seen {
     /// What each one took, as a line.
     pub got: Vec<String>,
+    /// What else happened to them: entered, left, and given what is no command's own.
+    pub told: Vec<String>,
     /// What F1 sends.
     pub next: VecDeque<Command>,
     /// What `Switch` connects with, but for its address.
@@ -213,7 +217,7 @@ impl Owner for Stands {
             let names = sections.iter().map(|(name, _)| (*name).to_owned());
             names.collect()
         };
-        vec![names(&SECTIONS[..4]), names(&SECTIONS[4..])]
+        vec![names(&SECTIONS[..5]), names(&SECTIONS[5..])]
     }
 
     fn section(&mut self, at: usize) -> Box<dyn Section> {
@@ -226,6 +230,26 @@ impl Owner for Stands {
         let mut to = to.unwrap_or_else(|| connect(address, &DataDir::at("/nonexistent")));
         address.clone_into(&mut to.target);
         to
+    }
+
+    fn connected(&mut self, to: &Connected) {
+        let line = format!("connected {} {}", to.name, to.user);
+        self.0.borrow_mut().told.push(line);
+    }
+
+    fn refused(&mut self) {
+        self.0.borrow_mut().told.push("refused".to_owned());
+    }
+}
+
+/// An antenna as its `Connected` says it.
+pub fn tower() -> Connected {
+    Connected {
+        name: "Tower".to_owned(),
+        model: "NanoBeam".to_owned(),
+        firmware: "v8.7.19".to_owned(),
+        address: "http://192.0.2.1".to_owned(),
+        user: "ubnt".to_owned(),
     }
 }
 
@@ -255,6 +279,11 @@ struct Stand {
 }
 
 impl Stand {
+    fn tells(&self, what: &str) {
+        let line = format!("{}: {what}", self.name);
+        self.seen.borrow_mut().told.push(line);
+    }
+
     /// Panics, if it is what comes next.
     fn slips(&self, at: &str) {
         let mut seen = self.seen.borrow_mut();
@@ -292,7 +321,12 @@ impl Draw for Stand {
 
 impl Section for Stand {
     fn enter(&mut self) -> Option<Command> {
+        self.tells("entered");
         self.enters.map(|command| command())
+    }
+
+    fn leaves(&mut self) {
+        self.tells("left");
     }
 
     fn key(&mut self, event: &KeyEvent) -> Act {
@@ -337,6 +371,12 @@ impl Section for Stand {
     }
 
     fn takes(&mut self, gives: Gives) {
+        match gives {
+            Gives::Snapshot(snapshot) => return self.tells(&format!("snapshot {}", snapshot.when)),
+            Gives::Asked => return self.tells("asked"),
+            Gives::Answered => return self.tells("answered"),
+            _ => {}
+        }
         let meanwhile = self.seen.borrow_mut().meanwhile.take();
         if let Some(meanwhile) = meanwhile {
             meanwhile();
@@ -349,6 +389,7 @@ impl Section for Stand {
             Gives::Data(Data::AccessPoints(found)) => format!("access points {}", found.len()),
             Gives::Data(_) => "data".to_owned(),
             Gives::Ended(end) => format!("ended {end:?}"),
+            Gives::Snapshot(_) | Gives::Asked | Gives::Answered => return, // (above)
         };
         self.seen.borrow_mut().got.push(line);
     }
@@ -386,6 +427,8 @@ pub struct Flows {
     taken: Arc<Mutex<Receiver<Step>>>,
     /// The commands that ran, by their names, in their order.
     ran: Arc<Mutex<Vec<String>>>,
+    /// What each `Connect` of them took.
+    tos: Arc<Mutex<Vec<Connect>>>,
     /// How many threads started.
     started: Arc<AtomicUsize>,
     /// How many there are.
@@ -416,6 +459,7 @@ impl Flows {
             steps,
             taken: Arc::new(Mutex::new(taken)),
             ran: Arc::default(),
+            tos: Arc::default(),
             started: Arc::default(),
             alive: Arc::default(),
         }
@@ -425,12 +469,17 @@ impl Flows {
     pub fn starts(&self) -> Starts {
         let clock = Arc::clone(&self.clock);
         let (taken, ran) = (Arc::clone(&self.taken), Arc::clone(&self.ran));
+        let tos = Arc::clone(&self.tos);
         let (started, alive) = (Arc::clone(&self.started), Arc::clone(&self.alive));
         Box::new(move || {
             started.fetch_add(1, Ordering::SeqCst);
             let (taken, ran, alive) = (Arc::clone(&taken), Arc::clone(&ran), Alive::new(&alive));
+            let tos = Arc::clone(&tos);
             start_with(clock.clone(), move |command, _, asking| {
                 let _alive = &alive;
+                if let Command::Connect(to) = &command {
+                    locked(&tos).push(to.clone());
+                }
                 locked(&ran).push(name(&command));
                 loop {
                     let step = locked(&taken).recv();
@@ -447,6 +496,12 @@ impl Flows {
 
     pub fn ran(&self) -> Vec<String> {
         locked(&self.ran).clone()
+    }
+
+    /// What the last `Connect` that ran took.
+    pub fn to(&self) -> R<Connect> {
+        let last = locked(&self.tos).last().cloned();
+        last.ok_or_else(|| "nothing connected".to_owned())
     }
 
     pub fn started(&self) -> usize {
@@ -550,27 +605,45 @@ pub struct Bench {
     pub window: Keys,
     pub seen: Shared,
     pub data: DataDir,
+    look: Look,
     _scratch: Scratch,
 }
 
+/// What gives the sections of a bench: it may write in the Data folder first.
+pub type Owns<'a> = &'a dyn Fn(&Shared, &DataDir) -> R<Box<dyn Owner>>;
+
 impl Bench {
-    /// `starts` gives what starts its session's threads, with that Data folder.
+    /// With the sections of a test. `starts` gives what starts its session's threads, with that Data
+    /// folder.
     pub fn new(
         name: &str,
         starts: impl FnOnce(&DataDir) -> Starts,
         clock: Arc<dyn Clock>,
+    ) -> R<Self> {
+        let stands: Owns<'_> = &|seen, _| Ok(Box::new(Stands(Rc::clone(seen))));
+        Self::with(name, starts, clock, ((98, 30), DARK), stands)
+    }
+
+    /// With those that `owner` gives, in a window of that size and look.
+    pub fn with(
+        name: &str,
+        starts: impl FnOnce(&DataDir) -> Starts,
+        clock: Arc<dyn Clock>,
+        (size, look): ((u16, u16), Look),
+        owner: Owns<'_>,
     ) -> R<Self> {
         static LAST: AtomicUsize = AtomicUsize::new(0);
         let n = LAST.fetch_add(1, Ordering::SeqCst);
         let scratch = Scratch::new(&format!("{name}-{n}"))?;
         let data = DataDir::at(scratch.path("airos-tui"));
         let seen = Shared::default();
-        let owner = Box::new(Stands(Rc::clone(&seen)));
+        let owner = owner(&seen, &data)?;
         Ok(Self {
-            app: App::new(owner, starts(&data), clock, DARK, data.clone()),
-            window: Keys::new((98, 30)),
+            app: App::new(owner, starts(&data), clock, look, data.clone()),
+            window: Keys::new(size),
             seen,
             data,
+            look,
             _scratch: scratch,
         })
     }
@@ -583,6 +656,19 @@ impl Bench {
     /// A key, and its turn.
     pub fn press(&mut self, code: KeyCode) -> R<Option<Over>> {
         self.hears(Event::Key(key(code)))
+    }
+
+    /// Several keys, one in each turn.
+    pub fn presses(&mut self, codes: &[KeyCode]) -> R<()> {
+        codes
+            .iter()
+            .try_for_each(|code| self.press(*code).map(|_| ()))
+    }
+
+    /// Each character of `text`, as it is typed.
+    pub fn types(&mut self, text: &str) -> R<()> {
+        text.chars()
+            .try_for_each(|c| self.press(KeyCode::Char(c)).map(|_| ()))
     }
 
     pub fn hears(&mut self, event: Event) -> R<Option<Over>> {
@@ -633,14 +719,43 @@ impl Bench {
         Drawn {
             buffer: backend.buffer().clone(),
             cursor: None,
-            look: DARK,
+            look: self.look(),
         }
+    }
+
+    /// The window, with each symbol and each background checked (E03-REQ-79).
+    pub fn checked(&self) -> Drawn {
+        let shown = self.shown();
+        checked(&shown.buffer, &shown.look);
+        shown
+    }
+
+    /// Its look, with the colors that it was changed to.
+    fn look(&self) -> Look {
+        let kept = std::fs::read_to_string(self.data.path().join("settings.json"));
+        let changed = kept.is_ok_and(|kept| kept.contains("colors"));
+        let colors = changed.then(|| colors(&self.data));
+        Look {
+            colors: colors.unwrap_or(self.look.colors),
+            ..self.look
+        }
+    }
+
+    /// Turns until no session's thread is there: what it gave was taken, and there is what there is with no
+    /// session.
+    pub fn until_idle(&mut self) -> R<()> {
+        self.until("its end", |bench| !bench.app.is_busy())
     }
 
     /// The last row: the keys that do something now.
     pub fn keys(&self) -> String {
         let rows = self.shown().rows();
         rows.last().cloned().unwrap_or_default()
+    }
+
+    /// What happened to its sections since the last time.
+    pub fn told(&self) -> Vec<String> {
+        std::mem::take(&mut self.seen.borrow_mut().told)
     }
 
     pub fn got(&self) -> Vec<String> {
@@ -653,12 +768,18 @@ impl Bench {
         self.press(KeyCode::F(1))
     }
 
-    /// Connects, on `flows`.
+    /// Connects, on `flows`, and goes to the panel.
     pub fn connects(&mut self, flows: &Flows) -> R<()> {
         let to = connect("192.0.2.1", &self.data);
         self.runs(Command::Connect(to))?;
         flows.ends(End::Stay)?;
-        self.until("a session", |bench| bench.app.is_connected())
+        self.arrives()
+    }
+
+    /// Turns until there is a session, whose first section it leaves for the panel.
+    pub fn arrives(&mut self) -> R<()> {
+        self.until("a session", |bench| bench.app.is_connected())?;
+        self.press(KeyCode::Esc).map(|_| ())
     }
 
     /// From the panel, to the section at that place, and enters it.

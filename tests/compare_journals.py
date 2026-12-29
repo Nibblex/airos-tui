@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Compare what the Python program and the Rust one send for the same search (E02-REQ-50 to 52).
+"""Compare what the Python program and the Rust one send for the same search (E02-REQ-50 to 52) and
+through the same steps of their screens (E03-REQ-144 to 149).
 
 usage: python3 tests/compare_journals.py [--rust COMMAND] [CASE ...]
 
@@ -17,6 +18,18 @@ Two programs that send nothing send the same, so a case also says how both must 
 entries each journal must hold. With one or more CASE, only the cases whose names hold one of them
 run.
 
+A case of JOURNEYS goes through the screens of both, each in a tmux of its own, by steps: the keys
+of each program and the text that its screen then shows (C21, in E03's contract.yaml). A step may
+change the simulator before its keys, through its control API, and say how long its screen stays
+open. The journal of each one is cut where each step ends, and compared step by step:
+- in a step that is not live, the same requests in the same order;
+- in a live one, the same distinct requests, each first in the same order, and the mean time
+  between two equal ones within NEAR;
+- once the differences that the step names (DIFFERENCES), and no other, were taken out. One that is
+  named and is not there is a difference too.
+The journeys run one at a time, once the searches are done, as their seconds are compared. The last
+step of each one leaves both programs.
+
 Each program of each case runs in a network namespace of its own (unshare -rn), with only
 127.0.0.0/8 and a Rust simulator of its own, with the same flags and --seed. Nothing leaves this
 computer (INV-3). The simulator has no HTTPS and is always an antenna, so tls_front.py stands before
@@ -27,13 +40,15 @@ The Rust program is rust/'s debug build, or AIROS_TUI_BIN, and the simulator the
 AIROS_SIM_BIN. The first lines say which, and when each was built. Both must be today's code
 (_binary.py): with a source newer than one of them, nothing is compared. --rust COMMAND runs that in
 the Rust program's place, from the repository's root: "python3 -m airos_tui" must be equal, and a
-copy of it that sends a header in another place must not.
+copy of it that sends a header in another place must not. A COMMAND that starts with a Python has
+the Python's keys, and then no journey has a named difference.
 
 Exit code: 0, no difference; 1, they differ: the first entries of each kind that do, with both
 lines, and how many more; 2, it could not compare: a journal without an entry that its case names,
-or that cannot be read, another exit code, a simulator that does not listen or ended by itself, a
-binary that is old or is not there, or unshare, ip or openssl missing or not allowed. With several,
-2 goes first, and all are told.
+or that cannot be read, another exit code, a text that a step waits for and does not come, with the
+screen that there is, a simulator that does not listen or ended by itself, a binary that is old or
+is not there, or unshare, ip or openssl missing or not allowed, or tmux or dialog for a journey.
+With several, 2 goes first, and all are told. Ctrl+C leaves nothing behind, and ends it with 130.
 """
 from __future__ import annotations
 
@@ -66,6 +81,8 @@ SENDS_TO_HTTPS = (f"HTTP/1.1 302 Found\r\nLocation: https://{ANTENNA}:{FRONT}/\r
                   "Content-Length: 0\r\n\r\n")
 NO_ANTENNA = "HTTP/1.1 200 OK\r\nServer: other\r\nContent-Length: 0\r\n\r\n"
 SIMULATORS, OTHERS = "the simulator's journal", "the other web's journal"
+NEAR = 0.2                            # how much two mean times may differ, of the Python's
+QUIET = 0.5                           # the seconds with no request after which a step is over
 
 
 class Case(NamedTuple):
@@ -118,6 +135,104 @@ CASES = [
     Case("discovery and the active search together",
          ["--discover", "--active-scan", "--target", ANTENNA, "--timeout", "10"], 0,
          {SIMULATORS: [asks(80, ANTENNA), query(ANTENNA)]}, discovery=[LOOPBACK, ANTENNA]),
+]
+
+
+# -- the journeys --------------------------------------------------------------------------------
+
+class Keys(NamedTuple):
+    """What a program is told in a step, as _apart.Terminal types it, and the text that its screen
+    shows once it is there: with none, the program ends; or, with no key either, the step is not
+    that program's."""
+    keys: list[str]
+    there: str | None = None
+
+
+class Step(NamedTuple):
+    name: str
+    python: Keys
+    rust: Keys
+    differs: list[str] = []           # which of DIFFERENCES it has
+    stays: float = 0                  # the seconds that its screen stays open, if it is not live
+    live: float | None = None         # and if it is
+    before: list[tuple[str, dict]] = []    # what the simulator's control API is asked, first of all
+
+
+class Journey(NamedTuple):
+    name: str
+    args: list[str]                   # of both programs
+    steps: list[Step]
+    airos: int = 8
+    password: str | None = None       # AIROS_PASSWORD
+
+
+USER, PASSWORD = "ubnt", "ubnt"       # the simulator's
+KNOWN = ["--user", USER, "--http", ANTENNA]
+# What the screens show: the Python's main menu, and the keys of the Rust's list, Status and panel
+MENU, LIST, STATUS, PANEL = "Unapplied changes: 0", "Esc exit", "Esc back", "Esc disconnect"
+CLEAR = "Unencrypted connection"
+# The address that a field has is taken out: dialog's with C-u, a key that the Rust's has not
+PYTHON_ADDRESS = ["?IP or name of the device", "C-u", f"={ANTENNA}", "Enter"]
+RUST_ADDRESS = ["?" + LIST, "Enter", "?IP or name of the device", *["BSpace"] * 20, f"={ANTENNA}",
+                "Enter"]
+AN_ADDRESS = Step("an address", Keys(PYTHON_ADDRESS, CLEAR), Keys(RUST_ADDRESS, CLEAR))
+HTTP_TAKEN = Step("HTTP taken", Keys(["Left", "Enter"], "User:"),
+                  Keys(["Left", "Enter"], f"─ Connect to {ANTENNA} ─"))
+# (the Rust opens Status by itself, so what it reads there would fall on either side of a cut: the
+# password and Status are one step)
+AND_STATUS = {"differs": ["daily_check", "status_every_second"], "stays": 3}
+CONNECTING = Step("connecting, and Status", Keys(["?" + MENU, "Enter"], "Status · "),
+                  Keys([], STATUS), **AND_STATUS)
+THE_PANEL = Step("the panel", Keys(["Escape"], MENU), Keys(["Escape"], PANEL))
+RUST_LEAVES = Keys(["Escape", "?" + PANEL, "Escape", "?Disconnect from", "Left", "Enter",
+                    "?" + LIST, "Escape"])
+LEAVING = Step("leaving", Keys(["Escape", "?" + MENU, "Escape"]), RUST_LEAVES)
+FORGETS = ("state", {"sessions": {"clear": True}})
+JOURNEYS = [
+    Journey("a wrong password, then the right one", [], [
+        AN_ADDRESS, HTTP_TAKEN,
+        # (after it, the Python asks for HTTP again)
+        Step("a wrong password",
+             Keys(["Enter", f"?Password of {USER}", "=wrong", "Enter", "?Could not log in",
+                   "Enter", "?" + CLEAR, "Left", "Enter"], "User:"),
+             Keys(["Enter", "=wrong", "Enter"], "! Wrong user or password")),
+        Step("the right one, and Status",
+             Keys(["Enter", f"?Password of {USER}", f"={PASSWORD}", "Enter", "?" + MENU, "Enter"],
+                  "Status · "),
+             Keys([f"={PASSWORD}", "Enter"], STATUS), **AND_STATUS),
+        LEAVING]),
+    Journey("only HTTP, refused and then taken", [], [
+        AN_ADDRESS,
+        Step("HTTP refused", Keys(["Enter"], "IP or name of the device"), Keys(["Enter"], LIST)),
+        AN_ADDRESS._replace(name="the same address"), HTTP_TAKEN,
+        Step("the password, and Status",
+             Keys(["Enter", f"?Password of {USER}", f"={PASSWORD}", "Enter", "?" + MENU, "Enter"],
+                  "Status · "),
+             Keys(["Enter", f"={PASSWORD}", "Enter"], STATUS), **AND_STATUS),
+        LEAVING]),
+    # (the password changes first: Status would log in with the old one in between)
+    Journey("a lost session, with another password", KNOWN, [
+        CONNECTING, THE_PANEL,
+        Step("Status, with another password", Keys(["Enter"], "Access denied"),
+             Keys(["Enter"], f"Password of {USER} on"),
+             before=[("call", {"name": "set_password", "args": ["another"]}), FORGETS]),
+        Step("the new password", Keys([]), Keys(["=another", "Enter"], STATUS),
+             ["password_again_login", "password_again_request", "status_every_second"], 3),
+        Step("leaving", Keys(["Enter", "?" + MENU, "Escape"]), RUST_LEAVES)], password=PASSWORD),
+    Journey("a lost session", KNOWN, [
+        CONNECTING, THE_PANEL,
+        Step("Status, with the session lost", Keys(["Enter"], "Status · "),
+             Keys(["Enter"], STATUS), ["status_every_second"], 3, before=[FORGETS]),
+        LEAVING], password=PASSWORD),
+    Journey("a connection to airOS 6, over HTTP", KNOWN, [
+        CONNECTING._replace(differs=["status_every_second"]), LEAVING], 6, PASSWORD),
+    Journey("a closed port, and then another address", ["--user", USER, f"{ANTENNA}:{CLOSED}"], [
+        Step("a closed port", Keys([], "Connection error"), Keys([], "Connection error")),
+        Step("another address", Keys(["Enter", *PYTHON_ADDRESS], CLEAR),
+             Keys(["Enter", *RUST_ADDRESS], CLEAR)),
+        Step("HTTP taken, and Status", Keys(["Left", "Enter", "?" + MENU, "Enter"], "Status · "),
+             Keys(["Left", "Enter"], STATUS), **AND_STATUS),
+        LEAVING], password=PASSWORD),
 ]
 
 
@@ -211,6 +326,137 @@ def both(kind: str, theirs: list[dict], i: int | None, ours: list[dict], j: int 
         for name, entries, n in (("Python", theirs, i), ("Rust", ours, j)))])
 
 
+# -- what is compared of a step ------------------------------------------------------------------
+
+class Sent(NamedTuple):
+    """A request of a step: when it came, and what is compared of it."""
+    t: float
+    entry: dict
+
+    def is_a(self, method: str, path: str) -> bool:
+        return (self.entry["method"], self.entry["path"]) == (method, path)
+
+    def is_status(self) -> bool:
+        return self.is_a("GET", "/status.cgi")
+
+
+LOGIN = ("POST", "/api/auth")
+DAILY = ("POST", "/api/fw/update-check")
+
+
+class Taking:
+    """The requests of a step, out of which what each of DIFFERENCES has is taken. Each of those
+    says what is wrong with it, if something is: that it is not there, too. `refused` is the last
+    request before these that the antenna refused."""
+
+    def __init__(self, theirs: list[Sent], ours: list[Sent], refused: Sent | None = None):
+        self.theirs, self.ours, self.refused = list(theirs), list(ours), refused
+        self.after: int | None = None      # where what follows the login with the new password is
+
+    def daily_check(self) -> str | None:
+        """The Python's alone, until E08."""
+        left = [one for one in self.theirs if not one.is_a(*DAILY)]
+        if len(left) == len(self.theirs):
+            return "the Python one did not send it"
+        self.theirs = left
+        return None
+
+    def password_again_login(self) -> str | None:
+        """The Rust's alone: one login more, the last one (AD-49)."""
+        logins = [i for i, one in enumerate(self.ours) if one.is_a(*LOGIN)]
+        if len(logins) <= sum(one.is_a(*LOGIN) for one in self.theirs):
+            return "the Rust one did not log in once more"
+        self.after = logins[-1]
+        for one in self.ours[:self.after]:
+            if one.entry["status"] == 403 and not one.is_a(*LOGIN):
+                self.refused = one
+        del self.ours[self.after]
+        return None
+
+    def password_again_request(self) -> str | None:
+        """The request that was refused, once more, right after that login."""
+        if self.after is None or self.after >= len(self.ours):
+            return "the Rust one sent nothing after that login"
+        again = self.ours[self.after].entry
+        if self.refused and not self.refused.is_a(again["method"], again["path"]):
+            return "what the Rust one sent after that login is not what was refused"
+        del self.ours[self.after]
+        return None
+
+    def status_every_second(self) -> str | None:
+        """The Rust's reads of the status, one a second, that are more than the Python's: the last
+        ones (AD-52)."""
+        more = sum(map(Sent.is_status, self.ours)) - sum(map(Sent.is_status, self.theirs))
+        if more < 1:
+            return "the Rust one did not read the status more times than the Python one"
+        last = list(itertools.takewhile(Sent.is_status, reversed(self.ours)))
+        self.ours = self.ours[:len(self.ours) - min(more, len(last))]
+        between = mean_time(last)
+        if between is None:
+            return "the Rust one read the status once: there is no time between two of its reads"
+        if abs(between - 1) > NEAR:
+            return f"the Rust one read the status every {between:.2f} s, not every second"
+        return None
+
+
+# The only ones that a step may name, in the order in which they are taken out (C21).
+DIFFERENCES = {name: getattr(Taking, name) for name in (
+    "daily_check", "password_again_login", "password_again_request", "status_every_second")}
+
+
+def mean_time(requests: list[Sent]) -> float | None:
+    """The mean time between each one and the next; none with less than two."""
+    if len(requests) < 2:
+        return None
+    times = [one.t for one in requests]
+    return (max(times) - min(times)) / (len(times) - 1)
+
+
+def sent(journal: list[dict]) -> list[Sent]:
+    return [Sent(entry["t"], request({k: v for k, v in entry.items() if k not in IGNORED}, True))
+            for entry in journal if entry["kind"] == "http"]
+
+
+def live(theirs: list[Sent], ours: list[Sent]) -> str | None:
+    """What differs in a live step: which requests there are, in which order each one comes first
+    and how often each one is sent."""
+    def distinct(requests: list[Sent]) -> dict[str, list[Sent]]:
+        out = {}
+        for one in requests:
+            out.setdefault(json.dumps(one.entry), []).append(one)
+        return out
+    a, b = distinct(theirs), distinct(ours)
+    told = [difference(*({"http": [same[0].entry for same in of.values()], "udp": []}
+                         for of in (a, b)))]
+    for key in a.keys() & b.keys():
+        means = mean_time(a[key]), mean_time(b[key])
+        if means == (None, None):
+            continue
+        said = " and ".join(f"{name} {'once' if mean is None else f'every {mean:.2f} s'}"
+                            for name, mean in zip(("the Python one", "the Rust one"), means))
+        if None in means or abs(means[1] - means[0]) > NEAR * means[0]:
+            told.append(f"they send it at another rate, {said}: {key}")
+    return "\n".join(filter(None, told)) or None
+
+
+def in_step(step: Step, theirs: list[dict], ours: list[dict], named: bool = True,
+            refused: Sent | None = None) -> str | None:
+    """What differs in a step between both journals of it, once the differences that it names, if
+    they are looked at, were taken out."""
+    taking, told = Taking(sent(theirs), sent(ours), refused), []
+    for name in sorted(step.differs if named else [], key=[*DIFFERENCES].index):
+        wrong = DIFFERENCES[name](taking)
+        told += [f"{name}: {wrong}"] if wrong else []
+    datagrams = [compared(journal)["udp"] for journal in (theirs, ours)]
+    if step.live is None:
+        told.append(difference(*({"http": [one.entry for one in requests], "udp": udp} for
+                                 requests, udp in zip((taking.theirs, taking.ours), datagrams))))
+    else:
+        told += [live(taking.theirs, taking.ours),
+                 difference(*({"http": [], "udp": udp} for udp in datagrams))]
+    return "\n".join(filter(None, told)) or None
+
+
 def lacks(journal: dict, like: dict) -> bool:
     """Whether no entry of a journal has those fields (and, of its headers, those)."""
     return not any(all(
@@ -224,15 +470,18 @@ def lacks(journal: dict, like: dict) -> bool:
 def inside(folder: str, case: dict, command: list[str]) -> dict:
     """Runs a program in this namespace, with what its case asks for around it: what came of it,
     and its journals as they are compared."""
-    data, port, seeded = os.path.join(folder, "data"), case["port"], case["seed"] is not None
+    data, port = os.path.join(folder, "data"), case.get("port", 80)
+    seeded = case.get("seed", SEED) is not None
     os.mkdir(data)
     flags = ["--airos", str(case["airos"]), "--port", str(port), "--mgmt-ip", ANTENNA, "--control",
-             *(["--seed", str(case["seed"])] if seeded else [])]
+             *(["--seed", str(case.get("seed", SEED))] if seeded else [])]
     listens = [("tcp", port)]
-    if case["discovery"]:
+    if case.get("discovery"):
         flags += ["--discovery", str(DISCOVERY)]
         listens.append(("udp", DISCOVERY))
     with _apart.simulator(folder, flags, *listens) as journal:
+        if "steps" in case:
+            return goes_through(folder, case, command, journal, data)
         journals = {SIMULATORS: journal}
         for ip in case["discovery"][1:]:
             answer_discovery(port, ip)
@@ -248,14 +497,18 @@ def inside(folder: str, case: dict, command: list[str]) -> dict:
 
 
 def answer_discovery(port: int, ip: str) -> None:
-    """The simulator answers discovery at that address too (its control API, C3)."""
+    """The simulator answers discovery at that address too."""
+    control(port, "call", {"name": "serve_discovery", "args": [ip, DISCOVERY]})
+
+
+def control(port: int, what: str, body: dict) -> None:
+    """A request to the simulator's control API (C3), which its journal does not have."""
     web = http.client.HTTPConnection(ANTENNA, port, timeout=PATIENCE)
-    web.request("POST", "/__sim/call",
-                json.dumps({"name": "serve_discovery", "args": [ip, DISCOVERY]}))
+    web.request("POST", f"/__sim/{what}", json.dumps(body))
     answer = web.getresponse()
     said = answer.read().decode("utf-8", "replace")
     if answer.status != 200:
-        raise _apart.Failed(f"the simulator does not answer discovery at {ip}: {said}")
+        raise _apart.Failed(f"the simulator does not take {what} {json.dumps(body)}: {said}")
 
 
 def other_web(journal: str, answer: str) -> None:
@@ -287,6 +540,59 @@ def other_web(journal: str, answer: str) -> None:
             "form": [], "files": [], "body_size": 0, "body_sha256": None, "answered": True,
             "status": int(answer.split()[1]), "cause": None}) + "\n")
     _apart.serve(ANTENNA, OTHER, answer.encode(), keep)
+
+
+def is_python(command: list[str]) -> bool:
+    """Whether a command is the Python program's, by its first word: it has that one's keys."""
+    return os.path.basename(command[0]).startswith("python")
+
+
+def goes_through(folder: str, case: dict, command: list[str], journal: str, data: str) -> dict:
+    """A program through the steps of a journey: how it ended, and its journal's lines in each."""
+    whose = "python" if is_python(command) else "rust"
+    password = case["password"]
+    env = {} if password is None else {"AIROS_PASSWORD": password}
+    cuts = [0]
+    with _apart.Terminal(folder, command, data, env) as terminal:
+        for step in case["steps"]:
+            keys, there = step[whose]
+            for what, body in step["before"]:
+                control(80, what, body)
+            try:
+                terminal.types(keys)
+                if keys or there:
+                    terminal.waits(there)
+                if there:
+                    time.sleep(step["live"] or step["stays"])
+                reads = whose == "rust" and "status_every_second" in step["differs"]
+                cuts.append(cut(journal, reads or step["live"] is not None))
+            except _apart.Failed as e:
+                raise _apart.Failed(f"in the step {step['name']!r}, {e}") from e
+        code = terminal.ended()
+    entries = lines(journal)
+    return {"code": code, "err": terminal.shown(),
+            "steps": [[json.loads(line) for line in entries[a:b]]
+                      for a, b in itertools.pairwise(cuts)]}
+
+
+def lines(journal: str) -> list[str]:
+    """Its whole lines so far."""
+    with open(journal, encoding="utf-8") as f:
+        return [line for line in f if line.endswith("\n")]
+
+
+def cut(journal: str, goes_on: bool) -> int:
+    """Where a step ends: how many lines its journal has once no more come. Or, where its screen
+    goes on reading, right after one more read: the next one is its whole wait away."""
+    count, late = len(lines(journal)), time.monotonic() + PATIENCE
+    while True:
+        time.sleep(0.01 if goes_on else QUIET)
+        now = len(lines(journal))
+        if (now > count) == goes_on:
+            return now
+        if time.monotonic() > late:
+            raise _apart.Failed("no more requests came" if goes_on else "its requests do not stop")
+        count = count if goes_on else now
 
 
 def read(whose: str, path: str, seeded: bool) -> dict[str, list[dict]]:
@@ -331,38 +637,66 @@ def outcome(case: Case, theirs: dict, ours: dict) -> tuple[str | None, str | Non
     return "\n".join(differs) or None, "\n".join(whys) or None
 
 
-def compare(case: Case, program: list[str]) -> tuple[str | None, str | None]:
+def went(journey: Journey, theirs: dict, ours: dict, named: bool) -> tuple[str | None, str | None]:
+    """What differs in a journey, step by step, and why it could not be compared. `named`: whether
+    its steps have the differences that they name."""
+    whys = []
+    for name, r in (("Python", theirs), ("Rust", ours)):
+        if "failed" in r:
+            whys.append(f"the {name} one: {r['failed']}")
+        elif r["code"] != 0:
+            whys.append(f"the {name} one: it ended with {r['code']}, not 0. {r['err']}")
+        elif not any(r["steps"]):
+            whys.append(f"the {name} one: it sent nothing")
+    differs, refused = [], None
+    if "failed" not in theirs and "failed" not in ours:
+        for step, a, b in zip(journey.steps, theirs["steps"], ours["steps"]):
+            said = in_step(step, a, b, named, refused)
+            differs += [f"in the step {step.name!r}: {said}"] if said else []
+            for one in sent(b):
+                refused = one if one.entry["status"] == 403 and not one.is_a(*LOGIN) else refused
+    return "\n".join(differs) or None, "\n".join(whys) or None
+
+
+def compare(case: Case | Journey, program: list[str]) -> tuple[str | None, str | None]:
     around = {k: v for k, v in case._asdict().items()
               if k not in ("name", "args", "code", "must_have")}
+    if isinstance(case, Journey):
+        around["steps"] = [step._asdict() for step in case.steps]
     with ThreadPoolExecutor(2) as pool:
         theirs, ours = pool.map(
             lambda command: _apart.result_of(__file__, around, [*command, *case.args]),
             (PYTHON_TUI, program))
+    if isinstance(case, Journey):
+        return went(case, theirs, ours, named=not is_python(program))
     return outcome(case, theirs, ours)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Compare what the Python program and the Rust one send for the same search.")
+        description="Compare what the Python program and the Rust one send for the same search and "
+                    "through the same steps of their screens.")
     ap.add_argument("cases", nargs="*", metavar="CASE",
                     help="only the cases whose names hold one of these")
     ap.add_argument("--rust", metavar="COMMAND",
                     help="what runs in the Rust program's place, to prove the comparison")
     args = ap.parse_args()
-    cases = _apart.chosen(ap, CASES, args.cases)
+    cases = _apart.chosen(ap, [*CASES, *JOURNEYS], args.cases)
     program = [RUST_TUI] if args.rust is None else shlex.split(args.rust)
     if not program:
         ap.error("--rust needs a command")
     wrong = _apart.cannot_compare(
         [*([_binary.PROGRAM] if args.rust is None else []), _binary.SIMULATOR],
-        ["unshare", "ip", "openssl"])
+        ["unshare", "ip", "openssl",
+         *(["tmux", "dialog"] if any(isinstance(case, Journey) for case in cases) else [])])
     if wrong:
         print(f"cannot compare: {wrong}", file=sys.stderr)
         return 2
     print(f"the Rust program: {_binary.described(RUST_TUI)}" if args.rust is None
           else f"in the Rust program's place: {args.rust}")
     print(f"its simulator: {_binary.described(RUST_SIM)}", flush=True)
-    return _apart.verdict(cases, lambda case: case.args, lambda case: compare(case, program))
+    return _apart.verdict(cases, lambda case: case.args, lambda case: compare(case, program),
+                          alone=lambda case: isinstance(case, Journey))
 
 
 if __name__ == "__main__":

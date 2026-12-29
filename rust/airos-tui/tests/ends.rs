@@ -60,6 +60,7 @@ const F7: &str = "\x1b[18~";
 const F8: &str = "\x1b[19~";
 const F9: &str = "\x1b[20~";
 const DOWN: &str = "\x1b[B";
+const ESC: &str = "\x1b";
 const CTRL_C: &str = "\x03";
 /// The ends of a program that waits for nothing.
 const AT_ONCE: Duration = Duration::from_secs(5);
@@ -153,6 +154,7 @@ fn plays(command: &Command, asking: &Asking<'_>, data: &DataDir) -> End {
             let decision = Decision {
                 title: "Asked to decide".to_owned(),
                 text: "This or that?".to_owned(),
+                warns: false,
                 warnings: Vec::new(),
                 buttons: vec!["This".to_owned(), "That".to_owned()],
                 focus: 1,
@@ -268,19 +270,25 @@ impl Program {
     }
 }
 
+/// Connects, and goes from the first section to the panel.
+fn connects(pty: &mut Pty) {
+    pty.wait_for("[No session]");
+    pty.shows(F1, "keys of Quiet");
+    pty.shows(ESC, "Esc disconnect");
+}
+
 /// Connects, and enters the section at that place of the panel.
 fn enters(pty: &mut Pty, section: usize) {
     const NAMES: [&str; 7] = [
+        "Quiet",
         "Status",
         "Graphs",
         "Alignment",
         "airView",
         "Survey",
         "Ping",
-        "Quiet",
     ];
-    pty.wait_for("[No session]");
-    pty.shows(F1, "[Status]");
+    connects(pty);
     for name in &NAMES[1..=section] {
         pty.shows(DOWN, &format!("[{name}]"));
     }
@@ -302,13 +310,13 @@ fn a_signal_ends_it_at_once() {
             let run = program
                 .runs(|pty| {
                     match case {
-                        "section" => enters(pty, 6),
+                        "section" => enters(pty, 0),
                         "question" => {
-                            enters_password(pty, 0);
+                            enters_password(pty, 1);
                             pty.shows(SECRET, "••••••");
                         }
                         _ => {
-                            enters(pty, 3);
+                            enters(pty, 4);
                             pty.wait_for("reading");
                         }
                     }
@@ -350,8 +358,8 @@ fn enters_password(pty: &mut Pty, section: usize) {
 /// A web with a connected program, which goes to Status and waits for an answer that does not come. What
 /// `recent.json` has then, another program's antenna first.
 fn waits_for_ever(pty: &mut Pty, web: &Holding, data: &DataDir) -> R<Vec<u8>> {
-    pty.wait_for("[No session]");
-    pty.shows(F1, "[Status]");
+    connects(pty);
+    pty.shows(DOWN, "[Status]");
     remember_device(data, "192.0.2.7", "other");
     web.hold();
     pty.write("\r");
@@ -413,7 +421,7 @@ fn ctrl_c_leaves_it() {
     let program = Program::new("ends-ctrl-c").unwrap().debugging();
     let run = program
         .runs(|pty| {
-            enters(pty, 6);
+            enters(pty, 0);
             pty.write(CTRL_C);
         })
         .unwrap();
@@ -436,7 +444,7 @@ fn an_ignored_signal_stays_ignored() {
             let program = Program::new("ends-ignored").unwrap().by(script);
             let run = program
                 .runs(|pty| {
-                    enters(pty, 6);
+                    enters(pty, 0);
                     for (letter, shown) in [("x", "<x>"), ("y", "<xy>")] {
                         pty.signal(SIGNALS[i].0).unwrap();
                         thread::sleep(Duration::from_millis(50));
@@ -493,7 +501,7 @@ fn a_terminal_that_goes_away() {
         let run = program
             .runs(|pty| {
                 if connected {
-                    enters(pty, 5);
+                    enters(pty, 6);
                     pty.wait_for("Never ending");
                 } else {
                     pty.wait_for("[No session]");
@@ -510,7 +518,7 @@ fn a_terminal_that_goes_away() {
         .by(r#"exec setsid -c "$@""#);
     let run = program
         .runs(|pty| {
-            enters(pty, 3); // (while it draws)
+            enters(pty, 4); // (while it draws)
             pty.close().unwrap();
         })
         .unwrap();
@@ -551,7 +559,7 @@ fn it_needs_a_terminal() {
         .by(r#"exec setsid -c sh -c 'true | "$@"' sh "$@""#);
     let run = program
         .runs(|pty| {
-            enters(pty, 6);
+            enters(pty, 0);
             pty.shows("x", "<x>");
             pty.write(CTRL_C);
         })
@@ -574,7 +582,7 @@ fn a_panic_leaves_the_screen_on() {
     let program = Program::new("ends-key").unwrap();
     let run = program
         .runs(|pty| {
-            enters(pty, 6);
+            enters(pty, 0);
             pty.shows("x", "<x>");
             for (letter, shown) in [("y", "<xy>"), ("z", "<xyz>")] {
                 told_a_panic(&program, pty, F5);
@@ -599,7 +607,7 @@ fn a_panic_leaves_the_screen_on() {
     let program = Program::new("ends-event").unwrap();
     let run = program
         .runs(|pty| {
-            enters(pty, 2);
+            enters(pty, 3);
             pty.shows(F7, "<7>");
             program.goes();
             told_a_panic(&program, pty, "");
@@ -622,7 +630,7 @@ fn a_panic_leaves_the_screen_on() {
     let program = Program::new("ends-drawing").unwrap().with(SKIPS, "0");
     let run = program
         .runs(|pty| {
-            enters(pty, 4);
+            enters(pty, 5);
             pty.shows(F8, "<8>");
             program.goes();
             told_a_panic(&program, pty, "");
@@ -648,7 +656,7 @@ fn a_second_panic_ends_it() {
     let program = Program::new("ends-panics").unwrap();
     let run = program
         .runs(|pty| {
-            enters(pty, 6);
+            enters(pty, 0);
             pty.write(F9);
         })
         .unwrap();
@@ -680,7 +688,7 @@ fn a_password_is_nowhere() {
         .with(SKIPS, SECRET.len().to_string());
     let run = program
         .runs(|pty| {
-            enters(pty, 6);
+            enters(pty, 0);
             pty.write(F1);
             pty.shows(F8, "<8>");
             program.goes();
@@ -701,7 +709,7 @@ fn a_password_is_nowhere() {
     let program = Program::new("ends-secret").unwrap().debugging();
     let run = program
         .runs(|pty| {
-            enters_password(pty, 1);
+            enters_password(pty, 2);
             pty.shows(SECRET, "••••••");
             pty.shows("\r", "Unexpected error");
             pty.write(CTRL_C);

@@ -382,6 +382,82 @@ fn status_starts_with_the_last_one() {
     assert_eq!(asked(&log, STATUS)[0], 3.0);
 }
 
+/// A status that Status cannot show: one that a unit fails on, and one that it refuses with a
+/// `ValueError`, for a place that is not on Earth. Both are slips of the program, as the Python tells them.
+fn odd_ones() -> [Value; 2] {
+    let far = json!({"distance": 100, "remote": {"gps": {"lat": "95", "lon": "10"}}});
+    let far = json!({"wireless": {"distance": 100, "sta": [far]},
+                     "gps": {"fix": 1, "lat": "1e20", "lon": "95"}});
+    [json!({"wireless": [1]}), far]
+}
+
+/// E03-REQ-122.14, 122.16.
+#[test]
+fn a_status_that_cannot_be_shown() {
+    let [status, ..] = SECTIONS;
+    for odd in odd_ones() {
+        // After a good one: it ends, with nothing given of it, and the session keeps the good one.
+        let antenna = status.antenna(&[0.25; 4], &[(1, json_page(&odd))]);
+        let mut stage = status.stage(antenna).unwrap();
+        stage.leaves_after(60.0);
+        assert_eq!(ended(&stage.runs(status.reads)), "bug");
+        let log = stage.log.take();
+        assert_eq!(asked(&log, STATUS), [1.0, 2.0]);
+        assert_eq!(times(&given(&log)), [0.0, 1.0]);
+        assert!(only(&log, "failure").is_empty() && only(&log, "over").is_empty());
+        let mut good = airing(2, -1);
+        good["made-up"] = json!(1);
+        assert_eq!(log.last(), Some(&json!(["snapshot", 1.0, good])));
+        assert_eq!(only(&log, "snapshot").len(), 1);
+        assert_eq!(
+            (json!(*stage.session.status), stage.session.when),
+            (good, 1.0)
+        );
+
+        // Entered again, it starts with a request; and the next time, with what that one gave.
+        stage.stop = Default::default();
+        let again = rounded(stage.clock.monotonic());
+        stage.leaves_after(0.5);
+        assert_eq!(ended(&stage.runs(status.reads)), "well");
+        let log = stage.log.take();
+        assert_eq!(asked(&log, STATUS), [again]);
+        assert_eq!(times(&given(&log)), [again]);
+        stage.stop = Default::default();
+        stage.leaves_after(0.1);
+        assert_eq!(ended(&stage.runs(status.reads)), "well");
+        let log = stage.log.take();
+        assert_eq!((times(&given(&log)), requests(&log)), (vec![again], vec![]));
+
+        // The one read while connecting: no request, and nothing given. Entered again, a request, also
+        // after one that failed.
+        let antenna = status.antenna(&[0.25; 4], &[(0, NONE.to_vec())]);
+        let mut stage = status.stage(antenna).unwrap();
+        stage.session.status = Arc::new(odd.as_object().unwrap().clone());
+        assert_eq!(ended(&stage.runs(status.reads)), "bug");
+        assert!(stage.log.take().is_empty());
+        for (n, kind) in ["failure", "reading"].into_iter().enumerate() {
+            stage.stop = Default::default();
+            let again = rounded(stage.clock.monotonic());
+            stage.leaves_after(0.5);
+            assert_eq!(ended(&stage.runs(status.reads)), "well");
+            let log = stage.log.take();
+            assert_eq!(asked(&log, STATUS), [again], "{n}");
+            assert_eq!(given(&log)[0][0], kind);
+        }
+    }
+    // The other sections do not keep one either.
+    for (section, odd) in [
+        (SECTIONS[2], json!({"host": [1]})),
+        (SECTIONS[3], json!({"wireless": [1]})),
+    ] {
+        let antenna = section.antenna(&[0.25; 4], &[(1, json_page(&odd))]);
+        let mut stage = section.stage(antenna).unwrap();
+        stage.leaves_after(60.0);
+        assert_eq!(ended(&stage.runs(section.reads)), "bug");
+        assert_eq!(stage.session.status["made-up"], 1, "{}", section.name);
+    }
+}
+
 /// Each reading of Status, with its time and its status.
 fn shows_statuses() -> stage::Shows {
     Box::new(|what| match what {
