@@ -3,7 +3,7 @@ title: 'The user connects from the list and reads Status live'
 type: feature
 ticket: '11'
 created: '2026-12-28'
-status: built
+status: done
 baseline_revision: '4532f3b148e653d4297ae87ab103a6fb74a1525d'
 route: full
 route_source: auto
@@ -184,6 +184,10 @@ First review, 2026-12-28, on `/tmp/opencode/e03s11.diff`. Where a path has no fo
 | edge-case | 3 | `app/state/mod.rs`, `App::new` | as adversarial 4 | low | patch | As adversarial 4. |
 | edge-case | 4 | `status/groups.rs`, `groups` | as quick 4 | low | patch | As quick 4. |
 | edge-case | 5 | `tests/_apart.py`, `result_of` and `ends` | a case that starts as the others are ended runs whole | low | patch | The child inherits the ignored SIGTERM, so `terminate` does nothing to it until it has its own handler, and nobody sends another one. |
+
+After the patches, all of Verification passed on 2026-12-29: 558 Rust tests, no difference in any comparison, with the Python or with the binary of before, and the battery with 2,876 OK, none failed and none skipped. The walk of the first acceptance criterion went through by hand at 98×30 in Spanish, and at 60×18 in both languages.
+
+Pushed to `rust-port` on 2026-12-29, with the maintainer's yes: `106270d`. CI's run 52459713430 is green in its five jobs, x86-64 and ARM, and the release's run 52459713401 builds and proves both targets, with no draft, as there was no tag. In both, and on both architectures, the six journeys are equal.
 
 ## Design Notes
 
