@@ -23,6 +23,12 @@ impl Heading {
     }
 }
 
+/// The columns of a title in a heading `width` columns wide: with `─ ` before it, and ` ─` at least
+/// after it.
+pub fn room(width: u16) -> usize {
+    usize::from(width.saturating_sub(4))
+}
+
 impl Draw for Heading {
     /// In the first row of `area`.
     fn draw(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
@@ -31,8 +37,7 @@ impl Draw for Heading {
         }
         let row = Rect { height: 1, ..area };
         rule(row, buf, look);
-        // (`─ `, the title, and ` ─` at least, where they fit)
-        let room = area.width.saturating_sub(4);
+        let room = columns(room(area.width));
         if room == 0 {
             return None;
         }

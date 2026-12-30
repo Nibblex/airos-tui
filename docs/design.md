@@ -653,6 +653,26 @@ goes here, with the maintainer's yes, in the change that brings it.
   address tried. Python still offers the newest one that was forgotten.
 - **A `recent.json` that cannot be removed** is told in a notice, and the list stays. Python ends with
   a traceback.
+- **The searches are in the connection list**, each with its progress in the place of what the last
+  one found, and Esc stops one and keeps what answered. In Python they are a screen of their own, and
+  only Ctrl+C ends one, with the program.
+- **A search that was stopped before anybody answered** leaves the list as it was: what was found
+  before, with its age, and where the next search looks.
+- **What was found stays** after a connection and after a session, with its age, until another search
+  takes its place. Python forgets it as its screen closes.
+- **A place that cannot be searched, or ports that are not**, are told beside their field, with what
+  was typed. Python shows a box, and what was typed is lost.
+- **A bad `--target`** is told in a notice, and then the list offers the other places to search.
+  Python also says that no antenna answered there, and names that place beside the one of an active
+  search that comes after it.
+- **The active search asks where and which ports in one form.** Python has a box for each one.
+- **After an active search from the list**, the addresses whose TLS this version does not support are
+  told in its notice, as `--active-scan` does.
+- **A device that waits for its first setup, or keeps its factory password**, cannot be connected to
+  from the list, and its data say that this version cannot do it yet. Python offers it, and does it.
+- **In a narrow window**, a found device's row loses its airOS version, then its mode, and then has
+  its name cut, and the help line has it whole. In a small one, the reasons why nobody answered a
+  search are in the help (`?`). Python's dialog cuts the row at its end, and scrolls the text.
 - **The unencrypted connection is asked once** for an antenna while the user tries passwords.
   Python asks again at each try.
 - **Connecting can be stopped** while it looks for the web, logs in or reads. The step under way ends
@@ -724,10 +744,13 @@ by itself, and `core-config` reads every other one of the three, so its `tests/c
 `airos-tui` opens it when its command line asks for no search: on the list of the recent devices or,
 with DEVICE, connecting to it. Two threads do its work, and they only send each other messages
 (`channel`, C19): the main one draws, takes the keys and answers the questions, and the session's is
-the only one that asks the antenna something. The main one waits for a key, 50 ms at most, and for
-nothing else. Each crate's `lib.rs`, and the `mod.rs` of `ui`, `app` and `sections`, say what each
-module does and which ones it may import (`rust/airos-tui/tests/modules.rs`); nothing in `app` or
-`ui` knows a section:
+the only one that asks the antenna something once it is chosen. The main one waits for a key, 50 ms
+at most, and for nothing else. A search from the list has a thread of its own, while there is no
+session: it resolves the place's name, asks, and leaves what it finds where the main one takes it.
+Esc sets its flag and waits for nothing, so one whose name does not resolve is left behind. Each
+crate's `lib.rs`, and the `mod.rs` of `ui`, `app` and `sections`, say what each module does and
+which ones it may import (`rust/airos-tui/tests/modules.rs`); nothing in `app` or `ui` knows a
+section:
 
 ```text
 crates/airos-tui-flows/  what the program does with an antenna, with no screen
@@ -750,11 +773,15 @@ airos-tui/src/
   sections/              what stands in it
     antennas, known      which sections there are; what this run knows for connecting: its command
                          line, AIROS_PASSWORD and what happened since
-    connect, program     the list before connecting; the colors, the panel, the help, the version
+    connect/, program    the list before connecting; the colors, the panel, the help, the version
+    searching            a search from the list: what it asks with, its thread, and what asks where
+    found                what the searches found, which stays while the list comes and goes: its
+                         rows, and a device's data
     live                 whether a live section's data are of now, and what is said if they are not
     status/              Status: its groups of rows, and what it shows of the last status read
   ends                   what ends it from outside: SIGHUP, SIGTERM, SIGINT, no terminal any more
   cli, discover          the command line; the searches with no screen
+  searches               what those searches and the list's say and ask in the same way
 ```
 
 An end from outside waits for nothing. It takes the screen's lock, so that no drawing is half way or
@@ -766,7 +793,9 @@ held. A signal that was ignored as the program started stays so.
 `rust/airos-tui/tests/` runs it in three ways: with a window and keys of the test and commands that
 a script answers (`app.rs`, `asked.rs`, `list.rs`, `status.rs`), on the real thread with a web of the
 test (`connected.rs`, `connecting.rs`, `live.rs`), and as a program in a pseudo-terminal (`ends.rs`,
-`opens.rs`). `groups.rs` sees that Status has each row of Python's `format_status`, once.
+`opens.rs`). The searches of the list have a network of the test, which gives the addresses, the
+names and the answers, or this computer's, on 127.0.0.x or in a namespace (`searching.rs`,
+`found.rs`). `groups.rs` sees that Status has each row of Python's `format_status`, once.
 
 ## The Rust program against the Python's
 
@@ -801,10 +830,13 @@ namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
   requests, each first in the same order, and as often, within 20 %. A step names what else it has,
   which is taken out before: the Python's daily check for a new firmware (until E08), the login and
   the request once more after a new password, and Status read each second, whose mean time must be
-  1 s within 20 %. One that is named and is not there is a difference too. There are six: a wrong
-  password and then the right one; an antenna with only HTTP, refused and then taken; a lost session,
-  also with another password; airOS 6; and a closed port and then another address. They run one at a
-  time, as their seconds are compared. Each later epic adds its journeys there.
+  1 s within 20 %. One that is named and is not there is a difference too. A step that searches says
+  whether it must send datagrams or requests: with none in one of the journals, the script ends with
+  2. There are eight journeys: a wrong password and then the right one; an antenna with only HTTP,
+  refused and then taken; a lost session, also with another password; airOS 6; a closed port and then
+  another address; a search at `--target`, again and at another address, and the connection to what it
+  finds; and the active search of an antenna that does not answer discovery. They run one at a time,
+  as their seconds are compared. Each later epic adds its journeys there.
 - `tests/compare_random.py` runs both programs on what nobody thought of writing as a case, and
   compares their exit codes, both outputs, the entries of `debug.log` and all that they send. A seed
   is one of four kinds: random webs, over HTTP and over HTTPS, random datagrams of discovery, both

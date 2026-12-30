@@ -3,7 +3,8 @@
 //! "Got it" alone. The focus starts on the button given. A text taller than its place scrolls, with
 //! its mark and what is left: Enter goes a page down until its end was seen, and only then presses
 //! (E03-REQ-78.14, E03-REQ-78.15). Esc is cancelled; the time limit of a confirmation is its
-//! caller's.
+//! caller's. It may stand as a page in the content's place, under its title as a heading, as a found
+//! device's data do (picture E1 of the read-only connection).
 
 use std::cell::Cell;
 
@@ -15,13 +16,17 @@ use ratatui::layout::{Position, Rect};
 use super::boxes;
 use super::buttons::Buttons;
 use super::glyphs;
+use super::heading::{self, Heading};
 use super::scroll::{self, Window};
-use super::text::{put, width, wrap};
+use super::text::{paint, put, width, wrap};
 use super::theme::{Kind, Look, Part, Token};
 use super::widget::{Answer, Draw, ESC, Hint, columns, enter, plain, up_down};
 
 /// The most columns inside the box, so that a line is read at once.
 const INSIDE: u16 = 60;
+/// The columns before the text of a page, as before a row of a list, and the rows of its heading.
+const BEFORE: u16 = 3;
+const HEADED: u16 = 2;
 
 /// A text with buttons, in a box.
 #[derive(Clone, Debug)]
@@ -39,6 +44,8 @@ pub struct Confirmation {
     seen: Cell<bool>,
     /// Whether it is a notice, which any end gives as seen.
     notice: bool,
+    /// Whether it is a page, in the content's place.
+    page: bool,
 }
 
 /// A notice: a text with "Got it" alone, which gives that it was seen, its button or Esc.
@@ -66,7 +73,14 @@ impl Confirmation {
             window: Cell::default(),
             seen: Cell::new(false),
             notice: false,
+            page: false,
         }
+    }
+
+    /// As a page: Esc goes back from it.
+    #[must_use]
+    pub fn page(self) -> Self {
+        Self { page: true, ..self }
     }
 
     /// With a border that says a warning or an error.
@@ -149,6 +163,8 @@ impl Confirmation {
         }
         let back = if self.notice {
             tr("close", &[])
+        } else if self.page {
+            tr("back", &[])
         } else {
             tr("cancel", &[])
         };
@@ -157,7 +173,7 @@ impl Confirmation {
     }
 
     /// Its text's lines in `inside` columns, each with whether it warns: first its title, if the border
-    /// does not hold it whole.
+    /// or the heading does not hold it whole.
     fn wrapped(&self, inside: u16, title: u16) -> Vec<(String, bool)> {
         let titled = width(&self.title) <= usize::from(title);
         let title = (!titled).then(|| (self.title.clone(), false));
@@ -176,7 +192,11 @@ impl Confirmation {
     /// Its text's lines in `inside` columns, and whether they scroll there, with `rows` for the
     /// text, the empty row and the buttons.
     fn lines(&self, inside: u16, rows: u16) -> (Vec<(String, bool)>, bool) {
-        let title = inside.saturating_sub(2);
+        let title = if self.page {
+            columns(heading::room(inside + BEFORE))
+        } else {
+            inside.saturating_sub(2)
+        };
         let lines = self.wrapped(inside, title);
         if lines.len() + 2 <= usize::from(rows) {
             return (lines, false);
@@ -201,11 +221,27 @@ impl Confirmation {
         };
         (across, rows.min(room.1))
     }
+
+    /// Draws what is around it, a box or a page's heading, and gives the place of its text and its
+    /// buttons.
+    fn draw_around(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Rect {
+        if !self.page {
+            return boxes::draw(area, buf, &self.title, self.kind, look);
+        }
+        paint(buf, area, look.style(Part::Plain));
+        Heading::new(self.title.as_str()).draw(area, buf, look);
+        Rect {
+            x: area.x + BEFORE.min(area.width),
+            y: area.y + HEADED.min(area.height),
+            width: area.width.saturating_sub(BEFORE),
+            height: area.height.saturating_sub(HEADED),
+        }
+    }
 }
 
 impl Draw for Confirmation {
     fn draw(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
-        let inside = boxes::draw(area, buf, &self.title, self.kind, look);
+        let inside = self.draw_around(area, buf, look);
         if inside.height < 2 || inside.width == 0 {
             return None;
         }
@@ -237,7 +273,11 @@ impl Draw for Confirmation {
             let column = Rect::new(inside.right() - 1, inside.y, 1, columns(rows));
             scroll::mark(column, buf, window, look);
         }
-        let row = Rect::new(inside.x, inside.bottom() - 1, inside.width, 1);
+        // (in the last row of a box, which is as tall as what it holds, or of a text that scrolls)
+        let last = inside.bottom() - 1;
+        let under = (inside.y.saturating_add(columns(lines.len() + 1))).min(last);
+        let row = if self.page && !scrolls { under } else { last };
+        let row = Rect::new(inside.x, row, inside.width, 1);
         self.buttons.draw(row, buf, true, look)
     }
 

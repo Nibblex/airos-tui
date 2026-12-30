@@ -22,7 +22,7 @@ use airos_tui_io::error::Error;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::link::{Link, Starts, Waiting};
-use super::section::{Gives, Owner, Section, Sees};
+use super::section::{Came, Gives, Owner, Section, Sees};
 use crate::ui::asked::Asked;
 use crate::ui::bar::Bar;
 use crate::ui::form::Form;
@@ -119,6 +119,8 @@ pub struct App {
     progress: Option<Counted>,
     waiting: Option<(Waiting, Counted)>,
     notices: VecDeque<Told>,
+    /// Whether something came to the section by itself, and was not in sight yet.
+    came: bool,
     after: Option<After>,
     /// Whether there is something to draw.
     pub(super) changed: bool,
@@ -167,6 +169,7 @@ impl App {
             progress: None,
             waiting: None,
             notices: VecDeque::new(),
+            came: false,
             after: None,
             changed: true,
             panicked: false,
@@ -236,15 +239,16 @@ impl App {
     }
 
     /// Whether a box that opened by itself is in sight for the first time, in the drawing just
-    /// done: as it opened, or as the notice over it closed.
+    /// done: as it opened, or as the notice over it closed; or what came to the section by itself.
     pub(super) fn has_opened(&mut self) -> bool {
+        let came = std::mem::take(&mut self.came);
         let seen = match self.top() {
             Top::Notice => self.notices.front_mut().map(|told| &mut told.seen),
             Top::Question => Some(&mut self.asked_seen),
             Top::Progress => self.progress.as_mut().map(|shown| &mut shown.seen),
             Top::Parting | Top::Waiting | Top::Nothing => None,
         };
-        seen.is_some_and(|seen| !std::mem::replace(seen, true))
+        seen.is_some_and(|seen| !std::mem::replace(seen, true)) || came
     }
 
     // The section.
@@ -414,6 +418,12 @@ impl App {
             self.changed |= shown.tick(now) && top == Top::Waiting;
         }
         self.changed |= self.section.tick(now);
+        if let Some(Came(notices)) = self.section.came() {
+            (self.came, self.changed) = (true, true);
+            for notice in notices {
+                self.says(notice);
+            }
+        }
         self.changed |= self.section.sees(Sees {
             colors: self.frame.look().colors,
             panel: self.frame.panel_in_sight(),

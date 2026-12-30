@@ -7,12 +7,13 @@ mod screens;
 
 use airos_tui::ui::heading::Heading;
 use airos_tui::ui::keys;
-use airos_tui::ui::list::{LABEL, List, Row};
+use airos_tui::ui::list::{Body, LABEL, List, Row};
 use airos_tui::ui::meter::Meter;
 use airos_tui::ui::page::Page;
 use airos_tui::ui::scroll::{self, Window};
+use airos_tui::ui::still::Still;
 use airos_tui::ui::tabs::Tabs;
-use airos_tui::ui::text::{width, wrap};
+use airos_tui::ui::text::{Narrow, Parts, width, wrap};
 use airos_tui::ui::theme::Token;
 use airos_tui::ui::widget::{Answer, Draw as _, ESC, Hint, columns, enter};
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
@@ -277,6 +278,195 @@ fn a_long_list_in_groups_scrolls() {
         list.key(&key(KeyCode::Home));
         let (rows, focused) = shows(&list);
         assert!(rows[0].starts_with("─ Recent ") && focused.starts_with("10.1.0.1"));
+    });
+}
+
+/// E03-REQ-137.7: what follows the first line of a `·` starts where its text does, whatever its words are,
+/// and not where it would have no room.
+#[test]
+fn a_bullet_has_its_lines_under_its_text() {
+    let text = "Why:\n  · the first reason;\n  · one\nA 1 · 2 b c";
+    let lines = [
+        "Why:",
+        "  · the first",
+        "    reason;",
+        "  · one",
+        "A 1 · 2 b c",
+    ];
+    assert_eq!(wrap(text, 13), lines);
+    assert_eq!(
+        wrap("· abcdefghijkl m", 6),
+        ["·", "  abcd", "  efgh", "  ijkl", "  m"]
+    );
+    assert_eq!(wrap("  · ab cd", 7), ["  · ab", "cd"]);
+    assert_eq!(wrap("·ab cd", 4), ["·ab", "cd"]);
+}
+
+/// E03-REQ-101.13, 140, 140.1: a text in parts loses the last one that goes, then the others, and then the
+/// one that is cut; by columns, and not by characters.
+#[test]
+fn a_text_in_parts_loses_the_least() {
+    let parts = |name: &str| {
+        Parts::new([
+            ("10.1.0.1 ", Narrow::Stays),
+            (name, Narrow::IsCut),
+            (" · M5", Narrow::Stays),
+            (" · AP", Narrow::Goes),
+            (" · v8", Narrow::Goes),
+        ])
+    };
+    let its = parts("Tower");
+    assert_eq!(its.whole(), "10.1.0.1 Tower · M5 · AP · v8");
+    for (columns, expected) in [
+        (40, "10.1.0.1 Tower · M5 · AP · v8"),
+        (29, "10.1.0.1 Tower · M5 · AP · v8"),
+        (28, "10.1.0.1 Tower · M5 · AP"),
+        (24, "10.1.0.1 Tower · M5 · AP"),
+        (23, "10.1.0.1 Tower · M5"),
+        (19, "10.1.0.1 Tower · M5"),
+        (18, "10.1.0.1 Tow… · M5"),
+        (15, "10.1.0.1 … · M5"),
+        (10, "10.1.0.1 … · M5"),
+    ] {
+        assert_eq!(its.fitted(columns), expected, "{columns}");
+    }
+    let wide = parts("塔塔塔");
+    assert_eq!(wide.fitted(20), "10.1.0.1 塔塔塔 · M5");
+    assert_eq!(wide.fitted(19), "10.1.0.1 塔塔… · M5");
+    assert_eq!(wide.fitted(18), "10.1.0.1 塔… · M5");
+}
+
+/// Two devices, what is in the place of what was found, and other ways.
+fn with_still(still: Still) -> List {
+    let rows = |texts: &[&str]| Body::Rows(texts.iter().map(|text| Row::new([*text])).collect());
+    List::of_groups([
+        ("Recent".to_owned().into(), rows(&["one", "two"])),
+        ("Found".to_owned().into(), Body::Still(still)),
+        ("Other ways".to_owned().into(), rows(&["three", "four"])),
+    ])
+}
+
+/// E03-REQ-137.5: a group of text, which the focus passes by: whole, or short where it does not fit with
+/// what comes after it, wherever the list is.
+#[test]
+fn a_text_among_the_groups() {
+    every(|case| {
+        let content = content(case.size);
+        let whole = "Nobody.\n\nIt may be:\n  · this;\n  · that.";
+        // (14 lines, 10 of them from the text's heading on; a row says what is left, if some is)
+        for (height, short, is_whole, scrolls) in [
+            (14, Some("Nobody."), true, false),
+            (11, Some("Nobody."), true, true),
+            (10, Some("Nobody."), false, false),
+            (9, Some("Nobody."), false, true),
+            (10, None, true, true),
+        ] {
+            let mut list = with_still(Still::Text {
+                whole: whole.to_owned(),
+                short: short.map(str::to_owned),
+            });
+            let area = Rect { height, ..content };
+            for (row, text) in ["one", "two", "three", "four"].iter().enumerate() {
+                let what = format!("{height}, {short:?}, {text} in {case:?}");
+                assert_eq!(list.focus(), row);
+                let screen = drawn(case.size, case.look, |_, buf, look| {
+                    list.draw(area, buf, look)
+                });
+                let at = screen.cursor.unwrap();
+                assert!(screen.span(at.x, at.y, 6).starts_with(text), "{what}");
+                assert_eq!(screen.has("░"), scrolls, "{what}");
+                let said = screen.find("Nobody.").expect(&what);
+                assert_eq!(said.0, area.x + 3);
+                assert!(screen.is(said, Token::Ink, Token::Surface));
+                assert_eq!(screen.has("It may be:"), is_whole, "{what}");
+                if height > 10 {
+                    assert!(screen.has("  · this;") && screen.has("  · that."), "{what}");
+                }
+                list.key(&key(KeyCode::Down));
+            }
+            assert_eq!(list.key(&key(KeyCode::Enter)), Answer::Given(3));
+        }
+    });
+}
+
+/// E03-REQ-101.7: a progress among the groups is whole in sight wherever the focus is and however many rows
+/// there are; and another title or progress keeps the rest as it is, and says whether it is another one.
+#[test]
+fn a_progress_among_the_groups() {
+    let going = |done: u64| Still::Progress {
+        doing: "Asking…".to_owned(),
+        done: Some((done, 4)),
+        left: Some("3 s left".to_owned()),
+    };
+    every(|case| {
+        for (before, after) in [(1, 1), (30, 1), (1, 30), (30, 30)] {
+            let rows = |n: usize| Body::Rows((0..n).map(|i| Row::new([format!("r{i}")])).collect());
+            let mut list = List::of_groups([
+                ("Recent".to_owned().into(), rows(before)),
+                ("Search".to_owned().into(), Body::Still(going(0))),
+                ("Other ways".to_owned().into(), rows(after)),
+            ]);
+            list.focused = false;
+            let area = content(case.size);
+            for focus in [0, before + after - 1] {
+                list.set_focus(focus);
+                let screen = drawn(case.size, case.look, |_, buf, look| {
+                    list.draw_with_help(area, buf, look)
+                });
+                let what = format!("{before}, {after}, {focus} in {case:?}");
+                assert_eq!(screen.cursor, None, "{what}");
+                let heading = screen.find("─ Search ─").expect(&what);
+                for (row, text) in (heading.1 + 1..).zip(["Asking…", "░", "3 s left"]) {
+                    let its = screen.span(area.x + 3, row, columns(width(text)));
+                    assert_eq!(its, text, "{what}");
+                }
+                let left = (area.x + 3, heading.1 + 3);
+                assert!(screen.is(left, Token::Muted, Token::Surface));
+                let accent = case.look.color(Token::Accent);
+                let cells = screen.buffer.content().iter();
+                assert!(cells.into_iter().all(|cell| cell.bg != accent), "{what}");
+            }
+            assert!(!list.set_still(1, going(0)) && list.set_still(1, going(2)));
+            assert!(!list.set_still(0, going(1)) && !list.set_still(3, going(1)));
+            let title = |text: &str| Parts::from(text.to_owned());
+            assert!(!list.set_title(1, title("Search")) && list.set_title(1, title("Again")));
+            assert!(!list.set_title(3, title("None")));
+            assert_eq!(list.focus(), before + after - 1);
+            let screen = drawn(case.size, case.look, |_, buf, look| {
+                list.draw(area, buf, look)
+            });
+            assert!(screen.has("─ Again ─") && screen.has("█"));
+        }
+    });
+}
+
+/// E03-REQ-140.2: a row in parts that does not fit is whole in the help line, before its help.
+#[test]
+fn the_help_line_has_a_row_in_parts_whole() {
+    every(|case| {
+        let area = content(case.size);
+        let name = "n".repeat(70);
+        let row = Row::of_parts(Parts::new([
+            ("10.1.0.1 ".to_owned(), Narrow::Stays),
+            (name.clone(), Narrow::IsCut),
+            (" · M5".to_owned(), Narrow::Stays),
+            (" · v8".to_owned(), Narrow::Goes),
+        ]));
+        let list = List::new(vec![row.help("Its help.")]);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw_with_help(area, buf, look)
+        });
+        let text: String = screen.rows().concat().split_whitespace().collect();
+        let whole = format!("10.1.0.1{name}·M5·v8Itshelp.");
+        let room = usize::from(area.width) - 3;
+        let is_cut = room < 9 + 70 + 5 + 5;
+        assert_eq!(text.contains(&whole), is_cut, "{case:?}: {text}");
+        assert!(text.contains("Itshelp."));
+        assert!(
+            screen
+                .span(area.x + 3, area.y, area.width - 3)
+                .contains(" · M5")
+        );
     });
 }
 

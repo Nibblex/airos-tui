@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use airos_tui::app::link::Starts;
 use airos_tui::app::run::Window;
-use airos_tui::app::section::{Act, Gives, Owner, Section};
+use airos_tui::app::section::{Act, Came, Gives, Owner, Section};
 use airos_tui::app::state::{App, Over};
 use airos_tui::ui::text::put;
 use airos_tui::ui::theme::{Look, Part};
@@ -188,6 +188,8 @@ pub struct Seen {
     pub skips: usize,
     /// Whether every drawing panics.
     pub never_draws: bool,
+    /// What comes to the section by itself, at the next turn.
+    pub came: Option<Came>,
 }
 
 pub type Shared = Rc<RefCell<Seen>>;
@@ -411,6 +413,10 @@ impl Section for Stand {
         let seconds = (now - since).max(0.0) as u64;
         self.counts = Some((since, seconds));
         seconds != before
+    }
+
+    fn came(&mut self) -> Option<Came> {
+        self.seen.borrow_mut().came.take()
     }
 }
 

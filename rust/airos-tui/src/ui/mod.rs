@@ -10,11 +10,12 @@
 //! - `widget`: what every widget shares: its answer to a key, the keys that it gives the keys row,
 //!   and its drawing.
 //! - The widgets (EXPERIENCE.md, Component Patterns): `heading`, `scroll` (the scroll mark),
-//!   `meter`, `keys` (the keys row), `help` (the help line), `list` (rows, with columns or labels),
-//!   `field` (a text or a password), `buttons`, `boxes` (a box over the content), `valuebox` (a list
-//!   in a box), `form` (C17's, also as a value box), `notice` (a notice and a confirmation),
-//!   `progress`, `page`, `tabs`, `sheet` (groups of rows of data). `asked` is a question of a flow
-//!   (AD-51), drawn with them, with where its answer goes.
+//!   `meter`, `keys` (the keys row), `help` (the help line), `still` (a text, or what is under way, in
+//!   a group of a list), `list` (rows, with columns or labels, or in groups), `field` (a text or a
+//!   password), `buttons`, `boxes` (a box over the content), `valuebox` (a list in a box), `form`
+//!   (C17's, also as a value box), `notice` (a notice and a confirmation, also as a page), `progress`,
+//!   `page`, `tabs`, `sheet` (groups of rows of data). `asked` is a question of a flow (AD-51), drawn
+//!   with them, with where its answer goes.
 //! - The window: `bar`, `panel`, and `frame`, which places them and takes Tab, `?` and `c`.
 //!
 //! A widget is a value with its drawing and, if it takes keys, its answer to each; it knows nothing
@@ -39,6 +40,7 @@ pub mod panel;
 pub mod progress;
 pub mod scroll;
 pub mod sheet;
+pub mod still;
 pub mod tabs;
 pub mod terminal;
 pub mod text;

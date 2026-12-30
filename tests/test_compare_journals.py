@@ -480,8 +480,34 @@ def in_steps():
               and "CANNOT COMPARE a journey by hand\n" in out
               and all(why in out for why in reasons), flat(out))
 
+    print("=== a step that searches, by hand ===")
+    for kind, whole in (("udp", udp()), ("http", info)):
+        other = {"udp": info, "http": udp()}[kind]
+        journey = C.Journey("a journey by hand", [], [
+            C.Step("the search", NOTHING, NOTHING, searches=kind),
+            C.Step("the rest", NOTHING, NOTHING)])
+        for what, theirs, ours, lacking in (
+                ("nothing in both", [], [], ["Python", "Rust"]),
+                ("only the other kind in both", [other], [other], ["Python", "Rust"]),
+                ("nothing in the Python's", [], [whole], ["Python"]),
+                ("nothing in the Rust's", [whole], [], ["Rust"])):
+            code, out = told_of(journey, *({"code": 0, "err": "", "steps": [first, [whole, info]]}
+                                           for first in (theirs, ours)))
+            told = [name for name in ("Python", "Rust")
+                    if f"the {name} one: in the step 'the search', it has no {kind} entry" in out]
+            check(f"with {kind}, {what}: exit code 2, with the step", code == 2 and told == lacking
+                  and "CANNOT COMPARE a journey by hand\n" in out, flat(out))
+        code, out = told_of(journey, *[{"code": 0, "err": "", "steps": [[whole], [info]]}] * 2)
+        check(f"with {kind}, one in both: equal, exit code 0", code == 0 and "equal " in out,
+              flat(out))
+
     print("=== the journeys of the script ===")
-    check("there are six", len(C.JOURNEYS) == 6, str(len(C.JOURNEYS)))
+    check("there are eight", len(C.JOURNEYS) == 8, str(len(C.JOURNEYS)))
+    searches = {journey.name: [one.searches for one in journey.steps if one.searches]
+                for journey in C.JOURNEYS}
+    check("the two that search say what each search must send", {name: kinds for name, kinds
+          in searches.items() if kinds} == {"the search": ["udp"] * 3,
+                                            "the active search": ["udp", "http"]}, str(searches))
     for journey in C.JOURNEYS:
         opened = [one for one in journey.steps if one.stays and one.live is None]
         check(f"{journey.name}: Status open for 3 s, in a step that is not live",

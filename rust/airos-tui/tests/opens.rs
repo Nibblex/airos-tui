@@ -13,10 +13,11 @@ mod pty;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs;
+use std::net::{Ipv4Addr, TcpListener, UdpSocket};
 use std::os::unix::ffi::OsStrExt as _;
 use std::process::Stdio;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use airos_tui_io::data::DataDir;
 use airos_tui_io::recent::{RECENT_FILE, recent_devices, remember_device};
@@ -39,6 +40,8 @@ const BACKSPACE: &str = "\x7f";
 /// The keys of the list, and those of the panel.
 const LIST: &str = "Esc exit";
 const PANEL: &str = "Esc disconnect";
+/// The keys of a search.
+const STOP: &str = "Esc stop";
 /// Where the debug log is, as the program ends.
 const LOG: &str = "What was sent to the device and what it answered: ";
 
@@ -50,10 +53,16 @@ struct Folder {
 
 impl Folder {
     fn new(name: &str) -> R<Self> {
+        let new = Self::empty(name)?;
+        remember_device(&new.data, "127.0.0.171:9", "other");
+        remember_device(&new.data, "127.0.0.170:9", "ubnt");
+        Ok(new)
+    }
+
+    /// With no device in it.
+    fn empty(name: &str) -> R<Self> {
         let scratch = Scratch::new(name)?;
         let data = DataDir::at(scratch.path("airos-tui"));
-        remember_device(&data, "127.0.0.171:9", "other");
-        remember_device(&data, "127.0.0.170:9", "ubnt");
         Ok(Self { scratch, data })
     }
 
@@ -280,8 +289,9 @@ fn sent() -> R<[u64; 3]> {
     ])
 }
 
-/// E03-REQ-99, INV-8: 5 s with no key, and ↑↓ over every row at three sizes, send nothing: in a namespace
-/// with a way out for whatever were sent. A device that is chosen is connected to.
+/// E03-REQ-99, 101.1, INV-8: 5 s with no key, and ↑↓ over every row at three sizes, with devices and with none,
+/// send nothing: in a namespace with a way out for whatever were sent. A device that is chosen is connected
+/// to, and a search that is chosen searches.
 #[test]
 fn nothing_is_sent_before_the_user_chooses() {
     if outside("nothing_is_sent_before_the_user_chooses").unwrap() {
@@ -295,30 +305,103 @@ fn nothing_is_sent_before_the_user_chooses() {
     ] {
         ip(line).unwrap();
     }
-    let folder = Folder::new("opens-quiet").unwrap();
-    let before = sent().unwrap();
-    let run = folder.runs(&["--target", "192.0.2.0/24"], &[], |pty| {
-        pty.wait_for_box(LIST);
-        thread::sleep(Duration::from_secs(5));
-        for size in [(98, 30), (80, 22), (60, 18)] {
-            pty.resizes(size).unwrap();
-            for key in [DOWN, UP] {
-                for _ in 0..6 {
-                    pty.write(key);
-                    thread::sleep(Duration::from_millis(20));
+    for has_devices in [true, false] {
+        let folder = if has_devices {
+            Folder::new("opens-quiet")
+        } else {
+            Folder::empty("opens-quiet")
+        };
+        let folder = folder.unwrap();
+        let first = if has_devices {
+            "password of ubnt"
+        } else {
+            "Enter open"
+        };
+        let before = sent().unwrap();
+        let run = folder.runs(&["--target", "192.0.2.0/24"], &[], |pty| {
+            pty.wait_for_box(LIST);
+            thread::sleep(Duration::from_secs(5));
+            for size in [(98, 30), (80, 22), (60, 18)] {
+                pty.resizes(size).unwrap();
+                for key in [DOWN, UP] {
+                    for _ in 0..6 {
+                        pty.write(key);
+                        thread::sleep(Duration::from_millis(20));
+                    }
                 }
+                pty.shows(HOME, first);
             }
-            pty.shows(HOME, "password of ubnt");
-        }
-        assert_eq!(sent().unwrap(), before);
-        pty.write(ENTER);
-        pty.wait_for_box("─ Connection error ─");
-        let [opened, ..] = sent().unwrap();
-        assert!(opened > before[0], "{opened} {before:?}");
-        pty.shows(ENTER, LIST);
-        pty.write(ESC);
-    });
-    over(&run.unwrap(), 0);
+            assert_eq!(sent().unwrap(), before);
+            if has_devices {
+                pty.write(ENTER);
+                pty.wait_for_box("─ Connection error ─");
+                let [opened, ..] = sent().unwrap();
+                assert!(opened > before[0], "{opened} {before:?}");
+                pty.shows(ENTER, LIST);
+            } else {
+                pty.write(DOWN);
+                pty.shows(ENTER, STOP);
+                pty.wait_for(" s left");
+                thread::sleep(Duration::from_millis(500));
+                let [opened, asked, _] = sent().unwrap();
+                assert_eq!(opened, before[0]);
+                assert!(asked > before[1], "{asked} {before:?}");
+                pty.write(ESC);
+                pty.wait_for_box(LIST);
+            }
+            pty.write(ESC);
+        });
+        over(&run.unwrap(), 0);
+    }
+}
+
+/// E03-REQ-103.2, 14, 101.19: Ctrl+C in a search of each kind ends the program at once, with 0; and one that
+/// goes on to its end takes its 3 s, whatever `--timeout` says.
+#[test]
+fn ctrl_c_ends_a_search() {
+    // (nobody answers at that address, and the web there never does)
+    let listener = TcpListener::bind("127.0.0.179:0").unwrap();
+    let port = listener.local_addr().unwrap().port().to_string();
+    for active in [false, true] {
+        let folder = Folder::empty("opens-search").unwrap();
+        let args = [
+            "--target",
+            "127.0.0.179",
+            "--ports",
+            &port,
+            "--timeout",
+            "10",
+        ];
+        let mut pressed = None;
+        let run = folder.runs(&args, &[], |pty| {
+            pty.wait_for(LIST);
+            pty.write(DOWN);
+            pty.shows(ENTER, STOP);
+            pty.wait_for("Looking for Ubiquiti antennas on 127.0.0.179 (about 3 s)…");
+            if active {
+                // (the keys that come before its end is in sight are not for the list)
+                pty.write(ESC);
+                pty.wait_for_box(LIST);
+                let started = Instant::now();
+                pty.shows(ENTER, STOP);
+                pty.wait_for_box("No airOS antenna answered on 127.0.0.179.");
+                let took = started.elapsed();
+                assert!(took < Duration::from_secs(7), "{took:?}");
+                pty.write(&DOWN.repeat(2));
+                pty.shows(ENTER, "Where to search, address by address");
+                pty.shows(DOWN, "Ports of the web to ask");
+                pty.write(DOWN);
+                pty.shows(ENTER, STOP);
+                pty.wait_for("Asking 1 addresses for their web: 0 done…");
+            }
+            pressed = Some(Instant::now());
+            pty.write(CTRL_C);
+        });
+        let run = run.unwrap();
+        let took = pressed.unwrap().elapsed();
+        over(&run, 0);
+        assert!(took < Duration::from_millis(500), "{active}: {took:?}");
+    }
 }
 
 /// Writes an address in place of the one that the box has.
@@ -373,6 +456,77 @@ fn a_walk_through_it() {
     over(&run.unwrap(), 0);
     let remembered = folder.remembered();
     assert_eq!(remembered, [&*at, "127.0.0.170:9", "127.0.0.171:9"]);
+}
+
+/// What an antenna at that address answers discovery with.
+fn answers_discovery(ip: Ipv4Addr) -> R<()> {
+    let mac = [0x68, 0xD7, 0x9A, 0, 0, 1];
+    let texts: [(u8, &[u8]); 4] = [
+        (0x02, &[&mac[..], &ip.octets()].concat()),
+        (0x0B, b"Found-Tower"),
+        (0x14, b"LiteBeam 5AC"),
+        (0x03, b"WA.ar934x.v8.7.19.48279"),
+    ];
+    let one = |(kind, text): (u8, &[u8])| {
+        let length = u16::try_from(text.len()).unwrap_or(0).to_be_bytes();
+        [&[kind][..], &length, text].concat()
+    };
+    let body = texts.map(one).concat();
+    let length = u16::try_from(body.len()).unwrap_or(0).to_be_bytes();
+    let answer = [&[1, 0], &length[..], &body].concat();
+    let socket = UdpSocket::bind((ip, 10001)).map_err(told("discovery's port"))?;
+    thread::spawn(move || {
+        while let Ok((_, from)) = socket.recv_from(&mut [0; 64]) {
+            let _ = socket.send_to(&answer, from);
+        }
+    });
+    Ok(())
+}
+
+/// The first acceptance criterion of the searches, E03-REQ-101, 101.17, 106 to 106.5: an antenna that is found
+/// at `--target`, its data, a session in it, and back to the list, where it still is.
+#[test]
+fn a_walk_from_a_search() {
+    if outside("a_walk_from_a_search").unwrap() {
+        return;
+    }
+    let ip = Ipv4Addr::new(127, 0, 0, 179);
+    let _web = simulator(8, "127.0.0.179", 80, None).unwrap();
+    answers_discovery(ip).unwrap();
+    let folder = Folder::empty("opens-found").unwrap();
+    let variables = [("AIROS_PASSWORD", "ubnt")];
+    let args = ["--user", "ubnt", "--target", "127.0.0.179"];
+    let run = folder.runs(&args, &variables, |pty| {
+        const FOUND: &str = "─ Found on 127.0.0.179: 1 · ";
+        pty.wait_for(LIST);
+        pty.write(DOWN);
+        pty.shows(
+            ENTER,
+            "Looking for Ubiquiti antennas on 127.0.0.179 (about 3 s)…",
+        );
+        pty.wait_for_box(FOUND);
+        pty.shows(
+            ENTER,
+            "It is on the network of your interface lo: you can connect.",
+        );
+        pty.wait_for("─ Found-Tower ─");
+        // (its web is over HTTP alone, as for an address that is typed)
+        pty.write(ENTER);
+        pty.wait_for_box("Connect over HTTP anyway?");
+        pty.write(LEFT);
+        pty.write(ENTER);
+        pty.wait_for("─ Link with Client-North-01 ─");
+        pty.shows(ESC, PANEL);
+        pty.shows(ESC, "Disconnect from AP-North-Tower?");
+        pty.write(LEFT);
+        pty.shows(ENTER, LIST);
+        pty.wait_for("─ Recent devices ─");
+        pty.wait_for(FOUND);
+        pty.wait_for("Found-Tower · LiteBeam 5AC");
+        pty.write(ESC);
+    });
+    over(&run.unwrap(), 0);
+    assert_eq!(folder.remembered(), ["127.0.0.179"]);
 }
 
 /// INV-4: `AIROS_PASSWORD`, filled in a form and refused, the one typed after it, and a slip of the

@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use airos_tui::app::link::Starts;
 use airos_tui::app::run::WAIT;
+use airos_tui::app::section::Came;
 use airos_tui::app::state::Over;
 use airos_tui::ui::theme::Token;
 use airos_tui_core_config::port::config::{Config, Flavor};
@@ -401,6 +402,45 @@ fn keys_typed_before_a_box() {
     on.bench.turn().unwrap();
     on.bench.turn().unwrap();
     assert!(on.has("made-up refusal") && on.has("Access denied"));
+}
+
+/// E03-REQ-103.3: what comes to a section by itself, as the end of a search, with something to say and with
+/// nothing: the keys pressed before it was in sight go, but Ctrl+C, and later ones do not.
+#[test]
+fn keys_typed_before_what_came_by_itself() {
+    let _turn = speaking("en");
+    let notice = |text: &str| Notice {
+        title: "Told".to_owned(),
+        text: text.to_owned(),
+    };
+    for told in [&[][..], &["first"], &["first", "second"]] {
+        let mut on = Loop::new("app-came").unwrap();
+        on.bench.turn().unwrap();
+        on.bench.drawn();
+        let came = told.iter().map(|text| notice(text)).collect();
+        on.bench.seen.borrow_mut().came = Some(Came(came));
+        // (the first one goes to what was in sight)
+        let keys = [typed('a'), typed('x'), ENTER, ESC, typed('y')];
+        let keys = keys.map(|code| Event::Key(key(code)));
+        on.bench.window.keys.extend(keys);
+        assert_eq!(on.bench.turn().unwrap(), None);
+        assert_eq!(on.bench.drawn(), 1, "{told:?}");
+        assert!(on.bench.window.keys.is_empty(), "{told:?}");
+        assert!(on.has("<a>"), "{told:?}");
+        for text in told {
+            assert!(on.has(&format!("│ {text}")), "{text} of {told:?}");
+            on.bench.press(ENTER).unwrap();
+        }
+        assert!(!on.has("Got it"), "{told:?}");
+        on.bench.press(typed('z')).unwrap();
+        assert!(on.has("<az>"), "{told:?}");
+        assert_eq!(on.bench.told(), ["No session: entered"]);
+
+        on.bench.seen.borrow_mut().came = Some(Came::default());
+        let keys = [Event::Key(key(typed('b'))), ctrl_c()];
+        on.bench.window.keys.extend(keys);
+        assert_eq!(on.bench.until_over().unwrap(), Over::Left, "{told:?}");
+    }
 }
 
 /// E03-REQ-84.4: what opens under a notice is in sight only as that one closes, whose keys it leaves.

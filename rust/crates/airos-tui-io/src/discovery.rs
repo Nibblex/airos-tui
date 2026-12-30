@@ -19,7 +19,6 @@ use crate::clock::{Clock, LONGEST, Stop, ready};
 use crate::error::Error;
 use crate::found::Found;
 use crate::interfaces::local_ipv4;
-use crate::resolver::resolve;
 
 pub use crate::resolver::DISCOVERY_PORT;
 
@@ -35,13 +34,15 @@ const SWEEP: f64 = 0.8;
 /// answers count is `query_plan`'s: a range of no local network is asked address by address, each
 /// one twice (a query can get lost; not again once it answered), over the first 80 % of the time.
 /// Each query leaves once through each network of an interface, from this computer's first address
-/// there.
+/// there. `resolve` gives the address of a name, as for `target_problem`: it is asked before each
+/// query, and nothing leaves once `stop` is set, also while it answered.
 pub fn discover(
     seconds: f64,
     target: &str,
     found: &Found,
     stop: &Stop,
     clock: &dyn Clock,
+    mut resolve: impl FnMut(&str) -> Result<Ipv4Addr, String>,
 ) -> Result<(), Error> {
     let from_unit = |error: String| Error::from_unit(&error);
     let ifaces = local_ipv4();
@@ -54,6 +55,13 @@ pub fn discover(
         dests.iter().chain(&dests).collect()
     };
     let socket = open().map_err(|error| Error::from_io(&error))?;
+    let mut ask = |dest: &str, through: &[Interface], general: bool| {
+        if let Ok(ip) = resolve(dest)
+            && !stop.is_set()
+        {
+            ask(&socket, ip, through, general);
+        }
+    };
     let (mut answered, mut buffer) = (HashSet::new(), [0; 4096]);
     let start = clock.monotonic();
     let (end, mut next, mut swept) = (start + seconds, start, 0);
@@ -64,13 +72,13 @@ pub fn discover(
             let due = sweep.len().min((part as usize).saturating_add(1));
             for dest in sweep.iter().take(due).skip(swept) {
                 if !answered.contains(dest.as_str()) {
-                    ask(&socket, dest, &[], false);
+                    ask(dest, &[], false);
                 }
             }
             swept = swept.max(due);
         } else if now >= next {
             for dest in &dests {
-                ask(&socket, dest, &through, target == BROADCAST);
+                ask(dest, &through, target == BROADCAST);
             }
             next = now + AGAIN;
         }
@@ -138,10 +146,7 @@ fn open() -> std::io::Result<UdpSocket> {
 /// they all failed, it goes as it is only in the `general` search: one meant for some networks would
 /// leave through the default route, to another network. One that cannot be sent is lost, as on the
 /// way.
-fn ask(socket: &UdpSocket, dest: &str, through: &[Interface], general: bool) {
-    let Ok(ip) = resolve(dest) else {
-        return;
-    };
+fn ask(socket: &UdpSocket, ip: Ipv4Addr, through: &[Interface], general: bool) {
     let to = SocketAddrV4::new(ip, DISCOVERY_PORT);
     let mut sent = false;
     for iface in through {

@@ -3,7 +3,8 @@
 //! was, says then where the debug log is, and waits for nothing: the session's thread may be in a
 //! request, and `recent.json` stays as it is (E03-REQ-94 to 94.4, 94.6).
 //!
-//! The searches have their own Ctrl+C (`interrupt`), and the other signals as the system has them.
+//! The searches with no screen have their own Ctrl+C (`interrupt`), and the other signals as the system
+//! has them.
 
 use std::fs::File;
 use std::io::{self, IsTerminal as _};

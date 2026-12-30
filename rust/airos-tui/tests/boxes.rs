@@ -1175,6 +1175,84 @@ fn a_long_confirmation_pages_down_before_it_presses() {
     });
 }
 
+/// The page drawn in the content's place.
+fn paged(case: &Case, page: &Confirmation) -> (Rect, Drawn) {
+    let area = content(case.size);
+    let screen = drawn(case.size, case.look, |_, buf, look| {
+        page.draw(area, buf, look)
+    });
+    (area, screen)
+}
+
+/// E03-REQ-106 to 106.3, picture E1: a page is its title as a heading, its text and its buttons right under
+/// it, in the content's place, and Esc goes back.
+#[test]
+fn a_page_with_buttons() {
+    every(|case| {
+        let buttons = vec!["Connect".to_owned(), "Back".to_owned()];
+        let mut page = Confirmation::new("AP-North", "IP:   10.1.0.1\nMode: AP", buttons, 0).page();
+        let (at, screen) = paged(case, &page);
+        assert!(screen.span(at.x, at.y, 13).starts_with("─ AP-North ──"));
+        assert_eq!(screen.span(at.x, at.y + 1, at.width).trim(), "");
+        assert_eq!(screen.span(at.x, at.y + 2, 17), "   IP:   10.1.0.1");
+        assert_eq!(screen.span(at.x, at.y + 3, 11), "   Mode: AP");
+        assert_eq!(screen.span(at.x, at.y + 4, at.width).trim(), "");
+        assert_eq!(screen.span(at.x + 3, at.y + 5, 11), "  Connect  ");
+        assert!(screen.is((at.x + 3, at.y + 5), Token::OnAccent, Token::Accent));
+        assert_eq!(screen.cursor, Some(Position::new(at.x + 5, at.y + 5)));
+        assert!(!screen.has("┌") && page.seen());
+        let hints = spoken(
+            case,
+            "←→ button   Enter choose   Esc back",
+            "←→ botón   Intro elegir   Esc volver",
+        );
+        assert_eq!(said(&page.hints()), hints);
+        assert_eq!(page.key(&key(KeyCode::Enter)), Answer::Given(0));
+        assert_eq!(page.key(&key(KeyCode::Right)), Answer::Going);
+        assert_eq!(page.key(&key(KeyCode::Enter)), Answer::Given(1));
+        assert_eq!(page.key(&key(KeyCode::Esc)), Answer::Cancelled);
+    });
+}
+
+/// E03-REQ-106.7: a page that does not fit scrolls, its buttons in its last row: Enter goes down until its
+/// end was seen; and a title wider than its heading is whole in its text.
+#[test]
+fn a_long_page_pages_down_before_it_presses() {
+    every(|case| {
+        let buttons = vec!["Connect".to_owned(), "Back".to_owned()];
+        let mut page = Confirmation::new("AP-North", license(), buttons.clone(), 0).page();
+        let (at, screen) = paged(case, &page);
+        let last = at.bottom() - 1;
+        assert!(!page.seen());
+        assert_eq!(screen.span(at.x + 3, last, 11), "  Connect  ");
+        assert_eq!(screen.span(at.x + 3, last - 2, 2), "↓ ");
+        let mark = (at.y + 2..last - 2).map(|y| screen.cell(at.right() - 1, y).symbol());
+        assert!(mark.into_iter().all(|glyph| glyph == "█" || glyph == "░"));
+        let mut pages = 0;
+        while !page.seen() {
+            assert_eq!(page.key(&key(KeyCode::Enter)), Answer::Going);
+            let _ = paged(case, &page);
+            pages += 1;
+            assert!(pages < 20);
+        }
+        assert!(pages >= 1);
+        assert_eq!(page.key(&key(KeyCode::Enter)), Answer::Given(0));
+
+        let room = usize::from(at.width) - 4;
+        for (columns, is_whole) in [(room, true), (room + 1, false)] {
+            let title = "t".repeat(columns);
+            let page = Confirmation::new(title.clone(), "Its text.", buttons.clone(), 0).page();
+            let (at, screen) = paged(case, &page);
+            assert_eq!(screen.row(at.y).contains(&title), is_whole);
+            let text: String = (at.y + 2..at.bottom())
+                .map(|y| screen.span(at.x + 3, y, at.width - 3).trim().to_owned())
+                .collect();
+            assert_eq!(text.starts_with("Its text."), is_whole, "{text}");
+            assert_eq!(text.starts_with(&title), !is_whole, "{text}");
+        }
+    });
+}
+
 /// E03-REQ-78.2: a notice has "Got it" alone, and gives that it was seen, Esc too.
 #[test]
 fn a_notice_is_seen() {

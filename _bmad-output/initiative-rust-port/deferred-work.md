@@ -132,3 +132,9 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-user-connects-from-the-list-and-reads-status-live-plan.md`
   summary: "↓ {count} more lines" has no singular: a list, a page or a notice with one line out of sight says "↓ 1 more lines" ("↓ 1 líneas más").
   evidence: `rust/airos-tui/src/ui/scroll.rs`, `more`, of story 9, which `list.rs`, `page.rs` and `notice.rs` draw with `Window::below()`, 1 or more. Status never has it: its mark takes a row, so two lines or more are after it.
+
+## Deferred from: build of story-the-connection-list-searches-the-network (2026-12-29)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-connection-list-searches-the-network-plan.md`
+  summary: The e2e group `small` fails on a computer that has no IPv4 address at that moment.
+  evidence: `tests/e2e/e2e_screens.py empty` opens the Python's discovery screen with this computer's own addresses, and `scenario_small` waits for the long text of a search with nobody; with no address the screen says `NO_IPV4`, which fits. Seen on 2026-12-29, as the Wi-Fi went away before the battery; with it back, the group passes.

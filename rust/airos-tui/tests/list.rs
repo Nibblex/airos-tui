@@ -86,6 +86,11 @@ fn it_has_its_rows() {
     };
     every(|case| {
         let another = spoken(case, ANOTHER, "Otra dirección…");
+        let search = spoken(
+            case,
+            "Search for antennas on your network (no user or password)",
+            "Buscar antenas en tu red (sin usuario ni contraseña)",
+        );
         let forget = spoken(case, FORGET, "Olvidar estos equipos");
         let program = spoken(case, PROGRAM, "Programa: colores y ayuda");
         for (count, file) in [
@@ -124,6 +129,7 @@ fn it_has_its_rows() {
                 .map(|(at, user)| [at, user].into_iter().filter(|t| !t.is_empty()).collect())
                 .collect();
             expected.push(vec![another.clone()]);
+            expected.push(vec![search.clone()]);
             if count > 0 {
                 expected.push(vec![forget.clone()]);
             }
@@ -134,7 +140,15 @@ fn it_has_its_rows() {
                     .map(|text| text.trim().to_owned())
                     .filter(|text| !text.is_empty())
                     .collect();
-                assert_eq!(words, *row, "{i} of {count} at {case:?}");
+                let what = format!("{i} of {count} at {case:?}");
+                if let Some(cut) = words[0].strip_suffix('…') {
+                    // (whole in its help line)
+                    assert!(row.len() == 1 && row[0].starts_with(cut), "{what}");
+                    let all = bare(&joined(&now));
+                    assert!(all.contains(&bare(&row[0])), "{what}: {all}");
+                } else {
+                    assert_eq!(words, *row, "{what}");
+                }
                 on.bench.press(DOWN).unwrap();
             }
             for _ in 0..expected.len() {
@@ -293,7 +307,7 @@ fn it_comes_back_to_its_row() {
     starts(&on, PROGRAM);
     assert!(on.has("192.0.2.10"));
 
-    on.bench.presses(&[UP, UP]).unwrap();
+    on.bench.presses(&[UP, UP, UP]).unwrap();
     starts(&on, ANOTHER);
     remember_device(&data, "192.0.2.11", "other");
     on.bench.press(ENTER).unwrap();
@@ -380,25 +394,13 @@ fn the_address_box_starts_with_the_last_one() {
     }
 }
 
-/// E03-REQ-99.12, 99.13: nothing goes out for an address that is empty, and another one has no spaces around
-/// it, as the Python's `strip` takes them.
+/// E03-REQ-99.13: an address has no spaces around it, as the Python's `strip` takes them. (An empty one
+/// searches: `searching.rs`.)
 #[test]
 fn an_address_without_its_spaces() {
     let _turn = speaking("en");
     let mut on = Line::default().scripted("list-spaces").unwrap();
     on.bench.turn().unwrap();
-    for typed in ["", "   ", "\u{a0}", "\u{2003} "] {
-        on.bench.press(ENTER).unwrap();
-        assert!(on.has(BOX));
-        for _ in 0.."192.168.1.20".len() {
-            on.bench.press(KeyCode::Backspace).unwrap();
-        }
-        on.bench.types(typed).unwrap();
-        on.bench.press(ENTER).unwrap();
-        assert!(!on.has(BOX), "{typed:?}");
-        assert!(focused(&on.bench.shown()).starts_with(ANOTHER));
-        assert_eq!(on.flows.started(), 0, "{typed:?}");
-    }
     on.bench.press(ENTER).unwrap();
     for _ in 0.."192.168.1.20".len() {
         on.bench.press(KeyCode::Backspace).unwrap();

@@ -1906,5 +1906,13 @@
  "Version: airos-tui {version}": "Versión: airos-tui {version}",
  "Disconnect from {name}?": "¿Desconectar de {name}?",
  "Disconnect": "Desconectar",
- "Stay": "Quedarme"
+ "Stay": "Quedarme",
+ "Found on your network: {count} · {age}": "Encontradas en tu red: {count} · {age}",
+ "Found on {where}: {count} · {age}": "Encontradas en {where}: {count} · {age}",
+ "The active search also finds antennas with discovery off: it asks each address for its web, without a user or password.": "La búsqueda activa encuentra también las antenas con el descubrimiento apagado: pregunta a cada dirección por su web, sin usuario ni contraseña.",
+ "{seconds} s left": "faltan {seconds} s",
+ "Where": "Dónde",
+ "Search": "Buscar",
+ "It waits for its first setup (country, language and its terms, and the administrator). This version cannot do it yet: use its web, or airos-tui 2.x.": "Espera su primera configuración (país, idioma y sus términos, y el administrador). Esta versión todavía no la hace: usa su web, o airos-tui 2.x.",
+ "It still has the factory user and password. This version cannot set new ones yet: use its web, or airos-tui 2.x.": "Conserva el usuario y la contraseña de fábrica. Esta versión todavía no puede poner otros: usa su web, o airos-tui 2.x."
 }

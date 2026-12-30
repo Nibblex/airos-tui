@@ -16,6 +16,8 @@ const DEFAULT_USER: &str = "ubnt";
 pub enum Way {
     /// A recent device, by its address.
     Recent(String),
+    /// One that a search found, by its place among them.
+    Found(usize),
     Another,
     Program,
 }
@@ -69,6 +71,11 @@ impl Known {
     /// Whether the next connection starts with `AIROS_PASSWORD` (E03-REQ-114.3).
     pub fn has_password(&self) -> bool {
         self.password.is_some() && !self.refused
+    }
+
+    /// What the program says that it is to a web.
+    pub fn user_agent(&self) -> &str {
+        &self.user_agent
     }
 
     /// The last address tried, if there is one.

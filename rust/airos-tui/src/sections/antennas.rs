@@ -11,6 +11,7 @@ use airos_tui_flows::channel::{Connect, Connected};
 use airos_tui_io::clock::Clock;
 
 use super::connect::{Direct, Start};
+use super::found::Searches;
 use super::known::Known;
 use super::program::Program;
 use super::status::{Last, Status};
@@ -18,6 +19,8 @@ use crate::app::section::{Owner, Section};
 
 pub struct Antennas {
     known: Rc<RefCell<Known>>,
+    /// What the searches found, for each list (E03-REQ-101.17).
+    searches: Rc<RefCell<Searches>>,
     /// `DEVICE`, until it is connected to.
     device: Option<String>,
     clock: Arc<dyn Clock>,
@@ -26,9 +29,15 @@ pub struct Antennas {
 }
 
 impl Antennas {
-    pub fn new(known: Known, device: Option<String>, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(
+        known: Known,
+        searches: Searches,
+        device: Option<String>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self {
             known: Rc::new(RefCell::new(known)),
+            searches: Rc::new(RefCell::new(searches)),
             device,
             clock,
             last: Last::default(),
@@ -44,7 +53,10 @@ impl Owner for Antennas {
                 let to = self.known.borrow_mut().connect(&device, None);
                 Box::new(Direct(Some(to)))
             }
-            None => Box::new(Start::new(Rc::clone(&self.known))),
+            None => {
+                let (known, searches) = (Rc::clone(&self.known), Rc::clone(&self.searches));
+                Box::new(Start::new(known, searches, Arc::clone(&self.clock)))
+            }
         }
     }
 

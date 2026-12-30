@@ -27,6 +27,8 @@ open. The journal of each one is cut where each step ends, and compared step by 
   between two equal ones within NEAR;
 - once the differences that the step names (DIFFERENCES), and no other, were taken out. One that is
   named and is not there is a difference too.
+Two steps with nothing in them are equal, so a step that searches says of which kind each journal
+must have an entry there: with none, nothing was compared.
 The journeys run one at a time, once the searches are done, as their seconds are compared. The last
 step of each one leaves both programs.
 
@@ -44,10 +46,11 @@ copy of it that sends a header in another place must not. A COMMAND that starts 
 the Python's keys, and then no journey has a named difference.
 
 Exit code: 0, no difference; 1, they differ: the first entries of each kind that do, with both
-lines, and how many more; 2, it could not compare: a journal without an entry that its case names,
-or that cannot be read, another exit code, a text that a step waits for and does not come, with the
-screen that there is, a simulator that does not listen or ended by itself, a binary that is old or
-is not there, or unshare, ip or openssl missing or not allowed, or tmux or dialog for a journey.
+lines, and how many more; 2, it could not compare: a journal without an entry that its case or its
+step names, or that cannot be read, another exit code, a text that a step waits for and does not
+come, with the screen that there is, a simulator that does not listen or ended by itself, a binary
+that is old or is not there, or unshare, ip or openssl missing or not allowed, or tmux or dialog for
+a journey.
 With several, 2 goes first, and all are told. Ctrl+C leaves nothing behind, and ends it with 130.
 """
 from __future__ import annotations
@@ -74,6 +77,7 @@ from _apart import DISCOVERY, PATIENCE, PYTHON_TUI, QUERY, RUST_SIM, RUST_TUI
 SEED = 1
 SHOWN = 3                             # the entries of each kind that are told, where more differ
 ANTENNA, LOOPBACK = "127.0.0.20", "127.0.0.1"     # the simulator's web, and its discovery
+ANOTHER = "127.0.0.21"                # where its discovery answers too, in a journey
 # The ports at ANTENNA of another web than the simulator's, of the TLS front, of nobody, and of the
 # simulator's where it is not at 80
 OTHER, FRONT, CLOSED, ELSEWHERE = 8080, 8443, 8079, 8090
@@ -156,6 +160,7 @@ class Step(NamedTuple):
     stays: float = 0                  # the seconds that its screen stays open, if it is not live
     live: float | None = None         # and if it is
     before: list[tuple[str, dict]] = []    # what the simulator's control API is asked, first of all
+    searches: str | None = None       # which of KINDS each journal must have in it, if it searches
 
 
 class Journey(NamedTuple):
@@ -188,6 +193,27 @@ RUST_LEAVES = Keys(["Escape", "?" + PANEL, "Escape", "?Disconnect from", "Left",
                     "?" + LIST, "Escape"])
 LEAVING = Step("leaving", Keys(["Escape", "?" + MENU, "Escape"]), RUST_LEAVES)
 FORGETS = ("state", {"sessions": {"clear": True}})
+# The searches. What the last one found is in sight as the next one starts: its progress goes first.
+LOOKING, FOUND = "?Looking for Ubiquiti antennas on", "device(s) on"
+NOBODY = f"No airOS antenna answered on {ANTENNA}."
+PYTHON_NOWHERE = ["?IP or name of the device", "C-u", "Enter"]
+RUST_NOWHERE = ["?" + LIST, "Enter", "?IP or name of the device", *["BSpace"] * 20, "Enter"]
+
+
+def hears(ip: str) -> tuple[str, dict]:
+    """The simulator hears discovery at that address, and answers if its configuration says so."""
+    return "call", {"name": "serve_discovery", "args": [ip, DISCOVERY]}
+
+
+SILENT = ("state", {"cfg": {"running": {"discovery.status": "disabled"}}})
+THE_PASSWORD = Step(
+    "the password, and Status",
+    Keys(["Enter", f"?Password of {USER}", f"={PASSWORD}", "Enter", "?" + MENU, "Enter"],
+         "Status · "),
+    Keys(["Enter", f"={PASSWORD}", "Enter"], STATUS), **AND_STATUS)
+# (its data, which both have read already, and then the connection to it)
+ITS_DATA = Step("its data", Keys(["Enter"], "Addresses"), Keys(["Enter"], "Addresses"))
+CONNECT = Step("connecting to it", Keys(["Enter"], CLEAR), Keys(["Enter"], CLEAR))
 JOURNEYS = [
     Journey("a wrong password, then the right one", [], [
         AN_ADDRESS, HTTP_TAKEN,
@@ -204,12 +230,7 @@ JOURNEYS = [
     Journey("only HTTP, refused and then taken", [], [
         AN_ADDRESS,
         Step("HTTP refused", Keys(["Enter"], "IP or name of the device"), Keys(["Enter"], LIST)),
-        AN_ADDRESS._replace(name="the same address"), HTTP_TAKEN,
-        Step("the password, and Status",
-             Keys(["Enter", f"?Password of {USER}", f"={PASSWORD}", "Enter", "?" + MENU, "Enter"],
-                  "Status · "),
-             Keys(["Enter", f"={PASSWORD}", "Enter"], STATUS), **AND_STATUS),
-        LEAVING]),
+        AN_ADDRESS._replace(name="the same address"), HTTP_TAKEN, THE_PASSWORD, LEAVING]),
     # (the password changes first: Status would log in with the old one in between)
     Journey("a lost session, with another password", KNOWN, [
         CONNECTING, THE_PANEL,
@@ -233,6 +254,30 @@ JOURNEYS = [
         Step("HTTP taken, and Status", Keys(["Left", "Enter", "?" + MENU, "Enter"], "Status · "),
              Keys(["Left", "Enter"], STATUS), **AND_STATUS),
         LEAVING], password=PASSWORD),
+    # (the Rust's list has the focus on the device found, or on "Search again" with none; the
+    # Python's goes to the row of a letter)
+    Journey("the search", ["--target", ANTENNA], [
+        Step("an empty address", Keys([*PYTHON_NOWHERE, LOOKING], f"1 {FOUND} {ANTENNA}."),
+             Keys([*RUST_NOWHERE, LOOKING], f"1 {FOUND} {ANTENNA}."),
+             before=[hears(ANTENNA), hears(ANOTHER)], searches="udp"),
+        Step("again", Keys(["=r", "Enter", LOOKING], f"1 {FOUND} {ANTENNA}."),
+             Keys(["Down", "Down", "Enter", LOOKING], f"1 {FOUND} {ANTENNA}."), searches="udp"),
+        Step("at another address",
+             Keys(["=d", "Enter", "?IP of the antenna", "C-u", f"={ANOTHER}", "Enter", LOOKING],
+                  f"1 {FOUND} {ANOTHER}."),
+             Keys(["Down", "Down", "Down", "Enter", "?IP of the antenna", *["BSpace"] * 20,
+                   f"={ANOTHER}", "Enter", LOOKING], f"1 {FOUND} {ANOTHER}."), searches="udp"),
+        ITS_DATA, CONNECT, HTTP_TAKEN, THE_PASSWORD, LEAVING]),
+    Journey("the active search", ["--target", ANTENNA, "--ports", "80"], [
+        Step("an empty address, and nobody answers", Keys([*PYTHON_NOWHERE, LOOKING], NOBODY),
+             Keys([*RUST_NOWHERE, LOOKING], NOBODY), before=[hears(ANTENNA), SILENT],
+             searches="udp"),
+        Step("the active search",
+             Keys(["=a", "Enter", "?Where to search", "Enter", "?Ports of the web", "Enter"],
+                  f"1 {FOUND} {ANTENNA}"),
+             Keys(["Down", "Down", "Enter", "?Where to search", "Enter", "?Ports of the web",
+                   "Enter", "Enter"], f"1 {FOUND} {ANTENNA}"), searches="http"),
+        ITS_DATA, CONNECT, HTTP_TAKEN, THE_PASSWORD, LEAVING]),
 ]
 
 
@@ -648,6 +693,10 @@ def went(journey: Journey, theirs: dict, ours: dict, named: bool) -> tuple[str |
             whys.append(f"the {name} one: it ended with {r['code']}, not 0. {r['err']}")
         elif not any(r["steps"]):
             whys.append(f"the {name} one: it sent nothing")
+        else:
+            whys += [f"the {name} one: in the step {step.name!r}, it has no {step.searches} entry"
+                     for step, journal in zip(journey.steps, r["steps"]) if step.searches
+                     and not any(entry["kind"] == step.searches for entry in journal)]
     differs, refused = [], None
     if "failed" not in theirs and "failed" not in ours:
         for step, a, b in zip(journey.steps, theirs["steps"], ours["steps"]):

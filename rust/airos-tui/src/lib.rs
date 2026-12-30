@@ -8,11 +8,12 @@
 //!
 //! - `sections`, what stands in the interface: the list before connecting, Status and Program.
 //! - `app`, the interface (E03): what the main thread runs.
-//! - `discover` searches; `cli` reads the command line (C14).
+//! - `discover` searches with no screen; `cli` reads the command line (C14).
+//! - `searches`, what those searches and the ones of the list say and ask in the same way.
 //! - `ends`, what ends the interface from outside: a signal, a terminal that goes away (AD-56).
 //! - `ui`, what the interface is drawn with.
-//! - `interrupt`, what Ctrl+C does in a search; `log`, the debug log of a run; `output`, the two
-//!   outputs; and `version`, what the program says that it is to a web.
+//! - `interrupt`, what Ctrl+C does in a search with no screen; `log`, the debug log of a run; `output`,
+//!   the two outputs; and `version`, what the program says that it is to a web.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::too_many_lines)]
@@ -24,6 +25,7 @@ mod ends;
 pub mod interrupt;
 mod log;
 mod output;
+mod searches;
 pub mod sections;
 pub mod ui;
 mod version;
@@ -40,12 +42,15 @@ use airos_tui_io::discovery;
 use airos_tui_io::error::Error;
 use airos_tui_io::found::Found;
 use airos_tui_io::panic;
+use airos_tui_io::resolver::resolve;
 
 use app::state::App;
 use cli::{Command, Options, Parsed, Problem};
 use output::{say, write};
 use sections::antennas::Antennas;
+use sections::found::Searches;
 use sections::known::Known;
+use sections::searching::Computer;
 
 /// `airos-tui`'s entry point.
 pub fn main() -> ExitCode {
@@ -86,7 +91,7 @@ fn answer(language: Option<&str>, command: Result<Command, Problem>, dir: &DataD
         return screens(options, dir);
     }
     let ask = |seconds: f64, target: &str, found: &Found, stop: &Stop| {
-        discovery::discover(seconds, target, found, stop, &SystemClock)
+        discovery::discover(seconds, target, found, stop, &SystemClock, resolve)
     };
     search(&options, dir, ask)
 }
@@ -97,9 +102,11 @@ fn screens(options: Options, dir: &DataDir) -> u8 {
     let password = std::env::var("AIROS_PASSWORD").ok();
     let agent = version::USER_AGENT;
     let known = Known::new(options.user, options.scheme, password, agent, dir.clone());
+    let target = options.target.as_deref();
+    let searches = Searches::new(target, options.ports, Arc::new(Computer));
     app::open::open(dir, options.debug, |look| {
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let owner = Antennas::new(known, options.device, Arc::clone(&clock));
+        let owner = Antennas::new(known, searches, options.device, Arc::clone(&clock));
         let (data, clocked) = (dir.clone(), Arc::clone(&clock));
         let starts = move || runner::start(data.clone(), Arc::clone(&clocked));
         App::new(Box::new(owner), Box::new(starts), clock, look, dir.clone())

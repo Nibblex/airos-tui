@@ -91,7 +91,8 @@ pub fn cut(text: &str, columns: usize) -> String {
 
 /// `text` as a paragraph of `columns`: its own lines, each wrapped between words, and only a word
 /// wider than a line split (E03-REQ-78.6). The spaces where a line breaks go; those that start a
-/// line of the text stay.
+/// line of the text stay, and what follows the first line of a `·` starts where its text does
+/// (E03-REQ-137.7).
 pub fn wrap(text: &str, columns: usize) -> Vec<String> {
     let columns = columns.max(1);
     let mut out = Vec::new();
@@ -101,7 +102,22 @@ pub fn wrap(text: &str, columns: usize) -> Vec<String> {
     out
 }
 
+/// The columns before the text of a line that starts with `·`, or none in any other, and where they
+/// would leave it no room.
+fn hanging(line: &str, columns: usize) -> usize {
+    let text = line.trim_start_matches(' ');
+    let bullet = text.strip_prefix(glyphs::DOT);
+    let before = line.len() - text.len() + 2;
+    if bullet.is_some_and(|text| text.starts_with(' ')) && 2 * before <= columns {
+        before
+    } else {
+        0
+    }
+}
+
 fn wrap_line(line: &str, columns: usize, out: &mut Vec<String>) {
+    let hanging = hanging(line, columns);
+    let (before, room) = (" ".repeat(hanging), columns - hanging);
     let (mut row, mut used) = (String::new(), 0);
     let mut spaces = 0;
     let mut first = true;
@@ -121,13 +137,13 @@ fn wrap_line(line: &str, columns: usize, out: &mut Vec<String>) {
                 out.push(std::mem::take(&mut row));
             }
             let mut rest = word;
-            while width(rest) > columns {
-                let (head, tail) = split_at(rest, columns);
-                out.push(head.to_owned());
+            while width(rest) > room {
+                let (head, tail) = split_at(rest, room);
+                out.push(format!("{before}{head}"));
                 rest = tail;
             }
-            row = rest.to_owned();
-            used = width(rest);
+            row = format!("{before}{rest}");
+            used = hanging + width(rest);
         }
         (spaces, first) = (0, false);
     }
@@ -150,6 +166,58 @@ fn split_at(word: &str, columns: usize) -> (&str, &str) {
         word.get(..end).unwrap_or(word),
         word.get(end..).unwrap_or_default(),
     )
+}
+
+/// What becomes of a part of a text where the text does not fit whole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Narrow {
+    Stays,
+    /// It goes, the last one of these first.
+    Goes,
+    /// Once none is left to go, it is cut with `…`.
+    IsCut,
+}
+
+/// A text of one row in parts, which loses the least of them where it does not fit whole
+/// (E03-REQ-101.13, 140.1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Parts(Vec<(String, Narrow)>);
+
+impl Parts {
+    pub fn new<S: Into<String>>(parts: impl IntoIterator<Item = (S, Narrow)>) -> Self {
+        let parts = parts.into_iter();
+        Self(parts.map(|(text, part)| (text.into(), part)).collect())
+    }
+
+    pub fn whole(&self) -> String {
+        self.0.iter().map(|(text, _)| text.as_str()).collect()
+    }
+
+    /// What of it goes in that many columns. (Where not even that fits, the row that has it cuts it.)
+    pub fn fitted(&self, columns: usize) -> String {
+        let mut left: Vec<&(String, Narrow)> = self.0.iter().collect();
+        let wide = |parts: &[&(String, Narrow)]| -> usize {
+            parts.iter().map(|(text, _)| width(text)).sum()
+        };
+        while wide(&left) > columns
+            && let Some(last) = left.iter().rposition(|(_, part)| *part == Narrow::Goes)
+        {
+            left.remove(last);
+        }
+        let over = wide(&left).saturating_sub(columns);
+        let text = |(text, part): &&(String, Narrow)| match part {
+            Narrow::IsCut if over > 0 => cut(text, width(text).saturating_sub(over).max(1)),
+            _ => text.clone(),
+        };
+        left.iter().map(text).collect()
+    }
+}
+
+impl From<String> for Parts {
+    /// One that is cut as any other row.
+    fn from(text: String) -> Self {
+        Self(vec![(text, Narrow::Stays)])
+    }
 }
 
 /// Draws `text` as a row at (`x`, `y`), in `columns` at most, cut with `…` and through the

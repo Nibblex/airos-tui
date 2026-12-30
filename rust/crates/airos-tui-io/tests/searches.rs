@@ -17,6 +17,7 @@ use airos_tui_io::clock::{Clock, Stop, SystemClock};
 use airos_tui_io::discovery::discover;
 use airos_tui_io::found::Found;
 use airos_tui_io::neighbors::{listen_neighbors, neighbor_sockets};
+use airos_tui_io::resolver::resolve;
 use common::{R, outside};
 
 /// How long a search has to end, in real time, once its clock or its stop says so: far more than
@@ -73,7 +74,7 @@ type Search = fn(Arc<Held>, &Stop) -> R<()>;
 /// Ubiquiti discovery's, of an address where nobody answers.
 fn discovery(clock: Arc<Held>, stop: &Stop) -> R<()> {
     let found = Found::new();
-    let searched = discover(600.0, "127.0.0.1", &found, stop, &*clock);
+    let searched = discover(600.0, "127.0.0.1", &found, stop, &*clock, resolve);
     searched.map_err(|error| error.to_string())
 }
 

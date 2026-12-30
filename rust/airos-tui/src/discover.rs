@@ -9,13 +9,9 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use airos_tui_core_config::port::py::py_strip;
 use airos_tui_core_i18n::port::catalog::{Arg, n_, tr};
-use airos_tui_device_discovery::port::airos_only;
 use airos_tui_device_discovery::port::device::{Device, merge_active, merge_neighbors};
-use airos_tui_device_discovery::port::plans::{
-    BROADCAST, Interface, discovery_host, on_loopback, scan_addresses, scan_ranges, target_problem,
-};
+use airos_tui_device_discovery::port::plans::{BROADCAST, Interface, target_problem};
 use airos_tui_device_discovery::port::texts::{discovery_json, discovery_table};
 use airos_tui_device_limits::port::limits::fmt_g;
 use airos_tui_io::active::{self, OldTls};
@@ -30,26 +26,16 @@ use serde_json::Value;
 use crate::cli::Options;
 use crate::interrupt::stop_at_ctrl_c;
 use crate::output::{failed, say, write};
+use crate::searches::{
+    NO_IPV4, NOBODY_HINT, Plan, active_plan, airos_only, named, no_address_for, old_tls_note,
+    place_of,
+};
 use crate::version::USER_AGENT;
 
-/// `NOBODY_HINT`.
-const NOBODY_HINT: &str = n_(concat!(
-    "No answer may be because:\n",
-    "  · the antenna has discovery turned off (in its web: Services → ",
-    "Discovery);\n",
-    "  · it is on another network behind a router: search for it by its IP or ",
-    "by that network's range (for example 10.3.0.0/24);\n",
-    "  · a firewall on your PC blocks UDP 10001."
-));
 /// `ACTIVE_HINT`: said with no active search, when nobody answered.
 const ACTIVE_HINT: &str = n_(concat!(
     "The active search ({active}) also finds antennas with discovery off: it asks ",
     "each address for its web, without a user or password."
-));
-/// `NO_IPV4`: said instead of both when this computer has no IPv4 address, before it searches.
-const NO_IPV4: &str = n_(concat!(
-    "This computer has no IPv4 address, so it cannot search a network: connect it to one ",
-    "and give it an address (by DHCP or by hand)."
 ));
 /// How long the searches have to end by themselves once they are stopped. With `STEP`, it is under
 /// the half second in which the list is shown (C11).
@@ -59,13 +45,6 @@ const STEP: Duration = Duration::from_millis(50);
 
 /// A search, as its thread runs it.
 type Search = Box<dyn FnOnce() -> Result<(), Error> + Send>;
-
-/// What the active search asks.
-struct Plan {
-    addresses: Vec<String>,
-    /// On the networks left out.
-    notes: Vec<String>,
-}
 
 /// What hears CDP and LLDP.
 struct Ears {
@@ -104,8 +83,7 @@ where
     A: FnOnce(f64, &str, &Found, &Stop) -> Result<(), Error> + Send + 'static,
 {
     let given = options.place().unwrap_or(BROADCAST);
-    // (`IP:port` or a URL: its host)
-    let target = discovery_host(given).unwrap_or_else(|| py_strip(given).to_owned());
+    let target = place_of(given);
     let read = read_ipv4();
     let ifaces = read.clone().unwrap_or_default();
     let plan = match checked(&target, &ifaces, options.active_scan) {
@@ -117,17 +95,13 @@ where
     if let Err(error) = stop_at_ctrl_c(&stop) {
         return failed(&Error::from_io(&error));
     }
-    let alone = no_address_for(&target, read.as_deref());
+    let alone = no_address_for(&target, read.as_deref(), resolve);
     if alone {
         say(&tr(NO_IPV4, &[]));
     }
     let everywhere = target == BROADCAST;
     let ears = open_ears(options.listen, everywhere);
-    let place = if everywhere {
-        tr("your networks", &[])
-    } else {
-        target.clone()
-    };
+    let place = named(&target);
     if !options.json {
         let asks = |plan: &&Plan| !alone || !plan.addresses.is_empty();
         announce(options, &place, plan.as_ref().filter(asks), ears.as_ref());
@@ -165,13 +139,6 @@ where
     listed(&results, &how)
 }
 
-/// `no_address_for`: whether this computer cannot search `target` because it has no IPv4 address
-/// other than loopback's, with which it does search loopback. `read` is what `read_ipv4` gave: one
-/// whose addresses cannot be read may have some.
-fn no_address_for(target: &str, read: Option<&[Interface]>) -> bool {
-    read.is_some_and(<[_]>::is_empty) && !on_loopback(target, resolve)
-}
-
 /// What the active search asks, if there is one, once the target is one that can be searched.
 /// Otherwise, it says why not and gives the exit code.
 fn checked(target: &str, ifaces: &[Interface], active: bool) -> Result<Option<Plan>, u8> {
@@ -180,7 +147,9 @@ fn checked(target: &str, ifaces: &[Interface], active: bool) -> Result<Option<Pl
         2
     };
     // (first what the active search says: it asks more)
-    let plan = active.then(|| active_plan(target, ifaces)).transpose();
+    let plan = active
+        .then(|| active_plan(target, ifaces, resolve))
+        .transpose();
     let plan = plan.map_err(|error| match error {
         Error::AirOS(problem) => refused(&problem),
         error => failed(&error),
@@ -190,16 +159,6 @@ fn checked(target: &str, ifaces: &[Interface], active: bool) -> Result<Option<Pl
         Ok(Some(problem)) => Err(refused(&problem)),
         Err(error) => Err(failed(&Error::from_unit(&error))),
     }
-}
-
-/// What the active search asks. A target that it cannot ask is an `Error::AirOS`, with what to say.
-fn active_plan(target: &str, ifaces: &[Interface]) -> Result<Plan, Error> {
-    let ranges = scan_ranges(target, ifaces, resolve);
-    let (ranges, notes) = ranges.map_err(|error| Error::from_unit(&error))?;
-    Ok(Plan {
-        addresses: scan_addresses(&ranges, ifaces),
-        notes,
-    })
 }
 
 /// What hears CDP and LLDP for the seconds of `--listen`, or a whole period when it searches
@@ -307,34 +266,10 @@ fn listed(results: &Results, how: &How<'_>) -> u8 {
     };
     let status = show(&found, how, how.listens && heard.is_empty());
     let webs = webs.unwrap_or_default();
-    note_old_tls(old_tls, found.iter().chain(&webs));
+    if let Some(note) = old_tls_note(old_tls, found.iter().chain(&webs)) {
+        say(&note);
+    }
     status
-}
-
-/// Names the addresses that answered with a TLS that this version does not support, but for those of
-/// the antennas found (AD-39). Nobody can tell what they are.
-fn note_old_tls<'a>(mut addresses: Vec<String>, found: impl Iterator<Item = &'a Device>) {
-    for device in found {
-        let one = ["ip", "src"].iter().filter_map(|key| device.get(*key));
-        let more = device.get("addrs").and_then(Value::as_array);
-        let its = one.chain(more.into_iter().flatten());
-        let its: Vec<&str> = its.filter_map(Value::as_str).collect();
-        addresses.retain(|ip| !its.contains(&ip.as_str()));
-    }
-    if addresses.is_empty() {
-        return;
-    }
-    let values = [
-        ("count", Arg::Num(addresses.len().to_string())),
-        ("addresses", Arg::Str(&addresses.join(", "))),
-    ];
-    say(&tr(
-        concat!(
-            "{count} address(es) answer over HTTPS with a TLS that this version does not support: ",
-            "{addresses}. airos-tui 2.x (the Python version, on PyPI) can open them."
-        ),
-        &values,
-    ));
 }
 
 /// Says why CDP and LLDP were not listened for.
@@ -402,12 +337,7 @@ fn antennas(
     if let Some(webs) = webs {
         all = merge_active(&all, webs)?;
     }
-    let antennas = airos_only(all.into_iter().map(Value::Object).collect())?;
-    let device = |found: Value| match found {
-        Value::Object(device) => Some(device),
-        _ => None,
-    };
-    Ok(antennas.into_iter().filter_map(device).collect())
+    airos_only(all)
 }
 
 /// The list on standard output, and what goes with it on standard error; the exit code. `silent`: it

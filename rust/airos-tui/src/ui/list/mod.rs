@@ -1,22 +1,22 @@
 //! A list (EXPERIENCE.md, Component Patterns, Texts that do not fit; DESIGN.md, Row of a list): one
 //! row per option, each on one line, its mark, its label and its value, or its cells under a heading
-//! row; and the rows in groups, each under its heading, with an empty row between two. ↑↓ moves, Enter
-//! gives the row, Esc and ← go back; it keeps its row.
+//! row; and the rows in groups, each under its heading, with an empty row between two. A group may have a
+//! text, or what is under way, in the place of its rows (`still`). ↑↓ moves, Enter gives the row, Esc and
+//! ← go back; it keeps its row.
+
+mod drawn;
 
 use std::cell::Cell;
 
 use airos_tui_core_i18n::port::catalog::tr;
-use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Rect;
 
 use super::glyphs;
-use super::heading::Heading;
-use super::help;
-use super::scroll::{self, Window};
-use super::text::{paint, put, width};
-use super::theme::{Look, Part};
-use super::widget::{Answer, Draw, ESC, Hint, columns, enter, plain, up_down};
+use super::scroll::Window;
+use super::still::{self, Still};
+use super::text::{Parts, width};
+use super::widget::{Answer, ESC, Hint, enter, plain, up_down};
 
 /// `{spacing.label}`: the least columns of the labels, with the gap after them.
 pub const LABEL: usize = 22;
@@ -34,6 +34,8 @@ pub struct Row {
     pub help: String,
     /// On the keys row, if it is not the list's: empty where it does nothing.
     pub enter: Option<String>,
+    /// Its one cell in parts, if it loses some of them before it is cut.
+    parts: Option<Parts>,
 }
 
 impl Row {
@@ -41,6 +43,14 @@ impl Row {
         Self {
             cells: cells.into_iter().map(Into::into).collect(),
             ..Self::default()
+        }
+    }
+
+    /// One text, in parts (E03-REQ-140.1).
+    pub fn of_parts(parts: Parts) -> Self {
+        Self {
+            parts: Some(parts.clone()),
+            ..Self::new([parts.whole()])
         }
     }
 
@@ -69,26 +79,44 @@ impl Row {
     }
 }
 
+/// What a group has under its heading.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Body {
+    Rows(Vec<Row>),
+    Still(Still),
+}
+
+/// A group, as the list holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Group {
+    title: Parts,
+    /// The first row from it on.
+    first: usize,
+    /// What it has in the place of rows.
+    still: Option<Still>,
+}
+
 /// A line of a list's drawing, but for its heading row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Shown {
     /// A group's heading, by its place in `List::groups`.
     Heading(usize),
     /// Between two groups.
     Empty,
     Row(usize),
+    Still(still::Line),
 }
 
 /// A list, and the row that has its focus.
 #[derive(Clone, Debug, Default)]
 pub struct List {
     rows: Vec<Row>,
-    /// Its groups, if it has some: the first row of each one, and its title.
-    groups: Vec<(usize, String)>,
+    /// Its groups, if it has some.
+    groups: Vec<Group>,
     /// The heading row's titles, if it has columns.
     columns: Vec<String>,
     focus: usize,
-    /// Whether the focus is in it: else its row is not marked.
+    /// Whether the focus is in it: else its row is not marked, and has no help line.
     pub focused: bool,
     /// What Enter does, on the keys row.
     pub enter: String,
@@ -111,17 +139,47 @@ impl List {
 
     /// Its rows in groups, each under its title. One with no row is not there.
     pub fn grouped(groups: impl IntoIterator<Item = (String, Vec<Row>)>) -> Self {
-        let (mut rows, mut firsts) = (Vec::new(), Vec::new());
-        for (title, group) in groups {
-            if !group.is_empty() {
-                firsts.push((rows.len(), title));
-                rows.extend(group);
-            }
+        let groups = groups.into_iter();
+        Self::of_groups(groups.map(|(title, rows)| (title.into(), Body::Rows(rows))))
+    }
+
+    /// The same, where a group may have something else than rows.
+    pub fn of_groups(groups: impl IntoIterator<Item = (Parts, Body)>) -> Self {
+        let (mut rows, mut shown) = (Vec::new(), Vec::new());
+        for (title, body) in groups {
+            let first = rows.len();
+            let still = match body {
+                Body::Rows(group) if group.is_empty() => continue,
+                Body::Rows(group) => {
+                    rows.extend(group);
+                    None
+                }
+                Body::Still(still) => Some(still),
+            };
+            shown.push(Group {
+                title,
+                first,
+                still,
+            });
         }
         Self {
-            groups: firsts,
+            groups: shown,
             ..Self::new(rows)
         }
+    }
+
+    /// Another title for the group at that place, which keeps the focus and what is in sight: whether it
+    /// is another one.
+    pub fn set_title(&mut self, group: usize, title: Parts) -> bool {
+        let group = self.groups.get_mut(group);
+        group.is_some_and(|group| std::mem::replace(&mut group.title, title.clone()) != title)
+    }
+
+    /// The same, for what is in the place of the rows of a group that has none.
+    pub fn set_still(&mut self, group: usize, still: Still) -> bool {
+        let group = self.groups.get_mut(group);
+        let its = group.and_then(|group| group.still.as_mut());
+        its.is_some_and(|its| std::mem::replace(its, still.clone()) != still)
     }
 
     /// With a heading row, in `{colors.muted}` (E03-REQ-78.11).
@@ -189,19 +247,52 @@ impl List {
         out
     }
 
-    /// The lines that its rows take, with their groups'.
-    fn lines(&self) -> Vec<Shown> {
+    /// The lines that its rows take in `text` columns, with their groups', each text whole or as short
+    /// as it is.
+    fn laid(&self, text: usize, is_whole: bool) -> Vec<Shown> {
         let mut out = Vec::new();
-        for i in 0..self.rows.len() {
-            if let Some(group) = self.groups.iter().position(|(first, _)| *first == i) {
-                if i > 0 {
-                    out.push(Shown::Empty);
-                }
-                out.push(Shown::Heading(group));
+        if self.groups.is_empty() {
+            out.extend((0..self.rows.len()).map(Shown::Row));
+        }
+        for (at, group) in self.groups.iter().enumerate() {
+            if at > 0 {
+                out.push(Shown::Empty);
             }
-            out.push(Shown::Row(i));
+            out.push(Shown::Heading(at));
+            if let Some(still) = &group.still {
+                out.extend(still.lines(text, is_whole).into_iter().map(Shown::Still));
+                continue;
+            }
+            let next = self.groups.get(at + 1).map(|group| group.first);
+            out.extend((group.first..next.unwrap_or(self.rows.len())).map(Shown::Row));
         }
         out
+    }
+
+    /// The lines of its rows in `area`, and whether they scroll there: then its last row says what is left.
+    /// A text is short if its group and the ones after it do not fit there whole (E03-REQ-137.5).
+    fn lines(&self, area: Rect) -> (Vec<Shown>, bool) {
+        let rows = usize::from(area.height).saturating_sub(usize::from(!self.columns.is_empty()));
+        let laid = |scrolls, is_whole| self.laid(self.text_columns(area.width, scrolls), is_whole);
+        let whole = laid(false, true);
+        if whole.len() <= rows {
+            return (whole, false);
+        }
+        let whole = laid(true, true);
+        let shortens = |group: &Group| group.still.as_ref().is_some_and(Still::shortens);
+        let is_its = |line: &Shown| match line {
+            Shown::Heading(at) => self.groups.get(*at).is_some_and(shortens),
+            _ => false,
+        };
+        let from = whole.iter().position(is_its);
+        if from.is_none_or(|from| whole.len() - from < rows) {
+            return (whole, true);
+        }
+        let short = laid(false, false);
+        if short.len() <= rows {
+            return (short, false);
+        }
+        (laid(true, false), true)
     }
 
     /// The columns of each cell in a row of `text` columns, its gap included: with a heading row,
@@ -268,7 +359,7 @@ impl List {
         let alone = alone.filter_map(|row| row.cells.first());
         let alone = alone.map(|cell| width(cell)).max().unwrap_or(0);
         let heading = usize::from(!self.columns.is_empty());
-        let rows = self.lines().len() + heading;
+        let rows = self.laid(text, true).len() + heading;
         (usize::from(LEAD) + text.max(alone), rows)
     }
 
@@ -309,7 +400,7 @@ impl List {
     /// The help line of the focused row in a list `area` wide: the row whole first when it is cut,
     /// then its help.
     pub fn help_text(&self, text: usize) -> String {
-        let Some(row) = self.rows.get(self.focus) else {
+        let Some(row) = self.rows.get(self.focus).filter(|_| self.focused) else {
             return String::new();
         };
         if !self.is_cut(self.focus, text) {
@@ -323,142 +414,8 @@ impl List {
         }
     }
 
-    /// The list with its help line under it, which takes the lines it needs (E03-REQ-78.9, 78.10).
-    pub fn draw_with_help(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
-        let least = 2 + u16::from(!self.columns.is_empty());
-        let mut text = self.text_columns(area.width, false);
-        let (mut above, mut below) = help::split(area, &self.help_text(text), least);
-        if self.scrolls(above) {
-            text = self.text_columns(area.width, true);
-            (above, below) = help::split(area, &self.help_text(text), least);
-        }
-        let cursor = self.draw(above, buf, look);
-        help::draw(below, buf, &self.help_text(text), look);
-        cursor
-    }
-
     /// The columns of a row's text in a list `area` wide, with the scroll mark or without.
     fn text_columns(&self, area: u16, scrolls: bool) -> usize {
         usize::from(area.saturating_sub(LEAD + if scrolls { 2 } else { 0 }))
-    }
-
-    /// Whether its rows go past `area`.
-    fn scrolls(&self, area: Rect) -> bool {
-        let rows = usize::from(area.height).saturating_sub(usize::from(!self.columns.is_empty()));
-        self.lines().len() > rows
-    }
-
-    /// Draws row `i` in the first row of `at`, its cells in `widths`; where the cursor is, if it has the
-    /// focus.
-    fn draw_row(
-        &self,
-        i: usize,
-        at: Rect,
-        buf: &mut Buffer,
-        look: &Look,
-        widths: &[usize],
-    ) -> Option<Position> {
-        let row = self.rows.get(i)?;
-        let focused = self.focused && i == self.focus;
-        let part = if focused { Part::Focused } else { Part::Plain };
-        paint(buf, at, look.style(part));
-        put(buf, (at.x + 1, at.y), &row.mark, 1, look.style(part), look);
-        let whole = [usize::from(at.width.saturating_sub(LEAD))];
-        let line = Line {
-            at: (at.x + LEAD, at.y),
-            widths: if self.is_alone(row) { &whole } else { widths },
-            part,
-        };
-        line.cells(buf, &row.cells, look);
-        focused.then(|| Position::new(at.x + LEAD, at.y))
-    }
-
-    /// The lines in sight in `rows`: the focused one, with its group's heading if it is its first.
-    fn window(&self, lines: &[Shown], rows: usize) -> Window {
-        let at = lines
-            .iter()
-            .position(|line| *line == Shown::Row(self.focus));
-        let at = at.unwrap_or(0);
-        let window = Window::around(self.window.get().offset, at, rows, lines.len());
-        let headed = at > 0 && matches!(lines.get(at - 1), Some(Shown::Heading(_)));
-        if headed && rows > 1 {
-            Window::around(window.offset, at - 1, rows, lines.len())
-        } else {
-            window
-        }
-    }
-}
-
-/// How a row is drawn: where, in how many columns, and with which style.
-struct Line<'a> {
-    at: (u16, u16),
-    widths: &'a [usize],
-    part: Part,
-}
-
-impl Line<'_> {
-    /// Draws its cells, each cut with `…` in its column but the gap (E03-REQ-78.7).
-    fn cells(&self, buf: &mut Buffer, cells: &[String], look: &Look) {
-        let style = look.style(self.part);
-        let mut x = self.at.0;
-        for (j, (cell, room)) in cells.iter().zip(self.widths).enumerate() {
-            let text = if j + 1 == self.widths.len() {
-                *room
-            } else {
-                room.saturating_sub(GAP)
-            };
-            put(buf, (x, self.at.1), cell, columns(text), style, look);
-            x = x.saturating_add(columns(*room));
-        }
-    }
-}
-
-impl Draw for List {
-    /// Its heading row, if it has columns, and the rows that fit, its focused row in sight; with the
-    /// scroll mark and `↓ {count} more lines` when they do not all fit (E03-REQ-78.12).
-    fn draw(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
-        paint(buf, area, look.style(Part::Plain));
-        let heading = u16::from(!self.columns.is_empty());
-        if area.height <= heading || area.width <= LEAD {
-            return None;
-        }
-        let scrolls = self.scrolls(area);
-        let text = self.text_columns(area.width, scrolls);
-        let widths = self.widths(text);
-        let x = area.x + LEAD;
-        if heading == 1 {
-            let line = Line {
-                at: (x, area.y),
-                widths: &widths,
-                part: Part::Muted,
-            };
-            line.cells(buf, &self.columns, look);
-        }
-        let rows = usize::from(area.height - heading) - usize::from(scrolls);
-        let lines = self.lines();
-        let window = self.window(&lines, rows);
-        self.window.set(window);
-        let top = area.y + heading;
-        let row_width = area.width - if scrolls { 2 } else { 0 };
-        let mut cursor = None;
-        let shown = lines.iter().skip(window.offset).take(window.shown);
-        for (line, y) in shown.zip(top..) {
-            let at = Rect::new(area.x, y, row_width, 1);
-            match line {
-                Shown::Row(i) => cursor = cursor.or(self.draw_row(*i, at, buf, look, &widths)),
-                Shown::Heading(i) => {
-                    let title = self.groups.get(*i).map(|(_, title)| title.as_str());
-                    Heading::new(title.unwrap_or_default()).draw(at, buf, look);
-                }
-                Shown::Empty => {}
-            }
-        }
-        if scrolls {
-            let bottom = area.bottom() - 1;
-            scroll::left(Rect::new(x, bottom, columns(text), 1), buf, window, look);
-            let column = Rect::new(area.right() - 1, top, 1, area.height - heading);
-            scroll::mark(column, buf, window, look);
-        }
-        cursor
     }
 }

@@ -10,12 +10,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use airos_tui::app::link::Starts;
 use airos_tui::app::section::Owner;
 use airos_tui::sections::antennas::Antennas;
+use airos_tui::sections::found::Searches;
 use airos_tui::sections::known::Known;
+use airos_tui::sections::searching::{Computer, Network};
 use airos_tui::ui::theme::{Look, Token};
 use airos_tui_core_config::port::config::{Config, Flavor};
 use airos_tui_core_i18n::port::catalog::tr;
 use airos_tui_flows::channel::{Connected, End, Snapshot, What};
 use airos_tui_flows::runner::start;
+use airos_tui_io::active::ACTIVE_PORTS;
 use airos_tui_io::airos::Scheme;
 use airos_tui_io::data::DataDir;
 use airos_tui_io::recent::{RECENT_FILE, recent_devices, remember_device};
@@ -32,6 +35,11 @@ pub struct Line {
     /// `AIROS_PASSWORD`.
     pub password: Option<&'static str>,
     pub device: Option<String>,
+    /// `--target` and `--ports`.
+    pub target: Option<&'static str>,
+    pub ports: Vec<u16>,
+    /// What the searches ask with.
+    pub network: Arc<dyn Network>,
     /// The recent devices, the newest first, each with its user.
     pub recent: Vec<(String, String)>,
     /// `recent.json`, in place of those.
@@ -48,6 +56,9 @@ impl Default for Line {
             scheme: None,
             password: None,
             device: None,
+            target: None,
+            ports: ACTIVE_PORTS.to_vec(),
+            network: Arc::new(Computer),
             recent: Vec::new(),
             file: None,
             size: (98, 30),
@@ -94,7 +105,8 @@ impl Line {
             self.agent.as_str(),
             data.clone(),
         );
-        let antennas = Antennas::new(known, self.device.clone(), clock.clone());
+        let searches = Searches::new(self.target, self.ports.clone(), Arc::clone(&self.network));
+        let antennas = Antennas::new(known, searches, self.device.clone(), clock.clone());
         Ok(Box::new(antennas))
     }
 

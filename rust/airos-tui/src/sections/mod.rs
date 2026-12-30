@@ -1,17 +1,22 @@
 //! The real sections of the interface (stories 11 to 15), over `app` and `ui`: only `lib.rs` names them.
 //!
-//! - `antennas` gives them (`app`'s `Owner`), with `known`, what a run knows for connecting.
-//! - `connect`, the list with no session: the recent devices and the other ways, with the address box and
-//!   the forgetting. `program`, the colors, the panel, the help and the version.
+//! - `antennas` gives them (`app`'s `Owner`), with `known`, what a run knows for connecting, and `found`,
+//!   what its searches found.
+//! - `connect`, the list with no session: the recent devices, the found ones and the other ways, with the
+//!   address box, the searches and the forgetting. `searching`, a search under way, on its thread, and
+//!   what asks where. `program`, the colors, the panel, the help and the version.
 //! - `status`, live, with `live`, the state of a section that is.
 //!
-//! What asks an antenna is a `Command`; nothing here has its client.
+//! What asks an antenna is a `Command`; nothing here has its client. A search is none: it logs in
+//! nowhere, and runs with no session.
 
 pub mod antennas;
 pub mod connect;
+pub mod found;
 pub mod known;
 pub mod live;
 pub mod program;
+pub mod searching;
 pub mod status;
 
 use airos_tui_core_i18n::port::catalog::tr;

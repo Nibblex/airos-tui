@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::net::UdpSocket;
+use std::net::{Ipv4Addr, UdpSocket};
 use std::thread;
 
 use airos_tui_device_discovery::port::device::Device;
@@ -233,7 +233,7 @@ fn a_search_shares_what_it_finds_and_ends_with_the_flag() {
     let (found, stop) = (Found::new(), Stop::new());
     let search = {
         let (found, stop) = (found.clone(), stop.clone());
-        thread::spawn(move || discover(600.0, "127.0.0.1", &found, &stop, &SystemClock))
+        thread::spawn(move || discover(600.0, "127.0.0.1", &found, &stop, &SystemClock, resolve))
     };
     // (what it finds is seen while it goes on)
     while !texts(&found.devices(), "hostname").contains(&"new name".to_owned()) {
@@ -267,7 +267,7 @@ fn an_answer_from_outside_the_range_does_not_count() {
     let (found, stop) = (Found::new(), Stop::new());
     let search = {
         let (found, stop) = (found.clone(), stop.clone());
-        thread::spawn(move || discover(600.0, "127.0.0.0/30", &found, &stop, &SystemClock))
+        thread::spawn(move || discover(600.0, "127.0.0.0/30", &found, &stop, &SystemClock, resolve))
     };
     while !texts(&found.devices(), "hostname").contains(&"inside".to_owned()) {
         assert!(!search.is_finished(), "{:?}", search.join());
@@ -276,6 +276,39 @@ fn an_answer_from_outside_the_range_does_not_count() {
     stop.set();
     search.join().unwrap().unwrap();
     assert_eq!(texts(&found.devices(), "hostname"), ["inside"]);
+}
+
+/// E03-REQ-102.2: a search that is stopped while a name resolves sends nothing once it did, to one
+/// address and through a range. The resolver is the caller's, and it is asked before each query.
+#[test]
+fn nothing_leaves_once_it_is_stopped_while_a_name_resolves() {
+    if outside("nothing_leaves_once_it_is_stopped_while_a_name_resolves").unwrap() {
+        return;
+    }
+    let antenna = UdpSocket::bind(("127.0.0.1", DISCOVERY_PORT)).unwrap();
+    antenna.set_nonblocking(true).unwrap();
+    let heard = || {
+        let mut buffer = [0; 64];
+        std::iter::from_fn(|| antenna.recv_from(&mut buffer).ok()).count()
+    };
+    // (the range has two addresses, each asked twice)
+    for target in ["antenna.example", "127.0.0.0/30"] {
+        for stopped_at in [1, 2, 3] {
+            let (stop, mut asked) = (Stop::new(), Vec::new());
+            let resolver = |name: &str| {
+                asked.push(name.to_owned());
+                if asked.len() == stopped_at {
+                    stop.set();
+                }
+                Ok(Ipv4Addr::LOCALHOST)
+            };
+            discover(5.0, target, &Found::new(), &stop, &SystemClock, resolver).unwrap();
+            assert_eq!(asked.len(), stopped_at, "{target}: {asked:?}");
+            assert_eq!(heard(), stopped_at - 1, "{target}, at {stopped_at}");
+            let its = |name: &String| name == target || name.starts_with("127.0.0.");
+            assert!(asked.iter().all(its), "{asked:?}");
+        }
+    }
 }
 
 /// The port's own error (`query_plan`'s `ValueError`): `--discover` looks at the target first.
@@ -290,6 +323,7 @@ fn a_range_too_big_is_an_error() {
         &Found::new(),
         &Stop::new(),
         &SystemClock,
+        resolve,
     );
     let error = failed.unwrap_err().to_string();
     assert_eq!(error, "10.0.0.0/8: 16777216 addresses, more than 1024");

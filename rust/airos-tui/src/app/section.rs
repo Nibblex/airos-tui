@@ -52,6 +52,11 @@ pub enum Gives {
     Ended(End),
 }
 
+/// Something that came to a section by itself, as the end of a search: what to say of it, over
+/// everything else and one after another, if there is something.
+#[derive(Default)]
+pub struct Came(pub Vec<Notice>);
+
 /// What a section sees of the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sees {
@@ -87,6 +92,12 @@ pub trait Section: Draw {
     /// `Snapshot`.
     fn tick(&mut self, _now: f64) -> bool {
         false
+    }
+
+    /// After each `tick`, what came by itself since the last one. The keys pressed before it is in
+    /// sight are not for it, and go (E03-REQ-103.3).
+    fn came(&mut self) -> Option<Came> {
+        None
     }
 
     /// As each turn ends, what it sees of the window: whether what it shows changed.
