@@ -98,7 +98,7 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Disconnect: "ends the command under way, writes recent.json, gives Ended (NotConnected), ends the thread. It sends nothing"
   events:                           # each with its command's number
     Refused: "the antenna refused, in the login, the password that Connect came with, and not one that the user typed. So the interface does not give AIROS_PASSWORD again until a session"
-    Connected: "what the bar shows: name, model, firmware, address; and the user that logged in, whom the form offers for the next address. The panel is drawn from here on"
+    Connected: "what the bar shows: name, model, firmware, address; and the user that logged in, whom the form offers for the next address; its airOS, and whether its status is an access point's (story 13). The panel is drawn from here on"
     Snapshot: "after Connected, and at the end of each command that changed them: the status with its time, the configuration, the board, and of the login its airOS and its full version. Not after each Reading. The last status is the last one that its section could show"
     Reading: "C18's; the bar takes its signal, if it has a status, while its section is open"
     Failure: "C18's"
@@ -109,10 +109,10 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Ended: "Stay, NotConnected, Ended or Switch (C16), or an error, or a panic"
   sections:                         # what each section of E03 sends, and what it gets
     Status: {command: Enter, events: [Reading, Failure]}
-    Graphs: {command: Enter, events: [Question, Reading, Failure], note: "with several stations, it asks which one first"}
+    Graphs: {command: Enter, events: [Question, Reading, Failure], note: "it reads one status for its stations, each second until one answers; with several, it asks which one; then the graphs read from there, at once. Its Reading has the station too (story 13)"}
     Alignment: {command: Enter, events: [Question, Reading, Failure], note: "as Graphs"}
     airView: {command: Enter, events: [Reading, Failure], note: "one Enter and one AirviewSession for its four views; a tab is the interface's and sends nothing"}
-    Stations: {command: Enter, events: [Progress, Data], note: "the status twice, a second apart; Read them again is a new Enter"}
+    Stations: {command: Enter, events: [Progress, Data], note: "the status twice, a second apart; Read them again is a new Enter. One that fails is its Ended's error (story 13)"}
     Site survey: {command: Run, events: [Progress, Data, Failure], note: "its reads, by C18's loop, give no event: its Progress stays; its end gives the list as Data, also when the user stops it"}
     Device Discovery: {command: Run, events: [Progress, Data, Ended], note: "its end gives the list as Data, also when the user stops it; SwitchTo connects to one"}
     Ping, traceroute, speed test: {command: Run, events: [Question, Reading, Failure, Over, Data, Ended], note: "the speed test's end gives its last figures as Data; they ask what they need first; ping and the speed test offer ip_scan's addresses"}
@@ -145,7 +145,7 @@ journeys:                           # C21 / AD-58: what E03 adds to C12
     differs: "the names of the differences below that this step has, with the count of each where it has one"
   compares:
     not_live: "the same entries, in the same order (C12's normalization)"
-    live: "the same distinct requests, each first in the same order; the mean time between two equal ones within 20 %"
+    live: "the same distinct requests, each first in the same order; the mean time between two equal ones within 20 %. With fewer than three requests in either journal nothing is proved: exit 2 (story 13)"
     own_sequences: "the speed test's pings (/pingtest_action.cgi while it lasts), as C12's datagrams"
     differs: "the script takes each named difference out of both sequences, in the order of the list below, and compares the rest as above. It fails when a named one is not there, and on any other"
   runs: "each program in a tmux of its own (-L, its own socket) of 98×30, inside its namespace. One journey at a time, as their seconds are compared"

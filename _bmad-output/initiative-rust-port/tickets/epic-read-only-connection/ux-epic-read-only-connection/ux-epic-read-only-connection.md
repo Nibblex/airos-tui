@@ -192,6 +192,10 @@ System pictures 1 (Connect), 2 (Status), 9 (no answer), 10 and 11 (Alignment), 1
 | A found device that waits for its first setup offers no "Connect", and its note says so | The initiative (first setup is E08's); the maintainer, 2026-12-20 and 2026-12-29 |
 | What was found stays after a connection and after a session, and a search stopped before anybody answered leaves the list as it was | The maintainer, 2026-12-29 |
 | A place or ports that cannot be searched are told beside their field, with what was typed, and a bad `--target` in a notice alone | The UX system (Forms); the maintainer, 2026-12-29 |
+| Stations and Graphs are not shown on airOS 6, and the help of Status says where they are; today both open a box that says it | The UX system (Not in this antenna); the maintainer, 2026-12-29 |
+| Esc stops "Reading the stations…", and the last list stays, with its age, also when a reading fails | The maintainer, 2026-12-29 |
+| Graphs offers every station, not the first 40, and a read that fails leaves its graphs in sight and goes on, also the first one | The maintainer, 2026-12-29 |
+| In a narrow window the stations lose their IP, and a sparkline has 30 columns | This design; the maintainer, 2026-12-29 |
 
 **Deferred:**
 

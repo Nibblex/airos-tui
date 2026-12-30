@@ -480,7 +480,7 @@ crossterm 0.29.0 comes with it and is used as `ratatui::crossterm`, so there is 
 | A control character of the antenna is drawn as `?`, a tab as a space | AD-54 |
 | A failed read of the status or of the configuration after the login goes back to the list, with its notice; the Python ends | C16 |
 
-Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26. Story 10 brings four, which its ticket lists; accepted on 2026-12-27. Story 11 brings nine, some of them the `ux-epic`'s, which its ticket lists; accepted on 2026-12-28.
+Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26. Story 10 brings four, which its ticket lists; accepted on 2026-12-27. Story 11 brings nine, some of them the `ux-epic`'s, which its ticket lists; accepted on 2026-12-28. Story 13 brings seven, the `ux-epic`'s, which its ticket lists; accepted on 2026-12-29.
 
 Until E08, the 0.x does not send the daily firmware check that the Python sends on connecting. C21 names it, and E08 removes that line. It is not a difference of 3.0.0, so it does not go to `docs/design.md`. Nor do the first setup, until E08, and the notices just after connecting with "Got it" alone, until E04 and E08 (the maintainer, 2026-12-25).
 

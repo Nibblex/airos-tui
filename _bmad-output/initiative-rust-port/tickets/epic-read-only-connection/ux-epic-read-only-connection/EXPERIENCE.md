@@ -15,8 +15,9 @@ The [system's EXPERIENCE.md](../../../ux-system-rust-port/EXPERIENCE.md) holds f
 
 - E03 shows what the antenna says and sends nothing that changes it. A row or a button that would write comes with its epic, and until then it is not shown.
 - What this antenna or this version does not have is not shown (the system's "Not in this antenna"). The help of the section names what is in the antenna's web instead, with today's sentence ("On airOS 6 the site survey is in the device's web (Tools).", and the like).
+- On airOS 6 the stations and the graphs are named in the help of Status (the maintainer, 2026-12-29).
 - airOS 6 has Status, Alignment and, in Tools, the search from this computer. Stations, Graphs, airView, the site survey, Device Discovery, ping, traceroute and the speed test are airOS 8's, as today.
-- The sentence that a section shows beside the panel, before it is entered, is today's entry of the menu that opened it ("Device and link status", "Graphs: capacity, throughput and latency, live", "Align the antenna: the signal of the link, live", and the like). Its `?` help is that sentence, today's introduction of the screen, and the keys that the screen has. Status shows its last status there instead, muted, with its age, as the system's table says (the maintainer, 2026-12-28).
+- The sentence that a section shows beside the panel, before it is entered, is today's entry of the menu that opened it ("Device and link status", "Graphs: capacity, throughput and latency, live", "Align the antenna: the signal of the link, live", and the like). Its `?` help is that sentence, today's introduction of the screen, and the keys that the screen has. Status shows its last status there instead, muted, with its age, as the system's table says (the maintainer, 2026-12-28). Stations shows its last list with its age or, before the first one, the sentence that it has over its list: today's entry promises to kick and to reconnect, which come with E04 (the maintainer, 2026-12-29).
 
 ## Connect
 
@@ -134,7 +135,8 @@ The section of system picture 2, live: it reads the status every second while op
 
 airOS 8 only. On an access point the section is "Stations"; on a station it is "Access point" and lists the one it is connected to, as today.
 
-- Entering reads the status twice, a second apart, with today's "Reading the stations…". It is not live.
+- Entering reads the status twice, a second apart, with today's "Reading the stations…". It is not live, so the bar shows no signal in it (the maintainer, 2026-12-29; pictures E5 and E6 have one).
+- Esc stops that reading (**new**: today only Ctrl+C, which ends the program). The last list stays, with its age; with none, the focus goes back to the panel. A reading that fails does the same, with its notice (the maintainer, 2026-12-29).
 - A list with a heading row (**new**): "Name", `MAC`, "Signal", **new** "Capacity ↓", `IP` (picture E5). Rows in the status's order, with today's formats.
 - Above it, today's sentence: "{count} station(s) connected. Choose one to see its data.", "The access point this station is connected to.", "No station is connected." or "Not connected to an access point.".
 - Its last row is today's "Read them again". Kicking and reconnecting come with E04, and until then no row offers them.
@@ -144,9 +146,9 @@ airOS 8 only. On an access point the section is "Stations"; on a station it is "
 
 airOS 8 only. Live, with the panel hidden at first.
 
-- With two stations or more, a list first: today's "Which station, as the other end?", each row its name and MAC. The choice holds while the section is open.
+- With two stations or more, a list first: today's "Which station, as the other end?", each row its name and MAC, with every station: today's has the first 40 (the maintainer, 2026-12-29). The choice holds while the section is open. Esc goes back to the panel. IF the status that says which stations there are fails, THEN the section says so as in any other reading, and goes on trying (the maintainer, 2026-12-29).
 - Two groups, today's "── This device ──" and "── The other end: {name} ──", each with today's five rows: label, a sparkline, and the last value (picture E7). The other end shows only with a station.
-- The sparkline has 40 columns, or 30 where the content has fewer than 66; each column is the highest of its points, from today's 120. Capacity and throughput share the scale of each direction, as today. Today's note goes under them.
+- The sparkline has 40 columns, or 30 where the content has fewer than 69 (the maintainer, 2026-12-29); each column is the highest of its points, from today's 120. Capacity and throughput share the scale of each direction, as today. Today's note goes under them.
 
 ## Alignment
 
@@ -249,7 +251,7 @@ The pictures are 98 columns wide. Below that, each list keeps its rows on one li
 
 | List | First goes | Then |
 |---|---|---|
-| Stations | The IP | The name is cut with `…` |
+| Stations | The IP, where the names would have fewer than 16 columns (the maintainer, 2026-12-29) | The name is cut with `…` |
 | Site survey | The encryption, then the mode | The SSID is cut with `…` |
 | Found devices, Device Discovery | The airOS version, then the mode | The name is cut with `…` |
 | Ping, traceroute | — | The host is cut with `…` |
