@@ -3,7 +3,7 @@ title: 'The connection list searches the network'
 type: feature
 ticket: '12'
 created: '2026-12-29'
-status: built
+status: done
 baseline_revision: '769d66ea5afc68e34ba2f76d12bc49e4f902c1fb'
 route: full
 route_source: auto
@@ -126,6 +126,8 @@ Read on 2026-12-29 at `769d66e`. Paths are of `rust/airos-tui/src/` unless said.
 | 9 | quick | `only_some_keys_act_during_a_search`: the help is never open as a search ends | low | patch | It is closed before; its comment says otherwise. |
 | 10 | quick | `tests/opens.rs`: Ctrl+C's test names E03-REQ-103.4 | low | patch | It is E03-REQ-103.2; 103.4 is the keys row. |
 | 11 | own | Nothing tests `NO_IPV4` after an active search with nobody | low | patch | `scans` works it out for the last place, as the Python; `a_computer_with_no_address` finds a device there, so that text is not in sight. |
+
+Pushed to `rust-port` on 2026-12-29, with the maintainer's yes: `7e092dc`. CI's run 52648566386 is green in its five jobs, with the e2e group `small` among them, and the release's run 52648566331 builds and proves both targets, with no draft, as there was no tag. In both, and on both architectures, the eight journeys are equal.
 
 ## Design Notes
 
