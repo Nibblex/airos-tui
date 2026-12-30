@@ -1,5 +1,5 @@
-//! Status and its states (E03-REQ-58.3, 78, 79, 116.1, 116.2, 120.2 to 120.6, 122.12, 122.13, 137 to 139.4,
-//! 141.2): the section as the program shows it, whose session a script of the test runs, on a clock of the
+//! Status and its states (E03-REQ-58.3, 78, 79, 116.1, 116.2, 120.2 to 120.6, 121.3, 122.12, 122.13, 137 to
+//! 139.4, 141.2): the section as the program shows it, whose session a script of the test runs, on a clock of the
 //! test. Its groups are `groups.rs`'. Every value here is made up.
 
 mod real;
@@ -7,6 +7,7 @@ mod screens;
 mod stage;
 
 use airos_tui::ui::theme::Token;
+use airos_tui_core_config::port::config::Flavor;
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{End, What};
@@ -15,7 +16,7 @@ use airos_tui_flows::prompt::{Field, Form, Kind, Progress, Prompt as _};
 use airos_tui_io::error::{Error, Refusal, Transport};
 use airos_tui_testing::{made_station, made_status, with};
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use real::{Line, is_muted, said, snapshot};
+use real::{Line, in_front, is_muted, said, snapshot};
 use screens::{every, speaking, spoken};
 use serde_json::{Value, json};
 use stage::{Loop, R};
@@ -488,6 +489,35 @@ fn readings_keep_its_scroll() {
     answers(&mut on, &few, 0.0).unwrap();
     assert!(!on.has("lines before") && on.has("─ Link ─"));
     assert!(!on.bench.keys().contains("scroll") && on.bench.keys().contains("Esc back"));
+}
+
+/// E03-REQ-121.3: on airOS 6 its help says where the stations and the graphs are, in the Python's words; on
+/// airOS 8, where the panel has them, it does not.
+#[test]
+fn its_help_on_airos_6() {
+    every(|case| {
+        for (flavor, says) in [(Flavor::V6, true), (Flavor::V8, false)] {
+            let on = Line::default()
+                .of(case)
+                .session("status-help", &status(&[-58]), flavor);
+            let mut on = on.unwrap();
+            on.enters(0).unwrap();
+            on.bench.press(KeyCode::Char('?')).unwrap();
+            let shown: String = in_front(&on.bench.checked()).concat();
+            let shown: String = shown.split_whitespace().collect();
+            let has = |text: &str| {
+                let text: String = tr(text, &[]).split_whitespace().collect();
+                shown.contains(&text)
+            };
+            assert!(has("Device and link status") && has("scroll"));
+            let stations = "On airOS 6 the stations are in the device's web (its main page).";
+            let graphs = concat!(
+                "The graphs are those of the airOS 8 web's main page; airOS 6 shows others, in its ",
+                "web."
+            );
+            assert_eq!((has(stations), has(graphs)), (says, says), "{shown}");
+        }
+    });
 }
 
 /// E03-REQ-116.1, 116.2, 137, 141.2, 143, 78, 79: every state, drawn at each size, language and look; its

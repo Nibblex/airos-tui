@@ -23,6 +23,7 @@ use airos_tui::app::state::{App, Over};
 use airos_tui::ui::text::put;
 use airos_tui::ui::theme::{Look, Part};
 use airos_tui::ui::widget::{Draw, Hint, plain, written};
+use airos_tui_core_config::port::config::Flavor;
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{self, Command, Connect, Connected, End, Tool, What};
 use airos_tui_flows::live::{Data, Reading};
@@ -171,6 +172,8 @@ pub struct Seen {
     pub got: Vec<String>,
     /// What else happened to them: entered, left, and given what is no command's own.
     pub told: Vec<String>,
+    /// Whose panels were asked for.
+    pub panels: Vec<String>,
     /// What F1 sends.
     pub next: VecDeque<Command>,
     /// What `Switch` connects with, but for its address.
@@ -190,6 +193,10 @@ pub struct Seen {
     pub never_draws: bool,
     /// What comes to the section by itself, at the next turn.
     pub came: Option<Came>,
+    /// The section that wants the panel's columns.
+    pub hides: Option<&'static str>,
+    /// Whether they have nothing to show once their command ended.
+    pub is_over: bool,
 }
 
 pub type Shared = Rc<RefCell<Seen>>;
@@ -214,7 +221,9 @@ impl Owner for Stands {
         self.stand(START, None)
     }
 
-    fn panel(&self) -> Vec<Vec<String>> {
+    fn panel(&mut self, of: Option<&Connected>) -> Vec<Vec<String>> {
+        let of = of.map_or("nobody", |of| &of.name);
+        self.0.borrow_mut().panels.push(of.to_owned());
         let names = |sections: &[(&str, _)]| {
             let names = sections.iter().map(|(name, _)| (*name).to_owned());
             names.collect()
@@ -252,6 +261,8 @@ pub fn tower() -> Connected {
         firmware: "v8.7.19".to_owned(),
         address: "http://192.0.2.1".to_owned(),
         user: "ubnt".to_owned(),
+        flavor: Flavor::V8,
+        is_ap: true,
     }
 }
 
@@ -325,6 +336,14 @@ impl Section for Stand {
     fn enter(&mut self) -> Option<Command> {
         self.tells("entered");
         self.enters.map(|command| command())
+    }
+
+    fn hides_panel(&self) -> bool {
+        self.seen.borrow().hides == Some(self.name)
+    }
+
+    fn is_over(&self) -> bool {
+        self.seen.borrow().is_over
     }
 
     fn leaves(&mut self) {

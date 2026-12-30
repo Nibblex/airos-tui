@@ -54,6 +54,8 @@ pub struct Connect {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
     Status,
+    /// The stations, or the access point: its list is read once.
+    Stations,
     Graphs,
     Alignment,
     AirView,
@@ -136,7 +138,8 @@ pub enum What {
     Ended(End),
 }
 
-/// What the interface knows of an antenna once its login is done: what the bar shows, and its user.
+/// What the interface knows of an antenna once its login is done: what the bar shows, its user, and what
+/// says which sections it has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connected {
     /// Its name, or its host.
@@ -149,6 +152,10 @@ pub struct Connected {
     pub address: String,
     /// Who logged in.
     pub user: String,
+    /// Its airOS, as its login found it.
+    pub flavor: Flavor,
+    /// Whether its status says that it is an access point.
+    pub is_ap: bool,
 }
 
 /// What the interface knows of a session.

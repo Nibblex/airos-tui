@@ -1,9 +1,10 @@
 //! A list (EXPERIENCE.md, Component Patterns, Texts that do not fit; DESIGN.md, Row of a list): one
 //! row per option, each on one line, its mark, its label and its value, or its cells under a heading
 //! row; and the rows in groups, each under its heading, with an empty row between two. A group may have a
-//! text, or what is under way, in the place of its rows (`still`). ↑↓ moves, Enter gives the row, Esc and
-//! ← go back; it keeps its row.
+//! text, or what is under way, in the place of its rows (`still`). A heading and a text may stay over all
+//! of it as it scrolls. ↑↓ moves, Enter gives the row, Esc and ← go back; it keeps its row.
 
+pub mod columns;
 mod drawn;
 
 use std::cell::Cell;
@@ -12,21 +13,20 @@ use airos_tui_core_i18n::port::catalog::tr;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
+use self::columns::{Column, GAP};
 use super::glyphs;
 use super::scroll::Window;
 use super::still::{self, Still};
-use super::text::{Parts, width};
+use super::text::{Parts, width, wrap};
 use super::widget::{Answer, ESC, Hint, enter, plain, up_down};
 
 /// `{spacing.label}`: the least columns of the labels, with the gap after them.
 pub const LABEL: usize = 22;
 /// The columns before a row's text: a space, its mark and a space.
 const LEAD: u16 = 3;
-/// Between two cells.
-const GAP: usize = 2;
 
 /// A row: its mark (one column: `+`, `→`…), its cells (a label and a value, or one for each column; one
-/// alone takes the whole row), its help, and what Enter does on it.
+/// alone takes the whole row, among columns too), its help, and what Enter does on it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Row {
     pub mark: String,
@@ -34,6 +34,8 @@ pub struct Row {
     pub help: String,
     /// On the keys row, if it is not the list's: empty where it does nothing.
     pub enter: Option<String>,
+    /// Whether an empty row parts it from the row before it.
+    pub apart: bool,
     /// Its one cell in parts, if it loses some of them before it is cut.
     parts: Option<Parts>,
 }
@@ -77,6 +79,14 @@ impl Row {
             ..self
         }
     }
+
+    #[must_use]
+    pub fn apart(self) -> Self {
+        Self {
+            apart: true,
+            ..self
+        }
+    }
 }
 
 /// What a group has under its heading.
@@ -101,7 +111,7 @@ struct Group {
 enum Shown {
     /// A group's heading, by its place in `List::groups`.
     Heading(usize),
-    /// Between two groups.
+    /// Between two groups, or before a row that is apart.
     Empty,
     Row(usize),
     Still(still::Line),
@@ -113,8 +123,10 @@ pub struct List {
     rows: Vec<Row>,
     /// Its groups, if it has some.
     groups: Vec<Group>,
-    /// The heading row's titles, if it has columns.
-    columns: Vec<String>,
+    /// What the heading row has, if it has columns.
+    columns: Vec<Column>,
+    /// The heading and the text that stay over the rows, if there are some.
+    over: Option<(Parts, String)>,
     focus: usize,
     /// Whether the focus is in it: else its row is not marked, and has no help line.
     pub focused: bool,
@@ -184,11 +196,26 @@ impl List {
 
     /// With a heading row, in `{colors.muted}` (E03-REQ-78.11).
     #[must_use]
-    pub fn with_columns<S: Into<String>>(self, titles: impl IntoIterator<Item = S>) -> Self {
+    pub fn with_columns<C: Into<Column>>(self, columns: impl IntoIterator<Item = C>) -> Self {
         Self {
-            columns: titles.into_iter().map(Into::into).collect(),
+            columns: columns.into_iter().map(Into::into).collect(),
             ..self
         }
+    }
+
+    /// Under a heading and a text, which stay in sight.
+    #[must_use]
+    pub fn under(self, title: Parts, text: impl Into<String>) -> Self {
+        Self {
+            over: Some((title, text.into())),
+            ..self
+        }
+    }
+
+    /// Another heading in its place: whether it is another one.
+    pub fn set_over(&mut self, title: Parts) -> bool {
+        let over = self.over.as_mut();
+        over.is_some_and(|(its, _)| std::mem::replace(its, title.clone()) != title)
     }
 
     pub fn rows(&self) -> &[Row] {
@@ -251,8 +278,12 @@ impl List {
     /// as it is.
     fn laid(&self, text: usize, is_whole: bool) -> Vec<Shown> {
         let mut out = Vec::new();
-        if self.groups.is_empty() {
-            out.extend((0..self.rows.len()).map(Shown::Row));
+        let ungrouped = self.rows.iter().enumerate();
+        for (i, row) in ungrouped.filter(|_| self.groups.is_empty()) {
+            if row.apart && i > 0 {
+                out.push(Shown::Empty);
+            }
+            out.push(Shown::Row(i));
         }
         for (at, group) in self.groups.iter().enumerate() {
             if at > 0 {
@@ -272,7 +303,7 @@ impl List {
     /// The lines of its rows in `area`, and whether they scroll there: then its last row says what is left.
     /// A text is short if its group and the ones after it do not fit there whole (E03-REQ-137.5).
     fn lines(&self, area: Rect) -> (Vec<Shown>, bool) {
-        let rows = usize::from(area.height).saturating_sub(usize::from(!self.columns.is_empty()));
+        let rows = usize::from(area.height).saturating_sub(self.before(area.width));
         let laid = |scrolls, is_whole| self.laid(self.text_columns(area.width, scrolls), is_whole);
         let whole = laid(false, true);
         if whole.len() <= rows {
@@ -295,22 +326,44 @@ impl List {
         (laid(true, false), true)
     }
 
+    /// Whether it has a heading row in sight: not with no row that has its columns.
+    fn is_headed(&self) -> bool {
+        let has_them = |row: &Row| !self.is_alone(row);
+        !self.columns.is_empty() && (self.rows.is_empty() || self.rows.iter().any(has_them))
+    }
+
+    /// The lines of the text over it, in a list `width` columns wide.
+    fn text_over(&self, width: u16) -> Vec<String> {
+        let text = self.over.as_ref().map(|(_, text)| text);
+        text.map_or_else(Vec::new, |text| {
+            wrap(text, usize::from(width.saturating_sub(2)))
+        })
+    }
+
+    /// The rows before its first one, which do not scroll: the heading and the text over it, with an
+    /// empty row, and the heading row.
+    fn before(&self, width: u16) -> usize {
+        let over = self.over.as_ref().map(|_| self.text_over(width).len() + 2);
+        over.unwrap_or(0) + usize::from(self.is_headed())
+    }
+
     /// The columns of each cell in a row of `text` columns, its gap included: with a heading row,
-    /// what each column needs, the last one taking what is left; else the labels' column, from
-    /// `{spacing.label}` to half of the row, and the value the rest (E03-REQ-78.8).
+    /// what each column needs, the last one taking what is left (`columns` has what is lost where they
+    /// do not fit); else the labels' column, from `{spacing.label}` to half of the row, and the value the
+    /// rest (E03-REQ-78.8).
     pub fn widths(&self, text: usize) -> Vec<usize> {
         let count = self.count();
         if count <= 1 {
             return vec![text];
         }
+        if !self.columns.is_empty() {
+            let needs: Vec<usize> = (0..count).map(|i| self.needed(i)).collect();
+            return columns::widths(&self.columns, &needs, text);
+        }
         let mut out = Vec::new();
         let mut left = text;
         for i in 0..count - 1 {
-            let wanted = if self.columns.is_empty() {
-                self.needed(i).max(LABEL).min(text / 2)
-            } else {
-                self.needed(i)
-            };
+            let wanted = self.needed(i).max(LABEL).min(text / 2);
             out.push(wanted.min(left));
             left -= wanted.min(left);
         }
@@ -326,14 +379,14 @@ impl List {
 
     /// Whether a row is one cell alone, which takes the whole row, where others have more.
     fn is_alone(&self, row: &Row) -> bool {
-        self.columns.is_empty() && row.cells.len() == 1 && self.count() > 1
+        row.cells.len() == 1 && self.count() > 1
     }
 
     /// The columns that cell `i` of every row and of the heading row needs, with the gap after it.
     fn needed(&self, i: usize) -> usize {
         let rows = self.rows.iter().filter(|row| !self.is_alone(row));
         let rows = rows.filter_map(|row| row.cells.get(i));
-        let heading = self.columns.get(i).into_iter();
+        let heading = self.columns.get(i).map(|column| &column.title);
         rows.chain(heading)
             .map(|cell| width(cell))
             .max()
@@ -358,12 +411,11 @@ impl List {
         let alone = self.rows.iter().filter(|row| self.is_alone(row));
         let alone = alone.filter_map(|row| row.cells.first());
         let alone = alone.map(|cell| width(cell)).max().unwrap_or(0);
-        let heading = usize::from(!self.columns.is_empty());
-        let rows = self.laid(text, true).len() + heading;
+        let rows = self.laid(text, true).len() + usize::from(self.is_headed());
         (usize::from(LEAD) + text.max(alone), rows)
     }
 
-    /// Whether row `i` is cut in a row of `text` columns.
+    /// Whether row `i` is cut in a row of `text` columns, or lost a cell.
     fn is_cut(&self, i: usize, text: usize) -> bool {
         let Some(row) = self.rows.get(i) else {
             return false;

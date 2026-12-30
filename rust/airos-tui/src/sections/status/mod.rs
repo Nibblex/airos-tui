@@ -8,7 +8,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use airos_tui_core_i18n::port::catalog::{Arg, tr};
+use airos_tui_core_config::port::config::Flavor;
+use airos_tui_core_i18n::port::catalog::tr;
 use airos_tui_device_status::port::value::Fields;
 use airos_tui_flows::channel::{self, Command, Snapshot};
 use airos_tui_flows::live::Data;
@@ -37,6 +38,8 @@ pub type Last = Rc<RefCell<Option<Seen>>>;
 
 pub struct Status {
     last: Last,
+    /// The airOS of the antenna, if it is known.
+    flavor: Option<Flavor>,
     /// What the units take of the session, once it is there.
     of: Option<Snapshot>,
     clock: Arc<dyn Clock>,
@@ -48,9 +51,10 @@ pub struct Status {
 }
 
 impl Status {
-    pub fn new(last: Last, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(last: Last, flavor: Option<Flavor>, clock: Arc<dyn Clock>) -> Self {
         let mut new = Self {
             last,
+            flavor,
             of: None,
             clock,
             live: Live::default(),
@@ -91,38 +95,9 @@ impl Status {
     /// What is said of its data at `now`: whether it changed.
     fn says(&mut self, now: f64) -> bool {
         let asked = self.last.borrow().as_ref().map(|seen| seen.when);
-        let state = self.live.state(now, asked);
-        let said = match &state {
-            State::Fresh | State::Old => None,
-            State::Silent(seconds) => {
-                let seconds = seconds.to_string();
-                Some(tr(
-                    "No answer for {seconds} s. Still trying.",
-                    &[("seconds", Arg::Str(&seconds))],
-                ))
-            }
-            State::Said(text) => Some(text.clone()),
-            State::Denied => Some(tr("Access denied", &[])),
-        };
-        let muted = state != State::Fresh && asked.is_some();
-        let age = asked.filter(|_| muted).map(|asked| age(now - asked));
-        let changed = (&self.sheet.said, &self.sheet.age, self.sheet.muted) != (&said, &age, muted)
-            || self.state != state;
-        self.state = state;
-        (self.sheet.said, self.sheet.age, self.sheet.muted) = (said, age, muted);
-        changed
+        let (state, changed) = self.live.says(&mut self.sheet, now, asked);
+        changed | (std::mem::replace(&mut self.state, state.clone()) != state)
     }
-}
-
-/// "{seconds} s ago", or "{minutes} min ago" from a minute on (E03-REQ-120.3, 120.6).
-pub fn age(seconds: f64) -> String {
-    let seconds = seconds.max(0.0) as u64;
-    if seconds < 60 {
-        let seconds = seconds.to_string();
-        return tr("{seconds} s ago", &[("seconds", Arg::Str(&seconds))]);
-    }
-    let minutes = (seconds / 60).to_string();
-    tr("{minutes} min ago", &[("minutes", Arg::Str(&minutes))])
 }
 
 impl Draw for Status {
@@ -151,6 +126,7 @@ impl Section for Status {
 
     fn takes(&mut self, gives: Gives) {
         let now = self.clock.monotonic();
+        self.live.takes(&gives, now);
         match gives {
             Gives::Snapshot(of) => {
                 let (status, when) = (Arc::clone(&of.status), of.when);
@@ -165,11 +141,7 @@ impl Section for Status {
                     self.live.answers(now);
                 }
             }
-            Gives::Failure(failure) => self.live.fails(&failure, now),
-            Gives::Asked => self.live.asks(),
-            Gives::Answered => self.live.goes_on(now),
-            Gives::Over | Gives::Ended(_) => self.live.ends(),
-            Gives::Data(_) => {}
+            _ => {}
         }
     }
 
@@ -182,7 +154,22 @@ impl Section for Status {
             Hint::new(up_down(), tr("scroll", &[])),
             Hint::new(ESC, tr("back", &[])),
         ];
-        help(&[tr("Device and link status", &[])], keys, true)
+        let mut texts = vec![tr("Device and link status", &[])];
+        if self.flavor == Some(Flavor::V6) {
+            // (where its web has what the panel does not: E03-REQ-121.3)
+            texts.push(tr(
+                "On airOS 6 the stations are in the device's web (its main page).",
+                &[],
+            ));
+            texts.push(tr(
+                concat!(
+                    "The graphs are those of the airOS 8 web's main page; airOS 6 shows others, ",
+                    "in its web."
+                ),
+                &[],
+            ));
+        }
+        help(&texts, keys, true)
     }
 
     fn tick(&mut self, now: f64) -> bool {

@@ -28,6 +28,8 @@ airos-tui-device-graphs = { path = "../../units/device-graphs", default-features
 airos-tui-device-limits = { path = "../../units/device-limits", default-features = false }
 # An IPv4 address and a netmask, as Python reads them.
 airos-tui-device-network = { path = "../../units/device-network", default-features = false }
+# The stations of the main page's table, each with its data (C18).
+airos-tui-device-stations = { path = "../../units/device-stations", default-features = false }
 # What Status shows, and what the notice of a test going on says of the link.
 airos-tui-device-status = { path = "../../units/device-status", default-features = false }
 # Whether the NTP client is on, which Status says.

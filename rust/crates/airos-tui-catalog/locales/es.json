@@ -1914,5 +1914,6 @@
  "Where": "Dónde",
  "Search": "Buscar",
  "It waits for its first setup (country, language and its terms, and the administrator). This version cannot do it yet: use its web, or airos-tui 2.x.": "Espera su primera configuración (país, idioma y sus términos, y el administrador). Esta versión todavía no la hace: usa su web, o airos-tui 2.x.",
- "It still has the factory user and password. This version cannot set new ones yet: use its web, or airos-tui 2.x.": "Conserva el usuario y la contraseña de fábrica. Esta versión todavía no puede poner otros: usa su web, o airos-tui 2.x."
+ "It still has the factory user and password. This version cannot set new ones yet: use its web, or airos-tui 2.x.": "Conserva el usuario y la contraseña de fábrica. Esta versión todavía no puede poner otros: usa su web, o airos-tui 2.x.",
+ "Capacity ↓": "Capacidad ↓"
 }

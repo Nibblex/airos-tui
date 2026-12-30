@@ -123,6 +123,7 @@ fn plays(command: &Command, asking: &Asking<'_>, data: &DataDir) -> End {
             asks_password(asking);
             End::Stay
         }
+        Command::Enter(Section::Stations) => End::Stay,
         // The password, and then a slip of the program.
         Command::Enter(Section::Graphs) => {
             asks_password(asking);

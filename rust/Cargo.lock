@@ -209,6 +209,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "airos-tui-device-stations"
+version = "0.1.0"
+dependencies = [
+ "airos-tui-core-config",
+ "airos-tui-core-i18n",
+ "airos-tui-device-firmware",
+ "airos-tui-device-status",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "airos-tui-device-status"
 version = "0.1.0"
 dependencies = [
@@ -290,6 +304,7 @@ dependencies = [
  "airos-tui-device-graphs",
  "airos-tui-device-limits",
  "airos-tui-device-network",
+ "airos-tui-device-stations",
  "airos-tui-device-status",
  "airos-tui-device-system",
  "airos-tui-device-tools",

@@ -1,12 +1,14 @@
 //! airos-tui: configures Ubiquiti airMAX antennas from the terminal, as each device's own web does.
 //! The Rust port is under way: this version finds them (`--discover`, `--active-scan`), and its screens
-//! connect to them and show their status, and change nothing in them.
+//! connect to them, show their status, their stations and the graphs of their link, and change nothing in
+//! them.
 //!
 //! This module is what is around them: the order in which the program starts, and what a panic
 //! leaves. Each of these imports only from those after it, and none from this one
 //! (`tests/modules.rs` checks that no crate of the workspace has a circle):
 //!
-//! - `sections`, what stands in the interface: the list before connecting, Status and Program.
+//! - `sections`, what stands in the interface: the list before connecting; Status, the stations and
+//!   Graphs, which is live, as Status; and Program.
 //! - `app`, the interface (E03): what the main thread runs.
 //! - `discover` searches with no screen; `cli` reads the command line (C14).
 //! - `searches`, what those searches and the ones of the list say and ask in the same way.

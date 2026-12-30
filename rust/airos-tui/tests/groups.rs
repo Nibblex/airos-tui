@@ -212,7 +212,9 @@ fn even(text: &str) -> String {
 /// The lines of a row, as the Python writes them but for its spaces.
 fn lines(row: &airos_tui::ui::sheet::Row) -> Vec<String> {
     let text = match &row.value {
-        Shown::Text(value) | Shown::Meter(value, _) => format!("{} {value}", row.label),
+        Shown::Text(value) | Shown::Meter(value, _) | Shown::Spark(_, value) => {
+            format!("{} {value}", row.label)
+        }
         Shown::Under(value) if value.is_empty() => row.label.clone(),
         Shown::Under(value) => format!("{}\n{value}", row.label),
         Shown::Says(text) | Shown::Warns(text) => text.clone(),
@@ -447,9 +449,10 @@ fn same(sight: &Sight, text: &str, align: &Value, case: &Case) {
 /// The rows of a group, each as its label and its value.
 fn rows(group: &Group) -> Vec<(String, String)> {
     let row = |row: &airos_tui::ui::sheet::Row| match &row.value {
-        Shown::Text(value) | Shown::Meter(value, _) | Shown::Under(value) => {
-            (row.label.clone(), value.clone())
-        }
+        Shown::Text(value)
+        | Shown::Meter(value, _)
+        | Shown::Spark(_, value)
+        | Shown::Under(value) => (row.label.clone(), value.clone()),
         Shown::Says(text) | Shown::Warns(text) => (String::new(), text.clone()),
     };
     group.rows.iter().map(row).collect()

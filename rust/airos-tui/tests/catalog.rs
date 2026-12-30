@@ -437,6 +437,18 @@ fn no_entry_of_its_own_is_unused() -> Result<()> {
     Ok(())
 }
 
+/// E03-REQ-142.3: the title of a column of the stations, which the Python's has not.
+#[test]
+fn the_stations_bring_one_entry() -> Result<()> {
+    let root = rust_dir();
+    let python = read_catalog(&root.join("../airos_tui/locales/es.json"))?;
+    let rust = read_catalog(&root.join(CATALOG))?;
+    let entry = "Capacity ↓";
+    assert_eq!(rust.get(entry).map(String::as_str), Some("Capacidad ↓"));
+    assert!(!python.contains_key(entry));
+    Ok(())
+}
+
 /// E02-REQ-04 and 04.1. A manifest takes the crate when a line of it that is no comment names it.
 #[test]
 fn one_crate_holds_the_catalog_and_only_the_product_crates_take_it() -> Result<()> {

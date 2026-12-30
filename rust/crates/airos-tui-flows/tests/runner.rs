@@ -15,6 +15,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::thread;
 use std::time::Duration;
 
+use airos_tui_core_config::port::config::Flavor;
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{Command, End, Event, Given, Order, Question, Section, Tool, What};
 use airos_tui_flows::runner::{Running, start, start_with};
@@ -111,6 +112,52 @@ fn connected(held: &Holding, data: &DataDir) -> R<Interface> {
     }
     held.log.take();
     Ok(there)
+}
+
+/// E03-REQ-121 to 121.2: what connecting says, before its first `Snapshot`, of the sections that there are:
+/// the airOS, and whether the status that it read is of an access point, as the Python's `_is_ap`.
+#[test]
+fn connected_says_which_sections_there_are() {
+    let scratch = Scratch::new("runner-connected").unwrap();
+    let modes = [
+        json!("ap"),
+        json!("ap-ptp"),
+        json!("ap-ptmp"),
+        json!("master"),
+        json!("sta"),
+        json!("sta-ptmp"),
+        json!("made-up"),
+        json!(""),
+        json!(null),
+    ];
+    let mut cases: Vec<(Value, bool)> = (modes.iter().zip(0..))
+        .map(|(mode, n)| (json!({"mode": mode}), n < 4))
+        .collect();
+    cases.extend([(json!({}), false), (json!(["made-up"]), false)]);
+    for (n, (wireless, is_ap)) in cases.into_iter().enumerate() {
+        for (flavor, site) in [(Flavor::V8, Site::v8()), (Flavor::V6, Site::v6())] {
+            let mut status = face::status(if flavor == Flavor::V8 {
+                "v8.7.19"
+            } else {
+                "v6.3.26"
+            });
+            status["wireless"] = wireless.clone();
+            let held = Holding::new(AT, site.status(&status)).unwrap();
+            let data = data_dir(&scratch.path(&format!("{n}-{flavor:?}")));
+            let there = Interface::new(&data, Arc::<Hands>::default()).unwrap();
+            let to = Command::Connect(held.connect(&data));
+            let (events, end) = there.runs(to).unwrap();
+            assert_eq!(end, End::Stay, "{wireless}");
+            let known: Vec<_> = (events.iter())
+                .filter_map(|event| match &event.what {
+                    What::Connected(to) => Some(Some((to.flavor, to.is_ap))),
+                    What::Snapshot(_) => Some(None),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(known, [Some((flavor, is_ap)), None], "{wireless}");
+        }
+    }
 }
 
 /// The status of the last `Snapshot`.
@@ -246,6 +293,9 @@ fn cases() -> Vec<Case> {
         }),
         case(Command::Enter(Section::Graphs), status, 2.5, |s, a| {
             s.read_graphs(a)
+        }),
+        case(Command::Enter(Section::Stations), status, ever, |s, a| {
+            s.read_stations(a)
         }),
         case(Command::Enter(Section::Alignment), status, 4.5, |s, a| {
             s.read_alignment(None, a)

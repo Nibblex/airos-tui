@@ -35,6 +35,9 @@ const GAP: usize = 2;
 const UNDER: usize = 4;
 /// The widest label that has its value beside it.
 const BESIDE: usize = LABEL - LEAD - 1;
+/// The columns from which a sparkline is the wider one, and those of its label (E03-REQ-124.9, 124.10).
+pub const WIDE_SPARK: u16 = 69;
+const SPARK_LABEL: usize = 14;
 
 /// What a row says after its label.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +45,8 @@ pub enum Value {
     Text(String),
     /// A text with a meter, that full of 100.
     Meter(String, u64),
+    /// A sparkline, as wide and as narrow as it is drawn, with a text after it.
+    Spark([String; 2], String),
     /// A text on lines of its own, under its label.
     Under(String),
     /// A sentence, with no label.
@@ -85,6 +90,7 @@ impl Row {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
+    /// Empty for one with no heading.
     pub title: String,
     pub rows: Vec<Row>,
 }
@@ -185,8 +191,10 @@ impl Sheet {
             if i > 0 {
                 out.push(Line::Empty);
             }
-            let age = self.age.as_deref().filter(|_| i == 0);
-            out.extend(headed(&group.title, age, across));
+            if !group.title.is_empty() {
+                let age = self.age.as_deref().filter(|_| i == 0);
+                out.extend(headed(&group.title, age, across));
+            }
             out.extend(group_lines(&group.rows, across));
         }
         out
@@ -302,6 +310,9 @@ fn group_lines(rows: &[Row], across: u16) -> Vec<Line> {
             Value::Meter(value, full) if meters + GAP < wide => {
                 out.push(Line::Meter(beside(row, value, 0), meters, *full));
             }
+            Value::Spark(sparks, value) => {
+                out.push(Line::Texts(sparked(&row.label, sparks, value, across)));
+            }
             _ => out.extend(row_lines(row, wide)),
         }
     }
@@ -312,6 +323,22 @@ fn group_lines(rows: &[Row], across: u16) -> Vec<Line> {
 fn beside(row: &Row, value: &str, x: usize) -> Vec<At> {
     let label = (x + LEAD, row.label.clone(), true);
     vec![label, (x + LABEL, value.to_owned(), false)]
+}
+
+/// A row with a sparkline: its label, the sparkline that has room, and its value after it.
+fn sparked(label: &str, [wider, narrower]: &[String; 2], value: &str, across: u16) -> Vec<At> {
+    let spark = if across >= WIDE_SPARK {
+        wider
+    } else {
+        narrower
+    };
+    let x = LEAD + SPARK_LABEL;
+    let after = x + width(spark) + GAP;
+    vec![
+        (LEAD, cut(label, SPARK_LABEL), true),
+        (x, spark.clone(), false),
+        (after, value.to_owned(), false),
+    ]
 }
 
 /// The lines of a row that shares none: a label that takes more than its column has its own.
@@ -334,7 +361,7 @@ fn row_lines(row: &Row, wide: usize) -> Vec<Line> {
             }
             return out;
         }
-        Value::Text(value) | Value::Meter(value, _) => value,
+        Value::Text(value) | Value::Meter(value, _) | Value::Spark(_, value) => value,
     };
     if width(&row.label) > BESIDE {
         let mut out = alone(LEAD, &row.label);

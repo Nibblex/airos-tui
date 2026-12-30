@@ -14,8 +14,8 @@ use airos_tui_device_discovery::port::texts::{
 };
 use serde_json::Value;
 
+use super::live::age;
 use super::searching::Network;
-use super::status::age;
 use crate::searches::{NO_IPV4, NOBODY_HINT, airos_only, named, place_of};
 use crate::ui::list::{Body, Row};
 use crate::ui::notice::Confirmation;

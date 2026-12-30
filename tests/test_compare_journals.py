@@ -8,6 +8,7 @@ tmux and dialog. Whatever opens a socket runs in a network namespace of its own 
 INV-3)."""
 import contextlib
 import io
+import itertools
 import json
 import os
 import re
@@ -409,8 +410,8 @@ def in_steps():
          {"live": 4}, "at another rate, the Python one every 1.00 s and the Rust one every 1.21 s"),
         ("  every 0.79 s", every(1, 4, read), every(0.79, 4, read), {"live": 4},
          "at another rate, the Python one every 1.00 s and the Rust one every 0.79 s"),
-        ("  only once in one of them", every(1, 4, read), [read], {"live": 4},
-         "at another rate, the Python one every 1.00 s and the Rust one once"),
+        ("  only once in one of them", [*every(1, 4, read), info], [read, *every(1, 3, info, 1)],
+         {"live": 4}, "at another rate, the Python one every 1.00 s and the Rust one once"),
         ("the daily check, not named", entering, [LOGIN, *one], {}, "/api/fw/update-check"),
         ("  sent by the Rust one", [LOGIN, *one], entering, {}, "/api/fw/update-check"),
         ("  sent by both, and named", entering, entering, {"differs": ["daily_check"]},
@@ -501,8 +502,29 @@ def in_steps():
         check(f"with {kind}, one in both: equal, exit code 0", code == 0 and "equal " in out,
               flat(out))
 
+    print("=== a live step with too little in it, by hand ===")
+    read = http(path=STATUS)
+    for theirs, ours in itertools.product(range(5), repeat=2):
+        # (datagrams are no requests)
+        code, out = step(*([*every(1, times, read), udp(), udp()] for times in (theirs, ours)),
+                         live=5)
+        told = {name: times for name, times in (("Python", theirs), ("Rust", ours)) if
+                f"the {name} one: in the step 'the last', which is live, it has fewer than 3 "
+                f"requests: {times}\n" in out}
+        few = {name: times for name, times in (("Python", theirs), ("Rust", ours)) if times < 3}
+        check(f"{theirs} requests and {ours}: " + ("exit code 2, with the step and how many" if few
+                                                   else "equal, exit code 0"),
+              code == (2 if few else 0) and told == few
+              and ("CANNOT COMPARE a journey by hand\n" if few else "equal ") in out, flat(out))
+    code, out = step([read], [read])
+    check("one of each, in a step that is not live: equal, exit code 0", code == 0, flat(out))
+
     print("=== the journeys of the script ===")
-    check("there are eight", len(C.JOURNEYS) == 8, str(len(C.JOURNEYS)))
+    check("there are nine", len(C.JOURNEYS) == 9, str(len(C.JOURNEYS)))
+    goes_on = {journey.name: [(one.name, one.live) for one in journey.steps if one.live is not None]
+               for journey in C.JOURNEYS}
+    check("one of them has a live step, Graphs, for 5 s", {name: steps for name, steps
+          in goes_on.items() if steps} == {"Stations and Graphs": [("Graphs", 5)]}, str(goes_on))
     searches = {journey.name: [one.searches for one in journey.steps if one.searches]
                 for journey in C.JOURNEYS}
     check("the two that search say what each search must send", {name: kinds for name, kinds

@@ -558,7 +558,7 @@ fn program_from_the_list() {
     assert_eq!(on.flows.started(), 0);
 }
 
-/// E03-REQ-119 to 119.4, 120.1, 120.4: the same in a session, with the panel's row; and its sentence beside
+/// E03-REQ-119 to 119.4, 120.4, 121: the same in a session, with the panel's row; and its sentence beside
 /// the panel.
 #[test]
 fn program_from_the_panel() {
@@ -583,9 +583,10 @@ fn program_from_the_panel() {
             })
             .skip_while(String::is_empty)
             .collect();
-        assert_eq!(panel[..3], ["Status", "", "Program"], "{panel:#?}");
-        assert!(panel[3..].iter().all(String::is_empty), "{panel:#?}");
-        on.bench.press(DOWN).unwrap();
+        let expected = ["Status", "Stations", "Graphs", "", "Program"];
+        assert_eq!(panel[..5], expected, "{panel:#?}");
+        assert!(panel[5..].iter().all(String::is_empty), "{panel:#?}");
+        on.bench.presses(&[DOWN; 3]).unwrap();
         assert_eq!(joined(&on.bench.checked()).contains(SENTENCE), !small);
         assert!(program(&on).is_empty());
         on.bench.press(ENTER).unwrap();

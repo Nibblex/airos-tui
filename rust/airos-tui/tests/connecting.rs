@@ -650,14 +650,15 @@ fn status_opens_by_itself() {
     });
 }
 
-/// E03-REQ-120, 120.1, 120.5, 117, 117.1: the panel's rows on each airOS, and nothing asked for 5 s while
-/// it has the focus.
+/// E03-REQ-120, 120.5, 121, 121.2, 117, 117.1: the panel's rows on each airOS, and nothing asked for 5 s
+/// while it has the focus, on each of them.
 #[test]
 fn the_panel_asks_nothing() {
     let _turn = speaking("en");
     let host = json!({"hostname": "Tower", "fwversion": "v6.3.26"});
     let six = Site::v6().status(&with(&tower(), json!({ "host": host })));
-    for site in [site(), six] {
+    let eight = ["Status", "Stations", "Graphs", "", "Program"];
+    for (site, expected) in [(site(), &eight[..]), (six, &["Status", "", "Program"])] {
         let (web, at) = web(site).unwrap();
         let mut on = at_once(&format!("http://{at}"))
             .real("connecting-panel")
@@ -670,18 +671,16 @@ fn the_panel_asks_nothing() {
         let panel: Vec<String> = panel
             .map(|row| row.split('│').next().unwrap_or_default().trim().to_owned())
             .collect();
-        assert_eq!(panel[1..4], ["Status", "", "Program"]);
-        assert!(
-            panel.iter().filter(|row| !row.is_empty()).count() == 2,
-            "{panel:?}"
-        );
+        let (its, after) = panel[1..].split_at(expected.len());
+        assert_eq!(its, expected);
+        assert!(after.iter().all(String::is_empty), "{panel:?}");
         // (the read under way, if there is one, ends)
         on.turns(20).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(50));
         web.log.take();
         for n in 0..10 {
             on.bench
-                .press(if n % 4 < 2 { DOWN } else { KeyCode::Up })
+                .press(if n % 6 < 3 { DOWN } else { KeyCode::Up })
                 .unwrap();
             on.clock.pass(0.5);
             on.turns(5).unwrap();

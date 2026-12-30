@@ -2,21 +2,25 @@
 //! with the requests of the Python's screen and at its rate, until it is left or the antenna refuses
 //! its login.
 //!
-//! What a section asks or says before its loop, such as the station to align with, is its caller's.
+//! What Graphs asks first, which station is the other end, is part of its loop: its first step. What
+//! another section asks or says before its own, such as the station to align with, is its caller's.
 
 use std::sync::Arc;
 
 use airos_tui_core_config::port::config::Flavor;
+use airos_tui_core_config::port::py;
+use airos_tui_core_i18n::port::catalog::tr;
 use airos_tui_device_airview::port::session::AirviewSession;
 use airos_tui_device_graphs::port::graphs::LinkGraphs;
-use airos_tui_device_status::port::value::Fields;
+use airos_tui_device_status::port::value::{Fields, part, text};
 use airos_tui_device_tools::port::align::{align_link, align_text};
 use airos_tui_io::error::{Error, of_unit};
 use serde_json::Value;
 
 use crate::asking::Asking;
-use crate::live::{Data, Step, Then, is_final};
-use crate::look::look;
+use crate::live::{Data, Ends, Other, Step, Then, is_final};
+use crate::look::{charts, look, others};
+use crate::prompt::{Choice, Prompt as _};
 use crate::session::{Reads, Session};
 
 /// The seconds between two reads of the status: from the start of one, or from its end in Alignment.
@@ -51,25 +55,37 @@ impl Session {
         ended.map(|_| ())
     }
 
-    /// `graphs_screen`: the graphs of airOS 8's main page, of this device and of each station.
+    /// `graphs_screen`: the graphs of airOS 8's main page, of this device and of the other end. Its
+    /// first status says who that is, and does not count for them; the next one is asked at once. While
+    /// nobody answers the first one, it is asked for again each second. (The Python goes back to its
+    /// menu: `docs/design.md`.) It ends with an Esc in its question.
     pub fn read_graphs(&mut self, asking: &Asking<'_>) -> Result<(), Error> {
         self.reading(asking, |reads| {
-            let mut graphs = Arc::<LinkGraphs>::default();
+            let mut drawn: Option<(Arc<Ends>, Arc<LinkGraphs>)> = None;
             asking.repeat(&mut || {
                 let (when, got) = reads.status();
-                if let Ok(status) = &got {
-                    // (a copy, while the interface still has the last one)
-                    reads.made(Arc::make_mut(&mut graphs).feed(status))?;
-                }
-                let with_graphs = |status| Data::Graphs {
-                    status,
-                    graphs: Arc::clone(&graphs),
+                let step = |got, then| Ok(Some(Step { when, got, then }));
+                let status = match got {
+                    Ok(status) => status,
+                    Err(error) => return step(Err(error), Then::FromStart(EVERY)),
                 };
-                Ok(Some(Step {
-                    when,
-                    got: got.map(with_graphs),
-                    then: Then::FromStart(EVERY),
-                }))
+                let Some((of, graphs)) = &mut drawn else {
+                    let Some(of) = ends(&status, reads)? else {
+                        return Ok(None);
+                    };
+                    let of = Arc::new(of);
+                    drawn = Some((Arc::clone(&of), Arc::default()));
+                    let graphs = None;
+                    let got = Data::Graphs { status, of, graphs };
+                    return step(Ok(got), Then::FromStart(0.0));
+                };
+                // (a copy, while the interface still has the last one)
+                reads.made(Arc::make_mut(graphs).feed(&status))?;
+                // (as the interface draws them)
+                reads.made(charts(graphs, of))?;
+                let (of, graphs) = (Arc::clone(of), Some(Arc::clone(graphs)));
+                let got = Data::Graphs { status, of, graphs };
+                step(Ok(got), Then::FromStart(EVERY))
             })
         })?;
         Ok(())
@@ -120,6 +136,41 @@ impl Session {
         })?;
         Ok(())
     }
+}
+
+/// Whose graphs a status asks for: with several stations, the user says which one is the other end. None
+/// if they do not.
+fn ends(status: &Fields, reads: &mut Reads<'_>) -> Result<Option<Ends>, Error> {
+    let mode = reads.made(part(status, "wireless").map(|wireless| text(wireless, "mode")))?;
+    let mut all = reads.made(others(status))?;
+    let at = if all.len() > 1 {
+        let Some(at) = which(&all, reads.asking) else {
+            return Ok(None);
+        };
+        at
+    } else {
+        0
+    };
+    Ok(Some(Ends {
+        other: (at < all.len()).then(|| all.swap_remove(at)),
+        average: mode == "ap-ptmp",
+    }))
+}
+
+/// Asks which of those stations is the other end: every one, where the Python has the first 40
+/// (`docs/design.md`).
+fn which(all: &[Other], asking: &Asking<'_>) -> Option<usize> {
+    let row = |other: &Other| {
+        let name = Some(other.name.as_str()).filter(|name| !name.is_empty());
+        format!("{}  {}", name.unwrap_or("?"), py::py_str(&other.mac))
+    };
+    asking.choose(Choice {
+        title: tr("Graphs", &[]),
+        text: tr("Which station, as the other end?", &[]),
+        rows: all.iter().map(row).collect(),
+        focus: 0,
+        filtered: false,
+    })
 }
 
 /// `AirviewSession.step`: the status, when it is due, and then the spectrum.

@@ -122,6 +122,7 @@ fn flow(
 fn enter(section: Section, session: &mut Session, asking: &Asking<'_>) -> Result<(), Error> {
     match section {
         Section::Status => session.read_status(asking),
+        Section::Stations => session.read_stations(asking),
         Section::Graphs => session.read_graphs(asking),
         Section::Alignment => session.read_alignment(None, asking),
         Section::AirView => {

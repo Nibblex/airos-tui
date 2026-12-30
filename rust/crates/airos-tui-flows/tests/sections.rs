@@ -1,6 +1,7 @@
 //! The live sections by themselves (E03-REQ-57 to 60), on a written web and a clock of the test: their
 //! rates and their times, how they are left, the status that the session keeps, and the password asked
-//! over a reading. What they send and show beside the Python's is `watched.rs`'s.
+//! over a reading; how Graphs starts, and the stations, which are read once (E03-REQ-123 to 125.5). What
+//! they send and show beside the Python's is `watched.rs`'s.
 //!
 //! Every user, password and session here is made up.
 
@@ -18,12 +19,13 @@ use airos_tui_flows::live::Data;
 use airos_tui_flows::session::Session;
 use airos_tui_io::clock::Clock as _;
 use airos_tui_io::error::Error;
+use airos_tui_testing::{made_station, made_status};
 use common::{R, page};
 use face::{NONE, api, page_of, refused, too_deep};
 use serde_json::{Value, json};
 use stage::{
-    Antenna, Reaction, Stage, airing, asked, ended, json_page, only, requests, rounded, scan,
-    spectrum, times,
+    Antenna, Reaction, Shows, Stage, airing, asked, ended, json_page, only, requests, rounded,
+    scan, spectrum, stations_text, times,
 };
 
 const AT: &str = "127.0.0.164:0";
@@ -41,6 +43,8 @@ struct Section {
     reads: fn(&mut Session, &Asking<'_>) -> Result<(), Error>,
     /// The seconds from a read to the next one, and whether they count from its start.
     every: (f64, bool),
+    /// How many reads go one after another before the first pause.
+    at_once: usize,
 }
 
 const FROM_START: (f64, bool) = (1.0, true);
@@ -49,7 +53,11 @@ const FROM_START: (f64, bool) = (1.0, true);
 const SECTIONS: [Section; 6] = [
     section("status", Flavor::V8, |s, asking| s.read_status(asking)),
     section("status", Flavor::V6, |s, asking| s.read_status(asking)),
-    section("graphs", Flavor::V8, |s, asking| s.read_graphs(asking)),
+    // (its first status says whose they are)
+    Section {
+        at_once: 2,
+        ..section("graphs", Flavor::V8, |s, asking| s.read_graphs(asking))
+    },
     Section {
         every: (1.0, false),
         ..section("alignment", Flavor::V8, |s, asking| {
@@ -83,6 +91,7 @@ const fn section(
         page: STATUS,
         reads,
         every: FROM_START,
+        at_once: 1,
     }
 }
 
@@ -131,9 +140,13 @@ impl Section {
     /// starts with a status of 0 s.
     fn starts(&self, takes: &[f64]) -> Vec<f64> {
         let mut start = if self.is_status() { 1.0 } else { 0.0 };
-        let starts = takes.iter().map(|takes| {
+        let starts = takes.iter().zip(1..).map(|(takes, n)| {
             let this = start;
-            start = self.next(this, this + takes);
+            start = if n < self.at_once {
+                this + takes
+            } else {
+                self.next(this, this + takes)
+            };
             rounded(this)
         });
         starts.collect()
@@ -161,6 +174,9 @@ fn each_section_keeps_its_rate() {
         let starts = section.starts(&takes);
         if section.is_status() {
             assert_eq!(starts, [1.0, 2.0, 3.0, 5.5, 6.5]);
+        }
+        if section.at_once == 2 {
+            assert_eq!(starts, [0.0, 0.3, 1.3, 3.8, 4.8]);
         }
         assert_eq!(asked(&log, section.page), starts, "{}", section.name);
         // Each one with the time when its read started, and the lost one goes on.
@@ -214,15 +230,16 @@ fn a_slip_ends_it() {
 #[test]
 fn a_stop_ends_it() {
     for section in SECTIONS {
-        let takes = [0.3, 0.3];
+        let takes = [0.3; 3];
         let starts = section.starts(&takes);
-        // In the pause after the first read; during the second one, that answers or that fails.
+        let first = section.at_once;
+        // In the first pause; during the read after it, that answers or that fails.
         for (leaves, lost, reads) in [
-            (starts[0] + 0.5, false, 1),
-            (starts[1] + 0.1, false, 2),
-            (starts[1] + 0.1, true, 2),
+            (starts[first - 1] + 0.5, false, first),
+            (starts[first] + 0.1, false, first + 1),
+            (starts[first] + 0.1, true, first + 1),
         ] {
-            let bad: &[_] = if lost { &[(1, NONE.to_vec())] } else { &[] };
+            let bad: &[_] = if lost { &[(first, NONE.to_vec())] } else { &[] };
             let mut stage = section.stage(section.antenna(&takes, bad)).unwrap();
             stage.leaves_after(leaves);
             assert_eq!(ended(&stage.runs(section.reads)), "well");
@@ -240,7 +257,11 @@ fn a_stop_ends_it() {
             assert!(!lost || last[3] == false);
             assert!(only(&log, "over").is_empty());
             // (no wait after it)
-            let over = if reads == 1 { leaves } else { starts[1] + 0.3 };
+            let over = if reads == first {
+                leaves
+            } else {
+                starts[first] + 0.3
+            };
             assert!(
                 (stage.clock.monotonic() - over).abs() < 1e-6,
                 "{}",
@@ -289,7 +310,7 @@ fn the_session_keeps_the_last_status() {
     let airview = three().with(SPECTRUM, (1..9).map(|n| (0.25, spectrum(n))));
     type Case = (&'static str, Command, Antenna, f64, Option<(i64, f64)>);
     let commands: [Case; 10] = [
-        ("graphs", of_section(2), three(), 2.5, Some((2, 1.0))),
+        ("graphs", of_section(2), three(), 2.5, Some((2, 0.25))),
         ("alignment", of_section(3), three(), 3.0, Some((2, 1.25))),
         ("airview", of_section(5), airview, 3.0, Some((2, 1.3))),
         ("status", of_section(0), three(), 3.5, Some((2, 2.0))),
@@ -306,14 +327,14 @@ fn the_session_keeps_the_last_status() {
             of_section(2),
             refusing(page_of(403)).with(LOGIN, [(0.0, refused())]),
             90.0,
-            Some((2, 1.0)),
+            Some((2, 0.25)),
         ),
         (
             "graphs, with a slip",
             of_section(2),
             refusing(too_deep()),
             90.0,
-            Some((2, 1.0)),
+            Some((2, 0.25)),
         ),
         (
             "ping",
@@ -683,4 +704,343 @@ fn airview_says_what_failed() {
         .filter(|entry| entry[0] != "request")
         .collect::<Vec<_>>();
     assert_eq!(said, [&json!(["airviewdata.cgi answered HTTP 500: busy"])]);
+}
+
+/// The status of an access point in PtMP with those stations, each by its MAC and its name.
+fn linked(stations: &[(&str, &str)]) -> Value {
+    let stations = stations.iter().map(|(mac, name)| {
+        let mut station = made_station();
+        station["mac"] = json!(mac);
+        station["remote"]["hostname"] = json!(name);
+        station
+    });
+    made_status("ap-ptmp", &stations.collect::<Vec<_>>())
+}
+
+const TWO: [(&str, &str); 3] = [
+    ("", "with no MAC"),
+    ("02:00:00:00:00:02", "shed"),
+    ("02:00:00:00:00:03", ""),
+];
+
+/// What Graphs gives: whose graphs they are, how many points this device's have, and whether the last one
+/// is of now.
+fn shows_ends() -> Shows {
+    Box::new(|what| match what {
+        What::Reading(reading) => match &reading.data {
+            Data::Graphs { of, graphs, .. } => {
+                let other = of.other.as_ref().map(|other| (&other.mac, other.title()));
+                let points = graphs.as_ref().map(|graphs| {
+                    let latency = &graphs.local.points[6];
+                    latency.iter().filter(|point| **point > 0.0).count()
+                });
+                vec![json!(["reading", reading.when, other, of.average, points])]
+            }
+            _ => vec![json!(["another reading"])],
+        },
+        what => vec![stage::entry(what)],
+    })
+}
+
+/// Graphs on an antenna that answers that to its statuses, each after 0.25 s.
+fn graphs_of(answers: impl IntoIterator<Item = Vec<u8>>) -> R<Stage> {
+    let answers = answers.into_iter().map(|answer| (0.25, answer));
+    let antenna = Antenna::default().with(STATUS, answers.collect::<Vec<_>>());
+    let mut stage = SECTIONS[2].stage(antenna)?;
+    stage.shows = shows_ends().into();
+    Ok(stage)
+}
+
+/// E03-REQ-124.1, 124.2, 125.1 to 125.3: a first status that nobody answers, that is an error, and that has
+/// two stations, which is asked once; and what comes after the answer.
+#[test]
+fn graphs_ask_for_their_first_status_until_it_comes() {
+    let good = || json_page(&linked(&TWO));
+    let mut stage = graphs_of([NONE.to_vec(), NONE.to_vec(), page_of(500), good()]).unwrap();
+    stage.reactions = vec![(20.0, Reaction::Chooses(1))].into();
+    stage.leaves_after(26.0);
+    assert_eq!(ended(&stage.runs(SECTIONS[2].reads)), "well");
+    let log = stage.log.take();
+    // (a status each second until it answers; none for 20 s; one at once, and one a second from it)
+    let times_of = [0.0, 1.0, 2.0, 3.0, 23.25, 24.25, 25.25];
+    assert_eq!(asked(&log, STATUS), times_of);
+    let failures = only(&log, "failure");
+    assert_eq!(times(&failures), [0.0, 1.0, 2.0]);
+    assert!(failures.iter().all(|failure| failure[3] == false));
+    let question = json!([
+        "choose",
+        3.25,
+        "Graphs",
+        "Which station, as the other end?",
+        ["shed  02:00:00:00:00:02", "?  02:00:00:00:00:03"]
+    ]);
+    assert_eq!(only(&log, "choose"), [question]);
+    let other = json!(["02:00:00:00:00:03", "02:00:00:00:00:03"]);
+    let expected: Vec<Value> = [Value::Null, json!(0), json!(0), json!(1)]
+        .into_iter()
+        .zip(&times_of[3..])
+        .map(|(points, when)| json!(["reading", when, other, true, points]))
+        .collect();
+    assert_eq!(only(&log, "reading"), expected);
+}
+
+/// E03-REQ-125, 125.1, 125.5: who is asked for: none with one station that has a MAC, or with none; and
+/// every one of 41.
+#[test]
+fn graphs_ask_which_of_several_stations() {
+    let many: Vec<(String, String)> = (1..=41)
+        .map(|n| (format!("02:00:00:00:01:{n:02}"), format!("station-{n}")))
+        .collect();
+    let many: Vec<(&str, &str)> = (many.iter())
+        .map(|(mac, name)| (mac.as_str(), name.as_str()))
+        .collect();
+    let mut no_stations = linked(&[]);
+    no_stations["wireless"]["mode"] = "ap-ptp".into();
+    let cases = [
+        (no_stations, 0, Value::Null, false),
+        (
+            linked(&TWO[..2]),
+            0,
+            json!(["02:00:00:00:00:02", "shed"]),
+            true,
+        ),
+        (
+            linked(&many),
+            41,
+            json!(["02:00:00:00:01:41", "station-41"]),
+            true,
+        ),
+    ];
+    for (status, rows, other, average) in cases {
+        let mut stage = graphs_of([json_page(&status)]).unwrap();
+        stage.reactions = vec![(1.0, Reaction::Chooses(40))].into();
+        stage.leaves_after(3.0);
+        assert_eq!(ended(&stage.runs(SECTIONS[2].reads)), "well");
+        let log = stage.log.take();
+        let asked = only(&log, "choose");
+        assert_eq!(asked.len(), usize::from(rows > 0));
+        let offered = asked
+            .first()
+            .map_or(0, |asked| asked[4].as_array().unwrap().len());
+        assert_eq!(offered, rows);
+        for reading in only(&log, "reading") {
+            assert_eq!((&reading[2], &reading[3]), (&other, &json!(average)));
+        }
+    }
+}
+
+/// E03-REQ-125.4, 86.4: an Esc in the question, or the section left with it open, ends it well, with
+/// nothing more sent and nothing given.
+#[test]
+fn graphs_with_no_station_chosen_end() {
+    for reaction in [Reaction::Cancels, Reaction::Leaves] {
+        let mut stage = graphs_of([json_page(&linked(&TWO))]).unwrap();
+        stage.reactions = vec![(20.0, reaction)].into();
+        assert_eq!(ended(&stage.runs(SECTIONS[2].reads)), "well");
+        let log = stage.log.take();
+        assert_eq!(asked(&log, STATUS), [0.0]);
+        assert_eq!(only(&log, "choose").len(), 1);
+        assert!(given(&log).is_empty());
+        assert_eq!(rounded(stage.clock.monotonic()), 20.25);
+        assert_eq!(log.last().unwrap()[0], "snapshot"); // (the session has it)
+    }
+}
+
+/// E03-REQ-124.15, 137.12: what a unit refuses is a slip that ends Graphs: of its first status, of a later
+/// one, and of its lines; and what only Status' refuses is not.
+#[test]
+fn graphs_that_cannot_be_drawn_end() {
+    let good = linked(&TWO[..2]);
+    let with = |path: &str, value: Value| {
+        let mut status = good.clone();
+        *status.pointer_mut(path).unwrap() = value;
+        status
+    };
+    let huge = json!(2e305);
+    let slips = [
+        with("/wireless", json!([1])),
+        with("/wireless/sta/1/mac", json!(["02:00:00:00:00:02"])),
+        with("/wireless/sta/1/remote", json!([1])),
+        with("/wireless/sta/1/airmax/dl_capacity", huge),
+    ];
+    for (n, slip) in slips.iter().enumerate() {
+        for reads in [0, 10] {
+            let answers = std::iter::repeat_n(json_page(&good), reads);
+            let mut stage = graphs_of(answers.chain([json_page(slip)])).unwrap();
+            stage.leaves_after(60.0);
+            let end = stage.runs(SECTIONS[2].reads);
+            let log = stage.log.take();
+            // (a name counts only in the first status, and a capacity only from the second one on, whose
+            // average is a point from the fourth one on)
+            let expected = match (n, reads) {
+                (2, 10) => None,
+                (3, 0) => Some(4),
+                (3, _) => Some(11),
+                (_, reads) => Some(reads + 1),
+            };
+            let Some(expected) = expected else {
+                assert_eq!(ended(&end), "well");
+                continue;
+            };
+            assert_eq!(ended(&end), "bug", "{n}");
+            assert_eq!(asked(&log, STATUS).len(), expected, "{n}");
+            assert_eq!(given(&log).len(), expected - 1, "{n}");
+            assert!(only(&log, "failure").is_empty());
+        }
+    }
+    let odd = {
+        let mut status = with("/host/totalram", json!("many"));
+        status["host"]["freeram"] = json!("some");
+        json_page(&status)
+    };
+    let mut stage = graphs_of([odd.clone()]).unwrap();
+    stage.leaves_after(5.0);
+    assert_eq!(ended(&stage.runs(SECTIONS[2].reads)), "well");
+    assert_eq!(only(&stage.log.take(), "reading").len(), 6);
+    let mut stage = stations_of([(0.25, odd)]).unwrap();
+    assert_eq!(ended(&stage.runs(reads_stations)), "well");
+    assert_eq!(only(&stage.log.take(), "list").len(), 1);
+}
+
+/// What the stations' section gives.
+fn shows_stations() -> Shows {
+    Box::new(|what| match what {
+        What::Data(Data::Stations {
+            stations,
+            is_ap,
+            when,
+        }) => vec![json!(["list", when, is_ap, stations_text(stations)])],
+        what => vec![stage::entry(what)],
+    })
+}
+
+fn stations_of(answers: impl IntoIterator<Item = (f64, Vec<u8>)>) -> R<Stage> {
+    let answers: Vec<_> = answers.into_iter().collect();
+    let antenna = Antenna::default().with(STATUS, answers).with(
+        LOGIN,
+        [refused(), api(1), refused()].map(|login| (0.1, login)),
+    );
+    let mut stage = Stage::new(AT, Flavor::V8, antenna)?;
+    stage.shows = shows_stations().into();
+    Ok(stage)
+}
+
+fn reads_stations(session: &mut Session, asking: &Asking<'_>) -> Result<(), Error> {
+    session.read_stations(asking)
+}
+
+/// Whose counters are those of the read `n`.
+fn counted(n: u64) -> Vec<u8> {
+    let mut status = linked(&TWO[1..2]);
+    status["wireless"]["sta"][0]["stats"] = json!({"rx_bytes": n * 1_000_000, "tx_bytes": 0});
+    json_page(&status)
+}
+
+/// E03-REQ-123.1, 123.2, 123.21: two reads, the second one 1 s after the first answer, under the progress
+/// that the user can stop; also with the password asked again in either one, 10 s later.
+#[test]
+fn the_stations_are_read_twice() {
+    // (the bytes are those between both answers, over the time between both)
+    for (takes, starts, speed) in [
+        ([0.0, 0.0], [0.0, 1.0], "8.00 Mbps"),
+        ([0.6, 0.6], [0.0, 1.6], "5.00 Mbps"),
+        ([0.6, 2.0], [0.0, 1.6], "2.67 Mbps"),
+    ] {
+        let mut stage = stations_of(takes.into_iter().zip([counted(1), counted(2)])).unwrap();
+        assert_eq!(ended(&stage.runs(reads_stations)), "well");
+        let log = stage.log.take();
+        assert_eq!(asked(&log, STATUS), starts);
+        assert_eq!(log[0], json!(["progress", "Reading the stations…", true]));
+        let [list] = only(&log, "list").try_into().unwrap();
+        assert_eq!(times(std::slice::from_ref(&list)), [starts[1]]);
+        assert_eq!(
+            (&list[2], &list[3][0][0]),
+            (&json!(true), &json!("02:00:00:00:00:02"))
+        );
+        let text = list[3][0][1].as_str().unwrap();
+        assert!(
+            text.contains(&format!("Throughput RX      {speed}")),
+            "{text}"
+        );
+        assert_eq!(rounded(stage.session.when), starts[1]);
+        assert_eq!(
+            rounded(stage.clock.monotonic()),
+            rounded(starts[1] + takes[1])
+        );
+    }
+    for at in [0, 1] {
+        let answers = [counted(1), counted(2), counted(3)].map(|answer| (0.3, answer));
+        let mut answers = answers.to_vec();
+        answers.insert(at, (0.3, page_of(403)));
+        let mut stage = stations_of(answers).unwrap();
+        stage.reactions = vec![(10.0, Reaction::Gives("made-up-new"))].into();
+        assert_eq!(ended(&stage.runs(reads_stations)), "well");
+        let log = stage.log.take();
+        let expected = [[0.0, 10.5, 11.8], [0.0, 1.3, 11.8]][at];
+        assert_eq!(asked(&log, STATUS), expected);
+        assert_eq!(times(&only(&log, "list")), [11.8]);
+        assert_eq!(only(&log, "form").len(), 1);
+    }
+}
+
+/// E03-REQ-123.3, 88.4: stopped at any moment, it sends nothing more, and gives no list and no error, also
+/// where the read under way fails or is refused.
+#[test]
+fn the_stations_stopped() {
+    let answers = [
+        counted(1),
+        NONE.to_vec(),
+        page_of(500),
+        page_of(403),
+        json_page(&json!([1])),
+    ];
+    // (before the first request; during it; in the second between both; and during the last one)
+    for (leaves, reads) in [(None, 0), (Some(0.1), 1), (Some(0.8), 1), (Some(1.5), 2)] {
+        for bad in &answers {
+            let mut stage = stations_of(if reads == 2 || leaves == Some(0.8) {
+                vec![(0.3, counted(1)), (0.3, bad.clone())]
+            } else {
+                vec![(0.3, bad.clone())]
+            })
+            .unwrap();
+            match leaves {
+                Some(leaves) => stage.leaves_after(leaves),
+                None => stage.stop.set(),
+            }
+            assert_eq!(ended(&stage.runs(reads_stations)), "well");
+            let log = stage.log.take();
+            assert_eq!(asked(&log, STATUS).len(), reads, "{leaves:?}");
+            assert!(only(&log, "list").is_empty(), "{leaves:?}");
+            assert!(only(&log, "form").is_empty(), "{leaves:?}");
+        }
+    }
+}
+
+/// E03-REQ-137.10, 137.11: a read that fails ends it with its error, also a password that is not given; and
+/// a status that a unit refuses is a slip, which the session does not keep.
+#[test]
+fn the_stations_that_fail() {
+    let slip = json_page(&json!({"wireless": [1]}));
+    let cases = [
+        (page_of(500), "error"),
+        (NONE.to_vec(), "error"),
+        (json_page(&json!([1])), "error"),
+        (page_of(403), "refused"),
+        (slip, "bug"),
+    ];
+    for (bad, kind) in cases {
+        for at in [0, 1] {
+            let mut answers = vec![(0.3, counted(1)); at];
+            answers.push((0.3, bad.clone()));
+            let mut stage = stations_of(answers).unwrap();
+            assert_eq!(ended(&stage.runs(reads_stations)), kind, "{at}");
+            let log = stage.log.take();
+            assert_eq!(asked(&log, STATUS).len(), at + 1, "{kind}");
+            assert!(only(&log, "list").is_empty());
+            assert_eq!(only(&log, "form").len(), usize::from(kind == "refused"));
+            // (the last status that answered is the session's: the first one, or that of before)
+            assert_eq!(only(&log, "snapshot").len(), at);
+            assert_eq!(stage.session.status.is_empty(), at == 0);
+        }
+    }
 }

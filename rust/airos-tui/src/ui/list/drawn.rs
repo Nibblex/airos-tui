@@ -3,19 +3,20 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 
-use super::{GAP, LEAD, List, Shown};
+use super::columns::{Column, GAP};
+use super::{LEAD, List, Shown};
 use crate::ui::heading::{self, Heading};
 use crate::ui::help;
 use crate::ui::scroll::{self, Window};
 use crate::ui::still::Still;
-use crate::ui::text::{paint, put};
+use crate::ui::text::{paint, put, width};
 use crate::ui::theme::{Look, Part};
 use crate::ui::widget::{Draw, columns};
 
 impl List {
     /// The list with its help line under it, which takes the lines it needs (E03-REQ-78.9, 78.10).
     pub fn draw_with_help(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
-        let least = 2 + u16::from(!self.columns.is_empty());
+        let least = columns(2 + self.before(area.width));
         let mut text = self.text_columns(area.width, false);
         let (mut above, mut below) = help::split(area, &self.help_text(text), least);
         if self.lines(above).1 {
@@ -43,14 +44,16 @@ impl List {
         paint(buf, at, look.style(part));
         put(buf, (at.x + 1, at.y), &row.mark, 1, look.style(part), look);
         let whole = [usize::from(at.width.saturating_sub(LEAD))];
+        let is_alone = self.is_alone(row);
         let line = Line {
             at: (at.x + LEAD, at.y),
-            widths: if self.is_alone(row) { &whole } else { widths },
+            widths: if is_alone { &whole } else { widths },
+            columns: if is_alone { &[] } else { &self.columns },
             part,
         };
         match &row.parts {
-            Some(parts) => line.cells(buf, &[parts.fitted(whole[0])], look),
-            None => line.cells(buf, &row.cells, look),
+            Some(parts) => line.cells(buf, [parts.fitted(whole[0]).as_str()], look),
+            None => line.cells(buf, row.cells.iter().map(String::as_str), look),
         }
         focused.then(|| Position::new(at.x + LEAD, at.y))
     }
@@ -75,6 +78,33 @@ impl List {
         (at - usize::from(headed), at)
     }
 
+    /// Draws what stays over the rows, in the first ones of `area`: the heading and the text, with an
+    /// empty row after them. What is left of it.
+    fn draw_over(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Rect {
+        let Some((title, _)) = &self.over else {
+            return area;
+        };
+        Heading::new(title.fitted(heading::room(area.width))).draw(area, buf, look);
+        let lines = self.text_over(area.width);
+        let room = area.width.saturating_sub(2);
+        for (line, y) in lines.iter().zip(area.y + 1..area.bottom()) {
+            put(
+                buf,
+                (area.x + 1, y),
+                line,
+                room,
+                look.style(Part::Plain),
+                look,
+            );
+        }
+        let taken = columns(lines.len() + 2).min(area.height);
+        Rect {
+            y: area.y + taken,
+            height: area.height - taken,
+            ..area
+        }
+    }
+
     /// The lines in sight in `rows`.
     fn window(&self, lines: &[Shown], rows: usize) -> Window {
         let (first, last) = self.followed(lines);
@@ -87,40 +117,57 @@ impl List {
     }
 }
 
-/// How a row is drawn: where, in how many columns, and with which style.
+/// How a row is drawn: where, in how many columns, under which ones, and with which style.
 struct Line<'a> {
     at: (u16, u16),
     widths: &'a [usize],
+    columns: &'a [Column],
     part: Part,
 }
 
 impl Line<'_> {
-    /// Draws its cells, each cut with `…` in its column but the gap (E03-REQ-78.7).
-    fn cells(&self, buf: &mut Buffer, cells: &[String], look: &Look) {
+    /// Draws its cells, each cut with `…` in its column but the gap (E03-REQ-78.7), at the end of it if
+    /// they end together (E03-REQ-123.20). One whose column went is not there.
+    fn cells<'a>(&self, buf: &mut Buffer, cells: impl IntoIterator<Item = &'a str>, look: &Look) {
         let style = look.style(self.part);
         let mut x = self.at.0;
-        for (j, (cell, room)) in cells.iter().zip(self.widths).enumerate() {
+        for (j, (cell, room)) in cells.into_iter().zip(self.widths).enumerate() {
             let text = if j + 1 == self.widths.len() {
                 *room
             } else {
                 room.saturating_sub(GAP)
             };
-            put(buf, (x, self.at.1), cell, columns(text), style, look);
+            let ends = self.columns.get(j).is_some_and(|column| column.ends);
+            let before = if ends {
+                text.saturating_sub(width(cell))
+            } else {
+                0
+            };
+            let at = x.saturating_add(columns(before));
+            put(
+                buf,
+                (at, self.at.1),
+                cell,
+                columns(text - before),
+                style,
+                look,
+            );
             x = x.saturating_add(columns(*room));
         }
     }
 }
 
 impl Draw for List {
-    /// Its heading row, if it has columns, and the rows that fit, its focused row in sight; with the
-    /// scroll mark and `↓ {count} more lines` when they do not all fit (E03-REQ-78.12).
+    /// What stays over it, its heading row, if it has columns, and the rows that fit, its focused row in
+    /// sight; with the scroll mark and `↓ {count} more lines` when they do not all fit (E03-REQ-78.12).
     fn draw(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
         paint(buf, area, look.style(Part::Plain));
-        let heading = u16::from(!self.columns.is_empty());
-        if area.height <= heading || area.width <= LEAD {
+        if usize::from(area.height) <= self.before(area.width) || area.width <= LEAD {
             return None;
         }
+        let heading = u16::from(self.is_headed());
         let (lines, scrolls) = self.lines(area);
+        let area = self.draw_over(area, buf, look);
         let text = self.text_columns(area.width, scrolls);
         let widths = self.widths(text);
         let x = area.x + LEAD;
@@ -128,9 +175,11 @@ impl Draw for List {
             let line = Line {
                 at: (x, area.y),
                 widths: &widths,
+                columns: &self.columns,
                 part: Part::Muted,
             };
-            line.cells(buf, &self.columns, look);
+            let titles = self.columns.iter().map(|column| column.title.as_str());
+            line.cells(buf, titles, look);
         }
         let rows = usize::from(area.height - heading) - usize::from(scrolls);
         let window = self.window(&lines, rows);

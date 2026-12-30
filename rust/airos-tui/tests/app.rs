@@ -518,6 +518,8 @@ fn late(asking: &Asking<'_>) {
         firmware: String::new(),
         address: String::new(),
         user: String::new(),
+        flavor: Flavor::V6,
+        is_ap: false,
     }));
     asking.send(What::Snapshot(snapshot(7)));
 }
@@ -1876,6 +1878,122 @@ fn a_section_knows_whether_it_is_open() {
     on.bench.press(ENTER).unwrap();
     on.bench.turn().unwrap();
     assert_eq!(on.bench.told(), ["Survey: answered"]);
+}
+
+/// E03-REQ-121: the panel is of the antenna that its `Connected` says, and of nobody's if none came.
+#[test]
+fn the_panel_is_of_its_antenna() {
+    let _turn = speaking("en");
+    for (says, whose) in [(true, "Tower"), (false, "nobody")] {
+        let mut on = Loop::new("app-panel").unwrap();
+        let to = connect("192.0.2.1", &on.bench.data);
+        on.bench.runs(Command::Connect(to)).unwrap();
+        if says {
+            on.flows.sends(What::Connected(tower())).unwrap();
+        }
+        on.flows.ends(End::Stay).unwrap();
+        on.bench.arrives().unwrap();
+        assert_eq!(on.bench.seen.borrow().panels, [whose]);
+    }
+}
+
+/// E03-REQ-124.3: a section that wants the panel's columns hides it each time that it is entered, whatever
+/// the window's size; Tab and the focus bring it back.
+#[test]
+fn a_section_that_hides_the_panel() {
+    let _turn = speaking("en");
+    let mut on = Loop::within("app-hides", STATUS).unwrap();
+    on.bench.seen.borrow_mut().hides = Some("Graphs");
+    assert!(on.has("Alignment")); // (the panel)
+    on.bench.press(ESC).unwrap();
+    on.flows.ends(End::Stay).unwrap();
+    on.bench.press(KeyCode::Down).unwrap();
+    assert!(on.has("[Graphs]") && on.has("Alignment")); // (seen beside it)
+    on.enters(GRAPHS).unwrap();
+    assert!(on.has("[Graphs]") && !on.has("Alignment"));
+    // Tab shows it, with the focus still in the section, and hides it.
+    on.bench.told();
+    for shown in [true, false, true] {
+        on.bench.press(KeyCode::Tab).unwrap();
+        assert_eq!(on.has("Alignment"), shown);
+    }
+    assert!(on.bench.told().is_empty());
+    // Esc, with it in sight or not.
+    for hidden in [false, true] {
+        assert_eq!(on.has("Alignment"), !hidden);
+        on.bench.press(ESC).unwrap();
+        assert!(on.has("Alignment"), "{hidden}");
+        assert!(on.bench.keys().contains("section"));
+        on.flows.ends(End::Stay).unwrap();
+        on.enters(GRAPHS).unwrap();
+        assert!(!on.has("Alignment"), "{hidden}");
+    }
+    // In a window that was small as it was entered, and grows.
+    on.bench.press(ESC).unwrap();
+    on.flows.ends(End::Stay).unwrap();
+    on.bench.hears(Event::Resize(60, 18)).unwrap();
+    on.enters(GRAPHS).unwrap();
+    on.bench.hears(Event::Resize(120, 40)).unwrap();
+    on.bench.turn().unwrap();
+    assert!(on.has("[Graphs]") && !on.has("Alignment"));
+    // Another section, which does not want them, is beside it.
+    on.bench.press(ESC).unwrap();
+    on.flows.ends(End::Stay).unwrap();
+    on.bench.press(KeyCode::Up).unwrap();
+    on.enters(STATUS).unwrap();
+    assert!(on.has("[Status]") && on.has("Alignment"));
+}
+
+/// E03-REQ-123.5, 125.4: a section with nothing to show once its command ended gives the focus back to the
+/// panel, under the notice of what went wrong; the others stay open, and one that was left is not asked.
+#[test]
+fn a_section_that_ends_by_itself() {
+    let _turn = speaking("en");
+    for (is_over, fails) in [(true, false), (true, true), (false, false), (false, true)] {
+        let mut on = Loop::within("app-over", STATUS).unwrap();
+        on.bench.seen.borrow_mut().is_over = is_over;
+        on.bench.told();
+        let end = if fails {
+            End::Failed(no_answer())
+        } else {
+            End::Stay
+        };
+        on.flows.ends(end).unwrap();
+        on.bench
+            .until("its end", |bench| !bench.got().is_empty())
+            .unwrap();
+        assert_eq!(on.has("made-up silence"), fails);
+        let told = on.bench.told();
+        assert_eq!(
+            told,
+            if is_over {
+                vec!["Status: left"]
+            } else {
+                vec![]
+            }
+        );
+        if fails {
+            on.bench.press(ENTER).unwrap();
+        }
+        assert_eq!(on.bench.keys().contains("section"), is_over);
+        assert!(on.has("[Status]"));
+        // (and it can be entered again)
+        if is_over {
+            on.enters(STATUS).unwrap();
+            assert_eq!(on.bench.told(), ["Status: entered"]);
+        }
+    }
+    let mut on = Loop::within("app-over-left", STATUS).unwrap();
+    on.bench.seen.borrow_mut().is_over = true;
+    on.bench.press(ESC).unwrap();
+    on.bench.press(KeyCode::Down).unwrap();
+    on.bench.press(ENTER).unwrap();
+    on.bench.told();
+    on.flows.ends(End::Stay).unwrap(); // (Status')
+    patiently("Graphs", || on.flows.ran().len() > 2).unwrap();
+    on.bench.turn().unwrap();
+    assert!(on.bench.told().is_empty());
+    assert!(!on.bench.keys().contains("section"));
 }
 
 /// E03-REQ-117 to 117.2: Esc in the panel asks, the focus on "Stay", and only "Disconnect" does it.

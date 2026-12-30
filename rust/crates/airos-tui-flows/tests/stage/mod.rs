@@ -14,15 +14,17 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use airos_tui_core_config::port::config::{Config, Flavor};
+use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_device_airview::port::session::{AIRVIEW_VIEWS, AirviewSession, airview_text};
-use airos_tui_device_graphs::port::graphs::{ChartData, LinkGraphs, chart_lines};
+use airos_tui_device_status::port::rows::Group;
 use airos_tui_device_status::port::value::Fields;
 use airos_tui_device_tools::port::align::align_text;
 use airos_tui_device_tools::port::network::{ping_text, trace_text};
 use airos_tui_device_tools::port::speedtest::speedtest_text;
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{Event, Filled, Question, What};
-use airos_tui_flows::live::{Data, Figures};
+use airos_tui_flows::live::{Data, Ends, Figures, Listed};
+use airos_tui_flows::look::{Charted, LinkGraphs, charts};
 use airos_tui_flows::prompt::Held;
 use airos_tui_flows::session::Session;
 use airos_tui_flows::settings::Tools;
@@ -190,10 +192,12 @@ pub fn serve(at: &str, antenna: Antenna, clock: Option<Arc<Hands>>, log: &Log) -
     })
 }
 
-/// What the user does with the question of the password.
+/// What the user does with the question of the password, or with that of the station.
 #[derive(Clone)]
 pub enum Reaction {
     Gives(&'static str),
+    /// Chooses that row.
+    Chooses(usize),
     Cancels,
     /// Leaves the command.
     Leaves,
@@ -241,8 +245,8 @@ pub struct Stage {
     pub log: Log,
     /// The `Stop` of the next command.
     pub stop: Stop,
-    /// What the user does each time that the password is asked, and how many seconds later. After the
-    /// last one, they cancel at once.
+    /// What the user does each time that something is asked, and how many seconds later. After the last
+    /// one, they cancel at once.
     pub reactions: RefCell<Vec<(f64, Reaction)>>,
     pub shows: RefCell<Shows>,
     /// Whether the helper thread of the commands ends before any pause of theirs.
@@ -352,8 +356,25 @@ impl User<'_> {
                     Reaction::Gives(password) => {
                         reply.give(Filled::Values(vec![Held::Text(password.to_owned())]));
                     }
-                    Reaction::Cancels => reply.cancel(),
+                    Reaction::Cancels | Reaction::Chooses(_) => reply.cancel(),
                     Reaction::Leaves => stop.set(),
+                });
+            }
+            What::Question(Question::Choose(choice, reply)) => {
+                let when = self.clock.monotonic();
+                let (title, text, rows) = (choice.title, choice.text, choice.rows);
+                self.log.add(json!(["choose", when, title, text, rows]));
+                let mut reactions = self.reactions.borrow_mut();
+                if reactions.is_empty() {
+                    reply.cancel();
+                    return true;
+                }
+                let (after, reaction) = reactions.remove(0);
+                let stop = self.stop.clone();
+                self.clock.after(after, move || match reaction {
+                    Reaction::Chooses(row) => reply.give(row),
+                    Reaction::Leaves => stop.set(),
+                    Reaction::Cancels | Reaction::Gives(_) => reply.cancel(),
                 });
             }
             What::Question(Question::Tell(notice, reply)) => {
@@ -410,6 +431,7 @@ pub fn entry(what: &What) -> Value {
 fn name(data: &Data) -> &'static str {
     match data {
         Data::Status(_) => "status",
+        Data::Stations { .. } => "stations",
         Data::Graphs { .. } => "graphs",
         Data::Alignment { .. } => "alignment",
         Data::AirView { .. } => "airview",
@@ -421,15 +443,47 @@ fn name(data: &Data) -> &'static str {
     }
 }
 
-/// The lines of the graphs of this device and of each station.
-pub fn graphs_text(status: &Fields, graphs: &LinkGraphs) -> R<Value> {
-    let mode = status.get("wireless").map(|wireless| &wireless["mode"]);
-    let average = mode.is_some_and(|mode| mode == "ap-ptmp");
-    let lines = |chart: &ChartData, average| chart_lines(chart, 40, average);
-    let stations = graphs.stations.iter();
-    let stations = stations.map(|(mac, chart)| Ok(json!([mac, lines(chart, false)?])));
-    let stations: Vec<Value> = stations.collect::<R<_>>()?;
-    Ok(json!([lines(&graphs.local, average)?, stations]))
+/// What `graphs_screen` shows of the graphs of those ends, from the lines that the interface is given.
+pub fn graphs_text(graphs: &LinkGraphs, of: &Ends) -> R<String> {
+    let line = |line: &Charted| format!("{:<15}{}  {}", line.label, line.sparks[0], line.value);
+    let drawn = charts(graphs, of)?;
+    let mut lines = vec![tr("── This device ──", &[])];
+    lines.extend(drawn.local.iter().map(line));
+    if let Some((name, other)) = &drawn.other {
+        let name = [("name", Arg::Str(name))];
+        lines.push(String::new());
+        lines.push(tr("── The other end: {name} ──", &name));
+        lines.extend(other.iter().map(line));
+    }
+    lines.push(String::new());
+    lines.push(tr(
+        concat!(
+            "The last {seconds} s, as its web: a point per read, from the third one; capacity and ",
+            "throughput share the scale of each direction."
+        ),
+        &[("seconds", Arg::Str("120"))],
+    ));
+    Ok(lines.join("\n"))
+}
+
+/// Each station of a list by its MAC, with what `station_text` says of it, from its groups.
+pub fn stations_text(stations: &[Listed]) -> Value {
+    let text = |groups: &[Group]| {
+        let rows = groups.iter().flat_map(|group| &group.rows);
+        let width = rows.map(|row| row.label.chars().count()).max().unwrap_or(0);
+        let mut lines = Vec::new();
+        for group in groups {
+            if !group.heading.is_empty() {
+                lines.extend([String::new(), group.heading.clone()]);
+            }
+            let rows = group.rows.iter();
+            lines.extend(rows.map(|row| format!("{:<width$}  {}", row.label, row.text())));
+        }
+        lines.join("\n")
+    };
+    let all = stations.iter();
+    all.map(|listed| json!([listed.station.mac, text(&listed.groups)]))
+        .collect()
 }
 
 pub fn alignment_text(link: Option<&Fields>, best: &Fields) -> R<String> {

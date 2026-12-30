@@ -93,7 +93,7 @@ pub fn signal(link: &Link) -> Option<String> {
 }
 
 /// `── {text} ──`, as the system's headings have it (E03-REQ-141.1).
-fn titled(heading: &str) -> String {
+pub fn titled(heading: &str) -> String {
     let bare = heading.strip_prefix("── ").unwrap_or(heading);
     bare.strip_suffix(" ──").unwrap_or(bare).to_owned()
 }
@@ -195,7 +195,7 @@ fn taken(theirs: &mut Vec<rows::Group>, from: GroupName, names: &[RowName]) -> V
 }
 
 /// One of the Python's groups, with its heading: the device's, which has none there, is "Device".
-fn shown(group: &rows::Group) -> Group {
+pub fn shown(group: &rows::Group) -> Group {
     let title = match group.name {
         GroupName::Device => tr("Device", &[]),
         _ => titled(&group.heading),

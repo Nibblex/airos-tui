@@ -70,6 +70,18 @@ pub trait Section: Draw {
     /// As it is entered: the command that it sends, if it needs one.
     fn enter(&mut self) -> Option<Command>;
 
+    /// Whether it wants the panel's columns: then the panel hides as it is entered, until Tab shows it or
+    /// the focus goes back to it (E03-REQ-124.3).
+    fn hides_panel(&self) -> bool {
+        false
+    }
+
+    /// Asked as its command ends, right after its `Ended`: whether it is left with nothing to show, and
+    /// the focus goes back to the panel.
+    fn is_over(&self) -> bool {
+        false
+    }
+
     /// As the focus goes back to the panel, or as the session is left from it: its command was left.
     fn leaves(&mut self) {}
 
@@ -122,8 +134,9 @@ pub trait Owner {
     /// a session, or a connection with none, is over.
     fn start(&mut self) -> Box<dyn Section>;
 
-    /// The names of the sections of a session, in their groups.
-    fn panel(&self) -> Vec<Vec<String>>;
+    /// The names of the sections of a session with that antenna, in their groups, whose places `section`
+    /// takes. None is one whose `Connected` was lost in a panic.
+    fn panel(&mut self, of: Option<&Connected>) -> Vec<Vec<String>>;
 
     /// The section at that place of the panel.
     fn section(&mut self, at: usize) -> Box<dyn Section>;

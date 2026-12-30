@@ -8,21 +8,35 @@
 
 use std::sync::Arc;
 
+use airos_tui_core_config::port::py;
 use airos_tui_device_airview::port::session::AirviewSession;
 use airos_tui_device_graphs::port::graphs::LinkGraphs;
+use airos_tui_device_stations::port::stations::Station;
+use airos_tui_device_status::port::rows::Group;
 use airos_tui_device_status::port::value::Fields;
 use airos_tui_io::clock::{Clock, Stop};
 use airos_tui_io::error::{Error, Refusal};
+use serde_json::Value;
 
 /// What was read. Each section adds its own.
 #[derive(Clone)]
 pub enum Data {
     /// `status.cgi`'s.
     Status(Arc<Fields>),
-    /// The status, and the graphs with every one since the section was entered.
+    /// The stations, from two status a second apart.
+    Stations {
+        stations: Vec<Listed>,
+        /// Whether the second one says that it is an access point.
+        is_ap: bool,
+        /// When the second one was asked.
+        when: f64,
+    },
+    /// The status, and the graphs with every one since the section was entered, but for its first one,
+    /// which says whose they are and has none.
     Graphs {
         status: Arc<Fields>,
-        graphs: Arc<LinkGraphs>,
+        of: Arc<Ends>,
+        graphs: Option<Arc<LinkGraphs>>,
     },
     /// The antenna alignment.
     Alignment {
@@ -47,6 +61,42 @@ pub enum Data {
     /// Every hop so far, as `trace_text` takes them.
     Traceroute(Vec<Arc<Fields>>),
     SpeedTest(Figures),
+}
+
+/// A station of `station_rows`, with the groups of its `station_text`, in the language in use.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Listed {
+    pub station: Station,
+    pub groups: Vec<Group>,
+}
+
+/// Whose graphs are shown, as the first status said it: this device's and, with a station, the other
+/// end's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ends {
+    pub other: Option<Other>,
+    /// Whether this device's capacity is the average one, as on an access point in PtMP.
+    pub average: bool,
+}
+
+/// A station with a MAC, which can be the other end.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Other {
+    /// Its MAC, as the status has it.
+    pub mac: Value,
+    /// Its name, or empty.
+    pub name: String,
+}
+
+impl Other {
+    /// Its name, or its MAC.
+    pub fn title(&self) -> String {
+        if self.name.is_empty() {
+            py::py_str(&self.mac)
+        } else {
+            self.name.clone()
+        }
+    }
 }
 
 /// A device that the antenna found.

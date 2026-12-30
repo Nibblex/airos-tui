@@ -265,6 +265,9 @@ impl App {
     /// Goes into the section, which sends what it needs.
     fn enters(&mut self) {
         self.frame.to_content();
+        if self.section.hides_panel() {
+            self.frame.hide_panel(true);
+        }
         self.changed = true;
         if let Some(command) = self.section.enter() {
             self.sends(command);

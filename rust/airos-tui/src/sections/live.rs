@@ -1,9 +1,13 @@
-//! The state of a live section (E03-REQ-58.3, 137 to 139.4), with no drawing: whether its data are the
-//! antenna's of now, and what is said over them if they are not. It counts on the owner's clock from the
-//! last answer of any kind, or from when the section was entered.
+//! The state of a live section (E03-REQ-58.3, 137 to 139.4), for Status and Graphs: whether its data are
+//! the antenna's of now, and what its sheet says over them if they are not. It counts on the owner's clock
+//! from the last answer of any kind, or from when the section was entered.
 
+use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_flows::live::Failure;
 use airos_tui_io::error::{Error, Refusal};
+
+use crate::app::section::Gives;
+use crate::ui::sheet::Sheet;
 
 /// The seconds with no answer from which the data are old, and it is said.
 const SILENT: f64 = 3.0;
@@ -23,6 +27,35 @@ pub enum State {
     Denied,
 }
 
+impl State {
+    /// What is said over the data.
+    fn said(&self) -> Option<String> {
+        match self {
+            Self::Fresh | Self::Old => None,
+            Self::Silent(seconds) => {
+                let seconds = seconds.to_string();
+                Some(tr(
+                    "No answer for {seconds} s. Still trying.",
+                    &[("seconds", Arg::Str(&seconds))],
+                ))
+            }
+            Self::Said(text) => Some(text.clone()),
+            Self::Denied => Some(tr("Access denied", &[])),
+        }
+    }
+}
+
+/// "{seconds} s ago", or "{minutes} min ago" from a minute on (E03-REQ-120.3, 120.6).
+pub fn age(seconds: f64) -> String {
+    let seconds = seconds.max(0.0) as u64;
+    if seconds < 60 {
+        let seconds = seconds.to_string();
+        return tr("{seconds} s ago", &[("seconds", Arg::Str(&seconds))]);
+    }
+    let minutes = (seconds / 60).to_string();
+    tr("{minutes} min ago", &[("minutes", Arg::Str(&minutes))])
+}
+
 /// What the last read that failed was.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Trouble {
@@ -37,7 +70,7 @@ pub struct Live {
     /// Whether its readings ended.
     ended: bool,
     denied: bool,
-    /// Whether the password is asked over it.
+    /// Whether the password, or which station, is asked over it.
     asking: bool,
     /// When it was entered, or that box closed.
     since: f64,
@@ -59,6 +92,34 @@ impl Live {
         *self = Self::default();
     }
 
+    /// What its command gave, but for its readings, which the section looks at first: `answers`.
+    pub fn takes(&mut self, gives: &Gives, now: f64) {
+        match gives {
+            Gives::Failure(failure) => self.fails(failure, now),
+            Gives::Asked => self.asks(),
+            Gives::Answered => self.goes_on(now),
+            Gives::Over | Gives::Ended(_) => self.ends(),
+            Gives::Snapshot(_) | Gives::Reading(_) | Gives::Data(_) => {}
+        }
+    }
+
+    /// Whether its readings ended.
+    pub fn is_over(&self) -> bool {
+        self.ended
+    }
+
+    /// Says on `sheet` the state of its data, which were asked at `asked`: that state, and whether
+    /// what is drawn changed.
+    pub fn says(&self, sheet: &mut Sheet, now: f64, asked: Option<f64>) -> (State, bool) {
+        let state = self.state(now, asked);
+        let said = state.said();
+        let muted = state != State::Fresh && asked.is_some();
+        let age = asked.filter(|_| muted).map(|asked| age(now - asked));
+        let changed = (&sheet.said, &sheet.age, sheet.muted) != (&said, &age, muted);
+        (sheet.said, sheet.age, sheet.muted) = (said, age, muted);
+        (state, changed)
+    }
+
     /// The antenna gave a reading.
     pub fn answers(&mut self, now: f64) {
         self.answered = Some(now);
@@ -66,7 +127,7 @@ impl Live {
     }
 
     /// A read failed.
-    pub fn fails(&mut self, failure: &Failure, now: f64) {
+    fn fails(&mut self, failure: &Failure, now: f64) {
         let refused =
             matches!(&failure.error, Error::Auth { which, .. } if *which == Refusal::Refused);
         self.denied |= failure.ends && refused;
@@ -80,17 +141,17 @@ impl Live {
     }
 
     /// Its readings are over.
-    pub fn ends(&mut self) {
+    fn ends(&mut self) {
         self.ended = true;
     }
 
-    /// The password is asked over it.
-    pub fn asks(&mut self) {
+    /// Something is asked over it: the password, or which station.
+    fn asks(&mut self) {
         self.asking = true;
     }
 
     /// That was answered: the seconds with the box open do not count (E03-REQ-139.4).
-    pub fn goes_on(&mut self, now: f64) {
+    fn goes_on(&mut self, now: f64) {
         self.asking = false;
         self.since = now;
         self.answered = None;
@@ -98,7 +159,7 @@ impl Live {
     }
 
     /// `asked` is when the data that it shows were asked for.
-    pub fn state(&self, now: f64, asked: Option<f64>) -> State {
+    fn state(&self, now: f64, asked: Option<f64>) -> State {
         if !self.open {
             return State::Old;
         }

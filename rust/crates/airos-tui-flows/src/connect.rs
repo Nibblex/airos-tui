@@ -18,6 +18,7 @@ use serde_json::Value;
 use crate::asking::{Asking, Left};
 use crate::channel::{Connect, Connected, What};
 use crate::live::is_refused;
+use crate::look::is_ap;
 use crate::notices;
 use crate::prompt::{Decided, Decision, Field, Form, Kind, Notice, Progress, Prompt};
 use crate::session::{Session, address};
@@ -228,8 +229,10 @@ fn ask_login(target: &str, login: Login, asking: &Asking<'_>) -> Result<(String,
     }
 }
 
-/// `App.title` and `AirOS.base`: what the bar shows of it, and its user. A `host` that is no object is as
-/// none, and so is a `devmodel` that is no text, where the Python ends with an error (`docs/design.md`).
+/// `App.title`, `AirOS.base` and `_is_ap`: what the bar shows of it, its user, and what says which
+/// sections it has. A `host` that is no object is as none, and so is a `devmodel` that is no text, where
+/// the Python ends with an error (`docs/design.md`). With a `wireless` that is no object, which is what a
+/// reading of it tells, it is no access point.
 fn shown(device: &AirOS, status: &Fields) -> Connected {
     let none = Fields::new();
     let host = match status.get("host").map(py::kind) {
@@ -244,6 +247,8 @@ fn shown(device: &AirOS, status: &Fields) -> Connected {
         firmware: device.fw.clone(),
         address: device.base(),
         user: device.username.clone(),
+        flavor: device.flavor.unwrap_or(Flavor::V8),
+        is_ap: is_ap(status).unwrap_or(false),
     }
 }
 

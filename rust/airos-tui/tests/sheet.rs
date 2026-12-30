@@ -5,7 +5,8 @@
 mod screens;
 
 use airos_tui::ui::frame::Frame;
-use airos_tui::ui::sheet::{Group, METER, Row, Sheet, TWO, Value};
+use airos_tui::ui::glyphs;
+use airos_tui::ui::sheet::{Group, METER, Row, Sheet, TWO, Value, WIDE_SPARK};
 use airos_tui::ui::text::width;
 use airos_tui::ui::theme::Token;
 use airos_tui::ui::widget::{Answer, Draw as _, columns};
@@ -289,6 +290,90 @@ fn old_data_are_muted_with_their_age() {
         assert!(heading > 2 && rows[heading].contains("… · 12 s ago ─"));
         assert_eq!(rows[..heading].concat().matches("word").count(), 30);
         assert_eq!(rows[heading - 1], "");
+    });
+}
+
+/// E03-REQ-124.9, 124.10, 124.20: from 69 columns a sparkline has 40, and below them 30; its label, itself
+/// and its value are whole on one line, in `{colors.ink}` but for the label, with the scroll mark and
+/// without. Old, they are muted.
+#[test]
+fn a_sparkline_is_whole_on_its_line() {
+    assert_eq!(WIDE_SPARK, 69);
+    let sparks = [40, 30].map(|across| "▁▂▃▄▅▆▇█".repeat(5)[..3 * across].to_owned());
+    let row = |label: &str, value: &str| Row {
+        label: label.to_owned(),
+        value: Value::Spark(sparks.clone(), value.to_owned()),
+    };
+    let lines = vec![
+        row("Capacity RX", "100.0 kbps"),
+        row("Throughput TX", "9999 Mbps"),
+        row("Fourteen of it", "0 ms"),
+    ];
+    every(|case| {
+        for (across, long) in [(59, 30), (68, 30), (69, 40), (96, 40)] {
+            for (height, muted) in [(12, false), (12, true), (3, false)] {
+                let area = Rect::new(0, 0, across, height);
+                let mut sheet = Sheet::new(vec![group("This device", lines.clone())]);
+                sheet.muted = muted;
+                let screen = drawn((98, 30), case.look, |_, buf, look| {
+                    sheet.draw(area, buf, look)
+                });
+                assert_eq!(
+                    screen.has("more lines") || screen.has("líneas más"),
+                    height == 3
+                );
+                let shown = if height == 3 { 1 } else { 3 };
+                let all = [
+                    ("Capacity RX", "100.0 kbps"),
+                    ("Throughput TX", "9999 Mbps"),
+                    ("Fourteen of it", "0 ms"),
+                ];
+                for ((label, value), y) in all.into_iter().zip(1..).take(shown) {
+                    assert_eq!(screen.span(1, y, 14), format!("{label:<14}"));
+                    // (the text console draws it in four steps)
+                    let spark = &sparks[usize::from(long == 30)];
+                    let spark = glyphs::shown(spark, case.look.fallback);
+                    assert_eq!(screen.span(15, y, long), spark, "{across}");
+                    // (but for the scroll mark's columns)
+                    let after = screen.span(15 + long, y, across - 17 - long);
+                    assert_eq!(after.trim_end(), format!("  {value}"), "{across}");
+                    let its = if muted { Token::Muted } else { Token::Ink };
+                    for x in [15, 14 + long, 17 + long] {
+                        assert!(screen.is((x, y), its, Token::Surface), "{x}");
+                    }
+                    assert!(screen.is((1, y), Token::Muted, Token::Surface));
+                }
+            }
+        }
+    });
+}
+
+/// E03-REQ-124.11: a group with no title has no heading: its rows, after an empty one, on as many lines as
+/// they need. The age stays in the first heading.
+#[test]
+fn a_group_with_no_heading() {
+    every(|case| {
+        let area = content(case.size);
+        let note = "The last points, as its web: ".to_owned() + &"a word ".repeat(20);
+        let mut sheet = Sheet::new(vec![
+            group("This device", vec![Row::new("Mode", "Station")]),
+            group("", vec![Row::alone(Value::Says(note.trim().to_owned()))]),
+        ]);
+        sheet.age = Some("3 s ago".to_owned());
+        let screen = shown(case, area, &sheet);
+        let rows = rows(&screen, area);
+        assert!(
+            rows[0].starts_with("─ This device · 3 s ago ──"),
+            "{rows:#?}"
+        );
+        assert_eq!(rows[2], "");
+        assert!(
+            rows[3].starts_with(" The last points, as its web: a word"),
+            "{rows:#?}"
+        );
+        assert_eq!(rows.concat().matches("word").count(), 20);
+        assert_eq!(rows.concat().matches("─ ").count(), 2, "{rows:#?}");
+        assert!(screen.is((area.x + 1, area.y + 3), Token::Ink, Token::Surface));
     });
 }
 

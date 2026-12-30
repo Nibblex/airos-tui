@@ -7,6 +7,7 @@ mod screens;
 
 use airos_tui::ui::heading::Heading;
 use airos_tui::ui::keys;
+use airos_tui::ui::list::columns::Column;
 use airos_tui::ui::list::{Body, LABEL, List, Row};
 use airos_tui::ui::meter::Meter;
 use airos_tui::ui::page::Page;
@@ -165,6 +166,270 @@ fn a_list_with_columns_has_a_muted_heading_row() {
         assert_eq!(screen.span(x + 30, area.y + 2, 14), "NanoStation M5");
         assert!(screen.is((x, area.y + 1), Token::OnAccent, Token::Accent));
         assert_eq!(screen.cursor, Some(Position::new(x, area.y + 1)));
+    });
+}
+
+/// The columns that story 13's list has, which the survey's is to have too (story 15).
+fn titles() -> [Column; 5] {
+    [
+        Column::new("Name").is_cut(16),
+        Column::new("MAC"),
+        Column::new("Signal"),
+        Column::new("Capacity ↓").at_the_end(),
+        Column::new("IP").goes(),
+    ]
+}
+
+const MAC: &str = "02:00:00:00:00:02";
+
+/// Stations with those names, one of each two with that IP and the other one with none; and a last row
+/// of its own.
+fn stations(names: &[&str], ip: &str) -> List {
+    let rows = names.iter().enumerate().map(|(i, name)| {
+        let capacity = if i % 2 == 0 { "153.90 Mbps" } else { "0 bps" };
+        let ip = if i % 2 == 0 { ip } else { "-" };
+        Row::new([name, MAC, "-58 dBm", capacity, ip])
+    });
+    let again = Row::new(["Read them again, however long that row's text may be"]);
+    let rows = rows.chain([again.enter("read").apart()]);
+    List::new(rows.collect()).with_columns(titles())
+}
+
+/// E03-REQ-123.20: the cells of a column that ends together end where its widest one does, its title too,
+/// and the others start together.
+#[test]
+fn a_column_whose_cells_end_together() {
+    every(|case| {
+        let area = content(case.size);
+        let list = stations(&["Tower", "Shed"], "10.1.0.2");
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        let rows: Vec<String> = (area.y..area.y + 6)
+            .map(|y| {
+                screen
+                    .span(area.x + 3, y, area.width - 3)
+                    .trim_end()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(
+            rows[0],
+            "Name   MAC                Signal    Capacity ↓  IP"
+        );
+        assert_eq!(
+            rows[1],
+            format!("Tower  {MAC}  -58 dBm  153.90 Mbps  10.1.0.2")
+        );
+        assert_eq!(rows[2], format!("Shed   {MAC}  -58 dBm        0 bps  -"));
+    });
+}
+
+/// E03-REQ-140 to 140.5: where the names do not fit, the column that goes does so once theirs would have
+/// fewer than 16 columns, from every row and from the heading row; and only then they are cut below what
+/// they need. The others are whole, and the help line has what a row lost.
+#[test]
+fn a_column_goes_and_then_another_is_cut() {
+    let mut seen = [0; 4];
+    let wide = "塔".repeat(16);
+    let names: Vec<String> = [5, 15, 16, 17, 25, 64].map(|n| "n".repeat(n)).into();
+    let names = names.iter().map(String::as_str).chain([wide.as_str()]);
+    let _turn = speaking("en");
+    for name in names {
+        for ip in ["10.1.0.2", "192.168.1.2", "192.168.100.200"] {
+            for (across, height) in (52..=98).flat_map(|across| [(across, 12), (across, 7)]) {
+                let area = Rect::new(0, 0, across, height);
+                let others = [name, name, name, name, "short"];
+                let list = stations(if height == 7 { &others } else { &others[2..] }, ip);
+                let scrolls = height == 7;
+                let text = usize::from(across) - 3 - if scrolls { 2 } else { 0 };
+                // (its columns, each with 2 after it: the MAC, the signal, the capacity and the IP)
+                let without = text - (2 + 17 + 2 + 7 + 2 + 11);
+                let with = without.saturating_sub(2 + ip.len());
+                let (has_ip, room) = match width(name) {
+                    needs if needs <= with => (true, needs),
+                    _ if with >= 16 => (true, with),
+                    needs => (false, needs.min(without)),
+                };
+                seen[usize::from(has_ip) * 2 + usize::from(room < width(name))] += 1;
+                let mut buf = ratatui::buffer::Buffer::empty(area);
+                let _ = list.draw(area, &mut buf, &DARK);
+                let screen = Drawn {
+                    buffer: buf,
+                    cursor: None,
+                    look: DARK,
+                };
+                let what = format!("{name}, {ip}, {across}: {:#?}", screen.rows());
+                assert_eq!(screen.has("░"), scrolls, "{what}");
+                assert_eq!(screen.row(0).contains("IP"), has_ip, "{what}");
+                assert_eq!(screen.row(1).contains(ip), has_ip, "{what}");
+                let mac = screen.find(MAC).expect(&what);
+                assert_eq!(usize::from(mac.0), 3 + room.max(5) + 2, "{what}");
+                let rest = screen.span(mac.0, 1, 39);
+                assert_eq!(rest, format!("{MAC}  -58 dBm  153.90 Mbps"), "{what}");
+                let cut = room < width(name);
+                assert_eq!(screen.row(1).contains('…'), cut, "{what}");
+                assert!(!cut || room >= 16 || !has_ip, "{what}");
+                // (its five values, whole: E03-REQ-140.5)
+                let whole = format!("{name} · {MAC} · -58 dBm · 153.90 Mbps · {ip}");
+                let help = if cut || !has_ip { whole } else { String::new() };
+                assert_eq!(list.help_text(text), help, "{what}");
+            }
+        }
+    }
+    // (with the column there and without it, each with whole names and with cut ones)
+    assert!(seen.iter().all(|seen| *seen > 20), "{seen:?}");
+}
+
+/// E03-REQ-123.20, 140.3: of two columns that go, the last one is the first to do so, and the other one
+/// only if the name still has fewer than its columns; and a last column whose cells end together has what
+/// it needs, and not the rest of the row.
+#[test]
+fn two_columns_that_go_and_one_that_ends() {
+    let titles = [
+        Column::new("Name").is_cut(16),
+        Column::new("One").goes(),
+        Column::new("Two").goes(),
+    ];
+    let row = Row::new([&*"n".repeat(20), "1111", "2222"]);
+    let list = List::new(vec![row]).with_columns(titles);
+    for (text, has) in [
+        (32, [true, true, true]),
+        (28, [true, true, true]),
+        (27, [true, true, false]),
+        (22, [true, true, false]),
+        (21, [true, false, false]),
+    ] {
+        let widths = list.widths(text);
+        let there: Vec<bool> = widths.iter().map(|columns| *columns > 0).collect();
+        assert_eq!(there, has, "{text}: {widths:?}");
+    }
+    let rows = [["a", "5"], ["b", "1200"]].map(Row::new);
+    let list = List::new(rows.into())
+        .with_columns([Column::new("Name"), Column::new("Size").at_the_end()]);
+    assert_eq!(list.widths(40), [6, 4]);
+}
+
+/// E03-REQ-123.10: a row of one cell has the whole row, among columns too, and an empty row before it if it
+/// is apart; and with no other row there is no heading row.
+#[test]
+fn a_last_row_apart_among_columns() {
+    every(|case| {
+        let area = content(case.size);
+        let last = "Read them again, however long that row's text may be";
+        let mut list = stations(&["Tower", "Shed"], "10.1.0.2");
+        for (key_, focus) in [(KeyCode::Home, 0), (KeyCode::End, 2)] {
+            list.key(&key(key_));
+            assert_eq!(list.focus(), focus);
+            let screen = drawn(case.size, case.look, |_, buf, look| {
+                list.draw(area, buf, look)
+            });
+            let y = area.y + 4;
+            assert_eq!(screen.span(area.x, y - 1, area.width).trim(), "");
+            assert_eq!(screen.span(area.x + 3, y, columns(width(last))), last);
+            let ink = [
+                (Token::Ink, Token::Surface),
+                (Token::OnAccent, Token::Accent),
+            ];
+            let (fg, bg) = ink[usize::from(focus == 2)];
+            for x in [area.x, area.right() - 1] {
+                assert!(screen.is((x, y), fg, bg));
+            }
+        }
+        assert_eq!(said(&list.hints()), {
+            let back = spoken(case, "Esc back", "Esc volver");
+            let choose = spoken(case, "choose", "elegir");
+            format!("↑↓ {choose}   {} read   {back}", enter())
+        });
+        assert_eq!(list.key(&key(KeyCode::Enter)), Answer::Given(2));
+        // Alone.
+        let list = stations(&[], "");
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        assert_eq!(screen.span(area.x + 3, area.y, columns(width(last))), last);
+        assert!(!screen.has("MAC"));
+        // (cut where it does not fit, and whole in the help line)
+        let narrow = usize::from(area.width).min(30);
+        assert_eq!(list.help_text(narrow), last);
+        assert_eq!(list.help_text(60), "");
+    });
+}
+
+/// E03-REQ-123.9, 123.13: a heading and a text stay over the rows, with the heading row, as they scroll; and
+/// another heading takes the first one's place and keeps the rest.
+#[test]
+fn what_stays_over_a_list() {
+    every(|case| {
+        let content = content(case.size);
+        let names: Vec<String> = (1..=30).map(|n| format!("station-{n:02}")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let text = "30 station(s) connected, which is a sentence that may take more than one line.";
+        let title = |age: &str| {
+            Parts::new([
+                ("Stations".to_owned(), Narrow::IsCut),
+                (format!(" · {age}"), Narrow::Stays),
+            ])
+        };
+        let lines = wrap(text, usize::from(content.width) - 2);
+        for height in [content.height, 9] {
+            let area = Rect { height, ..content };
+            let list = stations(&names, "10.1.0.2");
+            let mut list = list.under(title("0 s ago"), text);
+            assert!(!list.set_over(title("0 s ago")));
+            assert!(list.set_over(title("59 s ago")));
+            for focus in [0, 14, 29, 30] {
+                list.set_focus(focus);
+                let screen = drawn(case.size, case.look, |_, buf, look| {
+                    list.draw(area, buf, look)
+                });
+                let row = |y: u16| {
+                    let row = screen.span(area.x, area.y + y, area.width);
+                    row.trim_end().to_owned()
+                };
+                assert!(row(0).starts_with("─ Stations · 59 s ago ──"), "{}", row(0));
+                for (line, y) in lines.iter().zip(1..) {
+                    assert_eq!(row(y), format!(" {line}"));
+                }
+                let after = columns(lines.len()) + 1;
+                assert_eq!(row(after), "");
+                assert!(row(after + 1).starts_with("   Name        MAC"));
+                let muted = (area.x + 3, area.y + after + 1);
+                assert!(screen.is(muted, Token::Muted, Token::Surface));
+                assert!(screen.is((area.x + 1, area.y + 1), Token::Ink, Token::Surface));
+                let at = screen.cursor.unwrap();
+                assert!(at.y > area.y + after + 1 && at.y < area.bottom());
+                let its = names.get(focus).copied().unwrap_or("Read them ");
+                assert_eq!(screen.span(at.x, at.y, 10), its);
+                assert!(screen.has("░"));
+            }
+            // (PgUp goes over the rows that are in sight, and not over those above them)
+            list.key(&key(KeyCode::Home));
+            drawn(case.size, case.look, |_, buf, look| {
+                list.draw(area, buf, look)
+            });
+            list.key(&key(KeyCode::PageDown));
+            let page = usize::from(height) - lines.len() - 4;
+            assert_eq!(list.focus(), page, "{case:?}");
+        }
+        // Where there is no room for a row, nothing is drawn.
+        let area = Rect {
+            height: columns(lines.len()) + 3,
+            ..content
+        };
+        let list = stations(&names, "10.1.0.2").under(title("0 s ago"), text);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw(area, buf, look)
+        });
+        assert!(screen.cursor.is_none() && !screen.has("Stations"));
+        // A help line that would take every row leaves them, and the row with the focus.
+        let list = stations(&[&"n".repeat(3000)], "10.1.0.2").under(title("0 s ago"), text);
+        let screen = drawn(case.size, case.look, |_, buf, look| {
+            list.draw_with_help(content, buf, look)
+        });
+        let at = screen.cursor.unwrap();
+        assert_eq!(screen.span(at.x, at.y, 5), "nnnnn");
+        assert!(screen.has("─ Stations · 0 s ago ──") && screen.has("Capacity ↓"));
     });
 }
 

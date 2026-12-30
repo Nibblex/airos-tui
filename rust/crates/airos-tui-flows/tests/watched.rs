@@ -24,14 +24,16 @@ use airos_tui_flows::channel::{End, What};
 use airos_tui_flows::live::{Data, Figures, Reading};
 use airos_tui_flows::session::Session;
 use airos_tui_flows::settings::{Ping, SpeedTest, Traceroute};
+use airos_tui_io::clock::Stop;
 use airos_tui_io::error::Error;
 use airos_tui_testing::{Rng, Scratch, catalog, made_station, made_status};
 use common::{R, Web, outside, page, python};
 use face::{Log, NONE, locked, ok, page_of};
 use serde_json::{Value, json};
 use stage::{
-    Antenna, NOW, Shows, Stage, TICKET, airing, alignment_text, field, figures, figures_text,
-    graphs_text, hops_text, json_page, numbered, pings_text, rounded, scan, serve, spectrum, views,
+    Antenna, NOW, Reaction, Shows, Stage, TICKET, airing, alignment_text, field, figures,
+    figures_text, graphs_text, hops_text, json_page, numbered, pings_text, rounded, scan, serve,
+    spectrum, views,
 };
 
 /// Runs the screen of each line of its input, and says its log.
@@ -42,7 +44,6 @@ time.tzset()
 from airos_tui.core.errors import SwitchDevice
 from airos_tui.core.i18n import set_language, tr
 from airos_tui.device import airview as model, client
-from airos_tui.device.graphs import chart_lines
 from airos_tui.screens import airview, nettools, stations, tools, ui
 from airos_tui.screens.app import App
 
@@ -119,7 +120,17 @@ class Hands(ui.UI):
         tell("box", title if case["screen"] == "switch" else None, shown(text))
     textbox = msgbox
     def menu(self, title, text, items, **options):
-        return self.choices.pop(0) if self.choices else None
+        """What it shows in the list of the stations, and in the question of Graphs; and what the user
+        chooses, for these after some seconds."""
+        if case["screen"] == "stations":
+            tell("list", app._is_ap(), [[row["mac"], station_text(row)] for row in rows])
+        elif case["screen"] == "graphs":
+            tell("choose", round(clock.at, 6), title, text, [label for _tag, label in items])
+        else:
+            return self.choices.pop(0) if self.choices else None
+        seconds, choice = self.choices.pop(0) if self.choices else (0, None)
+        clock.sleep(seconds)
+        return choice
 
 class Helper(threading.Thread):
     def start(self):
@@ -164,23 +175,20 @@ def tested(dev, fields):
 
 client.AirOS.speed_test = tested
 
-graphs = []
-def linked():
-    graphs[:] = [made()]
-    return graphs[0]
-made, stations.LinkGraphs = stations.LinkGraphs, linked
+rows = []
+def listed(*args):
+    rows[:] = rows_of(*args)
+    return list(rows)
+rows_of, stations.station_rows = stations.station_rows, listed
+station_text = stations.station_text
 
 def views(session, view, width, height, now):
     return "\f".join(drawn(session, view, 80, 24, now) for view in model.AIRVIEW_VIEWS)
 drawn, airview.airview_text = airview.airview_text, views
 
 def shown(body):
-    """What a screen shows, as the test compares it: the graphs of every station, and airView's four
-    views; and with no ping until the threads that ask them are over."""
-    if case["screen"] == "graphs" and body.startswith(tr("── This device ──")):
-        average = case["first"]["wireless"]["mode"] == "ap-ptmp"
-        return [chart_lines(graphs[0].local, average=average),
-                [[mac, chart_lines(chart)] for mac, chart in graphs[0].stations.items()]]
+    """What a screen shows, as the test compares it: airView's four views; and with no ping until the
+    threads that ask them are over."""
     if case["screen"] == "airview":
         return body.split("\f")
     if hands.lost and body.endswith(tr("Any key stops it.")):
@@ -200,7 +208,8 @@ def switch():
     except SwitchDevice as e:
         tell("end", "switch", str(e))
 
-SCREENS = {"graphs": lambda: app.graphs_screen(), "alignment": lambda: app.align_antenna(),
+SCREENS = {"graphs": lambda: app.graphs_screen(), "stations": lambda: app.stations_menu(),
+           "alignment": lambda: app.align_antenna(),
            "airview": lambda: app.airview_tool(), "survey": survey, "switch": switch,
            "discovery": lambda: app.antenna_discovery(),
            "ping": lambda: app._run_ping("", case["settings"]),
@@ -251,6 +260,14 @@ impl Case {
 
     fn on(self, flavor: Flavor) -> Self {
         Self { flavor, ..self }
+    }
+
+    /// What the user answers to Graphs' question: the row that is the Python's choice, or an Esc.
+    fn reactions(&self) -> Vec<(f64, Reaction)> {
+        let after = self.given["choices"][0][0].as_f64();
+        let row = self.given["row"].as_u64();
+        let reaction = row.map_or(Reaction::Cancels, |row| Reaction::Chooses(row as usize));
+        after.map(|after| (after, reaction)).into_iter().collect()
     }
 
     /// The line that `WATCH` reads.
@@ -308,6 +325,7 @@ fn both(
             if let Some(leaves) = case.leaves {
                 stage.leaves_after(leaves);
             }
+            stage.reactions = case.reactions().into();
             let end = stage.runs(|session, asking| command(case, session, asking));
             let mut ours = stage.log.take();
             if let Err(error) = end {
@@ -469,58 +487,173 @@ fn linked(rng: &mut Rng, n: u64, both: bool) -> Value {
     status
 }
 
-/// E03-REQ-57, 57.1, 57.4, 57.12.
+/// E03-REQ-57, 57.1, 57.4, 57.12, 124.1, 124.18, 125.1: the whole screen, from its first status.
 #[test]
 fn graphs() {
     if outside("graphs").unwrap() {
         return;
     }
+    const SECOND: &str = "02:00:00:00:00:03";
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-    let first = linked(&mut rng, 0, true);
-    let choices = json!({"first": first, "choices": ["02:00:00:00:00:02"]});
     let mut cases = Vec::new();
-    // The story's five reads, the fourth lost.
-    let mut answers: Vec<(f64, Vec<u8>)> = [0.3, 0.3, 2.5, 0.3, 0.3]
+    // The story's reads, after the first status: the fourth one is lost. The user takes 5 s to choose.
+    let mut answers: Vec<(f64, Vec<u8>)> = [0.3, 0.3, 0.3, 2.5, 0.3, 0.3]
         .into_iter()
-        .zip(1..)
+        .zip(0..)
         .map(|(takes, n)| (takes, json_page(&linked(&mut rng, n, true))))
         .collect();
-    answers[3].1 = NONE.to_vec();
+    answers[4].1 = NONE.to_vec();
+    let antenna = Antenna::default().with("GET /status.cgi", answers.clone());
+    let chosen = json!({"choices": [[5.0, SECOND]], "row": 1});
+    cases.push(case("five reads", antenna, 11.3).given(chosen));
+    // With one station there is no question; and with no answer to it, nothing more.
+    let alone = (0..6).map(|n| (0.3, json_page(&linked(&mut rng, n, false))));
+    let antenna = Antenna::default().with("GET /status.cgi", alone.collect::<Vec<_>>());
+    cases.push(case("one station", antenna, 4.5));
     let antenna = Antenna::default().with("GET /status.cgi", answers);
-    cases.push(case("five reads", antenna, 6.0).given(choices.clone()));
+    cases.push(case("the user goes back", antenna, None).given(json!({"choices": [[2.0, null]]})));
+    // Webs that take no time, and longer than a second: 130 reads, and the first ones of an antenna of
+    // each mode, whose station goes, comes back and changes its name; and one with none at first.
+    for (n, takes) in [0.0, 0.3, 1.5].into_iter().enumerate() {
+        for (mode, stations) in [("ap-ptmp", 2), ("ap-ptp", 1), ("sta-ptmp", 1), ("ap", 0)] {
+            let reads = if n == 0 { 131 } else { 9 };
+            let answers = (0..reads).map(|n| {
+                let mut status = linked(&mut rng, n, true);
+                status["wireless"]["mode"] = mode.into();
+                let all = status["wireless"]["sta"].as_array_mut().unwrap();
+                all.truncate(if n == 0 { stations } else { 2 });
+                if (60..70).contains(&n) {
+                    all.clear();
+                }
+                if n > 20
+                    && let Some(first) = all.first_mut()
+                {
+                    first["remote"]["hostname"] = "renamed".into();
+                }
+                (takes, json_page(&status))
+            });
+            let antenna = Antenna::default().with("GET /status.cgi", answers.collect::<Vec<_>>());
+            let lasts = f64::from(u32::try_from(reads).unwrap()) * f64::max(takes, 1.0) - 1.6;
+            let given = json!({"choices": [[0.0, SECOND]], "row": 1});
+            let name = format!("{mode}, {takes} s");
+            cases.push(case(name, antenna, lasts).given(given));
+        }
+    }
     // Statuses at random, where the second station goes and comes back, and reads that fail.
-    let answers: Vec<(f64, Vec<u8>)> = (1..40)
-        .map(|n| {
-            let there = !(12..20).contains(&n);
-            let status = json_page(&linked(&mut rng, n, there));
-            let lost = [NONE.to_vec(), page_of(500), json_page(&json!([1]))];
-            let answer = match rng.below(12) {
-                bad @ 0..3 => lost[bad].clone(),
-                _ => status,
-            };
-            (rng.below(30) as f64 / 20.0, answer)
-        })
-        .collect();
+    let first = (0.3, json_page(&linked(&mut rng, 0, true)));
+    let answers = (1..40).map(|n| {
+        let there = !(12..20).contains(&n);
+        let status = json_page(&linked(&mut rng, n, there));
+        let lost = [NONE.to_vec(), page_of(500), json_page(&json!([1]))];
+        let answer = match rng.below(12) {
+            bad @ 0..3 => lost[bad].clone(),
+            _ => status,
+        };
+        (rng.below(30) as f64 / 20.0, answer)
+    });
+    let answers: Vec<_> = [first].into_iter().chain(answers).collect();
     let antenna = Antenna::default().with("GET /status.cgi", answers);
-    cases.push(case("at random", antenna, 45.0).given(choices));
+    let chosen = json!({"choices": [[0.0, SECOND]], "row": 1});
+    cases.push(case("at random", antenna, 45.0).given(chosen));
 
     let command =
         |_: &Case, session: &mut Session, asking: &Asking<'_>| session.read_graphs(asking);
     let shows = |_: &Case, _: &Arc<Mutex<bool>>| -> Shows {
         Box::new(|what| match what {
             What::Reading(Reading {
-                data: Data::Graphs { status, graphs },
+                data: Data::Graphs { of, graphs, .. },
                 ..
-            }) => shown(graphs_text(status, graphs)),
+            }) => {
+                let drawn = graphs.as_ref().map(|graphs| graphs_text(graphs, of));
+                drawn.map_or_else(Vec::new, shown) // (the Python shows nothing of its first status)
+            }
             What::Failure(failure) if !failure.ends => {
                 shown(Ok(no_answer("No answer: {error}", &failure.error)))
             }
+            What::Question(_) => Vec::new(),
             what => other(what),
         })
     };
     let logs = both("graphs", &cases, command, shows).unwrap();
-    assert_eq!(started(&logs[0]), [0.0, 1.0, 2.0, 4.5, 5.5]);
-    assert!(count(&logs[1], "shown") > 30);
+    // (the first status, the question for 5 s, and then a read a second from the first one)
+    assert_eq!(started(&logs[0]), [0.0, 5.3, 6.3, 7.3, 9.8, 10.8]);
+    assert_eq!(started(&logs[1]), [0.0, 0.3, 1.3, 2.3, 3.3, 4.3]);
+    assert_eq!(
+        (started(&logs[2]), count(&logs[2], "choose")),
+        (vec![0.0], 1)
+    );
+    for (log, case) in logs.iter().zip(&cases).skip(3).take(12) {
+        let asked = count(log, "choose");
+        assert_eq!(
+            asked,
+            usize::from(case.name.starts_with("ap-ptmp")),
+            "{}",
+            case.name
+        );
+        assert!(count(log, "shown") > 5, "{}", case.name);
+    }
+    assert!(count(logs.last().unwrap(), "shown") > 30);
+}
+
+/// E03-REQ-123.1, 123.7, 123.21: the list of the stations, read twice a second apart, with the bytes of
+/// those two reads alone; and "Read them again" 30 s later.
+#[test]
+fn the_stations() {
+    if outside("the_stations").unwrap() {
+        return;
+    }
+    const MACS: [&str; 3] = ["02:00:00:00:00:02", "02:00:00:00:00:03", ""];
+    let mut rng = Rng(0x6a09_e667_f3bc_c908);
+    let modes = ["ap-ptmp", "ap-ptp", "sta-ptmp", "master", "", "made-up"];
+    let mut cases = Vec::new();
+    for n in 0..24 {
+        // Statuses whose counters grow, go back or are missing, and whose stations and mode change.
+        let answers = (0..4_u64).map(|i| {
+            let stations = MACS.iter().take(rng.below(4)).map(|mac| {
+                let mut station = made_station();
+                station["mac"] = (*mac).into();
+                station["stats"] = match rng.below(6) {
+                    0 => json!({}),
+                    1 => json!({"rx_bytes": 7, "tx_bytes": 9}),
+                    _ => json!({"rx_bytes": (i + 1) * 1_000_000 + rng.below(900_000) as u64,
+                                "tx_bytes": (i + 1) * 300_000 + rng.below(90_000) as u64}),
+                };
+                station
+            });
+            let stations: Vec<Value> = stations.collect();
+            let status = made_status(modes[rng.below(6)], &stations);
+            ([0.0, 0.6, 2.0, 0.3][rng.below(4)], json_page(&status))
+        });
+        let antenna = Antenna::default().with("GET /status.cgi", answers.collect::<Vec<_>>());
+        let again = json!({"choices": [[30.0, "r"], [0.0, null]]});
+        cases.push(case(format!("at random {n}"), antenna, None).given(again));
+    }
+    let command = |_: &Case, session: &mut Session, asking: &Asking<'_>| {
+        session.read_stations(asking)?;
+        asking.clock().sleep(30.0, &Stop::new());
+        session.read_stations(asking)
+    };
+    let shows = |_: &Case, _: &Arc<Mutex<bool>>| -> Shows {
+        Box::new(|what| match what {
+            What::Progress(progress, _) => vec![json!(["info", progress.doing])],
+            What::Data(Data::Stations {
+                stations, is_ap, ..
+            }) => vec![json!(["list", is_ap, stage::stations_text(stations)])],
+            what => other(what),
+        })
+    };
+    let logs = both("stations", &cases, command, shows).unwrap();
+    let mut speeds = 0;
+    for (log, case) in logs.iter().zip(&cases) {
+        let times = started(log);
+        let takes = &case.antenna.takes()["GET /status.cgi"];
+        let ends = |i: usize| rounded(times[i] + takes[i].as_f64().unwrap());
+        assert_eq!(times.len(), 4, "{}", case.name);
+        let expected = [0.0, ends(0) + 1.0, ends(1) + 30.0, ends(2) + 1.0].map(rounded);
+        assert_eq!(times, expected, "{}", case.name);
+        speeds += json!(log).to_string().matches("bps").count();
+    }
+    assert!(speeds > 30, "{speeds}");
 }
 
 /// A status with those stations, each with its MAC, its signal and the other side's.

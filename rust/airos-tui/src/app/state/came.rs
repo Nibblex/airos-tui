@@ -172,7 +172,12 @@ impl App {
                 let to = self.owner.connect_to(&address);
                 self.then(After::Connect(to));
             }
-            (Kind::Other, end) if !left => self.section.takes(Gives::Ended(end)),
+            (Kind::Other, end) if !left => {
+                self.section.takes(Gives::Ended(end));
+                if self.section.is_over() {
+                    self.goes_out(); // (under its notice, if it has one)
+                }
+            }
             _ => {}
         }
     }
@@ -180,7 +185,7 @@ impl App {
     /// The login is done: the panel, and its first section, which is entered once there is a session
     /// (E03-REQ-116.1).
     fn arrives(&mut self) {
-        self.panel = Panel::new(self.owner.panel());
+        self.panel = Panel::new(self.owner.panel(self.antenna.as_ref()));
         self.frame.hide_panel(false);
         self.frame.to_content();
         let first = self.owner.section(self.panel.focus());

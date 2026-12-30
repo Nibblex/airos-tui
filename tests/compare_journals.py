@@ -24,7 +24,8 @@ change the simulator before its keys, through its control API, and say how long 
 open. The journal of each one is cut where each step ends, and compared step by step:
 - in a step that is not live, the same requests in the same order;
 - in a live one, the same distinct requests, each first in the same order, and the mean time
-  between two equal ones within NEAR;
+  between two equal ones within NEAR; with fewer than LEAST requests in either journal, it says
+  nothing of what goes on, and nothing was compared;
 - once the differences that the step names (DIFFERENCES), and no other, were taken out. One that is
   named and is not there is a difference too.
 Two steps with nothing in them are equal, so a step that searches says of which kind each journal
@@ -47,10 +48,10 @@ the Python's keys, and then no journey has a named difference.
 
 Exit code: 0, no difference; 1, they differ: the first entries of each kind that do, with both
 lines, and how many more; 2, it could not compare: a journal without an entry that its case or its
-step names, or that cannot be read, another exit code, a text that a step waits for and does not
-come, with the screen that there is, a simulator that does not listen or ended by itself, a binary
-that is old or is not there, or unshare, ip or openssl missing or not allowed, or tmux or dialog for
-a journey.
+step names, or with too few in a live step, or that cannot be read, another exit code, a text that a
+step waits for and does not come, with the screen that there is, a simulator that does not listen or
+ended by itself, a binary that is old or is not there, or unshare, ip or openssl missing or not
+allowed, or tmux or dialog for a journey.
 With several, 2 goes first, and all are told. Ctrl+C leaves nothing behind, and ends it with 130.
 """
 from __future__ import annotations
@@ -86,6 +87,7 @@ SENDS_TO_HTTPS = (f"HTTP/1.1 302 Found\r\nLocation: https://{ANTENNA}:{FRONT}/\r
 NO_ANTENNA = "HTTP/1.1 200 OK\r\nServer: other\r\nContent-Length: 0\r\n\r\n"
 SIMULATORS, OTHERS = "the simulator's journal", "the other web's journal"
 NEAR = 0.2                            # how much two mean times may differ, of the Python's
+LEAST = 3                             # the requests of a live step in each journal, at least
 QUIET = 0.5                           # the seconds with no request after which a step is over
 
 
@@ -214,6 +216,10 @@ THE_PASSWORD = Step(
 # (its data, which both have read already, and then the connection to it)
 ITS_DATA = Step("its data", Keys(["Enter"], "Addresses"), Keys(["Enter"], "Addresses"))
 CONNECT = Step("connecting to it", Keys(["Enter"], CLEAR), Keys(["Enter"], CLEAR))
+# The stations. The Rust's list of before is under the progress of a reading: its keys, of the row
+# with the focus, are there only once it is over, as the Python's menu
+READING, AGAIN = "?Reading the stations…", "Read them again"
+ON_A_STATION, ON_AGAIN = "Enter open", "Enter read"
 JOURNEYS = [
     Journey("a wrong password, then the right one", [], [
         AN_ADDRESS, HTTP_TAKEN,
@@ -278,6 +284,19 @@ JOURNEYS = [
              Keys(["Down", "Down", "Enter", "?Where to search", "Enter", "?Ports of the web",
                    "Enter", "Enter"], f"1 {FOUND} {ANTENNA}"), searches="http"),
         ITS_DATA, CONNECT, HTTP_TAKEN, THE_PASSWORD, LEAVING]),
+    # (the simulator is an access point with one station: Graphs does not ask which one. Any key
+    # leaves the Python's)
+    Journey("Stations and Graphs", KNOWN, [
+        CONNECTING, THE_PANEL,
+        Step("Stations", Keys(["=e", "Enter", READING], AGAIN),
+             Keys(["Down", "Enter", READING], ON_A_STATION)),
+        Step("the station's data", Keys(["Enter"], "Device Name"), Keys(["Enter"], "Device Name")),
+        Step("back", Keys(["Escape"], AGAIN), Keys(["Escape"], ON_A_STATION)),
+        Step("Read them again", Keys(["=r", "Enter", READING], AGAIN),
+             Keys(["End", "Enter", READING], ON_AGAIN)),
+        Step("Graphs", Keys(["Escape", "?" + MENU, "=g", "Enter"], "The other end: "),
+             Keys(["Escape", "?" + PANEL, "Down", "Enter"], "The other end: "), live=5),
+        LEAVING], password=PASSWORD),
 ]
 
 
@@ -682,6 +701,16 @@ def outcome(case: Case, theirs: dict, ours: dict) -> tuple[str | None, str | Non
     return "\n".join(differs) or None, "\n".join(whys) or None
 
 
+def proves_nothing(step: Step, journal: list[dict]) -> str | None:
+    """Why the lines of a step in a journal are too few to be compared, if they are."""
+    if step.searches and not any(entry["kind"] == step.searches for entry in journal):
+        return f"it has no {step.searches} entry"
+    requests = sum(entry["kind"] == "http" for entry in journal)
+    if step.live is not None and requests < LEAST:
+        return f"which is live, it has fewer than {LEAST} requests: {requests}"
+    return None
+
+
 def went(journey: Journey, theirs: dict, ours: dict, named: bool) -> tuple[str | None, str | None]:
     """What differs in a journey, step by step, and why it could not be compared. `named`: whether
     its steps have the differences that they name."""
@@ -694,9 +723,9 @@ def went(journey: Journey, theirs: dict, ours: dict, named: bool) -> tuple[str |
         elif not any(r["steps"]):
             whys.append(f"the {name} one: it sent nothing")
         else:
-            whys += [f"the {name} one: in the step {step.name!r}, it has no {step.searches} entry"
-                     for step, journal in zip(journey.steps, r["steps"]) if step.searches
-                     and not any(entry["kind"] == step.searches for entry in journal)]
+            whys += [f"the {name} one: in the step {step.name!r}, {why}"
+                     for step, journal in zip(journey.steps, r["steps"])
+                     if (why := proves_nothing(step, journal))]
     differs, refused = [], None
     if "failed" not in theirs and "failed" not in ours:
         for step, a, b in zip(journey.steps, theirs["steps"], ours["steps"]):
