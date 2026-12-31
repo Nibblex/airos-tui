@@ -3,7 +3,7 @@ title: "Stations and Graphs show the link's other ends"
 type: feature
 ticket: '13'
 created: '2026-12-29'
-status: built
+status: done
 baseline_revision: 'd21e7e54e9c2cfb635bb54ab39be1a48ca3602aa'
 route: full
 route_source: auto
@@ -133,6 +133,8 @@ Read on 2026-12-29 at `d21e7e5`, each at the file and line given. `flows/` is `r
 | 2 | quick | `tests/stations.rs`, `the_focus_after_each_reading`: the case with no MAC never looks one up | low | patch | `asks_again` presses End, so what is kept is "Read them again". The last row with that MAC taken, and not the first, fails it now. |
 | 3 | quick | `tests/graphs.rs`, `the_signal_in_the_bar`: no status whose link cannot be read | low | patch | `feed` does not read `remote` and `align_link` refuses one that is no object: the case exists and had no test. The signal of before kept there fails it now. |
 | 4 | quick | `sections.rs`, `read_status`: after Graphs or Stations read a status that only Status refuses, Status says "Unexpected error" with no request | low | rejected | It happens, and it is what E03-REQ-58.1 (the session's last status, whichever section read it), 122.14 and 122.16 ask for, as with the one read on connecting. It takes an antenna whose memory is no number, the next time that it is entered it asks, and to ask at once is one more branch against 58.1. |
+
+Pushed to `rust-port` on 2026-12-30, with the maintainer's yes: `fdf3a0c`. CI's run 52826076280 is green in its five jobs, and the release's run 52826076446 builds and proves both targets, with no draft, as there was no tag. In both, and on both architectures, the nine journeys are equal.
 
 ## Design Notes
 
