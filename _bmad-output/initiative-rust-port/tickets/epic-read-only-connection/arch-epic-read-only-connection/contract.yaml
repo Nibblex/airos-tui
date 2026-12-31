@@ -98,7 +98,7 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     Disconnect: "ends the command under way, writes recent.json, gives Ended (NotConnected), ends the thread. It sends nothing"
   events:                           # each with its command's number
     Refused: "the antenna refused, in the login, the password that Connect came with, and not one that the user typed. So the interface does not give AIROS_PASSWORD again until a session"
-    Connected: "what the bar shows: name, model, firmware, address; and the user that logged in, whom the form offers for the next address; its airOS, and whether its status is an access point's (story 13). The panel is drawn from here on"
+    Connected: "what the bar shows: name, model, firmware, address; and the user that logged in, whom the form offers for the next address; its airOS, and whether its status is an access point's (story 13); whether the board that the login gave has airView, or that it gave none: then the first Snapshot, which has it, adds that row before Status opens (story 14). The panel is drawn from here on"
     Snapshot: "after Connected, and at the end of each command that changed them: the status with its time, the configuration, the board, and of the login its airOS and its full version. Not after each Reading. The last status is the last one that its section could show"
     Reading: "C18's; the bar takes its signal, if it has a status, while its section is open"
     Failure: "C18's"
@@ -110,8 +110,8 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
   sections:                         # what each section of E03 sends, and what it gets
     Status: {command: Enter, events: [Reading, Failure]}
     Graphs: {command: Enter, events: [Question, Reading, Failure], note: "it reads one status for its stations, each second until one answers; with several, it asks which one; then the graphs read from there, at once. Its Reading has the station too (story 13)"}
-    Alignment: {command: Enter, events: [Question, Reading, Failure], note: "as Graphs"}
-    airView: {command: Enter, events: [Reading, Failure], note: "one Enter and one AirviewSession for its four views; a tab is the interface's and sends nothing"}
+    Alignment: {command: Enter, events: [Question, Reading, Failure], note: "on airOS 8 as Graphs: its first status says which stations there are, and does not count. An access point's only station is aligned by its MAC; with none, or on a station, the first one of each status. airOS 6 has no such first status (story 14)"}
+    airView: {command: Enter, events: [Reading, Failure], note: "it reads one status, each second until one answers. Where that one says that airView does not run, a Reading has the Python's text of why, and nothing more is read; else one AirviewSession reads from there, at once, for its four views. The interface knows of the answer to each request, a status before its spectrum too, so that a slow antenna is not called silent. A tab is the interface's and sends nothing (story 14)"}
     Stations: {command: Enter, events: [Progress, Data], note: "the status twice, a second apart; Read them again is a new Enter. One that fails is its Ended's error (story 13)"}
     Site survey: {command: Run, events: [Progress, Data, Failure], note: "its reads, by C18's loop, give no event: its Progress stays; its end gives the list as Data, also when the user stops it"}
     Device Discovery: {command: Run, events: [Progress, Data, Ended], note: "its end gives the list as Data, also when the user stops it; SwitchTo connects to one"}
@@ -136,12 +136,12 @@ journeys:                           # C21 / AD-58: what E03 adds to C12
   consumers: ["E03 to E09"]
   step:
     name: text
-    before: "what is done to the simulator before the keys, by its control API, or nothing: a new password, its sessions forgotten"
+    before: "what is done to the simulator before the keys, by its control API, or nothing: a new password, its sessions forgotten, or the same spectrum each time (airview_period), as the Python takes a while to work out a new one and then asks later (story 14)"
     keys: {python: "its keys", rust: "its keys"}
     there: {python: "the text that its screen shows once it is there", rust: "the same, for the Rust"}
     live: "seconds, or none"
     stays: "in a step that is not live, how many seconds its screen stays open: 3 for Status"
-    ends: "each journal is cut there: once no request comes for 0.5 s; or, where that program's screen goes on reading (a live step, and the Rust's one with status_every_second), right after one more request, and the next keys go at once"
+    ends: "each journal is cut there: once no request comes for 0.5 s; or, where that program's screen goes on reading (a live step, and the Rust's one with status_every_second), right after one more request, or one more spectrum in airView, whose reads are of two requests (story 14), and the next keys go at once"
     differs: "the names of the differences below that this step has, with the count of each where it has one"
   compares:
     not_live: "the same entries, in the same order (C12's normalization)"
@@ -150,9 +150,9 @@ journeys:                           # C21 / AD-58: what E03 adds to C12
     differs: "the script takes each named difference out of both sequences, in the order of the list below, and compares the rest as above. It fails when a named one is not there, and on any other"
   runs: "each program in a tmux of its own (-L, its own socket) of 98×30, inside its namespace. One journey at a time, as their seconds are compared"
   cases:
-    - "UJ-1: recent devices, an address, the password, Status, Alignment, airView, leaving"
+    - "UJ-1: recent devices (a recent.json that both start with), an address, the password, Status, Alignment, airView's first view, leaving"
     - "each other screen of this epic, on airOS 8: stations, graphs, site survey, Device Discovery, ping with ip_scan's addresses, traceroute, speed test, the search and the active search"
-    - "airOS 6: connecting, Status, Alignment; over HTTP (story 11, up to Status) and through the TLS front (story 14)"
+    - "airOS 6: connecting, Status, Alignment; over HTTP (story 11, up to Status) and through the TLS front, with the TLS of 6.3.26 alone and no protocol asked for (story 14)"
     - "a wrong password, then the right one; an antenna with only HTTP, refused and accepted"
     - "airOS 8: a web session that the antenna lost: the program logs in again by itself"
     - "airOS 8: the same, and a password changed meanwhile: asked again, then accepted"

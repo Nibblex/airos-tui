@@ -1,7 +1,7 @@
 ---
 name: airos-tui, read-only connection
 status: final
-updated: "2026-12-29"
+updated: "2026-12-31"
 sources: [../../../ux-system-rust-port/EXPERIENCE.md, ../../../ux-system-rust-port/DESIGN.md, ../arch-epic-read-only-connection/arch-epic-read-only-connection.md, ../epic-read-only-connection.md]
 ---
 
@@ -15,7 +15,7 @@ The [system's EXPERIENCE.md](../../../ux-system-rust-port/EXPERIENCE.md) holds f
 
 - E03 shows what the antenna says and sends nothing that changes it. A row or a button that would write comes with its epic, and until then it is not shown.
 - What this antenna or this version does not have is not shown (the system's "Not in this antenna"). The help of the section names what is in the antenna's web instead, with today's sentence ("On airOS 6 the site survey is in the device's web (Tools).", and the like).
-- On airOS 6 the stations and the graphs are named in the help of Status (the maintainer, 2026-12-29).
+- On airOS 6 the stations and the graphs are named in the help of Status (the maintainer, 2026-12-29), and airView too, as the Java application of its web that it is there (the maintainer, 2026-12-31).
 - airOS 6 has Status, Alignment and, in Tools, the search from this computer. Stations, Graphs, airView, the site survey, Device Discovery, ping, traceroute and the speed test are airOS 8's, as today.
 - The sentence that a section shows beside the panel, before it is entered, is today's entry of the menu that opened it ("Device and link status", "Graphs: capacity, throughput and latency, live", "Align the antenna: the signal of the link, live", and the like). Its `?` help is that sentence, today's introduction of the screen, and the keys that the screen has. Status shows its last status there instead, muted, with its age, as the system's table says (the maintainer, 2026-12-28). Stations shows its last list with its age or, before the first one, the sentence that it has over its list: today's entry promises to kick and to reconnect, which come with E04 (the maintainer, 2026-12-29).
 
@@ -162,15 +162,15 @@ Live, with the panel hidden (system pictures 10 and 11). Its heading is today's 
 - Then today's chains line for each side, and today's two warnings, each with `!` in `{colors.warn}`: the chains that differ by more than 5 dB, and a signal above -25 dBm.
 - The last line is today's: "noise floor {noise}" and "CINR RX/TX {rx} / {tx} dB". System pictures 10 and 11 add the capacity; it is not shown, as today.
 - Without a link, today's "No link: …" sentence in place of the figures. The best values stay for when it comes back.
-- Below what the big figures need, the figures are of one row (system).
+- The big figures need 25 rows of content, and 40 columns for each side, 4 apart: a window of 98×29 has them, with the panel hidden. Below that, or where a signal of three digits does not fit, the figures are of one row (system), with the remote side under the local one and each line whole at 60×18 (the maintainer, 2026-12-31).
 
 ## airView
 
 airOS 8 only, where the board has it, as today. Live, with the panel hidden (system picture 12).
 
-- Four tabs, as today's four views: "Waveform View", "Waterfall View", and "Ambient Noise Level" with "Minute Peak" or "Hour Average", joined as today. The help line of each is today's entry of the menu, such as "Waterfall View: its last 24 reads, the newest at the bottom". System picture 12's tab names are not today's, and go.
+- Four tabs, as today's four views: "Waveform View", "Waterfall View", "Minute Peak" and "Hour Average" (the maintainer, 2026-12-31). With "Ambient Noise Level: " before the last two, as today's menu has them, a window of 98 would always show one tab alone; those words are in the title of both views, as today. What each view is, today's entry of the menu such as "Waterfall View: its last 24 reads, the newest at the bottom", is in the help, with no line of its own under the chart. System picture 12's tab names are not today's, and go.
 - ←→ changes the view; it sends nothing, and the reading goes on (the maintainer, 2026-12-20).
-- Each view keeps today's legend, axes and glyphs. The chart takes the width and the height that are left.
+- Each view keeps today's title, legend, axes and glyphs. The title takes the age of a muted chart. The chart takes the width and the height that are left.
 - Today's messages take the place of the chart: airView turned off, the management radio on (with its time), airView not running, "Waiting for its first data…", "Gathering data... This may take up to 1 hour to populate.". As it is entered, any of the first three ends its readings until it is entered again, as today's box. While it is open, they go on, as today, and the chart comes back by itself (the maintainer, 2026-12-26).
 - A failed read is the system's [No answer, in a live section](../../../ux-system-rust-port/EXPERIENCE.md#state-patterns).
 
