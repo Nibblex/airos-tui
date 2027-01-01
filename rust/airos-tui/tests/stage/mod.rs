@@ -263,6 +263,7 @@ pub fn tower() -> Connected {
         user: "ubnt".to_owned(),
         flavor: Flavor::V8,
         is_ap: true,
+        airview: Some(true),
     }
 }
 

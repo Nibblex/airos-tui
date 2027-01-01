@@ -520,6 +520,7 @@ fn late(asking: &Asking<'_>) {
         user: String::new(),
         flavor: Flavor::V6,
         is_ap: false,
+        airview: None,
     }));
     asking.send(What::Snapshot(snapshot(7)));
 }

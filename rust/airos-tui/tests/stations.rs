@@ -130,6 +130,8 @@ fn each_airos_has_its_sections() {
                 tr("Status", &[]),
                 its.clone(),
                 tr("Graphs", &[]),
+                tr("Alignment", &[]),
+                "airView".to_owned(),
                 String::new(),
             ];
             let program = tr("Program", &[]);
@@ -144,7 +146,8 @@ fn each_airos_has_its_sections() {
             assert!(heading(&on).starts_with(&format!("{its} · ")), "{mode}");
 
             let on = Line::default().session("panel-6", &status, Flavor::V6);
-            let expected = [tr("Status", &[]), String::new(), program.clone()];
+            let aligns = tr("Alignment", &[]);
+            let expected = [tr("Status", &[]), aligns, String::new(), program.clone()];
             assert_eq!(panel(&on.unwrap().bench.checked()), expected, "{mode}");
         }
     }

@@ -298,16 +298,13 @@ fn cases() -> Vec<Case> {
             s.read_stations(a)
         }),
         case(Command::Enter(Section::Alignment), status, 4.5, |s, a| {
-            s.read_alignment(None, a)
+            s.read_alignment(a)
         }),
         case(
             Command::Enter(Section::AirView),
             "GET /airviewdata.cgi",
             3.0,
-            |s, a| {
-                let status = Arc::clone(&s.status);
-                s.read_airview(&status, a)
-            },
+            |s, a| s.read_airview(a),
         ),
         case(
             Command::Run(Tool::SiteSurvey),

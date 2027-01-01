@@ -156,6 +156,8 @@ pub struct Connected {
     pub flavor: Flavor,
     /// Whether its status says that it is an access point.
     pub is_ap: bool,
+    /// Whether its board has airView. None if the login gave no board: the first `Snapshot` has it.
+    pub airview: Option<bool>,
 }
 
 /// What the interface knows of a session.

@@ -583,10 +583,18 @@ fn program_from_the_panel() {
             })
             .skip_while(String::is_empty)
             .collect();
-        let expected = ["Status", "Stations", "Graphs", "", "Program"];
-        assert_eq!(panel[..5], expected, "{panel:#?}");
-        assert!(panel[5..].iter().all(String::is_empty), "{panel:#?}");
-        on.bench.presses(&[DOWN; 3]).unwrap();
+        let expected = [
+            "Status",
+            "Stations",
+            "Graphs",
+            "Alignment",
+            "airView",
+            "",
+            "Program",
+        ];
+        assert_eq!(panel[..7], expected, "{panel:#?}");
+        assert!(panel[7..].iter().all(String::is_empty), "{panel:#?}");
+        on.bench.presses(&[DOWN; 5]).unwrap();
         assert_eq!(joined(&on.bench.checked()).contains(SENTENCE), !small);
         assert!(program(&on).is_empty());
         on.bench.press(ENTER).unwrap();

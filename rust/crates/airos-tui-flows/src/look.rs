@@ -1,12 +1,16 @@
-//! What the units give of a status, for who shows it (AD-48): the groups of the Python's Status, and
-//! the link that Status starts with; the stations, each with its data; and the graphs, line by line. The
-//! session's thread looks at what it read before it gives it, and the interface as it draws it, with the
-//! same inputs: what the first one lets pass is drawn.
+//! What the units give of what was read, for who shows it (AD-48): the groups of the Python's Status, and
+//! the link that Status starts with; the stations, each with its data; the graphs, line by line; the
+//! alignment, in parts; and the views of airView. The session's thread looks at what it read before it
+//! gives it, and the interface as it draws it, with the same inputs: what the first one lets pass is
+//! drawn.
 
 use std::collections::BTreeMap;
 
 use airos_tui_core_config::port::config::{Flavor, dict, int};
 use airos_tui_core_config::port::py;
+use airos_tui_core_i18n::port::catalog::tr;
+use airos_tui_device_airview::port::session::airview_text;
+pub use airos_tui_device_airview::port::session::{AIRVIEW_VIEWS, AirviewSession};
 use airos_tui_device_graphs::port::graphs::{ChartData, chart_lines};
 pub use airos_tui_device_graphs::port::graphs::{GRAPH_POINTS, LinkGraphs};
 use airos_tui_device_stations::port::stations::{Bytes, stations};
@@ -15,12 +19,14 @@ use airos_tui_device_status::port::device::wlan_disabled;
 use airos_tui_device_status::port::rows::Group;
 use airos_tui_device_status::port::status::status_groups;
 use airos_tui_device_status::port::value::{Fields, each, get, hashable, part, some, text};
+use airos_tui_device_system::port::device::airview_offered;
 use airos_tui_device_system::port::time::date_settings;
-use airos_tui_device_tools::port::align::align_link;
+use airos_tui_device_tools::port::align::{align_link, align_text};
+use airos_tui_io::clock::local_time;
 use serde_json::Value;
 
 use crate::channel::Snapshot;
-use crate::live::{Ends, Listed, Other};
+use crate::live::{Aligned, Ends, Listed, Other};
 
 /// A status, as Status shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -238,4 +244,159 @@ fn parted(line: &str, columns: u16) -> [String; 3] {
     let spark = chars.by_ref().take(columns.into()).collect();
     let value = chars.skip(GAP).collect();
     [label.trim_end().to_owned(), spark, value]
+}
+
+/// A station that Alignment can align with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Candidate {
+    pub mac: String,
+    /// Its row in the question of `align_antenna`.
+    pub row: String,
+}
+
+/// The stations of a status that Alignment can align with: those whose MAC is a text, which is what
+/// `align_link` takes.
+pub fn candidates(status: &Fields) -> Result<Vec<Candidate>, String> {
+    let all = each(part(status, "wireless")?, "sta")?;
+    let stations = all.iter().filter_map(|station| dict(station).ok());
+    let candidate = |station| {
+        let mac = some(station, "mac")?.as_str()?;
+        Some(offered(station, mac))
+    };
+    stations.filter_map(candidate).collect()
+}
+
+fn offered(station: &Fields, mac: &str) -> Result<Candidate, String> {
+    let name = some(part(station, "remote")?, "hostname");
+    let name = name.map_or_else(|| mac.to_owned(), py::py_str);
+    let signal = py::py_str(get(station, "signal"));
+    Ok(Candidate {
+        mac: mac.to_owned(),
+        row: format!("{name}  ({mac}, {signal} dBm)"),
+    })
+}
+
+/// What `align_text` says, in parts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Alignment {
+    /// There is no link: its sentence.
+    NoLink(String),
+    Link {
+        /// "Link with" its name, or empty with none.
+        title: String,
+        /// The local one and, where `align_link` gives it, the remote one.
+        sides: Vec<Aimed>,
+        /// The warnings of both, without their mark.
+        warnings: Vec<String>,
+        /// The noise floor and the CINR, or empty.
+        last: String,
+    },
+}
+
+/// A side of the link that is aligned.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Aimed {
+    pub name: String,
+    pub side: Side,
+    /// Its signal, or "-".
+    pub figure: String,
+    /// Its best one, in words.
+    pub best: String,
+    /// How many dB its signal is below its best; none with no signal.
+    pub below: Option<i64>,
+    /// The line of its chains, where it has one.
+    pub chains: Option<String>,
+}
+
+/// The mark of a warning in `align_text`, and what its bars are made of.
+const WARNS: &str = "⚠ ";
+const BAR: [char; 2] = ['█', '░'];
+
+/// The alignment as `align_antenna` shows it.
+pub fn alignment(of: &Aligned) -> Result<Alignment, String> {
+    let mut best = of.best.clone();
+    let Some(link) = &of.link else {
+        return align_text(None, &mut best).map(Alignment::NoLink);
+    };
+    let whole = align_text(Some(link), &mut best)?;
+    // (the name of the title is its one free text: without it, each line is known by how it starts)
+    let mut nameless = link.clone();
+    nameless.insert("name".to_owned(), "".into());
+    let text = align_text(Some(&nameless), &mut best)?;
+    let title = whole.strip_suffix(&text).unwrap_or_default();
+    let mut keys = ["local", "remote"].into_iter();
+    let (mut sides, mut warnings, mut last) = (Vec::new(), Vec::new(), String::new());
+    for line in text.split('\n').filter(|line| !line.is_empty()) {
+        if let Some(warning) = line.strip_prefix(WARNS) {
+            warnings.push(warning.to_owned());
+        } else if let Some((before, after)) = line.split_once(BAR) {
+            let key = keys.next().unwrap_or_default();
+            let highest = best.get(key).and_then(Value::as_i64);
+            sides.push(aimed(before, after, side(link.get(key)), highest));
+        } else if let Some(chains) = line.strip_prefix("  ") {
+            let of: Option<&mut Aimed> = sides.last_mut();
+            of.into_iter()
+                .for_each(|side| side.chains = Some(chains.to_owned()));
+        } else {
+            line.clone_into(&mut last);
+        }
+    }
+    Ok(Alignment::Link {
+        title: title.trim_end_matches('\n').to_owned(),
+        sides,
+        warnings,
+        last,
+    })
+}
+
+/// A side, by what its line of `align_text` has before its bar and after its start.
+fn aimed(before: &str, after: &str, side: Side, highest: Option<i64>) -> Aimed {
+    // (a signal starts with its minus, also the one that there is not)
+    let (name, _) = before.rsplit_once('-').unwrap_or((before, ""));
+    let below = |signal| Some(highest?.saturating_sub(signal));
+    Aimed {
+        name: name.trim_end().to_owned(),
+        figure: before[name.len()..].trim_end().to_owned(),
+        best: after.trim_start_matches(BAR).trim_start().to_owned(),
+        below: side.signal.and_then(below),
+        chains: None,
+        side,
+    }
+}
+
+/// `airview_offered`, for the panel: whether a board has airView. One that the unit refuses has none.
+pub fn has_airview(board: &Fields) -> bool {
+    airview_offered(board).unwrap_or(false)
+}
+
+/// A view of airView, line by line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct View {
+    /// Its title and its legend; or the message that takes the place of the view, alone.
+    pub head: Vec<String>,
+    /// Its chart, with its axis; or what is said in its place.
+    pub chart: Vec<String>,
+}
+
+/// One of `AIRVIEW_VIEWS`, for those columns and rows and at that UNIX time, as `airview_tool` draws it. It
+/// draws a copy, so that nothing but a reading moves the waveform's power of the moment to its next frame.
+pub fn view(
+    session: &AirviewSession,
+    view: &str,
+    columns: usize,
+    rows: usize,
+    now: f64,
+) -> Result<View, String> {
+    let mut session = session.clone();
+    let text = airview_text(&mut session, view, columns, rows, now, &local_time)?;
+    let mut head: Vec<String> = text.split('\n').map(str::to_owned).collect();
+    // (where it is narrow, the waveform's legend has a line more, for the power of the moment)
+    let moment = tr("the power right now", &[]);
+    let lines = match head.get(2) {
+        _ if session.blocked.is_some() => 1,
+        Some(line) if line.ends_with(&moment) => 3,
+        _ => 2,
+    };
+    let chart = head.split_off(lines.min(head.len()));
+    Ok(View { head, chart })
 }

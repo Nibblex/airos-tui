@@ -218,6 +218,7 @@ fn lines(row: &airos_tui::ui::sheet::Row) -> Vec<String> {
         Shown::Under(value) if value.is_empty() => row.label.clone(),
         Shown::Under(value) => format!("{}\n{value}", row.label),
         Shown::Says(text) | Shown::Warns(text) => text.clone(),
+        Shown::Figures(_) => "the figures are Alignment's".to_owned(),
     };
     text.split('\n')
         .map(even)
@@ -454,6 +455,7 @@ fn rows(group: &Group) -> Vec<(String, String)> {
         | Shown::Spark(_, value)
         | Shown::Under(value) => (row.label.clone(), value.clone()),
         Shown::Says(text) | Shown::Warns(text) => (String::new(), text.clone()),
+        Shown::Figures(_) => (String::new(), "the figures are Alignment's".to_owned()),
     };
     group.rows.iter().map(row).collect()
 }

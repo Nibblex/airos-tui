@@ -28,6 +28,11 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 
+# This unit reads every answer of an antenna. With no optimization it takes 0.13 s on the uConsole for a
+# spectrum, a third of airView's wait, and tests/compare_journals.py compares the rates of a debug build.
+[profile.dev.package.airos-tui-device-client]
+opt-level = 2
+
 # The released binaries (AD-20), which .github/workflows/release-rust.yml builds: tests/test_release.py
 # keeps these five values. `panic` stays "unwind", as a panic ends in a report (AD-18).
 [profile.release]

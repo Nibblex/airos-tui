@@ -34,6 +34,10 @@ impl App {
             // (what the interface holds of the session)
             What::Snapshot(snapshot) => {
                 self.snapshot = Some(snapshot.clone());
+                if let Some(groups) = self.owner.panel_of(&snapshot) {
+                    self.panel.set_groups(groups); // (E03-REQ-121.10)
+                    self.changed = true;
+                }
                 // (what it changes of a section, its `tick` says)
                 return self.section.takes(Gives::Snapshot(snapshot));
             }

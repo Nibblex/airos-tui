@@ -986,6 +986,42 @@ fn each_method_answers_as_the_pythons() {
     assert_eq!(texts, NEVER_RUN, "lines that never ran: {left:?}");
 }
 
+/// E03-REQ-121.9: what the login gave of the board is what `board_info` says with no request, which
+/// the case above has beside the Python's; with none, `board_info` asks for it.
+#[test]
+fn the_board_that_the_login_gave_asks_for_nothing() {
+    let board = json!({"radio.1.web_exclude": 1, "a": true, "b": null});
+    let infos = [
+        (json!({"boardinfo": board}), true),
+        (json!({"boardinfo": BOARD}), true),
+        (json!({"boardinfo": {}}), true),
+        (json!({"boardinfo": "none"}), false),
+        (json!({"boardinfo": ""}), false),
+        (json!({"boardinfo": [1]}), false),
+        (json!({"boardinfo": null}), false),
+        (json!({}), false),
+    ];
+    let answers = infos
+        .iter()
+        .map(|(info, _)| vec![api(1, info), ok(BOARD), ok("no caps")]);
+    let web = written("127.0.0.184:0", answers.collect()).unwrap();
+    for (n, (info, given)) in infos.iter().enumerate() {
+        let agent = agent("board", "en", n);
+        let target = format!("http://{}", web.at);
+        let mut device = AirOS::new(&target, "ubnt", "made-up", &agent, None, PATIENT).unwrap();
+        device.flavor = V8;
+        assert_eq!(device.given_board(), None, "before its login");
+        device.login().unwrap();
+        web.got().unwrap();
+        let board = device.given_board();
+        assert_eq!(board.is_some(), *given, "{info}");
+        assert_eq!(web.got().unwrap().len(), 0, "{info}");
+        let asked = device.board_info().unwrap();
+        assert_eq!(web.got().unwrap().is_empty(), *given, "{info}");
+        assert!(board.is_none_or(|board| board == asked), "{info}");
+    }
+}
+
 /// What `VISIT` says of those visits, made by the Python, whose Data folder is in `home`.
 fn pythons(before: &str, home: &Path, lines: &[Value]) -> R<Vec<Value>> {
     let script = format!("{VISIT}\n{before}\nfor case in lines():\n    say(list(visit(case)))\n");

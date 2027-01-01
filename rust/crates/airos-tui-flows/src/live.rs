@@ -38,20 +38,13 @@ pub enum Data {
         of: Arc<Ends>,
         graphs: Option<Arc<LinkGraphs>>,
     },
-    /// The antenna alignment.
+    /// The status, and the signals of the link that is aligned, but for airOS 8's first status, which
+    /// says which stations there are and has none.
     Alignment {
         status: Arc<Fields>,
-        /// What `align_link` gives of the station to align with; none with no link.
-        link: Option<Arc<Fields>>,
-        /// The best signal of each side since the section was entered, as `align_text` keeps it.
-        best: Fields,
+        aligned: Option<Aligned>,
     },
-    AirView {
-        /// Its four views, or its message over them: a copy, as `airview_text` changes what it draws.
-        session: Box<AirviewSession>,
-        /// The status, if this step read it, with the time when it was asked.
-        status: Option<(Arc<Fields>, f64)>,
-    },
+    AirView(AirView),
     /// The access points of the site survey (`survey_aps`), the strongest first.
     AccessPoints(Vec<Fields>),
     /// What the antenna's Device Discovery found, by their addresses.
@@ -97,6 +90,29 @@ impl Other {
             self.name.clone()
         }
     }
+}
+
+/// The link of a status with the station that is aligned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aligned {
+    /// What `align_link` gives of it; none with no link.
+    pub link: Option<Fields>,
+    /// The best signal of each side since the section was entered, as `align_text` keeps it.
+    pub best: Fields,
+}
+
+/// What an answer says of airView.
+#[derive(Clone)]
+pub enum AirView {
+    /// Its first status: it runs, and its reads come.
+    Runs(Arc<Fields>),
+    /// Its first status: it does not run, and why, in the language in use. Nothing more is read.
+    Off(String),
+    /// A status before a spectrum, or why there is none: its session goes on with the last one.
+    Status(Result<Arc<Fields>, Error>),
+    /// A spectrum: its four views, or its message over them. A copy, as `airview_text` changes what it
+    /// draws.
+    Views(Box<AirviewSession>),
 }
 
 /// A device that the antenna found.
@@ -180,7 +196,7 @@ pub(crate) fn is_final(error: &Error) -> bool {
 }
 
 /// Reads until a step is over or fails for good, or `stop` is set: then the read under way still gives
-/// what it gets. A step gives none if its command was stopped between two requests of its own.
+/// what it gets. A step gives none if what it asked the user was not answered.
 ///
 /// A refused login is a `Failure` that ends it (`is_final`). A slip is no `Failure`: it is this
 /// function's error, as are those of a step itself, which come from no request.

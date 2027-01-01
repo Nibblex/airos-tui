@@ -138,6 +138,11 @@ pub trait Owner {
     /// takes. None is one whose `Connected` was lost in a panic.
     fn panel(&mut self, of: Option<&Connected>) -> Vec<Vec<String>>;
 
+    /// A `Snapshot` of that session came: the sections in their groups, if there are others now.
+    fn panel_of(&mut self, _of: &Snapshot) -> Option<Vec<Vec<String>>> {
+        None
+    }
+
     /// The section at that place of the panel.
     fn section(&mut self, at: usize) -> Box<dyn Section>;
 

@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::asking::{Asking, Left};
 use crate::channel::{Connect, Connected, What};
 use crate::live::is_refused;
-use crate::look::is_ap;
+use crate::look::{has_airview, is_ap};
 use crate::notices;
 use crate::prompt::{Decided, Decision, Field, Form, Kind, Notice, Progress, Prompt};
 use crate::session::{Session, address};
@@ -249,6 +249,7 @@ fn shown(device: &AirOS, status: &Fields) -> Connected {
         user: device.username.clone(),
         flavor: device.flavor.unwrap_or(Flavor::V8),
         is_ap: is_ap(status).unwrap_or(false),
+        airview: device.given_board().as_ref().map(has_airview),
     }
 }
 

@@ -152,7 +152,7 @@ impl Stations {
             return of_list;
         };
         let age = Some(age(now - when));
-        std::mem::replace(&mut sheet.age, age.clone()) != age
+        std::mem::replace(&mut sheet.said.age, age.clone()) != age
     }
 
     /// Keeps which row has the focus, for the next list and for the next time (E03-REQ-123.11).

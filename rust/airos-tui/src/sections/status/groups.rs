@@ -30,7 +30,7 @@ const LINK_V6: [RowName; 6] = [
 ];
 
 /// What is shown in place of a value that is not known yet.
-const UNKNOWN: &str = "…";
+pub const UNKNOWN: &str = "…";
 
 /// The groups of a status.
 pub fn groups(sight: &Sight) -> Vec<Group> {

@@ -21,7 +21,8 @@ run.
 A case of JOURNEYS goes through the screens of both, each in a tmux of its own, by steps: the keys
 of each program and the text that its screen then shows (C21, in E03's contract.yaml). A step may
 change the simulator before its keys, through its control API, and say how long its screen stays
-open. The journal of each one is cut where each step ends, and compared step by step:
+open. A journey may start with recent devices, the same ones for both. The journal of each one is
+cut where each step ends, and compared step by step:
 - in a step that is not live, the same requests in the same order;
 - in a live one, the same distinct requests, each first in the same order, and the mean time
   between two equal ones within NEAR; with fewer than LEAST requests in either journal, it says
@@ -36,8 +37,8 @@ step of each one leaves both programs.
 Each program of each case runs in a network namespace of its own (unshare -rn), with only
 127.0.0.0/8 and a Rust simulator of its own, with the same flags and --seed. Nothing leaves this
 computer (INV-3). The simulator has no HTTPS and is always an antenna, so tls_front.py stands before
-it where a case asks over HTTPS, and a web that only sends to its HTTPS, or that is no antenna, is
-the script's own, which writes its requests as the simulator does (C2).
+it where a case or a journey asks over HTTPS, and a web that only sends to its HTTPS, or that is no
+antenna, is the script's own, which writes its requests as the simulator does (C2).
 
 The Rust program is rust/'s debug build, or AIROS_TUI_BIN, and the simulator the debug build, or
 AIROS_SIM_BIN. The first lines say which, and when each was built. Both must be today's code
@@ -79,6 +80,7 @@ SEED = 1
 SHOWN = 3                             # the entries of each kind that are told, where more differ
 ANTENNA, LOOPBACK = "127.0.0.20", "127.0.0.1"     # the simulator's web, and its discovery
 ANOTHER = "127.0.0.21"                # where its discovery answers too, in a journey
+RECENT = "127.0.0.30"                 # a recent device, which nobody asks for anything
 # The ports at ANTENNA of another web than the simulator's, of the TLS front, of nobody, and of the
 # simulator's where it is not at 80
 OTHER, FRONT, CLOSED, ELSEWHERE = 8080, 8443, 8079, 8090
@@ -86,6 +88,9 @@ SENDS_TO_HTTPS = (f"HTTP/1.1 302 Found\r\nLocation: https://{ANTENNA}:{FRONT}/\r
                   "Content-Length: 0\r\n\r\n")
 NO_ANTENNA = "HTTP/1.1 200 OK\r\nServer: other\r\nContent-Length: 0\r\n\r\n"
 SIMULATORS, OTHERS = "the simulator's journal", "the other web's journal"
+# The TLS of airOS 6.3.26's web, as tls_front.context takes it: no other version nor cipher
+AIROS_6_TLS = ["rsa2048", "1.2", "1.2", "ECDHE-RSA-AES256-GCM-SHA384"]
+SPECTRUM = "/airviewdata.cgi"
 NEAR = 0.2                            # how much two mean times may differ, of the Python's
 LEAST = 3                             # the requests of a live step in each journal, at least
 QUIET = 0.5                           # the seconds with no request after which a step is over
@@ -161,6 +166,7 @@ class Step(NamedTuple):
     differs: list[str] = []           # which of DIFFERENCES it has
     stays: float = 0                  # the seconds that its screen stays open, if it is not live
     live: float | None = None         # and if it is
+    ends: str | None = None           # of which path is the read that ends it, if not of any
     before: list[tuple[str, dict]] = []    # what the simulator's control API is asked, first of all
     searches: str | None = None       # which of KINDS each journal must have in it, if it searches
 
@@ -171,10 +177,14 @@ class Journey(NamedTuple):
     steps: list[Step]
     airos: int = 8
     password: str | None = None       # AIROS_PASSWORD
+    recent: list[dict] = []           # what recent.json has, if there is one
+    front: int | None = None          # the port at ANTENNA of a TLS front before the simulator
+    tls: list[str] = []               # what that one offers, as tls_front.context takes it
 
 
 USER, PASSWORD = "ubnt", "ubnt"       # the simulator's
 KNOWN = ["--user", USER, "--http", ANTENNA]
+BY_ITS_ADDRESS = ["--user", USER, ANTENNA]       # (over HTTPS, if it has it)
 # What the screens show: the Python's main menu, and the keys of the Rust's list, Status and panel
 MENU, LIST, STATUS, PANEL = "Unapplied changes: 0", "Esc exit", "Esc back", "Esc disconnect"
 CLEAR = "Unencrypted connection"
@@ -182,6 +192,10 @@ CLEAR = "Unencrypted connection"
 PYTHON_ADDRESS = ["?IP or name of the device", "C-u", f"={ANTENNA}", "Enter"]
 RUST_ADDRESS = ["?" + LIST, "Enter", "?IP or name of the device", *["BSpace"] * 20, f"={ANTENNA}",
                 "Enter"]
+# (with recent devices, the Python opens on a menu of them; the Rust's focus is on the first one)
+A_RECENT_ONE = Step("the recent devices", Keys([], RECENT), Keys([], RECENT))
+NOT_THAT_ONE = Step("another address", Keys(["=n", "Enter", *PYTHON_ADDRESS], CLEAR),
+                    Keys([RUST_ADDRESS[0], "Down", *RUST_ADDRESS[1:]], CLEAR))
 AN_ADDRESS = Step("an address", Keys(PYTHON_ADDRESS, CLEAR), Keys(RUST_ADDRESS, CLEAR))
 HTTP_TAKEN = Step("HTTP taken", Keys(["Left", "Enter"], "User:"),
                   Keys(["Left", "Enter"], f"─ Connect to {ANTENNA} ─"))
@@ -191,9 +205,27 @@ AND_STATUS = {"differs": ["daily_check", "status_every_second"], "stays": 3}
 CONNECTING = Step("connecting, and Status", Keys(["?" + MENU, "Enter"], "Status · "),
                   Keys([], STATUS), **AND_STATUS)
 THE_PANEL = Step("the panel", Keys(["Escape"], MENU), Keys(["Escape"], PANEL))
+# (any key leaves a live screen of the Python's, for the menu that it came from)
+TOOLS, VIEWS = "The tools of the web", "choose a view"
+
+
+def alignment(row: int) -> Step:
+    """From Status to Alignment, so many rows under it in the Rust's panel."""
+    return Step("Alignment",
+                Keys(["Escape", "?" + MENU, "=t", "Enter", "?" + TOOLS, "=a", "Enter"], "best "),
+                Keys(["Escape", "?" + PANEL, *["Down"] * row, "Enter"], "below the best"), live=3)
+
+
+# The same spectrum each time: the Python takes a while to work out a new one, and then asks later
+AIRVIEW = Step("airView", Keys(["Escape", "?" + TOOLS, "=e", "Enter", "?" + VIEWS, "Enter"],
+                               "Waveform View · "),
+               Keys(["Escape", "?" + PANEL, "Down", "Enter"], "Waveform View · "), live=10,
+               ends=SPECTRUM, before=[("state", {"set": {"airview_period": 3600}})])
 RUST_LEAVES = Keys(["Escape", "?" + PANEL, "Escape", "?Disconnect from", "Left", "Enter",
                     "?" + LIST, "Escape"])
 LEAVING = Step("leaving", Keys(["Escape", "?" + MENU, "Escape"]), RUST_LEAVES)
+FROM_TOOLS = ["Escape", "?" + TOOLS, "Escape", "?" + MENU, "Escape"]
+LEAVING_TOOLS = LEAVING._replace(python=Keys(FROM_TOOLS))
 FORGETS = ("state", {"sessions": {"clear": True}})
 # The searches. What the last one found is in sight as the next one starts: its progress goes first.
 LOOKING, FOUND = "?Looking for Ubiquiti antennas on", "device(s) on"
@@ -220,7 +252,12 @@ CONNECT = Step("connecting to it", Keys(["Enter"], CLEAR), Keys(["Enter"], CLEAR
 # with the focus, are there only once it is over, as the Python's menu
 READING, AGAIN = "?Reading the stations…", "Read them again"
 ON_A_STATION, ON_AGAIN = "Enter open", "Enter read"
+ON_AIROS_6 = [CONNECTING._replace(differs=["status_every_second"]), alignment(1), LEAVING_TOOLS]
 JOURNEYS = [
+    Journey("a recent device, and then another one, up to airView", [], [
+        A_RECENT_ONE, NOT_THAT_ONE, HTTP_TAKEN, THE_PASSWORD, alignment(3), AIRVIEW,
+        LEAVING._replace(python=Keys(["Escape", "?" + VIEWS, *FROM_TOOLS]))],
+        recent=[{"target": RECENT, "user": USER}]),
     Journey("a wrong password, then the right one", [], [
         AN_ADDRESS, HTTP_TAKEN,
         # (after it, the Python asks for HTTP again)
@@ -251,8 +288,10 @@ JOURNEYS = [
         Step("Status, with the session lost", Keys(["Enter"], "Status · "),
              Keys(["Enter"], STATUS), ["status_every_second"], 3, before=[FORGETS]),
         LEAVING], password=PASSWORD),
-    Journey("a connection to airOS 6, over HTTP", KNOWN, [
-        CONNECTING._replace(differs=["status_every_second"]), LEAVING], 6, PASSWORD),
+    Journey("a connection to airOS 6, over HTTP", KNOWN, ON_AIROS_6, 6, PASSWORD),
+    # (a box of an unencrypted connection would keep both from their next step)
+    Journey("a connection to airOS 6 over HTTPS, with the TLS of 6.3.26", BY_ITS_ADDRESS,
+            ON_AIROS_6, 6, PASSWORD, front=443, tls=AIROS_6_TLS),
     Journey("a closed port, and then another address", ["--user", USER, f"{ANTENNA}:{CLOSED}"], [
         Step("a closed port", Keys([], "Connection error"), Keys([], "Connection error")),
         Step("another address", Keys(["Enter", *PYTHON_ADDRESS], CLEAR),
@@ -543,15 +582,20 @@ def inside(folder: str, case: dict, command: list[str]) -> dict:
     if case.get("discovery"):
         flags += ["--discovery", str(DISCOVERY)]
         listens.append(("udp", DISCOVERY))
+    if case.get("recent"):
+        os.mkdir(os.path.join(data, "airos-tui"), 0o700)
+        with open(os.path.join(data, "airos-tui", "recent.json"), "w", encoding="utf-8") as f:
+            json.dump(case["recent"], f)
     with _apart.simulator(folder, flags, *listens) as journal:
+        if case["front"]:
+            tls_front.say = lambda line: None       # (the standard output is for the result)
+            offers = tls_front.context(folder, *case.get("tls", []))
+            tls_front.listen((ANTENNA, case["front"]), offers, (ANTENNA, port))
         if "steps" in case:
             return goes_through(folder, case, command, journal, data)
         journals = {SIMULATORS: journal}
         for ip in case["discovery"][1:]:
             answer_discovery(port, ip)
-        if case["front"]:
-            tls_front.say = lambda line: None       # (the standard output is for the result)
-            tls_front.listen((ANTENNA, case["front"]), tls_front.context(folder), (ANTENNA, port))
         if case["other"]:
             journals[OTHERS] = os.path.join(folder, "other")
             other_web(journals[OTHERS], case["other"])
@@ -629,7 +673,7 @@ def goes_through(folder: str, case: dict, command: list[str], journal: str, data
                 if there:
                     time.sleep(step["live"] or step["stays"])
                 reads = whose == "rust" and "status_every_second" in step["differs"]
-                cuts.append(cut(journal, reads or step["live"] is not None))
+                cuts.append(cut(journal, reads or step["live"] is not None, step["ends"]))
             except _apart.Failed as e:
                 raise _apart.Failed(f"in the step {step['name']!r}, {e}") from e
         code = terminal.ended()
@@ -645,18 +689,25 @@ def lines(journal: str) -> list[str]:
         return [line for line in f if line.endswith("\n")]
 
 
-def cut(journal: str, goes_on: bool) -> int:
+def cut(journal: str, goes_on: bool, path: str | None = None) -> int:
     """Where a step ends: how many lines its journal has once no more come. Or, where its screen
-    goes on reading, right after one more read: the next one is its whole wait away."""
-    count, late = len(lines(journal)), time.monotonic() + PATIENCE
+    goes on reading, right after one more read: the next one is its whole wait away. With a `path`,
+    right after the next request of that one: airView's status goes just before its spectrum, and a
+    step that ended between both would leave the spectrum in the next one."""
+    before, late = len(lines(journal)), time.monotonic() + PATIENCE
     while True:
         time.sleep(0.01 if goes_on else QUIET)
-        now = len(lines(journal))
-        if (now > count) == goes_on:
+        all_of_it = lines(journal)
+        now = len(all_of_it)
+        if goes_on and path:
+            for i, line in enumerate(all_of_it[before:], before + 1):
+                if json.loads(line).get("path") == path:
+                    return i
+        elif (now > before) == goes_on:
             return now
         if time.monotonic() > late:
             raise _apart.Failed("no more requests came" if goes_on else "its requests do not stop")
-        count = count if goes_on else now
+        before = before if goes_on else now
 
 
 def read(whose: str, path: str, seeded: bool) -> dict[str, list[dict]]:

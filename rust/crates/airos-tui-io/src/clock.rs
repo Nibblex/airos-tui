@@ -5,6 +5,8 @@ use std::os::fd::AsFd;
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 
 /// The most milliseconds that a worker waits before it looks at the stop flag (C11).
@@ -44,6 +46,15 @@ impl Clock for SystemClock {
     fn sleep(&self, seconds: f64, stop: &Stop) -> bool {
         stop.wait(seconds)
     }
+}
+
+/// `time.localtime`: the hour and the minute of a UNIX second, in the computer's time zone.
+pub fn local_time(second: i64) -> Result<(u8, u8), String> {
+    let of_unit = |_| "ValueError: year is out of range".to_owned();
+    let local = Timestamp::from_second(second).map_err(of_unit)?;
+    let local = local.to_zoned_datetime(TimeZone::system());
+    // (0 to 23, and 0 to 59)
+    Ok((local.hour().unsigned_abs(), local.minute().unsigned_abs()))
 }
 
 /// One flag that its clones share: the first Ctrl+C or a caller sets it, once and for all, and

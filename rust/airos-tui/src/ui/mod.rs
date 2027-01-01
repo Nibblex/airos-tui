@@ -14,8 +14,9 @@
 //!   a group of a list), `list` (rows, with columns or labels, or in groups), `field` (a text or a
 //!   password), `buttons`, `boxes` (a box over the content), `valuebox` (a list in a box), `form`
 //!   (C17's, also as a value box), `notice` (a notice and a confirmation, also as a page), `progress`,
-//!   `page`, `tabs`, `sheet` (groups of rows of data). `asked` is a question of a flow (AD-51), drawn
-//!   with them, with where its answer goes.
+//!   `page`, `tabs`, `said` (what is said of old data), `figure` (signals to read from afar), `sheet`
+//!   (groups of rows of data). `asked` is a question of a flow (AD-51), drawn with them, with where its
+//!   answer goes.
 //! - The window: `bar`, `panel`, and `frame`, which places them and takes Tab, `?` and `c`.
 //!
 //! A widget is a value with its drawing and, if it takes keys, its answer to each; it knows nothing
@@ -26,6 +27,7 @@ pub mod bar;
 pub mod boxes;
 pub mod buttons;
 pub mod field;
+pub mod figure;
 pub mod form;
 pub mod frame;
 pub mod glyphs;
@@ -38,6 +40,7 @@ pub mod notice;
 pub mod page;
 pub mod panel;
 pub mod progress;
+pub mod said;
 pub mod scroll;
 pub mod sheet;
 pub mod still;

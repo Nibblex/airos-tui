@@ -194,6 +194,32 @@ fn the_panel_has_its_groups_apart() {
     });
 }
 
+/// E03-REQ-121.10: airView's row comes with the session open: the focus stays in its section, before that row and
+/// after it; and goes to the first one if its own is not there any more.
+#[test]
+fn another_section_comes_to_the_panel() {
+    let less = || {
+        let mut groups = sections();
+        groups[0].retain(|name| name != "airView");
+        groups
+    };
+    let count = less().concat().len();
+    for at in 0..count {
+        let mut panel = Panel::new(less());
+        panel.set_focus(at);
+        let name = panel.sections()[at].to_owned();
+        assert_eq!(panel.focus(), at);
+        panel.set_groups(sections());
+        assert_eq!(panel.sections().len(), count + 1);
+        assert_eq!(panel.sections()[panel.focus()], name);
+    }
+    let mut panel = Panel::new(sections());
+    panel.set_focus(4);
+    assert_eq!(panel.sections()[4], "airView");
+    panel.set_groups(less());
+    assert_eq!(panel.focus(), 0);
+}
+
 /// What the screen of the tests holds: picture 3's list in the content, with its help line, and a
 /// box over it or not.
 struct Screen {

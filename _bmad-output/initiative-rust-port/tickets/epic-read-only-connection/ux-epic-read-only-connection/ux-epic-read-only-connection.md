@@ -131,7 +131,7 @@ No new token or component. These are behaviors of existing ones, for this epic:
 | Status | ↓ {count} more lines · ↑ {count} lines before | ↓ {count} líneas más · ↑ {count} líneas antes |
 | Live sections | No answer for {seconds} s. Still trying. | Sin respuesta desde hace {seconds} s. Sigo intentándolo. |
 | Stations | Capacity ↓ | Capacidad ↓ |
-| Alignment | {n} dB below the best | te faltan {n} dB |
+| Alignment | {n} dB below the best | a {n} dB de la mejor |
 | Alignment | Green: 2 dB or less below the best signal since this section opened. Yellow: 3 dB or more below it. | Verde: 2 dB o menos por debajo de la mejor señal desde que abriste esta sección. Amarillo: 3 dB o más por debajo. |
 | Tools | Discovery from your PC | Descubrimiento desde tu PC |
 | Site survey | Signal/noise · Encryption | Señal/ruido · Cifrado |
@@ -214,4 +214,4 @@ System pictures 1 (Connect), 2 (Status), 9 (no answer), 10 and 11 (Alignment), 1
 
 | Question | Who | Needed by |
 |---|---|---|
-| Are the big figures readable from two meters at the tower, and the 16 colors on a real text console? | The maintainer, with E03's first binary | E03's 0.x; it may change the figures' size |
+| Are the big figures readable from two meters at the tower, and the 16 colors on a real text console? | The maintainer, with E03's first binary | Answered on 2027-01-01, on the simulator: all seems to look well, and the figures keep their size |

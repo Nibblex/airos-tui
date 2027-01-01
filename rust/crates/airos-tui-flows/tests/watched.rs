@@ -21,7 +21,7 @@ use airos_tui_device_airview::port::session::AirviewSession;
 use airos_tui_device_status::port::value::Fields;
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{End, What};
-use airos_tui_flows::live::{Data, Figures, Reading};
+use airos_tui_flows::live::{AirView, Data, Figures, Reading};
 use airos_tui_flows::session::Session;
 use airos_tui_flows::settings::{Ping, SpeedTest, Traceroute};
 use airos_tui_io::clock::Stop;
@@ -82,8 +82,8 @@ class Screen:
     def key(self, seconds):
         hands.rests()
         at = case["key"]
-        if at is not None and clock.at + seconds >= at + hands.base:
-            clock.at, hands.left = max(clock.at, at + hands.base), True
+        if at is not None and clock.at + seconds >= at:
+            clock.at, hands.left = max(clock.at, at), True
             return True
         clock.at += max(seconds, 0) + 1e-9
         return False
@@ -94,7 +94,7 @@ class Hands(ui.UI):
     """The UI of a case, with its own `watch`, and what its user chooses."""
     def __init__(self):
         self.backtitle, self.prog, self.is_dialog = "", "dialog", True
-        self.base, self.left, self.rested, self.threads = 0.0, False, False, []
+        self.left, self.rested, self.threads = False, False, []
         self.lost = False           # (the last request of a speed test)
         self.choices = list(case.get("choices", []))
     def _ensure_room(self):
@@ -108,9 +108,6 @@ class Hands(ui.UI):
         tell("shown", shown(body))
         return body, 7, 60
     def watch(self, title, render, **options):
-        if "first" in case:         # (the status that the screen read before: no part of its loop)
-            del app.dev.status
-            self.base = clock.at
         super().watch(title, render, **options)
         tell("left" if self.left else "over")
     def infobox(self, title, text):
@@ -120,11 +117,11 @@ class Hands(ui.UI):
         tell("box", title if case["screen"] == "switch" else None, shown(text))
     textbox = msgbox
     def menu(self, title, text, items, **options):
-        """What it shows in the list of the stations, and in the question of Graphs; and what the user
-        chooses, for these after some seconds."""
+        """What it shows in the list of the stations, and in the questions of Graphs and of Alignment; and
+        what the user chooses, for these after some seconds."""
         if case["screen"] == "stations":
             tell("list", app._is_ap(), [[row["mac"], station_text(row)] for row in rows])
-        elif case["screen"] == "graphs":
+        elif case["screen"] in ("graphs", "alignment"):
             tell("choose", round(clock.at, 6), title, text, [label for _tag, label in items])
         else:
             return self.choices.pop(0) if self.choices else None
@@ -153,7 +150,7 @@ raw = client.AirOS._raw
 def timed(dev, method, path, body=None, *args, **options):
     page = f"{method} {path.split('?')[0]}"
     beside = page == case["beside"]
-    tell("beside" if beside else "request", None if beside else clock.at - hands.base,
+    tell("beside" if beside else "request", None if beside else clock.at,
          f"{method} {path}", body or "")
     takes = case["takes"].get(page, [0])[:came[page] + 1]
     came[page] += 1
@@ -223,8 +220,6 @@ for case in lines():
     dev.flavor = case["flavor"]
     app = App(hands, dev)
     app.status = case.get("status", {})
-    if "first" in case:
-        dev.status = lambda: case["first"]
     SCREENS[case["screen"]]()
     hands.rests()
     say(log)
@@ -262,7 +257,8 @@ impl Case {
         Self { flavor, ..self }
     }
 
-    /// What the user answers to Graphs' question: the row that is the Python's choice, or an Esc.
+    /// What the user answers to the question of the station: the row that is the Python's choice, or an
+    /// Esc.
     fn reactions(&self) -> Vec<(f64, Reaction)> {
         let after = self.given["choices"][0][0].as_f64();
         let row = self.given["row"].as_u64();
@@ -375,7 +371,7 @@ fn asked_when(name: &str, log: &[Value]) {
 /// A log as it is compared: its times to the microsecond, what is asked beside the rest at its end,
 /// and the ticket and the id of a speed test without their digits.
 fn compared(log: &[Value]) -> Vec<Value> {
-    let ours = ["when", "when beside", "failed"];
+    let ours = ["when", "status", "failed"];
     let log = log
         .iter()
         .filter(|entry| !ours.iter().any(|kind| entry[0] == *kind));
@@ -678,7 +674,13 @@ fn aligned(stations: &[(&str, i64, i64)]) -> Value {
     status
 }
 
-/// E03-REQ-57.2, 57.4, 57.13, 57.14.
+/// An antenna in that mode with those stations.
+fn in_mode(mode: &str, mut status: Value) -> Value {
+    status["wireless"]["mode"] = mode.into();
+    status
+}
+
+/// E03-REQ-57.2, 57.4, 57.13, 57.14, 125.6 to 126.3: the whole screen, from its first status.
 #[test]
 fn alignment() {
     if outside("alignment").unwrap() {
@@ -696,93 +698,185 @@ fn alignment() {
         let answers: Vec<_> = answers.map(|(answer, takes)| (takes, answer)).collect();
         Antenna::default().with("GET /status.cgi", answers)
     };
-    let one = |signal, remote| Some(aligned(&[(ONE, signal, remote)]));
+    let one = |signal, remote| aligned(&[(ONE, signal, remote)]);
+    let none = || aligned(&[]);
+    let both_of = || aligned(&[(ONE, -60, -61), (TWO, -50, -51)]);
+    let next = |signal| aligned(&[(TWO, signal, -51)]);
+    let with_no_mac = |signal| {
+        let mut status = one(signal, -51);
+        status["wireless"]["sta"][0]["mac"] = Value::Null;
+        status
+    };
+    // Readings after the first status, whose signal is the best one. The first one fails, and then two in
+    // a row; a best that stays through no link and through a failure; signals that rise and fall, one that
+    // saturates; and one that takes 12 s to fail.
+    let lost = [
+        None,
+        Some(one(-60, -61)),
+        None,
+        None,
+        Some(one(-62, -63)),
+        Some(one(-59, -64)),
+    ];
+    let best = [
+        Some(one(-70, -66)),
+        Some(one(-55, -68)),
+        Some(none()),
+        Some(one(-60, -50)),
+        None,
+        Some(one(-61, -58)),
+        Some(one(-20, -49)),
+    ];
+    // The station that was there goes, and another one comes; and then the first one, after it.
+    let another = [
+        Some(one(-60, -61)),
+        Some(next(-50)),
+        Some(aligned(&[(TWO, -40, -41), (ONE, -65, -66)])),
+    ];
+    // None, and then one, and then a different one.
+    let comes = [Some(none()), Some(one(-60, -61)), Some(next(-70))];
+    let nameless = [Some(with_no_mac(-60)), Some(one(-62, -61)), Some(none())];
     let mut cases = Vec::new();
-    for flavor in [Flavor::V8, Flavor::V6] {
-        // The first one fails, and then two in a row.
-        let lost = [
-            None,
-            one(-60, -61),
-            None,
-            None,
-            one(-62, -63),
-            one(-59, -64),
-        ];
-        // A best that stays through no link and through a failure; signals that rise and fall, one
-        // that saturates.
-        let best = [
-            one(-70, -66),
-            one(-55, -68),
-            Some(aligned(&[])),
-            one(-60, -50),
-            None,
-            one(-61, -58),
-            one(-20, -49),
-        ];
-        // The station given goes, and another one is there.
-        let other = [
-            Some(aligned(&[(ONE, -60, -61), (TWO, -50, -51)])),
-            Some(aligned(&[(TWO, -50, -51)])),
-            Some(aligned(&[(TWO, -40, -41), (ONE, -65, -66)])),
-        ];
-        let first = aligned(&[(ONE, -60, -61)]);
-        let mut station = first.clone();
-        station["wireless"]["mode"] = "sta-ptmp".into();
-        let two = aligned(&[(ONE, -60, -61), (TWO, -50, -51)]);
-        let any = json!({"first": station});
-        let given = json!({"first": first, "mac": ONE});
-        let chosen = json!({"first": two, "mac": ONE, "choices": ["1"]});
-        let takes = [0.3, 2.5];
-        for (name, antenna, given) in [
-            ("lost", answers(&lost, &takes), &any),
-            ("best", answers(&best, &takes), &any),
-            ("best of one", answers(&best, &takes), &given),
-            (
-                "another one, with one given",
-                answers(&other, &[0.3]),
-                &given,
-            ),
-            (
-                "another one, with one chosen",
-                answers(&other, &[0.3]),
-                &chosen,
-            ),
-            (
-                "another one, with none given",
-                answers(&other, &[0.3]),
-                &any,
-            ),
+    for takes in [&[0.3, 2.5][..], &[0.0], &[0.3], &[1.5]] {
+        for (name, readings) in [
+            ("lost", &lost[..]),
+            ("best", &best),
+            ("another one", &another),
+            ("one comes", &comes),
+            ("with no MAC", &nameless),
         ] {
-            cases.push(case(name, antenna, 16.0).given(given.clone()).on(flavor));
+            for (mode, first) in [
+                ("ap-ptmp", one(-50, -40)),
+                ("sta-ptmp", one(-50, -40)),
+                ("ap-ptp", none()),
+                ("ap", with_no_mac(-40)),
+            ] {
+                let first = Some(in_mode(mode, first));
+                let answers = answers(&[&[first], readings].concat(), takes);
+                // (what the status of the connection says is no part of it)
+                let before = if mode.starts_with("ap") {
+                    "sta-ptmp"
+                } else {
+                    "ap-ptmp"
+                };
+                let given = json!({"status": in_mode(before, one(-50, -40))});
+                let name = format!("{name}, {mode}, {takes:?}");
+                for flavor in [Flavor::V8, Flavor::V6] {
+                    cases.push(
+                        case(&*name, answers.clone(), 16.0)
+                            .on(flavor)
+                            .given(given.clone()),
+                    );
+                }
+            }
+        }
+    }
+    let mut slow = answers(&[Some(one(-50, -40)), Some(one(-60, -61))], &[0.3]);
+    slow = slow.with(
+        "GET /status.cgi",
+        [
+            (0.3, json_page(&one(-50, -40))),
+            (0.3, json_page(&one(-60, -61))),
+            (12.0, NONE.to_vec()),
+            (0.3, json_page(&one(-62, -61))),
+        ],
+    );
+    for flavor in [Flavor::V8, Flavor::V6] {
+        cases.push(case("one that is slow to fail", slow.clone(), 17.0).on(flavor));
+    }
+    let whole = cases.len();
+    // Several: the second one is chosen 5 s later, changes its place, goes and comes back. (airOS 6 asks
+    // for none.)
+    let readings = [
+        Some(both_of()),
+        Some(both_of()),
+        Some(aligned(&[(TWO, -45, -41), (ONE, -65, -66)])),
+        Some(one(-30, -31)),
+        Some(both_of()),
+    ];
+    let mut many = made_status("ap-ptmp", &[]);
+    let odd = [
+        ("02:00:00:00:00:04", json!(null), json!("")),
+        ("02:00:00:00:00:05", json!("-61"), json!(null)),
+    ];
+    let stations = odd.into_iter().map(|(mac, signal, name)| {
+        let mut station = made_station();
+        (station["mac"], station["signal"]) = (mac.into(), signal);
+        station["remote"]["hostname"] = name;
+        station
+    });
+    many["wireless"]["sta"] = stations.collect();
+    let last = [Some(many)];
+    for (name, readings, row) in [
+        ("the second one of two", &readings[..], Some(1)),
+        ("the first one of two", &readings, Some(0)),
+        ("none of two", &readings, None),
+        ("odd rows", &last, Some(1)),
+    ] {
+        for flavor in [Flavor::V8, Flavor::V6] {
+            let choice = row.map(|row| (row + 1).to_string());
+            let given = json!({"choices": [[5.0, choice]], "row": row});
+            let leaves = (row.is_some() || flavor == Flavor::V6).then_some(12.0);
+            let case = case(name, answers(readings, &[0.3]), leaves);
+            cases.push(case.given(given).on(flavor));
         }
     }
     let command = |case: &Case, session: &mut Session, asking: &Asking<'_>| {
-        // (on airOS 6 there is none to choose)
-        let mac = case.given["mac"].as_str();
-        session.read_alignment(mac.filter(|_| case.flavor == Flavor::V8), asking)
+        let status = case.given["status"].as_object().cloned();
+        session.status = Arc::new(status.unwrap_or_default());
+        session.read_alignment(asking)
     };
     let shows = |_: &Case, _: &Arc<Mutex<bool>>| -> Shows {
         Box::new(|what| match what {
             What::Reading(Reading {
-                data: Data::Alignment { link, best, .. },
+                data: Data::Alignment { aligned, .. },
                 ..
-            }) => shown(alignment_text(link.as_deref(), best)),
+            }) => {
+                let drawn = aligned.as_ref().map(alignment_text);
+                drawn.map_or_else(Vec::new, shown) // (the Python shows nothing of its first status)
+            }
             What::Failure(failure) if !failure.ends => {
                 let text = "The device does not answer: {error}";
                 shown(Ok(no_answer(text, &failure.error)))
             }
+            What::Question(_) => Vec::new(),
             what => other(what),
         })
     };
     let logs = both("alignment", &cases, command, shows).unwrap();
-    for log in [&logs[0], &logs[6]] {
-        assert_eq!(started(log)[..4], [0.0, 1.3, 4.8, 6.1]);
+    // (a status, one at once, and then 1 s after each one ends; on airOS 6, no second one at once)
+    assert_eq!(started(&logs[0])[..4], [0.0, 0.3, 3.8, 5.1]);
+    assert_eq!(started(&logs[1])[..4], [0.0, 1.3, 4.8, 6.1]);
+    assert_eq!(started(&logs[whole - 2])[..5], [0.0, 0.3, 1.6, 14.6, 15.9]);
+    // (the question for 5 s)
+    assert_eq!(started(&logs[whole])[..3], [0.0, 5.3, 6.6]);
+    for (n, (log, case)) in logs.iter().zip(&cases).enumerate() {
+        let asks = n >= whole && case.flavor == Flavor::V8;
+        assert_eq!(count(log, "choose"), usize::from(asks), "{}", case.name);
+        let shows = !case.name.starts_with("none of") || !asks;
+        assert_eq!(count(log, "shown") > 3, shows, "{}", case.name);
+    }
+    // An access point's only station is not another one's signal; any other is the first one there is.
+    let no_link = |log: &[Value]| {
+        let shown = stage::only(log, "shown").into_iter();
+        let shown =
+            shown.filter(|entry| entry[1].as_str().is_some_and(|text| text.starts_with("No")));
+        shown.count()
+    };
+    let of = |name: &str| {
+        let at = cases.iter().position(|case| case.name == name);
+        no_link(&logs[at.unwrap()])
+    };
+    assert_eq!(of("another one, ap-ptmp, [0.3]"), 1);
+    for mode in ["sta-ptmp", "ap-ptp", "ap"] {
+        assert_eq!(of(&format!("another one, {mode}, [0.3]")), 0);
     }
 }
 
 /// airView's answers, a letter each. The spectrum: `n`, a new one; `s`, the same one; `x`, no answer;
-/// `o`, one of another shape; `e`, an empty page. The status: `r`, it runs; `d`, it is off; `m`, the
-/// management radio is on; `x`, no answer. Each takes the next of its seconds, in turns.
+/// `o`, one of another shape; `e`, an empty page. The status, after the first one, which says that it runs:
+/// `r`, it runs; `d`, it is off; `m`, the management radio is on; `x`, no answer. Each takes the next of
+/// its seconds, in turns.
 fn hearing(spectra: &str, statuses: &str, takes: [&[f64]; 2]) -> Antenna {
     let mut n = 0;
     let spectra = spectra.chars().map(|kind| match kind {
@@ -794,7 +888,8 @@ fn hearing(spectra: &str, statuses: &str, takes: [&[f64]; 2]) -> Antenna {
             spectrum(n)
         }
     });
-    let statuses = statuses.chars().map(|kind| match kind {
+    let statuses = ['r'].into_iter().chain(statuses.chars());
+    let statuses = statuses.map(|kind| match kind {
         'x' => NONE.to_vec(),
         'd' => json_page(&airing(0, -1)),
         'm' => json_page(&airing(3, 2)),
@@ -810,22 +905,38 @@ fn hearing(spectra: &str, statuses: &str, takes: [&[f64]; 2]) -> Antenna {
 }
 
 /// The Python's four views after each step, from the copies that the readings have: that of a failure
-/// is the last one, with its error.
+/// is the last one, with its error and with the statuses since then.
 fn airview_shows() -> Shows {
     let mut copy = AirviewSession::new(Fields::new());
     Box::new(move |what| match what {
         What::Reading(Reading {
-            data: Data::AirView { session, status },
+            data: Data::AirView(got),
             ..
-        }) => {
-            copy = (**session).clone();
-            let status = status.as_ref().map(|(status, when)| (when, &**status));
-            let mut entries = shown(views(&mut copy));
-            entries.push(json!(["when beside", status]));
-            entries
-        }
+        }) => match got {
+            AirView::Views(session) => {
+                copy = (**session).clone();
+                shown(views(&mut copy))
+            }
+            AirView::Off(why) => vec![json!(["box", null, [why]])],
+            // (the Python shows nothing until the spectrum)
+            AirView::Runs(status) => {
+                copy = AirviewSession::new(Fields::clone(status));
+                vec![json!(["status"])]
+            }
+            AirView::Status(got) => {
+                copy.give_status(0.0, got.as_deref().ok().cloned());
+                vec![json!(["status"])]
+            }
+        },
+        // (after why it does not run: the Python's box ends it)
+        What::Over => Vec::new(),
         What::Failure(failure) if !failure.ends => {
-            copy.error = Some(failure.error.to_string());
+            let text = failure.error.to_string();
+            if matches!(failure.error, Error::Io { .. }) {
+                assert_eq!(copy.give_read(Err(text)), Ok(()));
+            } else {
+                copy.error = Some(text);
+            }
             shown(views(&mut copy))
                 .into_iter()
                 .chain([json!(["failed"])])
@@ -835,22 +946,28 @@ fn airview_shows() -> Shows {
     })
 }
 
-/// E03-REQ-57.15 to 57.18, 57.38.
+/// E03-REQ-57.15 to 57.18, 57.38, 129 to 129.3, 129.5: the whole screen, from its first status, with its
+/// menu answered at once.
 #[test]
 fn airview() {
     if outside("airview").unwrap() {
         return;
     }
-    let hears = |name: &str, spectra: &str, statuses: &str, takes, leaves: f64| {
-        let given = json!({"first": airing(2, -1), "choices": ["1"]});
-        case(name, hearing(spectra, statuses, takes), leaves).given(given)
-    };
-    let command = |session: &mut Session, asking: &Asking<'_>| {
-        session.read_airview(airing(2, -1).as_object().unwrap(), asking)
+    // (`leaves` counts from the answer of the first status)
+    let hears = |name: &str, spectra: &str, statuses: &str, takes: [&[f64]; 2], leaves: f64| {
+        let given = json!({"choices": ["1"]});
+        case(
+            name,
+            hearing(spectra, statuses, takes),
+            takes[1][0] + leaves,
+        )
+        .given(given)
     };
     let brief: [&[f64]; 2] = [&[0.15], &[0.15]];
     let mut cases = vec![
         hears("rates", "nsssnsss", "r", [&[0.15, 0.15, 1.2], &[0.15]], 9.0),
+        hears("at once", "nsssnnnn", "r", [&[0.0], &[0.0]], 9.0),
+        hears("slow", "nsssnnnn", "r", [&[0.6], &[0.6]], 10.0),
         // (after a pause of 0.8 s, and of 0.4 s)
         hears("the spectrum fails", "nxnssssxoossonn", "r", brief, 12.0),
         hears("the status fails", "nnsssnnnn", "xrxxrx", brief, 9.0),
@@ -860,7 +977,7 @@ fn airview() {
             "nssssssss",
             "rx",
             [&[0.05], &[0.05]],
-            6.0,
+            6.02,
         ),
         // It is off, and then on; its status fails, and the spectrum, before its message and after.
         hears("off", "nnnxnnxnnnnn", "rddxddxrrr", brief, 14.0),
@@ -880,6 +997,18 @@ fn airview() {
             brief,
             12.0,
         ),
+        // (known from the first status alone)
+        case(
+            "the radio as it is entered",
+            Antenna::default()
+                .with("GET /airviewdata.cgi", [(0.15, ok(""))])
+                .with(
+                    "GET /status.cgi",
+                    [(0.15, json_page(&airing(2, 2))), (0.15, NONE.to_vec())],
+                ),
+            6.15,
+        )
+        .given(json!({"choices": ["1"]})),
     ];
     let mut rng = Rng(0x2545_f491_4f6c_dd1d);
     for n in 0..12 {
@@ -893,47 +1022,93 @@ fn airview() {
         // Python, which looks at its keys after both)
         let mut alone = Stage::new(AT, Flavor::V8, hearing(&spectra, &statuses, takes)).unwrap();
         alone.leaves_after(25.0);
-        assert!(
-            alone
-                .runs(|session, asking| command(session, asking))
-                .is_ok()
-        );
+        assert!(alone.runs(Session::read_airview).is_ok());
         let last = stage::asked(&alone.log.take(), "GET /airviewdata.cgi")
             .pop()
             .unwrap();
         let name = format!("at random {n}");
-        cases.push(hears(&name, &spectra, &statuses, takes, last + 0.01));
+        let leaves = last + 0.01 - takes[1][0];
+        cases.push(hears(&name, &spectra, &statuses, takes, leaves));
     }
 
-    let flow = |_: &Case, session: &mut Session, asking: &Asking<'_>| command(session, asking);
+    // Those that do not run, as it is entered; and "2", which does.
+    let watched = cases.len();
+    let states = [
+        json!(0),
+        json!(1),
+        json!(2),
+        json!(3),
+        json!("2"),
+        Value::Null,
+        json!("a word"),
+    ];
+    for state in &states {
+        for radio in [-1, 2] {
+            let mut status = airing(0, radio);
+            status["services"]["airview"] = state.clone();
+            let runs = *state == 2 || *state == "2";
+            let antenna = hearing("nnnn", "r", brief);
+            let antenna = antenna.with("GET /status.cgi", [(0.15, json_page(&status))]);
+            let case = case(format!("{state}, {radio}"), antenna, runs.then_some(3.65));
+            cases.push(case.given(json!({"choices": ["1"]})));
+        }
+    }
+
+    let flow = |_: &Case, session: &mut Session, asking: &Asking<'_>| session.read_airview(asking);
     let logs = both("airview", &cases, flow, |_, _| airview_shows()).unwrap();
 
     // Its rates, from the end of a spectrum: 0.8 s after a new one and after its first repeat, and
-    // then 0.4 s; the status first.
+    // then 0.4 s; the status first, twice as it is entered.
     let spectra: Vec<f64> = stage::asked(&logs[0], "GET /airviewdata.cgi");
-    assert_eq!(spectra[..5], [0.15, 1.25, 2.35, 4.1, 4.65]);
-    // Failures only where the Python shows no message, and the status only where its step read it.
-    for (log, case) in logs.iter().zip(&cases) {
-        let mut status = Value::Null;
-        for entries in log.windows(2) {
-            if entries[0][2] == "GET /status.cgi" {
-                status = entries[0][1].clone();
-            }
-            if entries[1][0] == "when beside" {
-                let when = &entries[1][1];
-                assert!(when.is_null() || when[0] == status, "{}", case.name);
-                status = Value::Null;
-            }
-        }
-        assert!(count(log, "when beside") > 0, "{}", case.name);
+    assert_eq!(spectra[..5], [0.3, 1.4, 2.5, 4.25, 4.8]);
+    let statuses = stage::asked(&logs[0], "GET /status.cgi");
+    assert_eq!(statuses[..3], [0.0, 0.15, 1.25]);
+    // Each answer is an event, a status too, and the failures only where the Python shows no message.
+    for (log, case) in logs.iter().zip(&cases).take(watched) {
+        let read = stage::asked(log, "GET /status.cgi").len();
+        assert_eq!(count(log, "status"), read, "{}", case.name);
+        assert!(count(log, "shown") > 3, "{}", case.name);
     }
-    // (each one of the first case answered)
-    let beside = stage::only(&logs[0], "when beside").into_iter();
-    let beside = beside.filter(|entry| !entry[1].is_null()).count();
-    let read = stage::asked(&logs[0], "GET /status.cgi").len();
-    assert_eq!(beside, read);
-    let failed = [0, 1, 5, 6, 7, 8].map(|n| count(&logs[n], "failed"));
-    assert_eq!(failed, [0, 5, 0, 1, 0, 2]);
+    let failed = [0, 3, 7, 8, 9, 10].map(|n| count(&logs[n], "failed"));
+    // (one that nobody answers is a failure under its message too; an empty one is none there)
+    assert_eq!(failed, [0, 5, 2, 3, 0, 3]);
+    // One request, where it does not run.
+    for (log, case) in logs.iter().zip(&cases).skip(watched) {
+        let runs = case.leaves.is_some();
+        assert_eq!(count(log, "box"), usize::from(!runs), "{}", case.name);
+        assert_eq!(count(log, "request") == 1, !runs, "{}", case.name);
+    }
+}
+
+/// The ticket's eighth difference: airView's wait starts as its read ends, and what it takes to work the
+/// spectrum out is not added to it; one longer than the wait is only late.
+#[test]
+fn airview_waits_from_the_end_of_its_read() {
+    let asked = |works: f64| {
+        let antenna = hearing("nsssnsss", "r", [&[0.15], &[0.15]]);
+        let mut stage = Stage::new(AT, Flavor::V8, antenna).unwrap();
+        stage.works = works;
+        stage.leaves_after(9.0);
+        stage.runs(Session::read_airview).unwrap();
+        let log = stage.log.take();
+        ["GET /airviewdata.cgi", "GET /status.cgi"].map(|page| stage::asked(&log, page))
+    };
+    let near = |a: &[f64], b: &[f64]| {
+        a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6)
+    };
+    let [spectra, statuses] = asked(0.0);
+    assert!(spectra.len() > 10, "{spectra:?}");
+    let [again, status_again] = asked(0.1);
+    assert!(near(&spectra, &again), "{spectra:?} {again:?}");
+    assert!(
+        near(&statuses, &status_again),
+        "{statuses:?} {status_again:?}"
+    );
+    let [late, _] = asked(1.0);
+    assert!(
+        near(&late[..2], &[spectra[0], spectra[0] + 0.15 + 1.0 + 0.15]),
+        "{late:?}"
+    );
 }
 
 /// What a survey shows, but its list: an empty one is a box.

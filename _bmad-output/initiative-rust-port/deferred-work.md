@@ -138,3 +138,9 @@
 - source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-the-connection-list-searches-the-network-plan.md`
   summary: The e2e group `small` fails on a computer that has no IPv4 address at that moment.
   evidence: `tests/e2e/e2e_screens.py empty` opens the Python's discovery screen with this computer's own addresses, and `scenario_small` waits for the long text of a search with nobody; with no address the screen says `NO_IPV4`, which fits. Seen on 2026-12-29, as the Wi-Fi went away before the battery; with it back, the group passes.
+
+## Deferred from: build of story-alignment-and-airview-complete-uj-1 (2027-01-01)
+
+- source_plan: `_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/tickets/story-alignment-and-airview-complete-uj-1-plan.md`
+  summary: With airView open, the program's peak resident memory is over OKR-2's Passable band, 15 MB. Story 16 grades it, with `bench.py` on the released binary.
+  evidence: Measured on 2027-01-01 on the uConsole, in an optimized build for glibc, on the simulator: VmHWM is 6.4 MB in Status and Alignment, 15.6 MB a few seconds after airView opens, and 16.6 MB after 4 minutes in its views. With `MALLOC_ARENA_MAX=1`, 15.2 MB against 16.2 in the same short run, so the allocator is a small part. Not looked into: the JSON of a spectrum as a tree of values, the session that is copied for each spectrum, and its four views drawn before it is given. The released binary links musl, whose figure may be another one.

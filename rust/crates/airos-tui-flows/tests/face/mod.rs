@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{
@@ -177,10 +178,15 @@ pub fn configuration(more: &str) -> String {
 
 /// airOS 8's answer to a login that it takes, with the session `n`.
 pub fn api(n: u8) -> Vec<u8> {
+    let board = json!({"radio.1.txpower.max": 25, "radio.1.chanbw": "10,20,40"});
+    api_with(n, &board)
+}
+
+/// The same, with that board.
+pub fn api_with(n: u8, board: &Value) -> Vec<u8> {
     let session = format!(
         "X-CSRF-ID: made-up-token-{n}\r\nSet-Cookie: AIROS_{n}=made-up-cookie-{n}; Path=/\r\n"
     );
-    let board = json!({"radio.1.txpower.max": 25, "radio.1.chanbw": "10,20,40"});
     let info = json!({"boardinfo": board, "fullVersion": FIRMWARE});
     page(200, &session, info.to_string())
 }
@@ -385,6 +391,11 @@ impl Holding {
         self.came
             .recv_timeout(PATIENT)
             .map_err(|_| "nothing was asked".to_owned())
+    }
+
+    /// Whether one is kept, or comes in a moment.
+    pub fn wait_a_little(&self) -> bool {
+        self.came.recv_timeout(Duration::from_millis(20)).is_ok()
     }
 
     /// The one kept is answered, and the next one is kept too.

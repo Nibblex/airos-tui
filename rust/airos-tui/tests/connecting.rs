@@ -20,10 +20,11 @@ use airos_tui_io::recent::remember_device;
 use airos_tui_testing::{made_station, made_status, with};
 use common::outside;
 use face::{
-    FIRMWARE, Holding, NONE, Site, api, configuration, ok, page_of, pages, refused, waiting,
+    FIRMWARE, Holding, NONE, Site, api, api_with, configuration, ok, page_of, pages, refused,
+    waiting,
 };
 use ratatui::crossterm::event::KeyCode;
-use real::{Line, On, focused, remembered};
+use real::{Line, On, focused, panel, remembered};
 use screens::{every, speaking, spoken};
 use serde_json::{Value, json};
 use stage::R;
@@ -650,15 +651,115 @@ fn status_opens_by_itself() {
     });
 }
 
-/// E03-REQ-120, 120.5, 121, 121.2, 117, 117.1: the panel's rows on each airOS, and nothing asked for 5 s
-/// while it has the focus, on each of them.
+/// The board of an antenna with airView: its second radio is not in its web.
+fn gen2() -> Value {
+    json!({"radio.1.chains": 2, "radio.2.web_exclude": 1})
+}
+
+/// An airOS 6 with that board, and a status that Status shows.
+fn six() -> Site {
+    let host = json!({"hostname": "Tower", "fwversion": "v6.3.26"});
+    let board = "radio.1.chains=2\nradio.2.web_exclude=1\n";
+    Site::v6()
+        .status(&with(&tower(), json!({ "host": host })))
+        .with("GET /getboardinfo.sh", [ok(board)])
+}
+
+/// E03-REQ-121, 121.4 to 121.6, 121.9, 121.10: the panel as the first progress after the login is in sight, and as
+/// Status opens, with the boards of the Python's `airview_offered`: airView is there both times, or neither;
+/// or only as Status opens, where the login does not give its board.
+#[test]
+fn the_sections_of_each_board() {
+    let _turn = speaking("en");
+    let board = |board: &Value| site().with("POST /api/auth", [api_with(1, board)]);
+    let gen3 = with(&gen2(), json!({"feature.g3": "1"}));
+    let page = "radio.1.chains=2\nradio.2.web_exclude=1\n";
+    let late = board(&json!(null)).with("GET /getboardinfo.sh", [ok(page)]);
+    let never = board(&json!(null)).with("GET /getboardinfo.sh", [ok("radio.1.chains=2\n")]);
+    let station = with(
+        &tower(),
+        json!({"wireless": made_status("sta-ptmp", &[made_station()])["wireless"]}),
+    );
+    let whole = [
+        "Status",
+        "Stations",
+        "Graphs",
+        "Alignment",
+        "airView",
+        "",
+        "Program",
+    ];
+    let less = ["Status", "Stations", "Graphs", "Alignment", "", "Program"];
+    let of_station = whole.map(|name| {
+        if name == "Stations" {
+            "Access point"
+        } else {
+            name
+        }
+    });
+    let cases: [(Site, &[&str], &[&str]); 7] = [
+        (board(&gen2()), &whole, &whole),
+        (board(&gen2()).status(&station), &of_station, &of_station),
+        (board(&json!({"radio.1.chains": 2})), &less, &less),
+        (board(&gen3), &less, &less),
+        (late, &less, &whole),
+        (never, &less, &less),
+        (
+            six(),
+            &["Status", "Alignment", "", "Program"],
+            &["Status", "Alignment", "", "Program"],
+        ),
+    ];
+    for (site, first, then) in cases {
+        let (web, at) = web(site).unwrap();
+        // (each request is kept, so that the panel is seen before the next one is answered)
+        web.hold();
+        let mut on = at_once(&format!("http://{at}"))
+            .real("connecting-board")
+            .unwrap();
+        let named = |on: &On| panel(&on.bench.shown());
+        let mut held = 0;
+        on.bench
+            .until("the panel", |bench| {
+                if panel(&bench.shown()).is_empty() && web.wait_a_little() {
+                    held += 1;
+                    let _ = web.let_one_go();
+                }
+                !panel(&bench.shown()).is_empty()
+            })
+            .unwrap();
+        assert!(on.has(READING) && !on.bench.app.is_connected(), "{held}");
+        assert_eq!(named(&on), first);
+        web.let_go().unwrap();
+        status_opens(&mut on).unwrap();
+        assert_eq!(named(&on), then);
+        // (and as it reads on)
+        on.passes("a reading", |_| web.log.len() > 12).unwrap();
+        assert_eq!(named(&on), then);
+    }
+}
+
+/// E03-REQ-120, 120.5, 121, 121.2, 121.8, 117, 117.1: the panel's rows on each airOS, and nothing asked for 5 s
+/// while it has the focus, on each of them, with its sentence for those of the Python's Tools menu.
 #[test]
 fn the_panel_asks_nothing() {
     let _turn = speaking("en");
-    let host = json!({"hostname": "Tower", "fwversion": "v6.3.26"});
-    let six = Site::v6().status(&with(&tower(), json!({ "host": host })));
-    let eight = ["Status", "Stations", "Graphs", "", "Program"];
-    for (site, expected) in [(site(), &eight[..]), (six, &["Status", "", "Program"])] {
+    let whole = site().with("POST /api/auth", [api_with(1, &gen2())]);
+    let eight = [
+        "Status",
+        "Stations",
+        "Graphs",
+        "Alignment",
+        "airView",
+        "",
+        "Program",
+    ];
+    let aligns = "Align the antenna: the signal of the link, live";
+    let airview = "airView: the spectrum the device hears, live";
+    for (site, expected) in [
+        (whole, &eight[..]),
+        (six(), &["Status", "Alignment", "", "Program"]),
+    ] {
         let (web, at) = web(site).unwrap();
         let mut on = at_once(&format!("http://{at}"))
             .real("connecting-panel")
@@ -678,13 +779,20 @@ fn the_panel_asks_nothing() {
         on.turns(20).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(50));
         web.log.take();
+        let mut seen = Vec::new();
         for n in 0..10 {
             on.bench
-                .press(if n % 6 < 3 { DOWN } else { KeyCode::Up })
+                .press(if n < 5 { DOWN } else { KeyCode::Up })
                 .unwrap();
             on.clock.pass(0.5);
             on.turns(5).unwrap();
+            seen.extend([aligns, airview].into_iter().filter(|text| on.has(text)));
         }
+        let its = match expected.len() {
+            7 => vec![aligns, airview, airview, aligns],
+            _ => vec![aligns; 2],
+        };
+        assert_eq!(seen, its);
         std::thread::sleep(std::time::Duration::from_millis(50));
         assert_eq!(pages(&web.log), [""; 0]);
     }

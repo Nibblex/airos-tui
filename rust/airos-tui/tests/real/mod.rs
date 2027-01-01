@@ -396,6 +396,13 @@ pub fn is_muted(shown: &Drawn, value: &str) -> bool {
 /// The line that Status says over its data, or none.
 pub fn said(shown: &Drawn) -> Option<String> {
     let at = shown.find("! ")?;
+    let of_the_data = [Token::Warn, Token::Muted];
+    if of_the_data
+        .iter()
+        .any(|token| shown.is(at, *token, Token::Surface))
+    {
+        return None; // (a warning of the data)
+    }
     assert!(shown.is(at, Token::Bad, Token::Surface));
     let row = shown.span(at.0 + 2, at.1, shown.buffer.area.width - at.0 - 2);
     Some(row.trim().to_owned())

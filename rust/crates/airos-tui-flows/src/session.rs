@@ -155,6 +155,17 @@ impl Session {
     }
 }
 
+/// What a unit refused of what was read: a slip, its `ValueError` too.
+pub(crate) fn slip(text: &str) -> Error {
+    match text.split_once(": ") {
+        Some((class @ "ValueError", message)) => Error::Bug {
+            class: class.to_owned(),
+            message: message.to_owned(),
+        },
+        _ => Error::from_unit(text),
+    }
+}
+
 /// What a command reads an antenna through. It keeps the last status apart: the `Session` changes only
 /// as the command ends (AD-53).
 pub(crate) struct Reads<'a> {
@@ -183,13 +194,7 @@ impl Reads<'_> {
     pub fn made<T>(&mut self, of_it: Result<T, String>) -> Result<T, Error> {
         of_it.map_err(|text| {
             self.last = self.before.take();
-            match text.split_once(": ") {
-                Some((class @ "ValueError", message)) => Error::Bug {
-                    class: class.to_owned(),
-                    message: message.to_owned(),
-                },
-                _ => Error::from_unit(&text),
-            }
+            slip(&text)
         })
     }
 

@@ -83,18 +83,26 @@ impl AirOS {
         Ok(text)
     }
 
+    /// The board that the login gave, with no request: airOS 8's does. None where it gave none, and
+    /// `board_info` has to ask for it.
+    pub fn given_board(&self) -> Option<Map<String, Value>> {
+        let state = self.state();
+        match py::kind(state.login_info.get("boardinfo")?) {
+            Kind::Dict(info) => {
+                let texts = info.iter().map(|(k, v)| (k.clone(), py::py_str(v).into()));
+                Some(texts.collect())
+            }
+            Kind::Str(info) if info.contains('=') => Some(parse_kv(info)),
+            _ => None,
+        }
+    }
+
     /// `board_info`: its board: its hardware's limits, its antennas, its widths of channel… airOS 8
     /// hands it over at the login; airOS 6 is asked for it, and for its radio's capabilities, which
     /// the limits of the distance need.
     pub fn board_info(&self) -> Result<Map<String, Value>, Error> {
-        let known = self.state().login_info.get("boardinfo").cloned();
-        match known.as_ref().map(py::kind) {
-            Some(Kind::Dict(info)) => {
-                let texts = info.iter().map(|(k, v)| (k.clone(), py::py_str(v).into()));
-                return Ok(texts.collect());
-            }
-            Some(Kind::Str(info)) if info.contains('=') => return Ok(parse_kv(info)),
-            _ => {}
+        if let Some(board) = self.given_board() {
+            return Ok(board);
         }
         let answer = self.request(&Call::get("/getboardinfo.sh"))?;
         let text = String::from_utf8_lossy(&answer.body);

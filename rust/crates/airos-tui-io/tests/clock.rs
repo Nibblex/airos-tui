@@ -1,10 +1,13 @@
 //! The clock moves, and the stop flag ends a sleep (E02-REQ-27; C11).
 
+use std::process::Command;
 use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use airos_tui_io::clock::{Clock, Stop, SystemClock};
+use airos_tui_io::clock::{Clock, Stop, SystemClock, local_time};
+use airos_tui_testing::{Rng, python};
+use serde_json::{Value, json};
 
 #[test]
 fn the_flag_ends_every_sleep() {
@@ -90,4 +93,66 @@ fn now_is_the_computers_and_monotonic_does_not_go_back() {
     let times: Vec<f64> = (0..1000).map(|_| SystemClock.monotonic()).collect();
     assert!(times.is_sorted());
     assert!(times.first() < times.last(), "it moves");
+}
+
+/// Tells `child_reads_the_local_time` that the test below started it.
+const ZONE: &str = "AIROS_TUI_IO_TEST_ZONE";
+
+const LOCAL: &str = r#"
+import time
+for second in lines():
+    local = time.localtime(second)
+    say([local.tm_hour, local.tm_min])
+"#;
+
+#[test]
+#[ignore = "run in a process of its own by the test below: each one has one time zone"]
+fn child_reads_the_local_time() {
+    if std::env::var_os(ZONE).is_none() {
+        return;
+    }
+    // (2026-12-31, and both changes of the hour of 2026 in Madrid and in Lord Howe)
+    let mut seconds = vec![
+        0,
+        -1,
+        1_798_700_000,
+        1_774_745_999,
+        1_774_746_000,
+        1_792_889_999,
+        1_792_890_000,
+        1_775_314_799,
+        1_775_314_800,
+        1_791_041_399,
+        1_791_041_400,
+    ];
+    let mut rng = Rng(0x2545_f491_4f6c_dd1d);
+    seconds.extend((0..200).map(|_| rng.below(2_000_000_000) as i64));
+    let inputs: Vec<Value> = seconds.iter().map(|&second| json!(second)).collect();
+    for (second, pythons) in seconds.iter().zip(python(LOCAL, &inputs)) {
+        let (hour, minute) = local_time(*second).unwrap();
+        assert_eq!(json!([hour, minute]), pythons, "{second}");
+    }
+    local_time(i64::MAX).unwrap_err();
+}
+
+/// E03-REQ-128.4: airView's noise has the hours of the computer's clock.
+#[test]
+fn the_local_time_is_the_pythons() {
+    for zone in [
+        "UTC",
+        "Europe/Madrid",
+        "America/Argentina/Buenos_Aires",
+        "Asia/Kolkata",
+        "Australia/Lord_Howe",
+    ] {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "child_reads_the_local_time"])
+            .env("TZ", zone)
+            .env(ZONE, zone)
+            .output()
+            .unwrap();
+        let output = [child.stdout, child.stderr].concat();
+        let output = String::from_utf8(output).unwrap();
+        assert!(output.contains("1 passed"), "{zone}: {output}");
+    }
 }

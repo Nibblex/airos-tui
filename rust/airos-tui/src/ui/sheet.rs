@@ -5,7 +5,8 @@
 //! its age in the first heading; what is said of it stays over it, in `{colors.bad}`.
 //!
 //! It scrolls with ↑↓, PgUp, PgDn, Home and End, with how many lines are before and after what is in
-//! sight. Every line leaves the scroll mark's columns free, so that scrolling does not change them.
+//! sight. Every line leaves the scroll mark's columns free, so that scrolling does not change them, but for
+//! a heading and the figures of Alignment, which end where the content does.
 
 use std::cell::Cell;
 
@@ -14,10 +15,12 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Position, Rect};
 
+use super::figure::{self, Figure, Piece};
 use super::glyphs;
 use super::heading::Heading;
 use super::list::LABEL;
 use super::meter::Meter;
+use super::said::{self, Said};
 use super::scroll::{self, Window};
 use super::text::{cut, paint, put, width, wrap};
 use super::theme::{Look, Part, Token};
@@ -53,6 +56,8 @@ pub enum Value {
     Says(String),
     /// A warning, with no label.
     Warns(String),
+    /// The signals of the sides of a link, to read from afar, with no label.
+    Figures(Vec<Figure>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,7 +74,7 @@ impl Row {
         }
     }
 
-    /// One with no label: a sentence or a warning.
+    /// One with no label: a sentence, a warning or the figures.
     pub fn alone(value: Value) -> Self {
         Self {
             label: String::new(),
@@ -107,18 +112,27 @@ enum Line {
     Warns(String),
     /// A label and a value with its meter: where that starts, and how full it is.
     Meter(Vec<At>, usize, u64),
+    /// Of the figures.
+    Pieces(Vec<Piece>),
+}
+
+/// What the lines are made for.
+#[derive(Clone, Copy, Debug)]
+struct Room {
+    /// The columns of the place.
+    across: u16,
+    /// Those of its last ones that the figures leave free.
+    mark: usize,
+    /// Whether it has the rows of the big ones.
+    tall: bool,
 }
 
 /// Its groups, and how far they are scrolled.
 #[derive(Clone, Debug, Default)]
 pub struct Sheet {
     groups: Vec<Group>,
-    /// How old they are, in the first heading.
-    pub age: Option<String>,
-    /// What is said over them.
-    pub said: Option<String>,
-    /// Whether they are old data.
-    pub muted: bool,
+    /// What is said over them, and their age, in the first heading.
+    pub said: Said,
     offset: usize,
     window: Cell<Window>,
     /// The last line that can be the first one in sight.
@@ -184,47 +198,47 @@ impl Sheet {
         out
     }
 
-    /// Its lines in a place `across` columns wide.
-    fn lines(&self, across: u16) -> Vec<Line> {
+    /// Its lines in `area`, where `left` rows are for them. The figures take the columns of the scroll mark
+    /// too, but where the lines do not fit; or would not, with the line of no answer over them: nothing
+    /// changes its size as that one comes, nor are they small for that mark.
+    fn laid(&self, area: Rect, left: u16) -> Vec<Line> {
+        let room = Room {
+            across: area.width,
+            mark: 0,
+            tall: area.height >= figure::TALL,
+        };
+        let whole = self.lines(room);
+        let rows = left.min(area.height.saturating_sub(said::ROWS));
+        if whole.len() <= usize::from(rows) || !self.has_figures() {
+            return whole;
+        }
+        self.lines(Room { mark: GAP, ..room })
+    }
+
+    fn has_figures(&self) -> bool {
+        let mut rows = self.groups.iter().flat_map(|group| &group.rows);
+        rows.any(|row| matches!(row.value, Value::Figures(_)))
+    }
+
+    fn lines(&self, room: Room) -> Vec<Line> {
         let mut out = Vec::new();
         for (i, group) in self.groups.iter().enumerate() {
             if i > 0 {
                 out.push(Line::Empty);
             }
             if !group.title.is_empty() {
-                let age = self.age.as_deref().filter(|_| i == 0);
-                out.extend(headed(&group.title, age, across));
+                let age = self.said.age.as_deref().filter(|_| i == 0);
+                out.extend(headed(&group.title, age, room.across));
             }
-            out.extend(group_lines(&group.rows, across));
+            out.extend(group_lines(&group.rows, room));
         }
         out
-    }
-
-    /// Draws what is said over the data, and an empty row, in the first rows of `area`; what is left
-    /// of it.
-    fn draw_said(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Rect {
-        let Some(said) = &self.said else {
-            return area;
-        };
-        let said = format!("{} {said}", glyphs::WRONG);
-        let room = area.width.saturating_sub(columns(LEAD + GAP));
-        let lines = wrap(&said, usize::from(room));
-        let taken = columns(lines.len() + 1).min(area.height);
-        let style = look.style(Part::Wrong);
-        for (line, y) in lines.iter().zip(area.y..area.y + taken) {
-            put(buf, (area.x + columns(LEAD), y), line, room, style, look);
-        }
-        Rect {
-            y: area.y + taken,
-            height: area.height - taken,
-            ..area
-        }
     }
 
     fn draw_line(&self, line: &Line, at: Rect, buf: &mut Buffer, look: &Look) {
         let texts = |texts: &[At], buf: &mut Buffer| {
             for (x, text, label) in texts {
-                let part = if self.muted || *label {
+                let part = if self.said.muted || *label {
                     Part::Muted
                 } else {
                     Part::Plain
@@ -241,7 +255,7 @@ impl Sheet {
             }
             Line::Texts(all) => texts(all, buf),
             Line::Warns(text) => {
-                let style = if self.muted {
+                let style = if self.said.muted {
                     look.style(Part::Muted)
                 } else {
                     look.ink(Token::Warn)
@@ -256,9 +270,18 @@ impl Sheet {
                 let meter = Meter {
                     done: *full,
                     of: 100,
-                    value: if self.muted { Token::Muted } else { Token::Ink },
+                    value: if self.said.muted {
+                        Token::Muted
+                    } else {
+                        Token::Ink
+                    },
                 };
                 meter.draw(Rect::new(x, at.y, left.min(METER), 1), buf, look);
+            }
+            Line::Pieces(pieces) => {
+                for piece in pieces {
+                    piece.draw(at, self.said.muted, buf, look);
+                }
             }
         }
     }
@@ -280,8 +303,9 @@ fn headed(title: &str, age: Option<&str>, across: u16) -> Vec<Line> {
     out
 }
 
-/// The lines of a group's rows, in a place `across` columns wide.
-fn group_lines(rows: &[Row], across: u16) -> Vec<Line> {
+/// The lines of a group's rows.
+fn group_lines(rows: &[Row], of: Room) -> Vec<Line> {
+    let across = of.across;
     let wide = usize::from(across);
     let half = wide.saturating_sub(LEAD) / 2;
     let room = half.saturating_sub(LABEL - LEAD + GAP);
@@ -312,6 +336,10 @@ fn group_lines(rows: &[Row], across: u16) -> Vec<Line> {
             }
             Value::Spark(sparks, value) => {
                 out.push(Line::Texts(sparked(&row.label, sparks, value, across)));
+            }
+            Value::Figures(sides) => {
+                let lines = figure::lines(sides, wide, of.mark, of.tall);
+                out.extend(lines.into_iter().map(Line::Pieces));
             }
             _ => out.extend(row_lines(row, wide)),
         }
@@ -362,6 +390,7 @@ fn row_lines(row: &Row, wide: usize) -> Vec<Line> {
             return out;
         }
         Value::Text(value) | Value::Meter(value, _) | Value::Spark(_, value) => value,
+        Value::Figures(_) => return Vec::new(), // (`figure`'s)
     };
     if width(&row.label) > BESIDE {
         let mut out = alone(LEAD, &row.label);
@@ -404,11 +433,11 @@ fn in_sight(offset: usize, rows: usize, total: usize) -> (Window, usize) {
 impl Draw for Sheet {
     fn draw(&self, area: Rect, buf: &mut Buffer, look: &Look) -> Option<Position> {
         paint(buf, area, look.style(Part::Plain));
-        let place = self.draw_said(area, buf, look);
+        let place = self.said.draw(area, buf, look);
         if place.is_empty() {
             return None;
         }
-        let lines = self.lines(area.width);
+        let lines = self.laid(area, place.height);
         let (window, last) = in_sight(self.offset, usize::from(place.height), lines.len());
         self.window.set(window);
         self.last.set(last);
@@ -419,9 +448,10 @@ impl Draw for Sheet {
         let top = place.y + u16::from(window.offset > 0);
         let shown = lines.iter().skip(window.offset).take(window.shown);
         for (line, y) in shown.zip(top..place.bottom()) {
-            // (a heading's rule goes to the end where nothing scrolls, and a meter never does)
+            // (a heading's rule and the figures go to the end where nothing scrolls, and a meter of a
+            // row never does)
             let across = match line {
-                Line::Heading(_) => across,
+                Line::Heading(_) | Line::Pieces(_) => across,
                 _ => area.width.saturating_sub(columns(GAP)),
             };
             self.draw_line(line, Rect::new(area.x, y, across, 1), buf, look);

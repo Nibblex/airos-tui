@@ -4,8 +4,10 @@
 
 mod screens;
 
+use airos_tui::ui::figure::Figure;
 use airos_tui::ui::frame::Frame;
 use airos_tui::ui::glyphs;
+use airos_tui::ui::said::Said;
 use airos_tui::ui::sheet::{Group, METER, Row, Sheet, TWO, Value, WIDE_SPARK};
 use airos_tui::ui::text::width;
 use airos_tui::ui::theme::Token;
@@ -255,9 +257,11 @@ fn old_data_are_muted_with_their_age() {
             group("Device", vec![Row::new("Name", "Tower")]),
         ]);
         let before = shown(case, area, &sheet);
-        sheet.muted = true;
-        sheet.age = Some("12 s ago".to_owned());
-        sheet.said = Some("No answer for 12 s. Still trying.".to_owned());
+        sheet.said = Said {
+            text: Some("No answer for 12 s. Still trying.".to_owned()),
+            age: Some("12 s ago".to_owned()),
+            muted: true,
+        };
         let screen = shown(case, area, &sheet);
         let said = "! No answer for 12 s. Still trying.";
         assert_eq!(screen.span(area.x + 1, area.y, columns(width(said))), said);
@@ -281,7 +285,7 @@ fn old_data_are_muted_with_their_age() {
         }
         // (a title that does not fit keeps its age, and what is said goes on in more lines)
         sheet.set_groups(vec![group(&"Tower-".repeat(30), Vec::new())]);
-        sheet.said = Some("word ".repeat(30).trim_end().to_owned());
+        sheet.said.text = Some("word ".repeat(30).trim_end().to_owned());
         let screen = shown(case, area, &sheet);
         let rows = self::rows(&screen, area);
         let heading = rows.iter().position(|row| row.starts_with("─ Tower-"));
@@ -314,7 +318,7 @@ fn a_sparkline_is_whole_on_its_line() {
             for (height, muted) in [(12, false), (12, true), (3, false)] {
                 let area = Rect::new(0, 0, across, height);
                 let mut sheet = Sheet::new(vec![group("This device", lines.clone())]);
-                sheet.muted = muted;
+                sheet.said.muted = muted;
                 let screen = drawn((98, 30), case.look, |_, buf, look| {
                     sheet.draw(area, buf, look)
                 });
@@ -359,7 +363,7 @@ fn a_group_with_no_heading() {
             group("This device", vec![Row::new("Mode", "Station")]),
             group("", vec![Row::alone(Value::Says(note.trim().to_owned()))]),
         ]);
-        sheet.age = Some("3 s ago".to_owned());
+        sheet.said.age = Some("3 s ago".to_owned());
         let screen = shown(case, area, &sheet);
         let rows = rows(&screen, area);
         assert!(
@@ -566,5 +570,219 @@ fn other_rows_keep_the_scroll() {
             assert!(!rows.contains(['↑', '↓', '█', '░']), "{rows}");
             assert_eq!(said(&sheet.hints()), "Esc back");
         }
+    }
+}
+
+/// A side with that signal, and what is under it.
+fn side(name: &str, value: &str, color: Token) -> Figure {
+    Figure {
+        name: name.to_owned(),
+        value: value.to_owned(),
+        full: Some(50),
+        color,
+        first: Some("best -57 dBm".to_owned()),
+        then: Some("chains 0 / 1: -59 dBm / -62 dBm (difference 3 dB)".to_owned()),
+    }
+}
+
+fn sides(of: Vec<Figure>) -> Sheet {
+    Sheet::new(vec![group("Link", vec![Row::alone(Value::Figures(of))])])
+}
+
+/// E03-REQ-126.9, 126.11, 126.24: the figures of the system's picture 10, which has them so at 98×30, each under
+/// its name.
+#[test]
+fn the_figures_of_the_picture() {
+    let _turn = speaking("en");
+    let picture = "
+              ████████████  ████████████                        ████████████  ████████████
+              ████████████  ████████████                        ████████████  ████████████
+              ████          ████    ████                        ████          ████    ████
+              ████          ████    ████                        ████          ████    ████
+    ████████  ████████████  ████████████              ████████  ████████████  ████    ████
+    ████████  ████████████  ████████████              ████████  ████████████  ████    ████
+                      ████  ████    ████                        ████    ████  ████    ████
+                      ████  ████    ████                        ████    ████  ████    ████
+              ████████████  ████████████                        ████████████  ████████████
+              ████████████  ████████████ dBm                    ████████████  ████████████ dBm";
+    let picture: Vec<&str> = picture.lines().skip(1).collect();
+    let area = alone((98, 30));
+    let sheet = sides(vec![
+        side("LOCAL", "-58 dBm", Token::Ok),
+        side("REMOTA", "-60 dBm", Token::Warn),
+    ]);
+    let screen = drawn((98, 30), DARK, |_, buf, look| sheet.draw(area, buf, look));
+    let rows = rows(&screen, area);
+    let names = format!("─ LOCAL {}    ─ REMOTA {}", "─".repeat(38), "─".repeat(37));
+    assert_eq!(rows[2], names);
+    assert_eq!(rows[4..14], picture, "{rows:#?}");
+    assert_eq!(rows[15].matches('█').count(), 46);
+    let half = format!("{}{}", "█".repeat(23), "░".repeat(23));
+    assert_eq!(rows[15], format!("{half}    {half}"));
+    assert_eq!(rows[16], format!(" {:<49} best -57 dBm", "best -57 dBm"));
+    // (each side in its own color, but for its chains)
+    let top = area.y;
+    for (x, token) in [(area.x + 1, Token::Ok), (area.x + 51, Token::Warn)] {
+        assert!(screen.is((x + 13, top + 4), token, Token::Surface));
+        assert!(screen.is((x, top + 15), token, Token::Surface));
+        assert!(screen.is((x, top + 16), token, Token::Surface));
+        assert!(screen.is((x, top + 17), Token::Ink, Token::Surface));
+    }
+}
+
+/// E03-REQ-126.11: the ten digits and the minus, in the shapes of the ticket's table.
+#[test]
+fn the_shape_of_each_digit() {
+    let _turn = speaking("en");
+    let table = [
+        "███    █  ███  ███  █ █  ███  ███  ███  ███  ███",
+        "█ █    █    █    █  █ █  █    █      █  █ █  █ █",
+        "█ █    █  ███  ███  ███  ███  ███    █  ███  ███",
+        "█ █    █  █      █    █    █  █ █    █  █ █    █",
+        "███    █  ███  ███    █  ███  ███    █  ███  ███",
+    ];
+    let area = Rect::new(0, 0, 60, 25);
+    for digit in 0..10_u16 {
+        let sheet = sides(vec![side(
+            "Local",
+            &format!("-{digit}{digit} dBm"),
+            Token::Ink,
+        )]);
+        let screen = drawn((60, 25), DARK, |_, buf, look| sheet.draw(area, buf, look));
+        // (40 columns, that end 2 before the side does)
+        let from = 60 - 2 - 40;
+        for y in 0..10 {
+            let row = table[usize::from(y / 2)]
+                .chars()
+                .skip(5 * usize::from(digit));
+            let pixels: Vec<char> = row.chain([' '; 3]).take(3).collect();
+            for x in 0..12 {
+                for start in [10, 24] {
+                    let cell = screen.cell(from + start + x, 4 + y).symbol();
+                    let pixel = pixels[usize::from(x / 4)].to_string();
+                    assert_eq!(cell, pixel, "{digit}: {x}, {y}");
+                }
+            }
+            let minus = screen.span(from, 4 + y, 10);
+            let expected = if y / 2 == 2 {
+                "████████  "
+            } else {
+                "          "
+            };
+            assert_eq!(minus, expected);
+        }
+        assert_eq!(screen.span(from + 36, 13, 4), " dBm");
+    }
+}
+
+/// E03-REQ-126.9, 126.10, 126.20, 126.23: the figures are as big with what is said over them, and where they
+/// scroll they leave the scroll mark its columns; what does not fit its side goes on in the next line.
+#[test]
+fn the_figures_and_their_room() {
+    let _turn = speaking("en");
+    let is_big = |rows: &[String]| rows[2].starts_with("─ Local ──");
+    let both = || {
+        vec![
+            side("Local", "-58 dBm", Token::Ok),
+            side("Remote", "-9 dBm", Token::Ok),
+        ]
+    };
+    let silent = || Said {
+        text: Some("No answer for 3 s. Still trying.".to_owned()),
+        ..Said::default()
+    };
+    for (across, height, big) in [(84, 25, true), (83, 25, false), (84, 24, false)] {
+        let area = Rect::new(0, 0, across, height);
+        for said in [Said::default(), silent()] {
+            let (mut sheet, over) = (sides(both()), said.text.is_some());
+            sheet.said = said;
+            let screen = drawn((across, height), DARK, |_, buf, look| {
+                sheet.draw(area, buf, look)
+            });
+            let rows = rows(&screen, area);
+            let rows = &rows[if over { 2 } else { 0 }..];
+            assert_eq!(is_big(rows), big, "{across}×{height}: {rows:#?}");
+            let meter = if big { &rows[15] } else { &rows[1] };
+            assert_eq!(width(meter), usize::from(across), "{rows:#?}");
+            let text: String = rows.concat().split_whitespace().collect();
+            let chains = "chains 0 / 1: -59 dBm / -62 dBm (difference 3 dB)";
+            if big {
+                // (on two lines, each in the columns of its side)
+                let its = |from| -> String {
+                    let part = |row: &String| row.chars().skip(from).take(40).collect::<String>();
+                    rows[17..19].iter().map(part).collect::<String>()
+                };
+                let bare = |text: &str| text.split_whitespace().collect::<String>();
+                assert_eq!(
+                    [bare(&its(0)), bare(&its(44))],
+                    [bare(chains), bare(chains)]
+                );
+            } else {
+                assert_eq!(text.matches("(difference3dB)").count(), 2);
+            }
+        }
+    }
+    // With more under them than fits, two columns less, for the mark.
+    let mut sheet = sides(both());
+    let mut groups = sheet.groups().to_vec();
+    groups.push(group(
+        "",
+        vec![Row::alone(Value::Says("word ".repeat(120)))],
+    ));
+    sheet.set_groups(groups);
+    let area = Rect::new(0, 0, 98, 26);
+    let screen = drawn((98, 26), DARK, |_, buf, look| sheet.draw(area, buf, look));
+    let rows = rows(&screen, area);
+    assert!(is_big(&rows) && rows[15].chars().count() == 98);
+    assert_eq!(screen.span(95, 15, 3), "░ █");
+    assert!(rows[25].contains("more lines"));
+}
+
+/// E03-REQ-126.9, 126.20, 126.23: where both sides have just the columns of their figures, those of the scroll mark
+/// are taken from between them: big, and in the same columns, with a line more or less, and with what is said over
+/// them; and what is under the last side is whole, before the mark.
+#[test]
+fn big_figures_leave_room_for_the_mark() {
+    let _turn = speaking("en");
+    for (across, apart) in [(84, 2), (85, 3)] {
+        let area = Rect::new(0, 0, across, 25);
+        let mut all = Vec::new();
+        for (total, over) in [(24, false), (24, true), (25, false), (25, true)] {
+            let both = vec![
+                side("Local", "-58 dBm", Token::Ok),
+                side("Remote", "-60 dBm", Token::Ok),
+            ];
+            // (19 lines with the heading, and an empty one)
+            let rest = (20..total).map(|n| Row::alone(Value::Says(format!("Row {n}"))));
+            let mut groups = sides(both).groups().to_vec();
+            groups.push(group("", rest.collect()));
+            let mut sheet = Sheet::new(groups);
+            if over {
+                sheet.said.text = Some("No answer for 3 s. Still trying.".to_owned());
+            }
+            let screen = drawn((across, 25), DARK, |_, buf, look| {
+                sheet.draw(area, buf, look)
+            });
+            let top = if over { 2 } else { 0 };
+            let mark = screen.cell(across - 1, 24).symbol() != " ";
+            assert_eq!(mark, over, "{total}");
+            for y in top + 1..25 {
+                assert_eq!(screen.cell(across - 2, y).symbol(), " ");
+                assert_eq!(screen.cell(across - 1, y).symbol() != " ", mark);
+            }
+            let figures: Vec<String> = (top + 1..top + 19)
+                .map(|y| screen.span(0, y, across - 2))
+                .collect();
+            assert!(figures[1].starts_with("─ Local ──"), "{figures:#?}");
+            let side = "█".repeat(20) + &"░".repeat(20);
+            assert_eq!(figures[14], format!("{side}{}{side}", " ".repeat(apart)));
+            let last = figures[15..].iter();
+            let last: String = last.flat_map(|row| row.chars().skip(40 + apart)).collect();
+            let bare = |text: &str| text.split_whitespace().collect::<String>();
+            let under = "best -57 dBm chains 0 / 1: -59 dBm / -62 dBm (difference 3 dB)";
+            assert_eq!(bare(&last), bare(under));
+            all.push(figures);
+        }
+        assert!(all.iter().all(|figures| *figures == all[0]), "{all:#?}");
     }
 }

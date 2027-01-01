@@ -520,11 +520,31 @@ def in_steps():
     check("one of each, in a step that is not live: equal, exit code 0", code == 0, flat(out))
 
     print("=== the journeys of the script ===")
-    check("there are nine", len(C.JOURNEYS) == 9, str(len(C.JOURNEYS)))
+    check("there are eleven", len(C.JOURNEYS) == 11, str(len(C.JOURNEYS)))
     goes_on = {journey.name: [(one.name, one.live) for one in journey.steps if one.live is not None]
                for journey in C.JOURNEYS}
-    check("one of them has a live step, Graphs, for 5 s", {name: steps for name, steps
-          in goes_on.items() if steps} == {"Stations and Graphs": [("Graphs", 5)]}, str(goes_on))
+    whole, six, over_https = ("a recent device, and then another one, up to airView",
+                              "a connection to airOS 6, over HTTP",
+                              "a connection to airOS 6 over HTTPS, with the TLS of 6.3.26")
+    check("four of them have live steps: Graphs for 5 s, Alignment for 3 and airView for 10",
+          {name: steps for name, steps in goes_on.items() if steps} == {
+              "Stations and Graphs": [("Graphs", 5)], six: [("Alignment", 3)],
+              over_https: [("Alignment", 3)], whole: [("Alignment", 3), ("airView", 10)]},
+          str(goes_on))
+    ends = [(journey.name, one.name, one.ends, one.before) for journey in C.JOURNEYS
+            for one in journey.steps if one.ends]
+    check("  and airView's, alone, ends with a spectrum, the same one each time", ends == [
+        (whole, "airView", "/airviewdata.cgi",
+         [("state", {"set": {"airview_period": 3600}})])], str(ends))
+    recent = {journey.name: journey for journey in C.JOURNEYS if journey.recent}
+    check("one starts with a recent device, whose address both show in its first step",
+          [*recent] == [whole] and [one["target"] for one in recent[whole].recent]
+          == [recent[whole].steps[0].python.there] == [recent[whole].steps[0].rust.there]
+          and recent[whole].recent[0]["target"] != C.ANTENNA, str(recent))
+    fronts = {journey.name: (journey.airos, journey.front, journey.args) for journey in C.JOURNEYS
+              if journey.front}
+    check("one goes over HTTPS, to an airOS 6, with no protocol in its arguments", fronts == {
+        over_https: (6, 443, ["--user", C.USER, C.ANTENNA])}, str(fronts))
     searches = {journey.name: [one.searches for one in journey.steps if one.searches]
                 for journey in C.JOURNEYS}
     check("the two that search say what each search must send", {name: kinds for name, kinds
@@ -543,6 +563,41 @@ def in_steps():
         named = {name for one in journey.steps for name in one.differs}
         check("  and it names only the script's differences", named and named <= {*C.DIFFERENCES},
               str(named))
+
+    print("=== where a live step is cut ===")
+    page, spectrum = (json.dumps(http(path=path)) + "\n" for path in (STATUS, C.SPECTRUM))
+    of_udp = json.dumps(udp()) + "\n"
+    patience, C.PATIENCE = C.PATIENCE, 1
+    try:
+        for what, first, then, path, expected in (
+                ("one whose last line is a status: after its spectrum", [spectrum, page],
+                 [spectrum, page, spectrum], C.SPECTRUM, 3),
+                ("one whose last line is a spectrum: after the next one", [page, spectrum],
+                 [page, of_udp, spectrum, spectrum], C.SPECTRUM, 5),
+                ("one with half a line", [page, spectrum[:20]], [spectrum[20:], page], C.SPECTRUM,
+                 2),
+                ("with any request: after the next one", [page, spectrum], [page], None, 3),
+                ("with no spectrum more", [page, spectrum], [page, page], C.SPECTRUM, None),
+                ("with no request more", [page, spectrum], [], None, None)):
+            journal = write("cut", "".join(first))
+
+            def goes_on(then=then, journal=journal):
+                for more in then:
+                    time.sleep(0.05)
+                    with open(journal, "a", encoding="utf-8") as f:
+                        f.write(more)
+            with ThreadPoolExecutor(1) as pool:
+                writes = pool.submit(goes_on)
+                try:
+                    found = C.cut(journal, True, path)
+                except _apart.Failed as e:
+                    found = str(e)
+                writes.result()
+            check(f"{what}: " + ("it says that no more requests came" if expected is None
+                                 else f"{expected} lines"),
+                  found == ("no more requests came" if expected is None else expected), str(found))
+    finally:
+        C.PATIENCE = patience
 
     print("=== one journey at a time ===")
     running, most, order = [], [], []
@@ -565,6 +620,51 @@ def in_steps():
           and any(count > 1 for case, count in most if isinstance(case, C.Case))
           and names == [case.name for case in (C.JOURNEYS[0], *C.CASES[:3], *C.JOURNEYS[1:3])],
           str((names, most)))
+
+
+# -- the TLS of airOS 6.3.26 ---------------------------------------------------------------------
+
+# Clients of the front of that journey, before a web of its own: what each one could agree with it.
+CLIENTS = """import json, socket, ssl, sys
+sys.path.insert(0, sys.argv[1])
+import _apart, compare_journals as C, tls_front
+_apart.loopback()
+_apart.serve(C.ANTENNA, 80, b"planted")
+front = next(journey for journey in C.JOURNEYS if journey.front)
+tls_front.say = lambda line: None
+offers = tls_front.context(sys.argv[2], *front.tls)
+tls_front.listen((C.ANTENNA, front.front), offers, (C.ANTENNA, 80))
+found = []
+for low, high, ciphers in (("1.2", "1.2", front.tls[3]), ("1.2", "1.3", "DEFAULT"),
+                           ("1.3", "1.3", "DEFAULT"),
+                           ("1.2", "1.2", "ECDHE-RSA-AES128-GCM-SHA256")):
+    client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    client.check_hostname, client.verify_mode = False, ssl.CERT_NONE
+    client.set_ciphers(ciphers)
+    client.minimum_version, client.maximum_version = (tls_front.VERSIONS[v] for v in (low, high))
+    try:
+        with socket.create_connection((C.ANTENNA, front.front), timeout=10) as web, \\
+                client.wrap_socket(web) as tls:
+            tls.sendall(b"GET / HTTP/1.1\\r\\n\\r\\n")
+            found.append([tls.version(), tls.cipher()[0], tls.recv(100).decode()])
+    except OSError as e:
+        found.append(type(e).__name__)
+print(json.dumps(found))
+"""
+
+
+def as_airos_6():
+    print("=== the TLS front of the journey of airOS 6 over HTTPS ===")
+    folder = os.path.join(BOX, "tls")
+    os.makedirs(folder)
+    r = subprocess.run(["unshare", "-rn", sys.executable, "-c", CLIENTS, HERE, folder], text=True,
+                       capture_output=True, timeout=120)
+    taken = ["TLSv1.2", "ECDHE-RSA-AES256-GCM-SHA384", "planted"]
+    found = json.loads(r.stdout) if r.returncode == 0 else r.stderr
+    check("it takes TLS 1.2 with the cipher of 6.3.26, also from a client that has more",
+          found[:2] == [taken, taken], str(found))
+    check("  and it refuses TLS 1.3 alone, and another cipher",
+          len(found) == 4 and all(isinstance(one, str) for one in found[2:]), str(found))
 
 
 # -- the script, with stand-ins ------------------------------------------------------------------
@@ -903,6 +1003,7 @@ if __name__ == "__main__":
         other_web()
         not_compared()
         in_steps()
+        as_airos_6()
         stand_ins()
         if RUST_SIM:
             whole()

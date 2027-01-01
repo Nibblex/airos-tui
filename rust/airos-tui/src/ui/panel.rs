@@ -42,6 +42,18 @@ impl Panel {
         }
     }
 
+    /// Other groups in place of those that it had: the focus stays in its section, if that is there.
+    pub fn set_groups(&mut self, groups: Vec<Vec<String>>) {
+        let focused = self
+            .sections()
+            .get(self.focus)
+            .map(|name| (*name).to_owned());
+        let new = Self::new(groups);
+        let is_it = |name: &&str| Some(*name) == focused.as_deref();
+        self.focus = new.sections().iter().position(is_it).unwrap_or(0);
+        self.groups = new.groups;
+    }
+
     /// Its sections, in order.
     pub fn sections(&self) -> Vec<&str> {
         self.groups.iter().flatten().map(String::as_str).collect()

@@ -1,6 +1,6 @@
-//! Status, the stations' section and Graphs on the session's own threads and on webs of written answers
-//! (E03-REQ-58, 58.3, 122.14 to 122.16, 123.1 to 123.5, 124.1, 124.2, 124.13 to 124.18, 125 to 125.5, 137.10
-//! to 139.4; INV-1): what each one asks and when, and what it says meanwhile, on a clock of the test.
+//! Status, the stations' section, Graphs, Alignment and airView on the session's own threads and on webs of
+//! written answers (E03-REQ-58, 58.3, 122.14 to 122.16, 123.1 to 123.5, 124.1, 124.2, 124.13 to 124.18, 125 to
+//! 129.6, 137.10 to 139.4; INV-1): what each one asks and when, and what it says meanwhile, on a clock of the test.
 //!
 //! Every user, password and session here is made up.
 
@@ -20,9 +20,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use airos_tui::ui::theme::Token;
+use airos_tui_io::clock::Clock as _;
 use airos_tui_io::panic::ERROR_FILE;
 use airos_tui_testing::{made_station, made_status, with};
-use face::{Holding, NONE, Site, api, configuration, ok, page_of, pages, refused, waiting};
+use face::{
+    Holding, NONE, Site, api, api_with, configuration, ok, page_of, pages, refused, waiting,
+};
 use ratatui::crossterm::event::KeyCode;
 use real::{Line, On, content_of, focused, is_muted, said};
 use screens::speaking;
@@ -1039,5 +1043,820 @@ fn the_password_over_graphs() {
         on.bench.presses(&[ESC, ENTER]).unwrap();
         on.bench.until_shown("Which station,", true).unwrap();
         assert_eq!(asked(&mut on, &web).unwrap(), [STATUS]);
+    }
+}
+
+// -- Alignment and airView -----------------------------------------------------------------------
+
+/// Their places in the panel of an airOS 8, and that of Alignment on airOS 6.
+const ALIGNMENT: usize = 3;
+const AIRVIEW: usize = 4;
+const V6: usize = 1;
+
+const SPECTRUM: &str = "GET /airviewdata.cgi";
+const ALIGNS: &str = "The link to align:";
+const WAITING: &str = "Waiting for its first data…";
+/// Between two reads of airView (`AIRVIEW_READ`).
+const EVERY: f64 = 0.8;
+
+/// The status `n`, with those stations: each one's name, its number in the MAC, and its signal.
+fn aimed(n: i64, stations: &[(&str, i64, i64)]) -> Value {
+    let names: Vec<&str> = stations.iter().map(|(name, ..)| *name).collect();
+    let mut status = linked(n, &names);
+    for (i, (_, mac, signal)) in stations.iter().enumerate() {
+        let its = &mut status["wireless"]["sta"][i];
+        its["mac"] = json!(format!("02:00:00:00:02:{mac:02}"));
+        its["signal"] = json!(signal);
+    }
+    status
+}
+
+/// One with a station of that signal.
+fn tuned(signal: i64) -> Vec<u8> {
+    ok(aimed(1, &[("shed", 1, signal)]).to_string())
+}
+
+/// One whose airView is that, and its management radio: -1 is off.
+fn airing(airview: &Value, radio: i64) -> Vec<u8> {
+    let more = json!({"services": {"airview": airview},
+                      "provmode": {"status": radio, "timeout": 125}});
+    ok(with(&aimed(1, &[("shed", 1, -58)]), more).to_string())
+}
+
+fn runs() -> Vec<u8> {
+    airing(&json!(2), -1)
+}
+
+/// The spectrum `n`: each one is another read of the antenna's.
+fn spectrum(n: i64) -> Vec<u8> {
+    let row = |k: i64| json!([10 * k + n, 7 * k, 40 + k]);
+    let body = json!({
+        "stFreqGridNumPts": 3, "stPowrMin": -125, "stPowrDel": 2, "stPowrNum": 3,
+        "stFreqGridLabels": [50_956_250, 50_968_750, 52_981_250],
+        "pwrHistogram": [row(3), row(2), row(1)], "totalSamples": [60 + 3 * n, 42, 126],
+        "latestPower": [5 + n % 7, 12, 30], "instantPower": [[4, 9, 28], [6, 15, 22], [n, 2, 3]],
+        "mediumAnze": [[5, 11, 26], [0, 0, 0], [15, 19, 22]], "latestAnze": [[3, 20, 30]],
+    });
+    ok(body.to_string())
+}
+
+fn spectra(from: i64, count: i64) -> Vec<Vec<u8>> {
+    (from..from + count).map(spectrum).collect()
+}
+
+/// An antenna with airView, and those answers after the two of the connection.
+fn aired(answers: Vec<Vec<u8>>, spectra: Vec<Vec<u8>>) -> Site {
+    let board = json!({"radio.1.chains": 2, "radio.2.web_exclude": 1});
+    then(answers)
+        .with(LOGIN, [api_with(1, &board)])
+        .with_all(SPECTRUM, spectra)
+}
+
+/// How many reads the waterfall in sight has.
+fn falls(on: &On) -> usize {
+    let rows = on.bench.shown().rows().into_iter();
+    let rows = rows.filter_map(|row| row.split_once(['│', '┤']).map(|(_, rest)| rest.to_owned()));
+    rows.filter(|rest| !rest.trim().is_empty()).count()
+}
+
+/// E03-REQ-126.1 to 126.3, 137.13, 138.11: on webs of 0, 0.3 and 1.5 s, a status, another one at once on airOS 8
+/// alone, whose first one is no signal, and then one 1 s after each one ends, with nothing said of who does not
+/// answer; and nothing after it is left.
+#[test]
+fn alignment_reads_a_second_after_each_answer() {
+    let _turn = speaking("en");
+    for v6 in [false, true] {
+        for takes in [0.0, 0.3, 1.5] {
+            let site = if v6 {
+                let wireless = json!({"essid": "link-6", "mode": "sta", "noisef": -95, "rssi": 36,
+                                      "rx_chainmask": 3, "chainrssi": [35, 33, 0], "signal": -60});
+                let host = json!({"hostname": "Tower", "fwversion": "v6.3.26"});
+                Site::v6().status(&json!({"host": host, "wireless": wireless}))
+            } else {
+                then(vec![tuned(-50), tuned(-60)])
+            };
+            let web = web(site).unwrap();
+            let mut on = beside(&web, if v6 { V6 } else { ALIGNMENT }).unwrap();
+            for time in 0..2 {
+                web.hold();
+                on.bench.press(ENTER).unwrap();
+                for n in 1..=10 {
+                    let what = format!("{v6}, {takes}, {time}, {n}");
+                    web.wait().unwrap();
+                    on.clock.pass(takes);
+                    assert_eq!(asked(&mut on, &web).unwrap(), [STATUS], "{what}");
+                    let shown = on.bench.checked();
+                    assert_eq!(said(&shown), None, "{what}");
+                    // (what the ones before it gave)
+                    let waits = n <= if v6 { 1 } else { 2 };
+                    let dots = content_of(&shown).concat().matches('…').count();
+                    let expected = if v6 { 1 } else { 2 };
+                    assert_eq!(dots, if waits { expected } else { 0 }, "{what}");
+                    let best = "best -60 dBm · 0 dB below the best";
+                    assert_eq!(shown.has(best), !waits, "{what}");
+                    if n == 1 && !v6 {
+                        web.let_one_go().unwrap();
+                        continue;
+                    }
+                    if n == 10 {
+                        break;
+                    }
+                    pauses(&on, &web).unwrap();
+                    on.clock.pass(0.98);
+                    assert_eq!(asked(&mut on, &web).unwrap(), [""; 0], "{what}");
+                    on.clock.pass(0.02 + HAIR);
+                }
+                // Left with a request under way.
+                on.bench.press(ESC).unwrap();
+                assert!(on.has("Align the antenna: the signal of the link, live"));
+                web.let_go().unwrap();
+                passes(&mut on, 5.0).unwrap();
+                assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+            }
+        }
+    }
+}
+
+/// E03-REQ-125 to 125.7, 126.18, 126.19: which station, for 20 s with nothing asked nor said; the one chosen by
+/// its MAC as it changes its place, leaves and comes back, with its best signal; Esc; and the question again.
+#[test]
+fn alignment_asks_which_link() {
+    let _turn = speaking("en");
+    let three = [("shed", 1, -50), ("", 2, -60), ("barn", 3, -70)];
+    let moved = [("tower", 2, -61), ("shed", 1, -50)];
+    let back = [("shed", 1, -50), ("tower", 2, -62)];
+    let mut no_mac = aimed(1, &[("shed", 1, -50), ("tower", 2, -63)]);
+    no_mac["wireless"]["sta"][0]["mac"] = json!("");
+    let statuses = [
+        aimed(1, &three),
+        aimed(1, &moved),
+        aimed(1, &back[..1]),
+        aimed(1, &back),
+        aimed(1, &back),
+        no_mac,
+    ];
+    let answers = statuses.iter().map(|status| ok(status.to_string()));
+    let web = web(then(answers.collect())).unwrap();
+    let mut on = beside(&web, ALIGNMENT).unwrap();
+    on.bench.press(ENTER).unwrap();
+    on.bench.until_shown(ALIGNS, true).unwrap();
+    for row in [
+        "shed  (02:00:00:00:02:01, -50 dBm)",
+        "02:00:00:00:02:02  (02:00:00:00:02:02, -60 dBm)",
+        "barn  (02:00:00:00:02:03, -70 dBm)",
+        "Antenna alignment",
+    ] {
+        assert!(on.has(row), "{:#?}", on.bench.shown().rows());
+    }
+    assert_eq!(asked(&mut on, &web).unwrap(), [STATUS]);
+    passes(&mut on, 20.0).unwrap();
+    assert!(on.has(ALIGNS) && !on.has("No answer"));
+    assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+    on.bench.presses(&[KeyCode::Down, ENTER]).unwrap();
+    for (n, (heading, text)) in [
+        ("─ Link with tower ─", "best -61 dBm · 0 dB below the best"),
+        ("─ Link ─", "No link: the device is not connected"),
+        ("─ Link with tower ─", "best -61 dBm · 1 dB below the best"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if n > 0 {
+            on.clock.pass(1.0 + HAIR);
+        }
+        on.bench.until_shown(text, true).unwrap();
+        assert!(on.has(heading) && !on.has(ALIGNS));
+        assert_eq!(asked(&mut on, &web).unwrap(), [STATUS]);
+    }
+    on.bench.press(ESC).unwrap();
+    // The question again; and Esc in it, which asks for nothing.
+    on.bench.press(ENTER).unwrap();
+    on.bench.until_shown(ALIGNS, true).unwrap();
+    assert_eq!(asked(&mut on, &web).unwrap(), [STATUS]);
+    on.bench.press(ESC).unwrap();
+    on.bench.until_shown("↑↓ section", true).unwrap();
+    assert!(on.has("Align the antenna:") && !on.has("Got it"));
+    passes(&mut on, 3.0).unwrap();
+    assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+    on.bench.press(ENTER).unwrap();
+    // One with a MAC beside one with none: that one, with no question.
+    on.bench
+        .until_shown("best -63 dBm · 0 dB below the best", true)
+        .unwrap();
+    assert!(on.has("─ Link with tower ─") && !on.has(ALIGNS));
+}
+
+/// E03-REQ-126.4, 129.4: nobody answers the first status, nor the next one, and then a 500: a second after each
+/// one was asked another one, what is said of them over what waits, and the next request at once after the first
+/// answer, or after its question; and at once after a first one that takes 12 s.
+#[test]
+fn these_two_with_no_answer_at_first() {
+    let _turn = speaking("en");
+    for (section, stations) in [(ALIGNMENT, 1), (ALIGNMENT, 2), (AIRVIEW, 1)] {
+        let pair = [("shed", 1, -58), ("tower", 2, -59)];
+        let good = with(
+            &aimed(1, &pair[..stations]),
+            json!({"services": {"airview": 2}}),
+        );
+        let good = ok(good.to_string());
+        let first = [NONE.to_vec(), NONE.to_vec(), page_of(500)];
+        let answers = [first.to_vec(), vec![good.clone()]].concat();
+        let web = web(aired(answers, spectra(1, 9))).unwrap();
+        let mut on = beside(&web, section).unwrap();
+        on.bench.press(ENTER).unwrap();
+        let waits = if section == AIRVIEW { WAITING } else { "…" };
+        for text in ["No answer for 1 s. Still trying.", "No answer for ", "500"] {
+            let says =
+                |bench: &stage::Bench| said(&bench.shown()).is_some_and(|line| line.contains(text));
+            on.bench.until(text, says).unwrap();
+            assert_eq!(asked(&mut on, &web).unwrap(), [STATUS], "{text}");
+            let shown = on.bench.checked();
+            assert!(shown.has(waits) && !shown.has("Got it") && !shown.has("best"));
+            on.clock.pass(0.98);
+            assert_eq!(asked(&mut on, &web).unwrap(), [""; 0], "{text}");
+            on.clock.pass(0.02 + HAIR);
+        }
+        let at_once: &[&str] = if section == AIRVIEW {
+            &[STATUS, SPECTRUM]
+        } else {
+            &[STATUS]
+        };
+        if stations == 2 {
+            on.bench.until_shown(ALIGNS, true).unwrap();
+            assert_eq!(asked(&mut on, &web).unwrap(), [STATUS]);
+            on.bench.press(ENTER).unwrap();
+        }
+        let reads = if section == AIRVIEW {
+            "Waveform View · Power"
+        } else {
+            "best -58 dBm · 0 dB below the best"
+        };
+        on.bench.until_shown(reads, true).unwrap();
+        assert_eq!(said(&on.bench.shown()), None);
+        let first: &[&str] = if stations == 2 { &[] } else { &[STATUS] };
+        assert_eq!(asked(&mut on, &web).unwrap(), [first, at_once].concat());
+
+        // One that takes 12 s to fail.
+        let web = self::web(aired(vec![NONE.to_vec(), good], spectra(1, 9))).unwrap();
+        let mut on = beside(&web, section).unwrap();
+        web.hold();
+        on.bench.press(ENTER).unwrap();
+        web.wait().unwrap();
+        on.clock.pass(12.0);
+        on.turns(2).unwrap();
+        let line = said(&on.bench.checked()).unwrap();
+        assert_eq!(line, "No answer for 12 s. Still trying.");
+        assert!(on.has(waits));
+        web.let_one_go().unwrap();
+        web.wait().unwrap();
+        assert_eq!(asked(&mut on, &web).unwrap(), [STATUS, STATUS]);
+        web.let_go().unwrap();
+        on.bench
+            .until("its answer", |bench| said(&bench.shown()).is_none())
+            .unwrap();
+    }
+}
+
+/// What airView asks for in 30 reads, each request with its time and kept `takes` seconds; with ←→ pressed at
+/// each one that is under way and in each pause, or with no key.
+fn thirty(web: &Holding, on: &mut On, takes: f64, keys: bool) -> R<Vec<(String, f64)>> {
+    const TURNS: [(KeyCode, &str); 8] = [
+        (KeyCode::Right, "Waterfall View · "),
+        (KeyCode::Right, "Ambient Noise Level · Minute Peak"),
+        (KeyCode::Right, "Ambient Noise Level · Hour Average"),
+        (KeyCode::Right, "Ambient Noise Level · Hour Average"),
+        (KeyCode::Left, "Ambient Noise Level · Minute Peak"),
+        (KeyCode::Left, "Waterfall View · "),
+        (KeyCode::Left, "Waveform View · "),
+        (KeyCode::Left, "Waveform View · "),
+    ];
+    let mut turns = TURNS.iter().cycle();
+    let mut turn = |on: &mut On, reads: i32| -> R<()> {
+        if keys && let Some((key, title)) = turns.next() {
+            on.bench.press(*key)?;
+            assert!(reads == 0 || on.has(title), "{title}");
+        }
+        assert_eq!(said(&on.bench.shown()), None);
+        assert_eq!(on.has(WAITING), reads == 0);
+        Ok(())
+    };
+    web.hold();
+    let start = on.clock.monotonic();
+    on.bench.press(ENTER)?;
+    let (mut out, mut reads) = (Vec::new(), 0);
+    loop {
+        web.wait()?;
+        let at = on.clock.monotonic() - start;
+        on.clock.pass(takes);
+        let pages = asked(on, web)?;
+        assert_eq!(pages.len(), 1, "{pages:?}");
+        turn(on, reads)?;
+        let is_status = pages[0] == STATUS;
+        // (after the two that it starts with, each status has its spectrum)
+        let after_another = out.len() > 1 && out.last().is_some_and(|(page, _)| page == STATUS);
+        assert!(!(is_status && after_another), "{out:?}");
+        out.push((pages[0].clone(), (at * 1000.0).round() / 1000.0));
+        if is_status {
+            web.let_one_go()?; // (and its spectrum is asked for at once)
+            continue;
+        }
+        reads += 1;
+        if reads == 30 {
+            return Ok(out);
+        }
+        pauses(on, web)?;
+        on.bench.until_shown(WAITING, false)?;
+        turn(on, reads)?;
+        on.clock.pass(EVERY - 0.02);
+        assert_eq!(asked(on, web)?, [""; 0]);
+        on.clock.pass(0.02 + HAIR);
+    }
+}
+
+/// E03-REQ-128 to 128.3, 129.1, 137.14, 138.11: a status, and at once a status and a spectrum; then its reads, the
+/// same ones at the same times whatever tab is in sight, with every one in the waterfall; nothing said of who
+/// does not answer on a web of 1.5 s; and left in another tab, nothing more, until it is entered again, anew.
+#[test]
+fn airview_reads_the_same_whatever_its_tab() {
+    let _turn = speaking("en");
+    for takes in [0.0, 0.6, 1.5] {
+        let mut both = Vec::new();
+        for keys in [false, true] {
+            let web = web(aired(vec![runs()], spectra(1, 60))).unwrap();
+            let mut on = beside(&web, AIRVIEW).unwrap();
+            let asked_for = thirty(&web, &mut on, takes, keys).unwrap();
+            let pages: Vec<&str> = asked_for.iter().map(|(page, _)| page.as_str()).collect();
+            // (a status at each read that is a second or more after the last one)
+            let after: &[&str] = if takes > 0.0 {
+                &[STATUS, SPECTRUM, STATUS, SPECTRUM]
+            } else {
+                &[SPECTRUM, STATUS, SPECTRUM, SPECTRUM]
+            };
+            assert_eq!(pages[..3], [STATUS, STATUS, SPECTRUM]);
+            assert_eq!(&pages[3..7], after);
+            web.let_go().unwrap();
+            asked(&mut on, &web).unwrap();
+            // (30 reads, of which it keeps 24 and there is room for 22)
+            while !on.has("Waterfall View · ") {
+                let to = if on.has("Waveform View · ") {
+                    KeyCode::Right
+                } else {
+                    KeyCode::Left
+                };
+                on.bench.press(to).unwrap();
+            }
+            // (but for the bar, which has the port)
+            both.push((asked_for, on.bench.checked().rows()[1..].to_vec()));
+            on.bench.press(ESC).unwrap();
+            passes(&mut on, 5.0).unwrap();
+            assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+            assert!(on.has("airView: the spectrum the device hears, live"));
+            web.hold();
+            on.bench.press(ENTER).unwrap();
+            web.wait().unwrap();
+            assert!(on.has(WAITING) && !on.has("Waterfall View · "));
+            web.let_go().unwrap();
+            on.bench.until_shown("Waveform View · ", true).unwrap();
+            on.bench.press(KeyCode::Right).unwrap();
+            assert_eq!(falls(&on), 1);
+        }
+        let plain = both.remove(0);
+        assert_eq!(plain, both.remove(0), "{takes}");
+    }
+}
+
+/// E03-REQ-129.1: left while its first status is under way, and while its second one is: nothing more.
+#[test]
+fn airview_left_during_each_status() {
+    let _turn = speaking("en");
+    for at in [1, 2] {
+        let web = web(aired(vec![runs()], spectra(1, 9))).unwrap();
+        let mut on = beside(&web, AIRVIEW).unwrap();
+        web.hold();
+        on.bench.press(ENTER).unwrap();
+        web.wait().unwrap();
+        if at == 2 {
+            web.let_one_go().unwrap();
+            web.wait().unwrap();
+        }
+        on.bench.press(ESC).unwrap();
+        web.let_go().unwrap();
+        passes(&mut on, 5.0).unwrap();
+        assert_eq!(asked(&mut on, &web).unwrap(), vec![STATUS; at]);
+        assert!(!on.has("Got it") && on.has("↑↓ section"));
+    }
+}
+
+/// E03-REQ-129 to 129.3, 129.6: where airView does not run as it is entered, one status, and why; nothing more in
+/// 60 s, nor with ←→; and entered again, once it runs, its views.
+#[test]
+fn airview_that_does_not_run() {
+    let _turn = speaking("en");
+    let off = "airView is disabled. It can be enabled in System tab.";
+    let radio =
+        "Management radio is enabled. airView functionality will be restored in 2 minutes, 5";
+    let kinds = [json!(0), json!(1), json!(3), json!(null), json!("made-up")];
+    let mut statuses: Vec<_> = kinds.iter().map(|kind| airing(kind, -1)).collect();
+    statuses.extend([airing(&json!(3), 2), airing(&json!("2"), -1)]);
+    let web = web(aired(statuses, spectra(1, 9))).unwrap();
+    let mut on = beside(&web, AIRVIEW).unwrap();
+    for n in 0..6 {
+        on.bench.press(ENTER).unwrap();
+        on.bench.until_shown(WAITING, false).unwrap();
+        let why = |on: &On| {
+            let shown = on.bench.checked();
+            assert_eq!(said(&shown), None);
+            assert!(!shown.has(" ago") && !shown.has("Got it") && !shown.has("dBm"));
+            assert!(shown.has("Hour Average") && on.bench.keys().contains("Esc back"));
+            assert!(n != 0 || shown.has(off));
+            assert_eq!(shown.has(radio), n == 5, "{n}");
+            shown.row(3)
+        };
+        let text = why(&on);
+        assert!(text.trim().len() > 20, "{text}");
+        assert_eq!(asked(&mut on, &web).unwrap(), [STATUS]);
+        passes(&mut on, 60.0).unwrap();
+        on.bench.presses(&[KeyCode::Right, KeyCode::Left]).unwrap();
+        assert_eq!(why(&on), text);
+        assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+        on.bench.press(ESC).unwrap();
+    }
+    on.bench.press(ENTER).unwrap();
+    on.bench.until_shown("Waveform View · Power", true).unwrap();
+    assert_eq!(asked(&mut on, &web).unwrap(), [STATUS, STATUS, SPECTRUM]);
+}
+
+/// E03-REQ-129.5, 129.6: airView turned off and on while it is open, and its management radio on and off, which
+/// leaves its spectrum empty: the Python's message over each tab, and then its views, with the reads of before.
+#[test]
+fn airview_turned_off_meanwhile() {
+    let _turn = speaking("en");
+    let empty = "did not return valid data";
+    for (kind, radio, text) in [
+        (
+            0,
+            -1,
+            "airView is disabled. It can be enabled in System tab.",
+        ),
+        (3, 2, "Management radio is enabled. airView functionality"),
+    ] {
+        let turned = airing(&json!(kind), radio);
+        let statuses = [vec![runs(); 5], vec![turned; 5], vec![runs()]].concat();
+        let mut read = spectra(1, 40);
+        if radio == 2 {
+            read[8..18].fill(ok(""));
+        }
+        let web = web(aired(statuses, read)).unwrap();
+        let mut on = beside(&web, AIRVIEW).unwrap();
+        on.bench.press(ENTER).unwrap();
+        on.bench.until_shown(WAITING, false).unwrap();
+        on.bench.press(KeyCode::Right).unwrap();
+        let mut before = 0;
+        on.passes("its message", |bench| {
+            let shown = bench.shown();
+            assert!(said(&shown).is_none_or(|line| radio == 2 && line.contains(empty)));
+            if shown.has("Waterfall View · ") {
+                let rows = shown.rows().into_iter();
+                before = rows
+                    .filter(|row| {
+                        row.split_once(['│', '┤'])
+                            .is_some_and(|(_, r)| !r.trim().is_empty())
+                    })
+                    .count();
+            }
+            shown.has(text)
+        })
+        .unwrap();
+        assert!(before >= 5, "{before}");
+        let is_over = |on: &On, tab: &str| {
+            let shown = on.bench.checked();
+            let at = shown.find(tab).unwrap();
+            assert!(shown.is(at, Token::OnAccent, Token::Accent), "{tab}");
+            assert!(shown.has(text) && !shown.has("┤") && !shown.has("MHz"));
+        };
+        is_over(&on, "Waterfall View");
+        for (key, tab) in [
+            (KeyCode::Left, "Waveform View"),
+            (KeyCode::Right, "Waterfall View"),
+            (KeyCode::Right, "Minute Peak"),
+            (KeyCode::Right, "Hour Average"),
+        ] {
+            on.bench.press(key).unwrap();
+            is_over(&on, tab);
+        }
+        on.bench.presses(&[KeyCode::Left; 2]).unwrap();
+        on.passes("its views", |bench| bench.shown().has("Waterfall View · "))
+            .unwrap();
+        assert!(!on.has(text) && said(&on.bench.shown()).is_none());
+        assert!(falls(&on) > before, "{} of {before}", falls(&on));
+        assert!(!on.has("Got it"));
+    }
+}
+
+/// E03-REQ-138, 138.8, 138.9: an antenna that stops answering under the message of an airView turned off, or of its
+/// management radio: the message stays as old data, and is plain again with the next answer, an empty spectrum too.
+#[test]
+fn nobody_answers_under_a_message() {
+    let _turn = speaking("en");
+    for (kind, radio, text) in [
+        (
+            0,
+            -1,
+            "airView is disabled. It can be enabled in System tab.",
+        ),
+        (3, 2, "Management radio is enabled. airView functionality"),
+    ] {
+        let turned = airing(&json!(kind), radio);
+        let statuses = [
+            vec![runs(); 2],
+            vec![turned.clone(), NONE.to_vec(), NONE.to_vec(), turned],
+        ]
+        .concat();
+        let mut read = spectra(1, 40);
+        read[3..7].fill(NONE.to_vec());
+        if radio == 2 {
+            read[2] = ok("");
+            read[7] = ok("");
+        }
+        let web = web(aired(statuses, read)).unwrap();
+        let mut on = beside(&web, AIRVIEW).unwrap();
+        on.bench.press(ENTER).unwrap();
+        on.bench.until_shown("Waveform View · Power", true).unwrap();
+        assert_eq!(asked(&mut on, &web).unwrap(), [STATUS, STATUS, SPECTRUM]);
+        on.clock.pass(EVERY + HAIR);
+        assert_eq!(asked(&mut on, &web).unwrap(), [SPECTRUM]);
+        assert!(!on.has(text));
+        // (the seconds with no answer, and the age: its message came at once)
+        for (pages, silent) in [
+            (&[STATUS, SPECTRUM][..], None),
+            (&[SPECTRUM], Some((1, 0))),
+            (&[STATUS, SPECTRUM], Some((1, 1))),
+            (&[SPECTRUM], Some((2, 2))),
+            (&[STATUS, SPECTRUM], Some((3, 3))),
+            (&[SPECTRUM], None),
+        ] {
+            on.clock.pass(EVERY + HAIR);
+            assert_eq!(asked(&mut on, &web).unwrap(), pages);
+            let shown = on.bench.checked();
+            let line = silent.map(|(n, _)| format!("No answer for {n} s. Still trying."));
+            assert_eq!(said(&shown), line);
+            let ink = if silent.is_some() {
+                Token::Muted
+            } else {
+                Token::Ink
+            };
+            assert!(
+                shown.is(shown.find(text).unwrap(), ink, Token::Surface),
+                "{silent:?}"
+            );
+            assert_eq!(shown.has(" ago"), silent.is_some());
+            assert!(silent.is_none_or(|(_, age)| shown.has(&format!("{age} s ago"))));
+        }
+    }
+}
+
+/// E03-REQ-137.17: what a unit refuses, as the first reading and after 10 of them: told once, with its report, and
+/// nothing asked after it; and entered again, it reads.
+#[test]
+fn what_these_two_cannot_draw() {
+    let _turn = speaking("en");
+    let slip = ok(json!({"wireless": ["made up"]}).to_string());
+    let huge = {
+        let page = String::from_utf8(spectrum(1)).unwrap();
+        let (_, body) = page.split_once("\r\n\r\n").unwrap();
+        let mut body: Value = serde_json::from_str(body).unwrap();
+        body["totalSamples"][0] = json!("HUGE");
+        let digits = "9".repeat(400);
+        ok(body.to_string().replace("\"HUGE\"", &digits))
+    };
+    for (section, before) in [(ALIGNMENT, 0), (ALIGNMENT, 10), (AIRVIEW, 0), (AIRVIEW, 10)] {
+        let site = if section == ALIGNMENT {
+            // (and the first one, which gives no reading)
+            let good = if before > 0 { before + 1 } else { 0 };
+            then([vec![tuned(-58); good], vec![slip.clone(), tuned(-59)]].concat())
+        } else {
+            let good = spectra(1, i64::try_from(before).unwrap());
+            aired(
+                vec![runs()],
+                [good, vec![huge.clone()], spectra(20, 9)].concat(),
+            )
+        };
+        let web = web(site).unwrap();
+        let mut on = beside(&web, section).unwrap();
+        on.bench.press(ENTER).unwrap();
+        on.passes("it", |bench| bench.shown().has("─ Unexpected error ─"))
+            .unwrap();
+        let report = on.bench.data.path().join(ERROR_FILE);
+        assert!(report.exists());
+        fs::remove_file(&report).unwrap();
+        on.bench.press(ENTER).unwrap();
+        let pages = asked(&mut on, &web).unwrap();
+        if section == ALIGNMENT {
+            let sent = if before > 0 { before + 2 } else { 1 };
+            assert_eq!(pages, vec![STATUS; sent]);
+        } else {
+            let read = pages.iter().filter(|page| *page == SPECTRUM).count();
+            assert_eq!(read, before + 1);
+            assert_eq!(pages.last().unwrap(), SPECTRUM);
+        }
+        let shows = |on: &On| {
+            let shown = on.bench.checked();
+            assert!(!shown.has("Unexpected error") && on.bench.keys().contains("Esc back"));
+            assert_eq!(said(&shown), None);
+            let waits = if section == ALIGNMENT { "…" } else { WAITING };
+            assert_eq!(
+                (shown.has(" ago"), shown.has(waits)),
+                (before > 0, before == 0)
+            );
+        };
+        shows(&on);
+        passes(&mut on, 5.0).unwrap();
+        shows(&on);
+        assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+        assert!(!report.exists());
+        on.bench.presses(&[ESC, ENTER]).unwrap();
+        let (reads, pages) = if section == ALIGNMENT {
+            ("best -59 dBm · 0 dB below the best", vec![STATUS; 2])
+        } else {
+            ("Waveform View · Power", vec![STATUS, STATUS, SPECTRUM])
+        };
+        on.bench.until_shown(reads, true).unwrap();
+        assert_eq!(asked(&mut on, &web).unwrap(), pages);
+    }
+}
+
+/// E03-REQ-137.18: a status that only Status' rows cannot take, in both; and one that only the bar cannot, in
+/// airView: the readings go on, with nothing said.
+#[test]
+fn what_only_others_cannot_draw() {
+    let _turn = speaking("en");
+    let mut words = aimed(1, &[("shed", 1, -58)]);
+    words["host"]["totalram"] = "many".into();
+    words["host"]["freeram"] = "some".into();
+    words["services"] = json!({"airview": 2});
+    let list = json!({"wireless": ["made up"], "services": {"airview": 2}});
+    for (section, status, in_bar) in [
+        (ALIGNMENT, &words, true),
+        (AIRVIEW, &words, true),
+        (AIRVIEW, &list, false),
+    ] {
+        let site = aired(vec![runs(), ok(status.to_string())], spectra(1, 40));
+        let web = web(site).unwrap();
+        let mut on = beside(&web, section).unwrap();
+        on.bench.press(ENTER).unwrap();
+        on.turns(3).unwrap();
+        passes(&mut on, 8.0).unwrap();
+        let pages = asked(&mut on, &web).unwrap();
+        let reads = if section == AIRVIEW { SPECTRUM } else { STATUS };
+        let reads = pages.iter().filter(|page| *page == reads).count();
+        assert!((8..=13).contains(&reads), "{pages:?}");
+        let shown = on.bench.checked();
+        assert_eq!(said(&shown), None);
+        assert!(!shown.has("Got it") && !shown.has(" ago"));
+        assert_eq!(shown.row(0).contains("-58 dBm"), in_bar);
+        assert!(!on.bench.data.path().join(ERROR_FILE).exists());
+    }
+}
+
+/// E03-REQ-138, 138.4, 138.8, 137.16: after some readings, one that nobody answers and one that is an error: what
+/// Status says of them, with the next read at the section's own rate, and all as it was with the next answer;
+/// and in airView, a status that fails and whose spectrum comes, which says nothing.
+#[test]
+fn these_two_lose_an_answer() {
+    let _turn = speaking("en");
+    let web = web(then(vec![
+        tuned(-58),
+        tuned(-58),
+        NONE.to_vec(),
+        page_of(500),
+        tuned(-60),
+    ]))
+    .unwrap();
+    let mut on = beside(&web, ALIGNMENT).unwrap();
+    on.bench.press(ENTER).unwrap();
+    on.bench.until_shown("best -58 dBm · 0 dB", true).unwrap();
+    assert_eq!(asked(&mut on, &web).unwrap(), [STATUS, STATUS]);
+    for text in ["No answer for 1 s. Still trying.", "500"] {
+        on.clock.pass(0.98);
+        assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+        on.clock.pass(0.02 + HAIR);
+        assert_eq!(asked(&mut on, &web).unwrap(), [STATUS]);
+        let shown = on.bench.checked();
+        assert!(said(&shown).unwrap().contains(text));
+        assert!(shown.has("best -58 dBm · 0 dB below the best") && shown.has(" s ago ─"));
+    }
+    on.clock.pass(1.0 + HAIR);
+    on.bench.until_shown("best -58 dBm · 2 dB", true).unwrap();
+    assert!(said(&on.bench.shown()).is_none() && !on.has(" ago"));
+
+    let statuses = [vec![runs(); 2], vec![page_of(500), runs()]].concat();
+    let mut read = spectra(1, 40);
+    read[3] = NONE.to_vec();
+    read[4] = page_of(500);
+    let web = self::web(aired(statuses, read)).unwrap();
+    let mut on = beside(&web, AIRVIEW).unwrap();
+    on.bench.press(ENTER).unwrap();
+    on.bench.until_shown("Waveform View · Power", true).unwrap();
+    assert_eq!(asked(&mut on, &web).unwrap(), [STATUS, STATUS, SPECTRUM]);
+    // (its spectra: one alone, one with a status that fails, one that nobody answers, a 500 with a good status, and
+    // good ones)
+    for (pages, signal, says) in [
+        (&[SPECTRUM][..], true, None),
+        (&[STATUS, SPECTRUM], false, None),
+        (&[SPECTRUM], false, Some("No answer for ")),
+        (&[STATUS, SPECTRUM], false, Some("500")),
+        (&[SPECTRUM], true, None),
+        (&[STATUS, SPECTRUM], true, None),
+    ] {
+        on.clock.pass(EVERY - 0.02);
+        assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+        on.clock.pass(0.02 + HAIR);
+        assert_eq!(asked(&mut on, &web).unwrap(), pages);
+        let shown = on.bench.checked();
+        assert_eq!(said(&shown).is_some(), says.is_some(), "{says:?}");
+        assert!(says.is_none_or(|text| said(&shown).unwrap().contains(text)));
+        assert_eq!(shown.has(" s ago"), says.is_some());
+        assert_eq!(shown.row(0).contains("-58 dBm"), signal, "{says:?}");
+        assert!(shown.has("┤"));
+    }
+}
+
+/// E03-REQ-138.10, 139 to 139.4: the password asked over both, after some readings, for 10 s: once it is given, the
+/// same station and its best signal, with no question, and the same tab with its reads; and with none, "Access
+/// denied", and nothing asked until it is entered again.
+#[test]
+fn the_password_over_these_two() {
+    let _turn = speaking("en");
+    let pair = |signal| {
+        let status = aimed(1, &[("shed", 1, -50), ("tower", 2, signal)]);
+        ok(with(&status, json!({"services": {"airview": 2}})).to_string())
+    };
+    for section in [ALIGNMENT, AIRVIEW] {
+        for gives in [true, false] {
+            let statuses = [vec![pair(-58); 6], vec![page_of(403)], vec![pair(-61)]].concat();
+            let last = if gives { api(2) } else { refused() };
+            let board = json!({"radio.1.chains": 2, "radio.2.web_exclude": 1});
+            let site = aired(statuses, spectra(1, 60));
+            let site = site.with(LOGIN, [api_with(1, &board), refused(), last]);
+            let web = web(site).unwrap();
+            let mut on = beside(&web, section).unwrap();
+            on.bench.press(ENTER).unwrap();
+            if section == ALIGNMENT {
+                on.bench.until_shown(ALIGNS, true).unwrap();
+                on.bench.presses(&[KeyCode::Down, ENTER]).unwrap();
+            } else {
+                on.bench.press(KeyCode::Right).unwrap();
+            }
+            on.passes("the box", |bench| bench.shown().has(ASKS))
+                .unwrap();
+            let pages = asked(&mut on, &web).unwrap();
+            assert_eq!(pages[pages.len() - 2..], [STATUS, LOGIN]);
+            passes(&mut on, 10.0).unwrap();
+            assert!(on.has(ASKS) && !on.has("Still trying"));
+            assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+            if gives {
+                let before = pages.iter().filter(|page| *page == SPECTRUM).count();
+                on.bench.types("made-up-new").unwrap();
+                on.bench.press(ENTER).unwrap();
+                on.bench.until_shown(ASKS, false).unwrap();
+                if section == ALIGNMENT {
+                    on.passes("its next reading", |bench| {
+                        let shown = bench.shown();
+                        assert!(!shown.has(ALIGNS));
+                        shown.has("best -58 dBm · 3 dB below the best")
+                    })
+                    .unwrap();
+                    assert!(on.has("─ Link with tower ─") && !on.has(" ago"));
+                } else {
+                    on.passes("its next read", |bench| !bench.shown().has(" ago"))
+                        .unwrap();
+                    assert!(on.has("Waterfall View · ") && falls(&on) > before);
+                }
+                let pages = asked(&mut on, &web).unwrap();
+                assert_eq!(pages[..2], [LOGIN, STATUS]);
+                continue;
+            }
+            on.bench.press(ESC).unwrap();
+            on.bench.until_shown("─ Access denied ─", true).unwrap();
+            on.bench.press(ENTER).unwrap();
+            passes(&mut on, 10.0).unwrap();
+            let shown = on.bench.checked();
+            assert_eq!(said(&shown).unwrap(), "Access denied");
+            let last = if section == ALIGNMENT {
+                "─ Link with tower · "
+            } else {
+                "Waterfall View · "
+            };
+            assert!(shown.has(last) && shown.has(" s ago"));
+            assert_eq!(asked(&mut on, &web).unwrap(), [""; 0]);
+            on.bench.presses(&[ESC, ENTER]).unwrap();
+            let again = if section == ALIGNMENT {
+                ALIGNS
+            } else {
+                "Waveform View · Power"
+            };
+            on.bench.until_shown(again, true).unwrap();
+            assert_eq!(asked(&mut on, &web).unwrap()[0], STATUS);
+        }
     }
 }

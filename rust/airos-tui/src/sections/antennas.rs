@@ -1,6 +1,6 @@
 //! Who gives the interface its sections (`app`'s `Owner`): the list before connecting, or `DEVICE`'s
 //! connection first; and, in a session, the ones of this version that the antenna has (E03-REQ-120,
-//! 120.1, 121 to 121.2). Moving in the panel makes them anew: what is to stay is here.
+//! 120.1, 121 to 121.10). Moving in the panel makes them anew: what is to stay is here.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -8,9 +8,12 @@ use std::sync::Arc;
 
 use airos_tui_core_config::port::config::Flavor;
 use airos_tui_core_i18n::port::catalog::tr;
-use airos_tui_flows::channel::{Connect, Connected};
+use airos_tui_flows::channel::{Connect, Connected, Snapshot};
+use airos_tui_flows::look::has_airview;
 use airos_tui_io::clock::Clock;
 
+use super::airview::{self, AirView};
+use super::alignment::{self, Alignment};
 use super::connect::{Direct, Start};
 use super::found::Searches;
 use super::graphs::Graphs;
@@ -26,6 +29,8 @@ enum Which {
     Status,
     Stations,
     Graphs,
+    Alignment,
+    AirView,
     Program,
 }
 
@@ -69,6 +74,40 @@ impl Antennas {
     fn is_ap(&self) -> bool {
         self.of.as_ref().is_some_and(|of| of.is_ap)
     }
+
+    /// Whether it has airOS 8.
+    fn is_v8(&self) -> bool {
+        self.of.as_ref().is_some_and(|of| of.flavor == Flavor::V8)
+    }
+
+    /// The sections that its antenna has, in their groups, by their names. airOS 6 has the stations, the
+    /// graphs and airView in its web alone, as the help of Status says; and only some boards of airOS 8
+    /// have airView.
+    fn groups(&mut self) -> Vec<Vec<String>> {
+        let of = self.of.as_ref();
+        let has_airview = of.is_some_and(|of| of.airview == Some(true));
+        let mut first = vec![Which::Status];
+        if self.is_v8() {
+            first.extend([Which::Stations, Which::Graphs, Which::Alignment]);
+            first.extend(has_airview.then_some(Which::AirView));
+        } else if of.is_some() {
+            first.push(Which::Alignment);
+        }
+        let groups = [first, vec![Which::Program]];
+        let is_ap = self.is_ap();
+        let name = |which: &Which| match which {
+            Which::Status => tr("Status", &[]),
+            Which::Stations => stations::name(is_ap),
+            Which::Graphs => tr("Graphs", &[]),
+            Which::Alignment => alignment::name(),
+            Which::AirView => airview::NAME.to_owned(),
+            Which::Program => tr("Program", &[]),
+        };
+        self.sections = groups.concat();
+        (groups.iter())
+            .map(|group| group.iter().map(name).collect())
+            .collect()
+    }
 }
 
 impl Owner for Antennas {
@@ -87,25 +126,24 @@ impl Owner for Antennas {
         }
     }
 
-    /// airOS 6 has the stations and the graphs in its web alone, as the help of Status says.
     fn panel(&mut self, of: Option<&Connected>) -> Vec<Vec<String>> {
         self.of = of.cloned();
-        let mut first = vec![Which::Status];
-        if of.is_some_and(|of| of.flavor == Flavor::V8) {
-            first.extend([Which::Stations, Which::Graphs]);
+        self.groups()
+    }
+
+    /// The login of some antennas gives no board: the first `Snapshot` has it, and airView's row comes
+    /// then (E03-REQ-121.10).
+    fn panel_of(&mut self, snapshot: &Snapshot) -> Option<Vec<Vec<String>>> {
+        let is_v8 = self.is_v8();
+        let of = self
+            .of
+            .as_mut()
+            .filter(|of| is_v8 && of.airview.is_none())?;
+        if !has_airview(&snapshot.board) {
+            return None;
         }
-        let groups = [first, vec![Which::Program]];
-        let is_ap = self.is_ap();
-        let name = |which: &Which| match which {
-            Which::Status => tr("Status", &[]),
-            Which::Stations => stations::name(is_ap),
-            Which::Graphs => tr("Graphs", &[]),
-            Which::Program => tr("Program", &[]),
-        };
-        self.sections = groups.concat();
-        (groups.iter())
-            .map(|group| group.iter().map(name).collect())
-            .collect()
+        of.airview = Some(true);
+        Some(self.groups())
     }
 
     fn section(&mut self, at: usize) -> Box<dyn Section> {
@@ -120,6 +158,8 @@ impl Owner for Antennas {
                 Box::new(Stations::new(last, self.is_ap(), clock))
             }
             Some(Which::Graphs) => Box::new(Graphs::new(clock)),
+            Some(Which::Alignment) => Box::new(Alignment::new(self.is_v8(), clock)),
+            Some(Which::AirView) => Box::new(AirView::new(clock)),
             Some(Which::Program) | None => Box::new(Program::new()),
         }
     }

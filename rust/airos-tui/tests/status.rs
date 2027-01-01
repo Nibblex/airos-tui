@@ -491,7 +491,7 @@ fn readings_keep_its_scroll() {
     assert!(!on.bench.keys().contains("scroll") && on.bench.keys().contains("Esc back"));
 }
 
-/// E03-REQ-121.3: on airOS 6 its help says where the stations and the graphs are, in the Python's words; on
+/// E03-REQ-121.3, 121.7: on airOS 6 its help says where the stations, the graphs and airView are, in the Python's words; on
 /// airOS 8, where the panel has them, it does not.
 #[test]
 fn its_help_on_airos_6() {
@@ -515,7 +515,15 @@ fn its_help_on_airos_6() {
                 "The graphs are those of the airOS 8 web's main page; airOS 6 shows others, in its ",
                 "web."
             );
-            assert_eq!((has(stations), has(graphs)), (says, says), "{shown}");
+            let airview = concat!(
+                "On airOS 6, airView is a Java application of its web (Tools menu); this program does ",
+                "not show it."
+            );
+            let its = [stations, graphs, airview];
+            assert_eq!(its.map(has), [says; 3], "{shown}");
+            // (in that order)
+            let at = |text| shown.find(&tr(text, &[]).split_whitespace().collect::<String>());
+            assert!(!says || at(stations) < at(graphs) && at(graphs) < at(airview));
         }
     });
 }

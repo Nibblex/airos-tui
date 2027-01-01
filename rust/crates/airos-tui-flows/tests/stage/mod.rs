@@ -18,13 +18,12 @@ use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_device_airview::port::session::{AIRVIEW_VIEWS, AirviewSession, airview_text};
 use airos_tui_device_status::port::rows::Group;
 use airos_tui_device_status::port::value::Fields;
-use airos_tui_device_tools::port::align::align_text;
 use airos_tui_device_tools::port::network::{ping_text, trace_text};
 use airos_tui_device_tools::port::speedtest::speedtest_text;
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{Event, Filled, Question, What};
-use airos_tui_flows::live::{Data, Ends, Figures, Listed};
-use airos_tui_flows::look::{Charted, LinkGraphs, charts};
+use airos_tui_flows::live::{AirView, Aligned, Data, Ends, Figures, Listed};
+use airos_tui_flows::look::{Alignment, Charted, LinkGraphs, alignment, charts};
 use airos_tui_flows::prompt::Held;
 use airos_tui_flows::session::Session;
 use airos_tui_flows::settings::Tools;
@@ -210,10 +209,14 @@ struct Paced {
     device: Arc<AirOS>,
     helped: bool,
     slept: Arc<Mutex<bool>>,
+    works: f64,
 }
 
 impl Clock for Paced {
     fn now(&self) -> f64 {
+        if self.works > 0.0 {
+            self.hands.sleep(self.works, &Stop::new());
+        }
         self.hands.now()
     }
 
@@ -253,6 +256,9 @@ pub struct Stage {
     pub helped: bool,
     /// Whether the last command has slept.
     pub slept: Arc<Mutex<bool>>,
+    /// The seconds that go by each time that a command asks the hour, as airView's does to work out each
+    /// spectrum.
+    pub works: f64,
     pub web: Web,
 }
 
@@ -271,6 +277,7 @@ impl Stage {
             shows: RefCell::new(Box::new(|what| vec![entry(what)])),
             helped: false,
             slept: Arc::default(),
+            works: 0.0,
             web,
         })
     }
@@ -294,6 +301,7 @@ impl Stage {
             device: Arc::clone(&self.session.device),
             helped: self.helped,
             slept: Arc::clone(&self.slept),
+            works: self.works,
         });
         let user = User {
             clock: &self.clock,
@@ -434,7 +442,10 @@ fn name(data: &Data) -> &'static str {
         Data::Stations { .. } => "stations",
         Data::Graphs { .. } => "graphs",
         Data::Alignment { .. } => "alignment",
-        Data::AirView { .. } => "airview",
+        Data::AirView(AirView::Runs(_)) => "airview runs",
+        Data::AirView(AirView::Off(_)) => "airview off",
+        Data::AirView(AirView::Status(_)) => "airview status",
+        Data::AirView(AirView::Views(_)) => "airview",
         Data::AccessPoints(_) => "access points",
         Data::Devices(_) => "devices",
         Data::Ping(_) => "ping",
@@ -486,8 +497,35 @@ pub fn stations_text(stations: &[Listed]) -> Value {
         .collect()
 }
 
-pub fn alignment_text(link: Option<&Fields>, best: &Fields) -> R<String> {
-    align_text(link, &mut best.clone())
+/// The text of the Python's alignment, from the parts that the interface is given.
+pub fn alignment_text(of: &Aligned) -> R<String> {
+    let (title, sides, warnings, last) = match alignment(of)? {
+        Alignment::NoLink(why) => return Ok(why),
+        Alignment::Link {
+            title,
+            sides,
+            warnings,
+            last,
+        } => (title, sides, warnings, last),
+    };
+    let mut lines = vec![title, String::new()];
+    for of in &sides {
+        let full = (of.side.percent as f64 / 5.0).round_ties_even() as usize;
+        let bar = "█".repeat(full) + &"░".repeat(20 - full);
+        lines.push(format!(
+            "{:<16}{:>9}  {bar}  {}",
+            of.name, of.figure, of.best
+        ));
+        lines.extend(of.chains.iter().map(|chains| format!("  {chains}")));
+    }
+    if !last.is_empty() {
+        lines.extend([String::new(), last]);
+    }
+    if !warnings.is_empty() {
+        lines.push(String::new());
+        lines.extend(warnings.iter().map(|warning| format!("⚠ {warning}")));
+    }
+    Ok(lines.join("\n").trim_matches('\n').to_owned())
 }
 
 /// The time that the views of the noise are drawn at, in UTC: the Python's test has the same.

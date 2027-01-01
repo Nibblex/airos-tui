@@ -5,12 +5,14 @@
 //! - `connect`, the list with no session: the recent devices, the found ones and the other ways, with the
 //!   address box, the searches and the forgetting. `searching`, a search under way, on its thread, and
 //!   what asks where. `program`, the colors, the panel, the help and the version.
-//! - `status`, live, and `graphs`, with `live`, the state of a section that is; and `stations`, the
-//!   stations or the access point, which reads when it is asked to.
+//! - `status`, `graphs`, `alignment` and `airview`, live, with `live`, the state of a section that is; and
+//!   `stations`, the stations or the access point, which reads when it is asked to.
 //!
 //! What asks an antenna is a `Command`; nothing here has its client. A search is none: it logs in
 //! nowhere, and runs with no session.
 
+pub mod airview;
+pub mod alignment;
 pub mod antennas;
 pub mod connect;
 pub mod found;

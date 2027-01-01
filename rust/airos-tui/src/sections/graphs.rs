@@ -189,7 +189,7 @@ impl Section for Graphs {
 
     fn tick(&mut self, now: f64) -> bool {
         let asked = self.last.as_ref().map(|(when, _)| *when);
-        let (state, changed) = self.live.says(&mut self.sheet, now, asked);
+        let (state, changed) = self.live.says(&mut self.sheet.said, now, asked);
         let another = std::mem::replace(&mut self.state, state.clone()) != state;
         std::mem::take(&mut self.changed) | changed | another
     }

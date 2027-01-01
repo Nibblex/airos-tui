@@ -1,13 +1,13 @@
-//! The state of a live section (E03-REQ-58.3, 137 to 139.4), for Status and Graphs: whether its data are
-//! the antenna's of now, and what its sheet says over them if they are not. It counts on the owner's clock
-//! from the last answer of any kind, or from when the section was entered.
+//! The state of a live section (E03-REQ-58.3, 137 to 139.4), for Status, Graphs, Alignment and airView:
+//! whether its data are the antenna's of now, and what is said over them if they are not. It counts on the
+//! owner's clock from the last answer of any kind, or from when the section was entered.
 
 use airos_tui_core_i18n::port::catalog::{Arg, tr};
 use airos_tui_flows::live::Failure;
 use airos_tui_io::error::{Error, Refusal};
 
 use crate::app::section::Gives;
-use crate::ui::sheet::Sheet;
+use crate::ui::said::Said;
 
 /// The seconds with no answer from which the data are old, and it is said.
 const SILENT: f64 = 3.0;
@@ -63,6 +63,11 @@ enum Trouble {
     Said(String),
 }
 
+/// Whether that error is that nobody answered.
+fn is_silence(error: &Error) -> bool {
+    matches!(error, Error::Io { .. })
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Live {
     /// Whether the focus is in it.
@@ -108,15 +113,18 @@ impl Live {
         self.ended
     }
 
-    /// Says on `sheet` the state of its data, which were asked at `asked`: that state, and whether
-    /// what is drawn changed.
-    pub fn says(&self, sheet: &mut Sheet, now: f64, asked: Option<f64>) -> (State, bool) {
+    /// Says in `over` the state of its data, which were asked at `asked`: that state, and whether what is
+    /// drawn changed.
+    pub fn says(&self, over: &mut Said, now: f64, asked: Option<f64>) -> (State, bool) {
         let state = self.state(now, asked);
-        let said = state.said();
         let muted = state != State::Fresh && asked.is_some();
-        let age = asked.filter(|_| muted).map(|asked| age(now - asked));
-        let changed = (&sheet.said, &sheet.age, sheet.muted) != (&said, &age, muted);
-        (sheet.said, sheet.age, sheet.muted) = (said, age, muted);
+        let said = Said {
+            text: state.said(),
+            age: asked.filter(|_| muted).map(|asked| age(now - asked)),
+            muted,
+        };
+        let changed = *over != said;
+        *over = said;
         (state, changed)
     }
 
@@ -126,13 +134,23 @@ impl Live {
         self.trouble = None;
     }
 
+    /// It answered what comes before the data, with that error or with none: it is there, but the last
+    /// error of the data themselves is still said (E03-REQ-138.11).
+    pub fn hears(&mut self, error: Option<&Error>, now: f64) {
+        if error.is_some_and(is_silence) {
+            return;
+        }
+        self.answered = Some(now);
+        self.trouble = self.trouble.take().filter(|t| *t != Trouble::NoAnswer);
+    }
+
     /// A read failed.
     fn fails(&mut self, failure: &Failure, now: f64) {
         let refused =
             matches!(&failure.error, Error::Auth { which, .. } if *which == Refusal::Refused);
         self.denied |= failure.ends && refused;
         self.ended |= failure.ends;
-        self.trouble = Some(if matches!(failure.error, Error::Io { .. }) {
+        self.trouble = Some(if is_silence(&failure.error) {
             Trouble::NoAnswer
         } else {
             self.answered = Some(now);

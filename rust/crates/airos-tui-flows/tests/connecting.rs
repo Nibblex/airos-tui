@@ -14,6 +14,7 @@ use airos_tui_core_config::port::config::Flavor;
 use airos_tui_core_i18n::port::catalog::{install, set_language, tr};
 use airos_tui_flows::asking::Asking;
 use airos_tui_flows::channel::{Connect, Given, What};
+use airos_tui_flows::look::has_airview;
 use airos_tui_flows::prompt::{Held, Kind, Level, Problem};
 use airos_tui_flows::session::Session;
 use airos_tui_flows::settings::Tools;
@@ -22,11 +23,12 @@ use airos_tui_io::data::DataDir;
 use airos_tui_io::error::Error;
 use airos_tui_io::panic::ERROR_FILE;
 use airos_tui_io::recent::RECENT_FILE;
-use airos_tui_testing::{Scratch, catalog};
+use airos_tui_testing::{Scratch, catalog, python};
 use common::{R, Web, data_dir, outside};
 use face::{
-    FIRMWARE, Face, Hands, Log, NONE, Site, USER, agent, api, asked, configuration, connect_to,
-    locked, login_page, ok, only, page_of, refused, requests, status, testing, to, too_deep, web,
+    FIRMWARE, Face, Hands, Log, NONE, Site, USER, agent, api, api_with, asked, configuration,
+    connect_to, locked, login_page, ok, only, page_of, refused, requests, status, testing, to,
+    too_deep, web,
 };
 use serde_json::{Value, json};
 
@@ -506,6 +508,81 @@ fn the_events_and_the_session() {
         assert_eq!(login, expected[usize::from(session.limits.is_none())]);
         assert!(session.warnings.is_empty());
     }
+}
+
+/// E03-REQ-121.6, 121.9, 121.10: whether the board has airView, as the Python's `airview_offered` says of
+/// what the login gave: known as it is connected, or with the first `Snapshot`, once it is read; and with
+/// no request more for it.
+#[test]
+fn whether_the_board_has_airview() {
+    const OFFERED: &str = "
+from airos_tui.device.client import AirOS
+from airos_tui.device.system import airview_offered
+for given, page in lines():
+    device = AirOS('192.0.2.1', 'made-up', 'made-up')
+    device.flavor = 'v8'
+    device.login_info = {'boardinfo': given}
+    device._req = lambda method, path: (200, {}, page.encode())
+    say(airview_offered(device.board_info()))
+";
+    let gen2 = json!({"radio.1.chains": 2, "radio.2.web_exclude": 1});
+    let page = "radio.1.chains=2\nradio.2.web_exclude=1\n";
+    // What the login gives of its board, what its page says, and whether that one is asked.
+    let cases = [
+        (gen2.clone(), page, false),
+        (json!({"radio.2.web_exclude": "0"}), page, false),
+        (json!({"radio.2.web_exclude": ""}), page, false),
+        (json!({"radio.2.web_exclude": null}), page, false),
+        (json!({"radio.1.chains": "2"}), page, false),
+        (
+            json!({"radio.2.web_exclude": 1, "feature.g3": "1"}),
+            page,
+            false,
+        ),
+        (json!({}), page, false),
+        (json!(page), "radio.1.chains=2\n", false),
+        (json!("radio.1.chains=2"), page, false),
+        (json!(null), page, true),
+        (json!("none"), page, true),
+        (json!(["made-up"]), "radio.1.chains=2\n", true),
+        (json!(null), "feature.g3=1\nradio.2.web_exclude=1\n", true),
+        (json!(null), "nothing", true),
+    ];
+    let lines: Vec<Value> = cases
+        .iter()
+        .map(|(given, page, _)| json!([given, page]))
+        .collect();
+    let theirs = python(OFFERED, &lines);
+    assert_eq!(theirs.iter().filter(|has| **has == true).count(), 6);
+    let told = |site: Site| {
+        let stand = Stand::new("airview", "127.0.0.174", site, nothing).unwrap();
+        let face = stand.face();
+        assert!(connects(&face, stand.to(KNOWN)).unwrap().is_some());
+        let connected = face.connected.borrow()[0].airview;
+        let board = Arc::clone(&face.snapshots.borrow()[0].board);
+        let sent = face::pages(&stand.log);
+        (connected, has_airview(&board), sent)
+    };
+    let mut plain = told(Site::v8()).2;
+    for ((given, page, asked), has) in cases.iter().zip(theirs) {
+        let site = Site::v8()
+            .with("POST /api/auth", [api_with(1, given)])
+            .with("GET /getboardinfo.sh", [ok(page)]);
+        let (connected, read, sent) = told(site);
+        let name = format!("{given}, {page:?}");
+        assert_eq!(connected, (!asked).then_some(read), "{name}");
+        assert_eq!(read, has, "{name}");
+        // (the page of the board and, where it has one, that of its radio, as always)
+        let more = ["GET /getboardinfo.sh", "GET /system.cgi"];
+        let (more, same): (Vec<_>, Vec<_>) = sent
+            .into_iter()
+            .partition(|page| more.contains(&page.as_str()));
+        assert_eq!((same, !more.is_empty()), (plain.clone(), *asked), "{name}");
+    }
+    // airOS 6's login gives none.
+    plain = told(Site::v6()).2;
+    let site = Site::v6().with("GET /getboardinfo.sh", [ok(page)]);
+    assert_eq!(told(site), (None, true, plain));
 }
 
 /// E03-REQ-40.11.

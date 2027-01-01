@@ -700,8 +700,9 @@ goes here, with the maintainer's yes, in the change that brings it.
   lacks. The rows that it gathers leave their groups, and the device's go after the wireless ones.
 - **When a read of Status fails, or takes 3 s**, its last data stay, muted, under a line that says why,
   and it goes on trying. Python shows the error in a box.
-- **On airOS 6 the stations and the graphs are not in the panel**, and the help of Status (`?`) says
-  where they are, in Python's words. Python has both in its menu, and a box that says it.
+- **On airOS 6 the stations, the graphs and airView are not in the panel**, and the help of Status
+  (`?`) says where they are, in Python's words. Python has them in its menus, each with a box that
+  says it.
 - **"Reading the stations…" can be stopped** with Esc: the request under way ends, and nothing goes
   after it. With a list from before, that one stays; with none, the focus goes back to the panel. In
   Python only Ctrl+C stops it, and ends the program.
@@ -717,8 +718,24 @@ goes here, with the maintainer's yes, in the change that brings it.
   than 16 columns, and then has its names cut; and a sparkline has 30 columns, of 4 points each, where
   the content has less than 69. Python cuts each name at 20 columns, and dialog a row at its end; its
   sparklines have 40.
+- **Alignment and airView are sections of the panel**, beside Status and Graphs. In Python they are in
+  Tools.
+- **Alignment says how far each signal is below its best**, in words and in color: green up to 2 dB
+  below it, and yellow from 3. Its figures have ten rows, to read them from the antenna, where the
+  window has room for them. Python has the best signal alone, with each figure in its line.
+- **A read of Alignment that fails, the first one too**, or that takes 3 s, leaves its figures in
+  sight, muted, under a line that says why, and it goes on trying. Python has the error in their
+  place, and a first one that fails goes back to its menu.
+- **Alignment does not offer a station with no MAC**, as it could not find it again in the next
+  status. Python offers it, and then aligns the first one.
+- **airView starts in its first view**, with no menu before it. Its views are tabs, and take the whole
+  width of the window. Python has a menu of them, and draws them in 100 columns at most.
 - **airView's four views share one reading**, which goes on as the view changes. Python reads only
   while a view is open, and not while its menu is.
+- **A first status of airView that fails** is told in its place, and read again each second. Python
+  shows a box and goes back to its menu.
+- **airView's wait starts as its read ends**, as in the antenna's web. Python's starts once it has
+  worked out what it read, some 0.12 s later on a small computer when the data are new.
 - **An airView that is left while it reads the status asks for no spectrum.** Python looks at its keys
   after both, so it still asks for it.
 - **The site survey and Device Discovery can be stopped**, and what answered stays: the request under
@@ -774,13 +791,16 @@ crates/airos-tui-flows/  what the program does with an antenna, with no screen
   channel                the commands, numbered, and the events of each one
   runner                 the session's thread: a command at a time, a panic of one included
   session, connect, ...  what each command does; asking and prompt, what it asks the user
-  sections, stations     the live sections, Graphs with its question; and the stations, read twice
+  sections, stations     the live sections, Graphs and Alignment with their question, airView with its
+                         message if it does not run; and the stations, read twice
   look                   what the units give of a status, for the thread and for who draws it
 airos-tui/src/
   ui/                    what every screen is drawn with: the widgets, the window, the terminal
     form, valuebox       a form of the flows, also as a box of one field; a list in a box
     list/                rows, or groups of them; columns, what becomes of each one in a narrow window
     sheet                a page of groups of rows, whose values change in place, some with a sparkline
+    figure               the signals of a link, to read from afar: big where there is room for them
+    said                 the line over data that are old, and their age
     asked                a question of a flow, with where its answer goes
   app/                   the interface
     section              what a section of the program gives: its drawing, its keys, its events
@@ -801,6 +821,8 @@ airos-tui/src/
     stations             the stations, or the access point, and the data of each one; the last list,
                          which stays
     graphs               both ends of the link, live, each time from the first point
+    alignment            the signal of each side, live, and how far it is below its best
+    airview              the spectrum in four views, which are tabs over one reading
   ends                   what ends it from outside: SIGHUP, SIGTERM, SIGINT, no terminal any more
   cli, discover          the command line; the searches with no screen
   searches               what those searches and the list's say and ask in the same way
@@ -813,13 +835,14 @@ or SIGTERM does what the system does with it, also while the first one waits for
 held. A signal that was ignored as the program started stays so.
 
 `rust/airos-tui/tests/` runs it in three ways: with a window and keys of the test and commands that
-a script answers (`app.rs`, `asked.rs`, `list.rs`, `status.rs`, `stations.rs`, `graphs.rs`), on the
-real thread with a web of the test (`connected.rs`, `connecting.rs`, `live.rs`), and as a program in
-a pseudo-terminal (`ends.rs`, `opens.rs`). The searches of the list have a network of the test,
-which gives the addresses, the names and the answers, or this computer's, on 127.0.0.x or in a
-namespace (`searching.rs`, `found.rs`). `groups.rs` sees that Status has each row of Python's
-`format_status`, once, and `stations.rs` and `graphs.rs` compare what they draw with what
-`stations_menu` and `graphs_screen` show.
+a script answers (`app.rs`, `asked.rs`, `list.rs`, `status.rs`, `stations.rs`, `graphs.rs`,
+`alignment.rs`, `airview.rs`), on the real thread with a web of the test (`connected.rs`,
+`connecting.rs`, `live.rs`), and as a program in a pseudo-terminal (`ends.rs`, `opens.rs`). The
+searches of the list have a network of the test, which gives the addresses, the names and the
+answers, or this computer's, on 127.0.0.x or in a namespace (`searching.rs`, `found.rs`).
+`groups.rs` sees that Status has each row of Python's `format_status`, once; `stations.rs` and
+`graphs.rs` compare what they draw with what `stations_menu` and `graphs_screen` show, and
+`alignment.rs` and `airview.rs`, with the texts of `align_text` and `airview_text`.
 
 ## The Rust program against the Python's
 
@@ -847,22 +870,27 @@ namespaces of their own (`unshare -rn`), so that nothing leaves the computer:
 
   Its journeys go through the screens of both, each program in a tmux of its own, of 98×30, step by
   step (C21): the keys of each one, and the text that its screen then shows. A step may change the
-  simulator before its keys, so that it forgets its sessions or has another password. Each journal
-  is cut where each step ends: once no request comes for half a second or, where the Rust program
-  goes on reading Status, or both read in a live step, right after one more read, as the next one is
-  a second away. In each step both must send the same requests in the same order; in a live one, the
-  same distinct requests, each first in the same order, and as often, within 20 %. Graphs is the
-  first of those, open for 5 s. With fewer than three requests in either journal, a live step proves
-  nothing, and the script ends with 2. A step names what else it has, which is taken out before: the
-  Python's daily check for a new firmware (until E08), the login and the request once more after a
-  new password, and Status read each second, whose mean time must be 1 s within 20 %. One that is
-  named and is not there is a difference too. A step that searches says whether it must send
-  datagrams or requests: with none in one of the journals, the script ends with 2. There are nine
-  journeys: a wrong password and then the right one; an antenna with only HTTP, refused and then
-  taken; a lost session, also with another password; airOS 6; a closed port and then another
-  address; a search at `--target`, again and at another address, and the connection to what it
-  finds; the active search of an antenna that does not answer discovery; and the stations of an
-  access point, the data of one, a second reading, and Graphs. They run one at a time, as their
+  simulator before its keys, so that it forgets its sessions, has another password, or gives the
+  same spectrum each time. A journey may start with recent devices, the same ones for both. Each
+  journal is cut where each step ends: once no request comes for half a second or, where the Rust
+  program goes on reading Status, or both read in a live step, right after one more read, as the
+  next one is its whole wait away; in airView, after one more spectrum, as its status goes just
+  before it. In each step both must send the same requests in the same order; in a live one, the
+  same distinct requests, each first in the same order, and as often, within 20 %. Those are Graphs,
+  open for 5 s, Alignment, for 3, and airView, for 10. With fewer than three requests in either
+  journal, a live step proves nothing, and the script ends with 2. A step names what else it has,
+  which is taken out before: the Python's daily check for a new firmware (until E08), the login and
+  the request once more after a new password, and Status read each second, whose mean time must be
+  1 s within 20 %. One that is named and is not there is a difference too. A step that searches says
+  whether it must send datagrams or requests: with none in one of the journals, the script
+  ends with 2. There are eleven journeys: an antenna by its address, with another one among the
+  recent devices, and its Status, Alignment and airView; a wrong password and then the right one; an
+  antenna with only HTTP, refused and then taken; a lost session, also with another password;
+  airOS 6, its Status and Alignment, over HTTP, and over HTTPS by its address alone, behind a front
+  that takes only the TLS of 6.3.26 (1.2, with `ECDHE-RSA-AES256-GCM-SHA384`); a closed port and
+  then another address; a search at `--target`, again and at another address, and the connection to
+  what it finds; the active search of an antenna that does not answer discovery; and the stations of
+  an access point, the data of one, a second reading, and Graphs. They run one at a time, as their
   seconds are compared. Each later epic adds its journeys there.
 - `tests/compare_random.py` runs both programs on what nobody thought of writing as a case, and
   compares their exit codes, both outputs, the entries of `debug.log` and all that they send. A seed

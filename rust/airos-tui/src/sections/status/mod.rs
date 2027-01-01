@@ -95,7 +95,7 @@ impl Status {
     /// What is said of its data at `now`: whether it changed.
     fn says(&mut self, now: f64) -> bool {
         let asked = self.last.borrow().as_ref().map(|seen| seen.when);
-        let (state, changed) = self.live.says(&mut self.sheet, now, asked);
+        let (state, changed) = self.live.says(&mut self.sheet.said, now, asked);
         changed | (std::mem::replace(&mut self.state, state.clone()) != state)
     }
 }
@@ -156,7 +156,7 @@ impl Section for Status {
         ];
         let mut texts = vec![tr("Device and link status", &[])];
         if self.flavor == Some(Flavor::V6) {
-            // (where its web has what the panel does not: E03-REQ-121.3)
+            // (where its web has what the panel does not: E03-REQ-121.3, 121.7)
             texts.push(tr(
                 "On airOS 6 the stations are in the device's web (its main page).",
                 &[],
@@ -165,6 +165,13 @@ impl Section for Status {
                 concat!(
                     "The graphs are those of the airOS 8 web's main page; airOS 6 shows others, ",
                     "in its web."
+                ),
+                &[],
+            ));
+            texts.push(tr(
+                concat!(
+                    "On airOS 6, airView is a Java application of its web (Tools menu); this ",
+                    "program does not show it."
                 ),
                 &[],
             ));
