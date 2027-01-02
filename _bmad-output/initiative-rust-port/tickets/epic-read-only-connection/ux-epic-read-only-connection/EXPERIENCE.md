@@ -182,20 +182,21 @@ A list, as today's menu but for alignment and airView, which are sections (pictu
 - The help line of each is today's entry of the menu, such as "Ping: the device pings an address".
 - On airOS 6 only the last row shows. The help names the others with today's sentences ("On airOS 6 the site survey is in the device's web (Tools).", and the like).
 
-A tool opens in the same place, its heading "Tools · {tool}". What it was given stays for the session, as today.
+A tool opens in the same place, its heading "Tools · {tool}". What it was given stays for the session, as today, also when its form is left with Esc. Beside the panel, Tools shows its list, as the system's table says.
 
 ### Site survey
 
 - Entering starts the scan, as today. A progress with today's text, "Scanning for access points (it takes about half a minute)…", and the seconds. Esc stops it (**new**).
+- The panel hides as it opens, until Tab shows it or the focus goes back to it (the maintainer, 2027-01-01): at 98 columns beside it, the SSID would have 7 in English and 10 in Spanish. Picture E9 shows the panel.
 - A list with a heading row (**new**): `SSID`, **new** "Signal/noise", "Frequency", "Mode", **new** "Encryption", `MAC`. Strongest first, as today (picture E9). The last row is today's "Scan again".
 - On a station, today's `*` becomes `+`, as `*` says "changed" in this program. The sentence above the list is **new** "{count} access point(s). + = this station can connect to it (airMAX, visible SSID, a mode and a width it can use)."; on an access point, today's "{count} access point(s).".
 - Enter opens an access point's data, today's seven rows. Choosing one to connect to comes with E05, and until then no button offers it.
-- Today's "No scan results." is the empty state. A failure is a notice, as today, and the list before it stays.
+- Today's "No scan results." is the empty state, also after a list. A failure is a notice, as today, and the list before it stays, as when Esc stops a scan that had found nothing. With no list before it, the program goes back to the list of Tools.
 
 ### Device Discovery
 
 - Entering scans, as today: a progress with "Scanning, please wait..." and the seconds. Esc stops it between two of its three requests.
-- A list by IP, `→` on this device, with today's sentence and legend, and today's "Scan" as its last row.
+- A list by IP, `→` on this device, with today's sentence and legend, and today's "Scan" as its last row. Today's "No devices found." is the empty state, and a failure or a stop is as in the site survey.
 - Enter opens a device's data, as today. "Connect" is there when today offers it: see [Connecting to another antenna](#connecting-to-another-antenna).
 
 ### Ping, traceroute and speed test
@@ -208,18 +209,19 @@ A form with today's settings, all at once (picture E10), and two buttons: "Start
 | Traceroute | "Destination Host"; **new** "Resolve IP Addresses" (no) |
 | Speed test | "Destination IP"; "User"; **new** "Password"; "Remote Web Port" (80); "Direction" (Duplex); **new** "Duration (seconds)" (30); **new** "Remember credentials for this session" (no) |
 
-- "Destination IP" is a field with a list, as today's picker. Enter on it asks the antenna for `ipscan.cgi`, each time, and opens the list: today's "specify manually" first, then its addresses.
+- "Destination IP" is a field with a list, as today's picker. Enter on it asks the antenna for `ipscan.cgi`, each time, and opens the list: today's "specify manually" first, then its addresses. Meanwhile, a progress says today's "Scanning, please wait...", and Esc stops it.
 - "specify manually", or a `ipscan.cgi` that fails or gives no address, makes it a text field with the cursor in it, as today.
-- "Start" with "Destination IP" empty opens its list, as today. With "Destination Host" empty, the cursor goes there. In the speed test, with "User" or "Password" empty, the focus goes to the first empty one, as today asks them in that order.
+- "Start" with "Destination IP" empty opens its list, as today, before it looks at the other fields, and goes on once an address is chosen there. With "Destination Host" empty, the cursor goes there. In the speed test, with "User" or "Password" empty, the focus goes to the first empty one, as today asks them in that order.
 - Each other field has today's check, and its reason beside it. "Start" waits until no field has one.
 - With "Remember credentials…" set to yes, the speed test's password field shows `•` for the password it keeps (a delta of the system's password field).
 - Running, the same place shows today's live text (picture E11): the table of ping or traceroute growing, or the speed test's figures. Esc stops it, as today's any key; the speed test then sends its stop, as today.
-- At the end the results stay, with today's summary, and the form's buttons come back under them. Today's separate "Results" box goes.
+- At the end the results stay, with today's summary, those of ping and traceroute under today's "Results · {destination}", and the form's buttons come back under them: "Start" runs it again with the same settings, and "Back" goes to the form. Today's separate "Results" box goes.
 - Leaving the speed test forgets its user and password unless "Remember credentials…" is yes, as today.
 
 ### Discovery from your PC
 
-- Entering searches at once, as today: at `--target` and `--ports`, or where the last search of this session was.
+- Entering searches at once, as today: where the connection list's "Search again" would or, with no search before, at `--target` or on this computer's networks. The connection list and this tool share what was found, its places and its ports (the maintainer, 2027-01-01).
+- It behaves as [the list's searches](#searching), on a thread of its own: the session goes on, and sends nothing meanwhile (the maintainer, 2027-01-01).
 - The rows are the group "Found on your network", with `→` on this session's antenna, and then "Search again", "Search at an address: …" and "Active search: …".
 - It has no recent devices, no "Another address…", no "Forget these devices" and no "Program".
 - Enter on this session's antenna shows its data and today's "You are connected to this device.", with "Back" only.
@@ -227,8 +229,8 @@ A form with today's settings, all at once (picture E10), and two buttons: "Start
 
 ### Connecting to another antenna
 
-- "Connect" on a device first checks that this computer reaches its web (today's `reachable`). IF it does not, THEN a notice with today's text, and the session goes on.
-- Then the session ends without asking, as today with no changes, and as when [disconnecting](#disconnecting-and-leaving). [Connecting](#connecting) starts with that address and the user of this session.
+- "Connect" on a device first checks that this computer reaches its web (today's `reachable`). Meanwhile, a progress says today's "Connecting to {target}…", and Esc stops it. IF it does not, THEN a notice with today's text, and the session goes on.
+- Then the session ends without asking, as today with no changes, and as when [disconnecting](#disconnecting-and-leaving). [Connecting](#connecting) starts with that address and the user of `-u`, else that of this session.
 
 ## Program
 
@@ -252,9 +254,9 @@ The pictures are 98 columns wide. Below that, each list keeps its rows on one li
 | List | First goes | Then |
 |---|---|---|
 | Stations | The IP, where the names would have fewer than 16 columns (the maintainer, 2026-12-29) | The name is cut with `…` |
-| Site survey | The encryption, then the mode | The SSID is cut with `…` |
+| Site survey | The encryption, then the mode, where the SSIDs would have fewer than 16 columns | The SSID is cut with `…` |
 | Found devices, Device Discovery | The airOS version, then the mode | The name is cut with `…` |
-| Ping, traceroute | — | The host is cut with `…` |
+| Ping, traceroute | — | The host is cut with `…`, down to 8 columns; then the row goes on in the next line |
 
 ## State patterns
 
@@ -269,7 +271,7 @@ The system's [State Patterns](../../../ux-system-rust-port/EXPERIENCE.md#state-p
 | Graphs | Blank sparklines, `0` values, as today | Without a station, only the group of this device | Muted data, seconds since | As Status | — |
 | Alignment | `…` in place of each figure | No link: today's sentence | Muted figures, seconds since | As Status | Saturated, chains apart: `!` warnings |
 | airView | "Waiting for its first data…" | "Gathering data…" | Muted chart, seconds since | As Status | Off, management radio, not running |
-| Site survey, Device Discovery | Their progress | Their empty sentence | A notice | As Stations | — |
+| Site survey, Device Discovery | Their progress | Their empty sentence | A notice; the last list stays, else the list of Tools | As Stations | Stopped by the user: what answered, else as with no answer |
 | Ping, traceroute, speed test | Their live text | "No data available." | `Error: …` under the table, as today | As Stations | Stopped by the user: the results so far |
 
 The line of seconds of a live section is **new** "No answer for {seconds} s. Still trying.", from 3 s after the last answer or as soon as a read fails. An answer that is an error says its own text there, until 3 s pass with no other (the maintainer, 2026-12-28). That line goes over the data, and the heading of its muted data adds **new** "{seconds} s ago" (system picture 9).

@@ -4,7 +4,7 @@ template: ux-epic
 version: 1.0.0
 status: final
 created: "2026-12-20"
-updated: "2026-12-31"
+updated: "2027-01-01"
 sources: [_bmad-output/initiative-rust-port/tickets/epic-read-only-connection/epic-read-only-connection.md, _bmad-output/initiative-rust-port/ux-system-rust-port/ux-system-rust-port.md, _bmad-output/initiative-rust-port/ux-system-rust-port/EXPERIENCE.md, _bmad-output/initiative-rust-port/ux-system-rust-port/DESIGN.md, _bmad-output/initiative-rust-port/ux-system-rust-port/mockups/screens.txt, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/arch-epic-read-only-connection.md, _bmad-output/initiative-rust-port/tickets/epic-read-only-connection/arch-epic-read-only-connection/contract.yaml, airos_tui/cli.py, airos_tui/screens/, airos_tui/device/status.py, airos_tui/device/stations.py, airos_tui/device/graphs.py, airos_tui/device/airview.py, airos_tui/device/tools.py, airos_tui/device/discovery.py, airos_tui/locales/es.json]
 companions: [EXPERIENCE.md]
 ---
@@ -173,6 +173,7 @@ System pictures 1 (Connect), 2 (Status), 9 (no answer), 10 and 11 (Alignment), 1
 | Picture 12's tab names are today's ("Waveform View", …) | The same paragraph |
 | Picture 1's "Other ways" rows are today's, and the second-level searches come after a first search | The same paragraph |
 | Esc in the panel disconnects and goes back to Connect | EXPERIENCE.md, Interaction Primitives, and UJ-1's step 7 |
+| The site survey starts with the panel hidden too (the maintainer, 2027-01-01) | EXPERIENCE.md, Responsive & Platform |
 | The open question of OQ-6 is answered: an airOS 6 over HTTPS has no state of its own (E03's AD-59) | ux-system-rust-port.md, Open questions |
 
 **Differences with the Python** that this design brings, beyond those of the [technical design](../arch-epic-read-only-connection/arch-epic-read-only-connection.md#spine-impact-and-deferred). None changes a request (INV-1). Each goes to `docs/design.md` with the story that brings it:
@@ -197,6 +198,13 @@ System pictures 1 (Connect), 2 (Status), 9 (no answer), 10 and 11 (Alignment), 1
 | Graphs offers every station, not the first 40, and a read that fails leaves its graphs in sight and goes on, also the first one | The maintainer, 2026-12-29 |
 | In a narrow window the stations lose their IP, and a sparkline has 30 columns | This design; the maintainer, 2026-12-29 |
 | Alignment and airView are sections of the panel, not rows of Tools. airView starts in its first view, and its chart takes the whole window; today's stops at 100 columns | This design |
+| Ping, traceroute and the speed test ask for everything in one form, and their results stay in its place, with "Start" under them; today each setting has its box, and the results too | This design |
+| The site survey has a heading row, and `+` where today has `*` | This design |
+| A scan that fails or is stopped leaves the list of before, and a whole one that finds nothing empties it; today the first empties Device Discovery's list, and the second leaves the site survey's | The maintainer, 2026-12-29 for the stations and the searches |
+| The search from this computer in Tools looks where the last one did, and shares what it found with the connection list; today it starts at `--target` each time, and forgets it | The maintainer, 2027-01-01 |
+| On airOS 6, Tools has that search alone, and its help says where the others are; today each one is there, and opens a box that says it | The UX system (Not in this antenna) |
+| Trying the web of another antenna shows a progress, which Esc stops, and where it is not reached the list that found it is back; today the screen stands still, and the search from this computer goes back to the menu | The UX system (Progress) |
+| A lost read of the speed test's figures leaves its time as it was until the next one | Story 9's flow |
 | A read of Alignment or of airView that fails leaves what they show in sight, muted, and goes on, also the first one. Today the error of Alignment takes its place, and the first one of each goes back to the menu | The UX system (No answer, in a live section); the maintainer, 2026-12-29 for Graphs |
 | Alignment offers no station without a MAC; today it offers it, and then aligns the first one | As Graphs |
 | airView is not shown on airOS 6, and the help of Status says where it is; today a box says it | The UX system (Not in this antenna); the maintainer, 2026-12-31 |

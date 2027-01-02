@@ -1,7 +1,7 @@
 ---
 name: airos-tui
 status: final
-updated: "2026-12-28"
+updated: "2027-01-01"
 sources: [ux-system-rust-port.md, ../prd-rust-port/prd-rust-port.md, ../arch-spine-rust-port/arch-spine-rust-port.md, ../../../docs/design.md]
 ---
 
@@ -218,7 +218,7 @@ No formal standard was asked for. The floor is legibility:
 |---|---|
 | 80×22 or more | The panel beside the content |
 | Smaller, from 60×18 | No panel: going back from a section's first level, or Tab, shows it alone in the whole window (picture 13). The bar says "1 change". Tabs that do not fit become one: `← Waveform (1 of 4) →`. |
-| 80×22 or more, in airView, Graphs and Alignment | The panel starts hidden; Tab shows it, and the screen draws itself in what is left |
+| 80×22 or more, in airView, Graphs, Alignment and the site survey | The panel starts hidden; Tab shows it, and the screen draws itself in what is left |
 | Below what the big figures need | The alignment uses figures of one row |
 | A window that changes size | Draws again in the same place, with the same focus and what was being written |
 

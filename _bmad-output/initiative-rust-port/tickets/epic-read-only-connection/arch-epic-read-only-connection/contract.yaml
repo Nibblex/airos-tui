@@ -114,10 +114,10 @@ interface_channel:                  # C19 / AD-50: between the main thread and t
     airView: {command: Enter, events: [Reading, Failure], note: "it reads one status, each second until one answers. Where that one says that airView does not run, a Reading has the Python's text of why, and nothing more is read; else one AirviewSession reads from there, at once, for its four views. The interface knows of the answer to each request, a status before its spectrum too, so that a slow antenna is not called silent. A tab is the interface's and sends nothing (story 14)"}
     Stations: {command: Enter, events: [Progress, Data], note: "the status twice, a second apart; Read them again is a new Enter. One that fails is its Ended's error (story 13)"}
     Site survey: {command: Run, events: [Progress, Data, Failure], note: "its reads, by C18's loop, give no event: its Progress stays; its end gives the list as Data, also when the user stops it"}
-    Device Discovery: {command: Run, events: [Progress, Data, Ended], note: "its end gives the list as Data, also when the user stops it; SwitchTo connects to one"}
+    Device Discovery: {command: Run, events: [Progress, Data, Ended], note: "its end gives the list as Data, also when the user stops it; SwitchTo connects to one. Where the three scans fail, that list is empty, and its Ended's error says so: the section keeps the one of before (story 15)"}
     Ping, traceroute, speed test: {command: Run, events: [Question, Reading, Failure, Over, Data, Ended], note: "the speed test's end gives its last figures as Data; they ask what they need first; ping and the speed test offer ip_scan's addresses"}
-    Search from this computer: {command: Run, events: [Progress, Data, Question, Ended], note: "SwitchTo connects to one"}
-  before_connecting: "the connection screen's searches run on a thread of their own, with their own Stop; no session"
+    Search from this computer: {command: none, events: [], note: "as before_connecting; the session stays connected and sends nothing meanwhile. SwitchTo connects to one (story 15)"}
+  before_connecting: "the connection screen's searches, and those of Tools, run on a thread of their own, with their own Stop, and share what was found; the connection screen's, with no session"
   any_command: "may also give the Question of the password (AD-49)"
   rule: "events of a command that the interface left are dropped, but for Snapshot and Ended. A question of one is cancelled. One that is stopped, not left, goes on giving its events until its Ended"
   one_session: "a new Connect, a search before connecting and the user's leaving wait for the last session's Ended. A signal does not wait (AD-56)"
@@ -146,8 +146,10 @@ journeys:                           # C21 / AD-58: what E03 adds to C12
   compares:
     not_live: "the same entries, in the same order (C12's normalization)"
     live: "the same distinct requests, each first in the same order; the mean time between two equal ones within 20 %. With fewer than three requests in either journal nothing is proved: exit 2 (story 13)"
-    own_sequences: "the speed test's pings (/pingtest_action.cgi while it lasts), as C12's datagrams"
+    own_sequences: "the speed test's pings (/pingtest_action.cgi while it lasts), as C12's datagrams: their order, and not their times"
+    normalizes: "beyond C12: the ticket and the airosid in the query of /sptest_action.cgi, each by its place among those of its whole journal, before it is cut, as they are random (story 15)"
     differs: "the script takes each named difference out of both sequences, in the order of the list below, and compares the rest as above. It fails when a named one is not there, and on any other"
+  second_address: "a journey may have the simulator's web at 127.0.0.21 too, where its discovery answers, through a relay of the script's, to connect to it from Tools (story 15)"
   runs: "each program in a tmux of its own (-L, its own socket) of 98×30, inside its namespace. One journey at a time, as their seconds are compared"
   cases:
     - "UJ-1: recent devices (a recent.json that both start with), an address, the password, Status, Alignment, airView's first view, leaving"

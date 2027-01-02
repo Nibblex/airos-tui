@@ -392,7 +392,7 @@ Local decisions go on from E02's AD-45. The maintainer decided on 2026-12-20 eve
 - **Rule:** `active::scan` takes a function that it calls with the addresses asked, of how many, and whether it is the second round, as the Python's `progress`.
 - **Rule:** Each search of the interface has its own `Stop`, which Esc sets. `stop_at_ctrl_c` serves only `--discover`.
 - **Rule:** In the interface Ctrl+C is a key, not a signal. SIGHUP and SIGTERM end the program with 128 plus their number, only where they are at their default, as `_end_on_signal` does. A SIGINT from outside ends it with 0, as the Python's `KeyboardInterrupt`. Each ends the program at once: it leaves the screen, closes `--debug`'s `debug.log`, and waits for no session.
-- **Rule:** A search before connecting runs on a thread of its own. One from Tools is a command of the session.
+- **Rule:** Each search of the interface runs on a thread of its own, before connecting and from Tools. The session stays connected meanwhile, and sends nothing (the maintainer, 2027-01-01).
 - **Rule:** That thread resolves the names too. `discover` takes its resolver from who calls it, as `target_problem` does, and looks at its `Stop` after each name, before it sends.
 - **Rule:** With no IPv4 address on this computer, a search says the Python's `NO_IPV4` text and blames neither the antenna nor the network (E02-REQ-83.2).
 
@@ -480,7 +480,7 @@ crossterm 0.29.0 comes with it and is used as `ratatui::crossterm`, so there is 
 | A control character of the antenna is drawn as `?`, a tab as a space | AD-54 |
 | A failed read of the status or of the configuration after the login goes back to the list, with its notice; the Python ends | C16 |
 
-Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26. Story 10 brings four, which its ticket lists; accepted on 2026-12-27. Story 11 brings nine, some of them the `ux-epic`'s, which its ticket lists; accepted on 2026-12-28. Story 13 brings seven, the `ux-epic`'s, which its ticket lists; accepted on 2026-12-29. Story 14 brings eight, most of them the `ux-epic`'s, which its ticket lists; accepted on 2026-12-31.
+Story 8 brings eight more, which its ticket lists; the maintainer accepted them on 2026-12-25. Story 9 brings one more, a speed test that can be stopped while it starts; accepted on 2026-12-26. Story 10 brings four, which its ticket lists; accepted on 2026-12-27. Story 11 brings nine, some of them the `ux-epic`'s, which its ticket lists; accepted on 2026-12-28. Story 13 brings seven, the `ux-epic`'s, which its ticket lists; accepted on 2026-12-29. Story 14 brings eight, most of them the `ux-epic`'s, which its ticket lists; accepted on 2026-12-31. Story 15 brings seven, the `ux-epic`'s, which its ticket lists.
 
 Until E08, the 0.x does not send the daily firmware check that the Python sends on connecting. C21 names it, and E08 removes that line. It is not a difference of 3.0.0, so it does not go to `docs/design.md`. Nor do the first setup, until E08, and the notices just after connecting with "Got it" alone, until E04 and E08 (the maintainer, 2026-12-25).
 
