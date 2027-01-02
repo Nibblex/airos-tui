@@ -148,6 +148,7 @@ Read on 2026-12-31 at `003c71e`, each at the file and line given. `flows/` is `r
 
   Against the epic's bands, with this tool and not with `bench.py`: the CPU of airView is about 30 % of the Python's (14.7 and 14.8 % of a core), in OKR-3's Passable. Its memory is over OKR-2's 15 MB, which this story does not own: 6.4 MB until airView, 15.6 MB with its first spectra, 16.6 MB at the end. With one arena of glibc (`MALLOC_ARENA_MAX=1`) it is 1 MB less, so most of it is the program's. In `deferred-work.md`, for story 16.
 - 2027-01-01. The check beyond the criteria, by the maintainer, on the optimized build and the simulator. Asked whether Alignment reads well from two meters on the uConsole, whether airView's four tabs are clear, and whether both look well on Linux's text console, they said that all seems to look well. The figures keep their size.
+- 2027-01-01. Pushed to `rust-port` with the maintainer's yes: `64f9985`. The release's run 53215366982 is green on both architectures, with the 23 cases of `compare_journals.py` equal; the tests' run 53215366798 failed in one test on x86_64, `the_password_over_these_two`. The test was wrong, not the program: it waited for the age to go away, which the status does, and asked at once for the row of the spectrum that comes after it. With 15 ms before each spectrum it failed 3 times of 3, on the same line; it waits for the row now, and passes with the 15 ms, as the other 25 of `live.rs` do. With 300 ms four others fail, as `asked` gives each answer 30 ms; they were left as they are.
 
 ## Plan Change Log
 

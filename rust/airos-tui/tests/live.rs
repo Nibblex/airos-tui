@@ -29,7 +29,7 @@ use face::{
 };
 use ratatui::crossterm::event::KeyCode;
 use real::{Line, On, content_of, focused, is_muted, said};
-use screens::speaking;
+use screens::{Drawn, speaking};
 use serde_json::{Value, json};
 use stage::R;
 
@@ -1113,8 +1113,8 @@ fn aired(answers: Vec<Vec<u8>>, spectra: Vec<Vec<u8>>) -> Site {
 }
 
 /// How many reads the waterfall in sight has.
-fn falls(on: &On) -> usize {
-    let rows = on.bench.shown().rows().into_iter();
+fn falls(shown: &Drawn) -> usize {
+    let rows = shown.rows().into_iter();
     let rows = rows.filter_map(|row| row.split_once(['│', '┤']).map(|(_, rest)| rest.to_owned()));
     rows.filter(|rest| !rest.trim().is_empty()).count()
 }
@@ -1418,7 +1418,7 @@ fn airview_reads_the_same_whatever_its_tab() {
             web.let_go().unwrap();
             on.bench.until_shown("Waveform View · ", true).unwrap();
             on.bench.press(KeyCode::Right).unwrap();
-            assert_eq!(falls(&on), 1);
+            assert_eq!(falls(&on.bench.shown()), 1);
         }
         let plain = both.remove(0);
         assert_eq!(plain, both.remove(0), "{takes}");
@@ -1548,7 +1548,8 @@ fn airview_turned_off_meanwhile() {
         on.passes("its views", |bench| bench.shown().has("Waterfall View · "))
             .unwrap();
         assert!(!on.has(text) && said(&on.bench.shown()).is_none());
-        assert!(falls(&on) > before, "{} of {before}", falls(&on));
+        let rows = falls(&on.bench.shown());
+        assert!(rows > before, "{rows} of {before}");
         assert!(!on.has("Got it"));
     }
 }
@@ -1828,9 +1829,10 @@ fn the_password_over_these_two() {
                     .unwrap();
                     assert!(on.has("─ Link with tower ─") && !on.has(" ago"));
                 } else {
-                    on.passes("its next read", |bench| !bench.shown().has(" ago"))
+                    // (its status takes away the age, and the spectrum comes after it)
+                    on.passes("its next read", |bench| falls(&bench.shown()) > before)
                         .unwrap();
-                    assert!(on.has("Waterfall View · ") && falls(&on) > before);
+                    assert!(on.has("Waterfall View · ") && !on.has(" ago"));
                 }
                 let pages = asked(&mut on, &web).unwrap();
                 assert_eq!(pages[..2], [LOGIN, STATUS]);
